@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CrackStack · Full-Stack + AI Interview Handbook</title>
+<meta name="description" content="One handbook to prepare for frontend, backend, full-stack and AI engineer interviews: React, Next.js, Node, Nuxt, MongoDB, PostgreSQL, Redis, system design, GenAI and AI agents.">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="doc wide">
+
+<div class="hero">
+  <div>
+    <span class="kicker">Scratch → 3 years of industry depth</span>
+    <h1>Crack the <em>full-stack + AI</em> interview with one handbook.</h1>
+    <p class="lead">Every topic is taught from zero, drawn as a flow you can step through, then drilled with interview questions, cross-questions, output puzzles and solved practice tasks. Read, practise, revise. Nothing else to open.</p>
+    <div class="cta">
+      <a class="pri" href="js/01-js-core.html">Start from the beginning</a>
+      <a href="#plan">Pick a study plan</a>
+      <a href="#roles">Prepare by role</a>
+    </div>
+  </div>
+  <div class="stack3d" data-auto data-title="One request through the whole stack">
+    <div class="layer" data-color="#61dafb"><b>React / Vue UI</b><span>Components, state, hooks</span></div>
+    <div class="layer" data-color="#a78bfa"><b>Next / Nuxt</b><span>Routing, SSR, caching</span></div>
+    <div class="layer" data-color="#8cc84b"><b>Node API</b><span>Express, auth, validation</span></div>
+    <div class="layer" data-color="#ff6b5e"><b>Redis</b><span>Cache, rate limits, queues</span></div>
+    <div class="layer" data-color="#6aa5e0"><b>Postgres / Mongo</b><span>Data, indexes, transactions</span></div>
+    <div class="layer" data-color="#e879f9"><b>LLM + Agents</b><span>RAG, tools, evals</span></div>
+  </div>
+</div>
+
+<div class="stats" id="overall"></div>
+
+<h2 id="tracks-h">All tracks</h2>
+<p class="dim">Progress is saved in this browser. A page counts as complete when every section on it is ticked.</p>
+<div class="tracks" id="tracks"></div>
+
+<h2 id="how">How to use this handbook</h2>
+<div class="flow" data-title="The loop that makes knowledge stick">
+  <div class="step">Read the concept<p>Each section starts from zero with an analogy, then the precise definition. Do not skip the analogy: it is what you recall under pressure.</p></div>
+  <div class="step">Play the visual<p>Press <b>Play</b> on flows and sequence diagrams. If you can narrate each step without reading the caption, you understand it.</p></div>
+  <div class="step">Type the code<p>Type examples yourself, do not copy. Change one thing and predict what happens before running it.</p></div>
+  <div class="step">Answer out loud<p>Open a question, cover the answer, speak for 60 seconds. Then open the <b>cross-questions</b>: that is where real interviews go.</p></div>
+  <div class="step">Solve the practice<p>Attempt every task before opening the solution. Struggling for 10 minutes teaches more than reading for 30.</p></div>
+  <div class="step">Tick and revise<p>Mark the section done. Three days later run <b>Flashcards</b> and <b>Revision mode</b> on that page.</p></div>
+</div>
+
+<div class="cards">
+  <div class="card"><h4>⚡ Revision mode</h4><p>One click hides everything except 60-second summaries, key ideas, interview traps and “say this” scripts. Use it the night before.</p></div>
+  <div class="card"><h4>🃏 Flashcards</h4><p>Turns every question on the page into a shuffled deck. Space to reveal, <kbd>1</kbd> again, <kbd>2</kbd> got it.</p></div>
+  <div class="card"><h4>🎚 Level filter</h4><p>Filter questions by Basic, Intermediate or Senior. Fresh to a topic? Start with Basic only.</p></div>
+  <div class="card"><h4>🔎 Search</h4><p>Press <kbd>/</kbd> and type. It searches every heading and every question across all tracks.</p></div>
+</div>
+
+<h3>What the coloured boxes mean</h3>
+<div class="key"><p>The one idea in the section you must not forget.</p></div>
+<div class="say"><p>A ready 20–40 second answer, phrased the way a strong candidate says it.</p></div>
+<div class="trap"><p>A mistake interviewers deliberately bait. Know it before they ask.</p></div>
+<div class="revise"><h4>Revise in 60 seconds</h4><ul><li>Every section ends with one of these.</li><li>If a bullet surprises you, reread that section.</li></ul></div>
+
+<h2 id="roles">Prepare by role</h2>
+<p>You do not need every track for every job. Follow the order for the role you are applying to. Bold tracks are where most of the interview time goes.</p>
+<table>
+<tr><th>Role</th><th>Must master (in order)</th><th>Should know</th><th>Typical rounds</th></tr>
+<tr><td>Frontend developer</td><td><b>JS &amp; Web</b> → <b>React</b> → Next.js → HTML/CSS → TypeScript</td><td>DSA pages 1–2, API design, Auth &amp; security, Testing</td><td>JS output round, machine coding, React deep-dive, frontend system design</td></tr>
+<tr><td>Backend developer</td><td><b>JS async</b> → <b>Node</b> → <b>PostgreSQL</b> → MongoDB → Redis → System design</td><td>Docker &amp; CI/CD, DSA, Queues &amp; Kafka</td><td>DSA, API design, DB design, system design, debugging scenarios</td></tr>
+<tr><td>Full-stack developer</td><td><b>JS &amp; Web</b> → <b>React</b> → <b>Node</b> → one SQL + one NoSQL DB → Next.js → Redis</td><td>System design 1–3, DevOps, TypeScript</td><td>DSA, machine coding, full-stack design, project deep-dive</td></tr>
+<tr><td>Vue / Nuxt developer</td><td><b>JS &amp; Web</b> → <b>Vue &amp; Nuxt</b> → TypeScript → Node basics</td><td>React fundamentals (for comparison questions), API design</td><td>Reactivity internals, SSR and hydration, component design</td></tr>
+<tr><td>AI / GenAI engineer</td><td><b>GenAI</b> → <b>AI Agents</b> → Node or Python API skills → PostgreSQL (pgvector) → Redis</td><td>System design, Next.js streaming UI, evals</td><td>LLM fundamentals, design a RAG system, build an agent live, cost and eval discussion</td></tr>
+<tr><td>Software engineer (generalist / product company)</td><td><b>DSA</b> → <b>System design</b> → JS core → one backend stack → one DB deeply</td><td>Everything else at revision depth</td><td>2 DSA rounds, system design, hiring manager, behavioral</td></tr>
+</table>
+
+<h2 id="plan">Study plans</h2>
+<p>Pick by how much time you have. One “session” is 90 focused minutes: 50 reading and playing visuals, 40 answering and practising.</p>
+<h3>12-week plan (recommended, 2 sessions a day)</h3>
+<table>
+<tr><th>Week</th><th>Focus</th><th>Output by the end of the week</th></tr>
+<tr><td>1</td><td>JS core, async and event loop</td><td>Explain closures, <code>this</code>, promises and microtasks without notes; 30 output puzzles solved</td></tr>
+<tr><td>2</td><td>Modern JS, polyfills, TypeScript, browser &amp; HTTP, HTML/CSS</td><td>Write debounce, throttle, <code>Promise.all</code>, deep clone from memory</td></tr>
+<tr><td>3</td><td>React phases 1–3</td><td>Build a todo, a data table with search and pagination, a multi-step form</td></tr>
+<tr><td>4</td><td>React phases 4–6</td><td>Explain reconciliation and Fiber on a whiteboard; 8 machine-coding tasks done</td></tr>
+<tr><td>5</td><td>Next.js (all) + Vue &amp; Nuxt</td><td>Explain RSC vs SSR vs SSG vs ISR and the four caches</td></tr>
+<tr><td>6</td><td>Node core, Express, advanced Node</td><td>REST API with auth, validation, error handling, tests</td></tr>
+<tr><td>7</td><td>PostgreSQL (all)</td><td>40 SQL problems solved; read an <code>EXPLAIN ANALYZE</code> plan</td></tr>
+<tr><td>8</td><td>MongoDB + Redis</td><td>Design schemas for 3 apps; implement cache-aside and a rate limiter</td></tr>
+<tr><td>9</td><td>System design (all) + DevOps</td><td>Whiteboard 5 case studies in 35 minutes each</td></tr>
+<tr><td>10</td><td>GenAI + AI Agents</td><td>Build a RAG pipeline and a tool-calling agent from scratch</td></tr>
+<tr><td>11</td><td>DSA patterns</td><td>60 problems, at least 4 per pattern</td></tr>
+<tr><td>12</td><td>Interview playbook, flashcards on every page, mock sets</td><td>Three full mock interviews, spoken aloud and timed</td></tr>
+</table>
+<h3>4-week sprint (interview already scheduled)</h3>
+<ol class="steps">
+  <li><b>Week 1:</b> JS core + async, React phases 1–4. Flashcards daily.</li>
+  <li><b>Week 2:</b> Node core + Express, one database deeply (the one on your résumé), Redis core.</li>
+  <li><b>Week 3:</b> System design foundations + 3 case studies, Next.js, your AI track if the role needs it.</li>
+  <li><b>Week 4:</b> React interview page, Node interview page, Projects &amp; scenarios, Final revision. Revision mode on every page you ticked.</li>
+</ol>
+<h3>48-hour emergency plan</h3>
+<p>Open <a href="interview/03-final-revision.html">Final Revision &amp; Mock Sets</a>, then run Revision mode and Flashcards on the interview-prep page of each track that is on the job description. Prepare your project story from <a href="interview/02-projects-scenarios.html">Projects &amp; Scenarios</a>.</p>
+
+<h2 id="rounds">What each interview round really tests</h2>
+<div class="seq" data-actors="Recruiter|You|Interviewer|Hiring manager" data-title="A typical product-company loop">
+  <div class="msg" data-from="0" data-to="1">Screening call: résumé, notice period, expected pay</div>
+  <div class="msg" data-from="2" data-to="1">Round 1 · DSA or JS output puzzles (45–60 min)</div>
+  <div class="msg" data-from="2" data-to="1">Round 2 · Machine coding or API build (60–90 min)</div>
+  <div class="msg" data-from="2" data-to="1">Round 3 · Deep-dive on your stack + cross-questions</div>
+  <div class="msg" data-from="2" data-to="1">Round 4 · System design (for 2+ years)</div>
+  <div class="msg" data-from="3" data-to="1">Round 5 · Projects, ownership, behavioral</div>
+  <div class="msg ret" data-from="0" data-to="1">Offer and negotiation</div>
+</div>
+<table>
+<tr><th>Round</th><th>They are checking</th><th>Where to prepare here</th></tr>
+<tr><td>DSA</td><td>Can you turn a problem into a known pattern, code it cleanly and state complexity</td><td><a href="dsa/01-complexity-arrays-strings.html">DSA track</a></td></tr>
+<tr><td>JS / output</td><td>Do you actually know the language or only the framework</td><td><a href="js/01-js-core.html">JS core</a>, <a href="js/02-async-event-loop.html">Async</a></td></tr>
+<tr><td>Machine coding</td><td>Can you ship a working, readable feature under time pressure</td><td><a href="react/06-interview.html">React interview prep</a>, <a href="node/04-interview.html">Node interview prep</a></td></tr>
+<tr><td>Stack deep-dive</td><td>Depth: the “why” behind every tool on your résumé</td><td>Every track’s Q&amp;A with cross-questions</td></tr>
+<tr><td>System design</td><td>Trade-off thinking, numbers, failure handling</td><td><a href="system/01-foundations.html">System design track</a></td></tr>
+<tr><td>Behavioral</td><td>Ownership, conflict, learning from failure</td><td><a href="interview/01-behavioral-hr.html">Interview playbook</a></td></tr>
+</table>
+
+<div class="say"><p>The habit that separates offers from rejections: answer in three layers. <b>What</b> it is in one sentence, <b>how</b> it works underneath, and <b>when you would not use it</b>. Every answer in this handbook is written in that shape so you absorb it by repetition.</p></div>
+
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

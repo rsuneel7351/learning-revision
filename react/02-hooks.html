@@ -1,0 +1,2536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hooks · React · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">React · Phase 2</span>
+  <h1>React Hooks</h1>
+  <p class="lead">Understand every built-in hook from the inside: how React stores it, when it runs, what goes wrong and how to explain it. Then write the custom hooks interviewers ask for, from <code>useDebounce</code> to <code>useFetch</code> with race safety.</p>
+  <div class="meta"><span>⏱ 5 sessions</span><span>Level: scratch → senior</span><span>Prereq: Phase 1</span></div>
+</header>
+
+<h3>What you will be able to do</h3>
+<ul>
+  <li>Explain the Rules of Hooks from the data structure React uses, not from memory.</li>
+  <li>Predict the exact order of render, cleanup and effect logs, including parent and child and Strict Mode.</li>
+  <li>Spot and fix stale closures, race conditions and missing cleanups.</li>
+  <li>Decide when <code>useMemo</code>, <code>useCallback</code>, context or a reducer is the right tool, and what the React Compiler changes.</li>
+  <li>Describe the React 19 hooks: <code>use</code>, <code>useActionState</code>, <code>useFormStatus</code>, <code>useOptimistic</code>.</li>
+  <li>Implement 14 custom hooks from an empty file.</li>
+</ul>
+
+<div class="flow" data-title="Map of this page">
+  <div class="step">Rules<p>Why hooks exist and why call order matters.</p></div>
+  <div class="step">State and effects<p><code>useState</code>, <code>useEffect</code>, layout and insertion effects.</p></div>
+  <div class="step">Refs and memo<p><code>useRef</code>, <code>useMemo</code>, <code>useCallback</code>, the React Compiler.</p></div>
+  <div class="step">Sharing state<p><code>useContext</code> and <code>useReducer</code>.</p></div>
+  <div class="step">Newer hooks<p><code>useId</code>, transitions, deferred values, external stores, React 19 hooks.</p></div>
+  <div class="step">Custom hooks<p>Rules, then 14 full implementations, question bank and practice.</p></div>
+</div>
+
+<p>This page assumes <a href="../react/01-fundamentals.html">Phase 1 · Fundamentals</a>: components, props, state snapshots and batching. Examples target React 19.</p>
+
+<h2>Why hooks exist and the Rules of Hooks</h2>
+
+<div class="analogy"><p>Imagine a row of numbered lockers and no name tags. Every morning you put your phone in locker 1, your keys in locker 2 and your wallet in locker 3. It works only because you always use the same order. If one day you skip the phone, your keys go into the phone's locker and everything after is wrong. React stores hook data in exactly this way: by order, not by name.</p></div>
+
+<p>A <b>hook</b> is a function whose name starts with <code>use</code> and that lets a function component use a React feature: state, effects, context, refs. Hooks arrived in React 16.8. Before them, only class components could hold state.</p>
+
+<h3>Problems with classes that hooks solved</h3>
+<table>
+  <tr><th>Problem with classes</th><th>With hooks</th></tr>
+  <tr><td>Stateful logic was hard to reuse. People used higher-order components and render props, which created deep "wrapper hell".</td><td>Logic is extracted into custom hooks: plain functions that call other hooks.</td></tr>
+  <tr><td>Related code was split across lifecycle methods: subscribe in <code>componentDidMount</code>, unsubscribe in <code>componentWillUnmount</code>, re-subscribe in <code>componentDidUpdate</code>.</td><td>One effect holds setup and cleanup together, grouped by concern.</td></tr>
+  <tr><td><code>this</code> binding bugs and verbose code.</td><td>Plain functions and closures. No <code>this</code>.</td></tr>
+  <tr><td>Classes are harder for tools to optimise.</td><td>Functions work well with the React Compiler and minifiers.</td></tr>
+</table>
+
+<h3>The two rules</h3>
+<ol class="steps">
+  <li><b>Call hooks only at the top level.</b> Not inside conditions, loops, nested functions, or after an early <code>return</code>.</li>
+  <li><b>Call hooks only from React functions.</b> From function components or from custom hooks. Not from regular functions, class components or event handlers.</li>
+</ol>
+
+<h3>Why call order matters: the linked list on the fiber</h3>
+<p>React keeps one <b>fiber</b> object per mounted component. The fiber has a field that points to the first hook of that component. Each hook object stores its own data (the state value, the effect, the ref) and a <code>next</code> pointer to the following hook. This is a <b>linked list</b>. Hooks have no names inside React. The first <code>useState</code> call in your code reads hook 1, the second call reads hook 2, and so on.</p>
+
+<figure class="fig">
+  <svg viewBox="0 0 680 190" width="680" role="img" aria-label="A fiber pointing to a linked list of three hooks">
+    <rect class="svg-acc" x="14" y="56" width="130" height="64" rx="10"/>
+    <text class="svg-txt" x="79" y="84" text-anchor="middle">Fiber: Form</text>
+    <text class="svg-dim" x="79" y="104" text-anchor="middle">memoizedState</text>
+    <path class="svg-flow" d="M144 88 H192"/>
+    <rect class="svg-box" x="192" y="56" width="136" height="64" rx="10"/>
+    <text class="svg-txt" x="260" y="84" text-anchor="middle">Hook 1: state</text>
+    <text class="svg-dim" x="260" y="104" text-anchor="middle">name = "Asha"</text>
+    <path class="svg-flow" d="M328 88 H366"/>
+    <rect class="svg-box" x="366" y="56" width="136" height="64" rx="10"/>
+    <text class="svg-txt" x="434" y="84" text-anchor="middle">Hook 2: effect</text>
+    <text class="svg-dim" x="434" y="104" text-anchor="middle">deps = [name]</text>
+    <path class="svg-flow" d="M502 88 H540"/>
+    <rect class="svg-box" x="540" y="56" width="126" height="64" rx="10"/>
+    <text class="svg-txt" x="603" y="84" text-anchor="middle">Hook 3: state</text>
+    <text class="svg-dim" x="603" y="104" text-anchor="middle">age = 30</text>
+    <text class="svg-dim" x="347" y="48" text-anchor="middle">next</text>
+    <text class="svg-dim" x="521" y="48" text-anchor="middle">next</text>
+    <text class="svg-dim" x="260" y="150" text-anchor="middle">1st hook call</text>
+    <text class="svg-dim" x="434" y="150" text-anchor="middle">2nd hook call</text>
+    <text class="svg-dim" x="603" y="150" text-anchor="middle">3rd hook call</text>
+    <text class="svg-dim" x="340" y="178" text-anchor="middle">Each render walks this list in order. Call number N reads hook number N.</text>
+  </svg>
+  <figcaption>Hooks are stored as a linked list on the component's fiber and matched by call order.</figcaption>
+</figure>
+
+<pre><code class="lang-jsx">function Form({ showName }) {
+  if (showName) {
+    const [name, setName] = useState('Asha');     // hook 1, only sometimes
+  }
+  useEffect(() =&gt; { /* ... */ });                  // hook 2 or hook 1?
+  const [age, setAge] = useState(30);              // hook 3 or hook 2?
+  // ...
+}</code></pre>
+
+<table>
+  <tr><th>Call</th><th>Render 1 (showName true)</th><th>Render 2 (showName false)</th><th>Result</th></tr>
+  <tr><td>1st</td><td><code>useState</code> reads hook 1 (state)</td><td><code>useEffect</code> reads hook 1 (state)</td><td>Type mismatch</td></tr>
+  <tr><td>2nd</td><td><code>useEffect</code> reads hook 2 (effect)</td><td><code>useState</code> reads hook 2 (effect)</td><td>Wrong data</td></tr>
+  <tr><td>3rd</td><td><code>useState</code> reads hook 3 (state)</td><td>no call</td><td>"Rendered fewer hooks than expected"</td></tr>
+</table>
+
+<p>Fix: call the hook always, and put the condition <i>inside</i> it or in the JSX.</p>
+<pre><code class="lang-jsx">function Form({ showName }) {
+  const [name, setName] = useState('Asha');        // always called
+  const [age, setAge] = useState(30);
+  useEffect(() =&gt; {
+    if (!showName) return;                         // condition inside the hook
+    document.title = name;
+  }, [showName, name]);
+  return showName ? &lt;p&gt;{name}, {age}&lt;/p&gt; : &lt;p&gt;{age}&lt;/p&gt;;
+}</code></pre>
+
+<div class="note"><p>One exception: the React 19 <code>use</code> API may be called inside conditions and loops, because it does not store data in this list in the same way. It still must be called from a component or a hook. The <code>eslint-plugin-react-hooks</code> lint rules check all of this for you and should always be on.</p></div>
+
+<div class="say"><p>"Hooks let function components use state and other React features, and let me reuse stateful logic through custom hooks. React stores a component's hooks as a linked list on its fiber and matches each call by its position. That is why hooks must be called at the top level in the same order every render: a conditional hook would shift every later hook to the wrong slot."</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What are the Rules of Hooks and why do they exist?</summary>
+  <p>Call hooks only at the top level of a component or custom hook, and only from React functions. They exist because React identifies hooks by call order. Each component's hooks are stored in a linked list on its fiber, and on every render React walks the list as your code calls hooks. A hook inside a condition or loop can change the number or order of calls, so hooks would read each other's data. The cost of the design is these restrictions. The benefit is a very simple API with no names or keys for hooks.</p>
+  <details class="cross"><summary>What error do you see when a hook is called conditionally?</summary><p>"Rendered more hooks than during the previous render" or "Rendered fewer hooks than expected", or React detects a change in hook order and warns. With an early <code>return</code> before a hook you typically get the "fewer hooks" error on the render that returns early.</p></details>
+  <details class="cross"><summary>Why did React not use names or keys for hooks instead of order?</summary><p>Names would collide when two custom hooks both use the same name internally, and when one custom hook is called twice. Order needs no naming scheme, and custom hooks compose without knowing about each other.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What problems did hooks solve compared with class components?</summary>
+  <p>Reusing stateful logic without wrapper components, grouping related logic in one place instead of spreading it across lifecycle methods, and removing <code>this</code> confusion. Underneath, a custom hook is just a function, so each call gets its own independent state in the calling component's hook list. Hooks have their own difficulty: closures capture old values, and dependency arrays must be correct.</p>
+  <details class="cross"><summary>Do two components that use the same custom hook share state?</summary><p>No. A custom hook shares logic, not state. Each call creates separate hook entries on the calling component's fiber. To share state you lift it up, use context, or use an external store.</p></details>
+  <details class="cross"><summary>Is there anything classes can do that hooks cannot?</summary><p>Error boundaries still require a class with <code>getDerivedStateFromError</code> or <code>componentDidCatch</code>. <code>getSnapshotBeforeUpdate</code> also has no direct hook equivalent. In practice teams use a small error boundary library and write everything else with functions.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function Profile({ user }) {
+  if (!user) return &lt;p&gt;Loading&lt;/p&gt;;
+  const [tab, setTab] = useState('info');
+  return &lt;p&gt;{user.name}: {tab}&lt;/p&gt;;
+}
+// Render 1: user is null. Render 2: user is { name: 'Asha' }. What happens?</code></pre>
+  <details><summary>Show output and why</summary><p>Render 2 throws <code>Rendered more hooks than during the previous render</code>. Render 1 called zero hooks, render 2 calls one. Move <code>useState</code> above the early return.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Hooks: functions starting with <code>use</code> that give function components React features.</li>
+  <li>They solved logic reuse, scattered lifecycle code and <code>this</code> problems.</li>
+  <li>Rule 1: top level only. Rule 2: only in components and custom hooks.</li>
+  <li>Reason: hooks are a linked list on the fiber, matched by call order.</li>
+  <li>Custom hooks share logic, not state.</li>
+  <li><code>use</code> is the one API allowed inside conditions and loops.</li>
+</ul></div>
+
+<h2>useState in depth</h2>
+
+<p><code>const [state, setState] = useState(initial)</code> gives a value that survives re-renders and a setter that schedules a re-render. Phase 1 covered snapshots, batching and immutability. This section adds the details that senior questions probe.</p>
+
+<h3>Lazy initial state</h3>
+<p>The argument of <code>useState</code> is used only on the first render, but the <i>expression</i> is still evaluated on every render. If computing it is expensive, pass a function. React calls it once, on mount.</p>
+<pre><code class="lang-jsx">// Runs JSON.parse on every render, result ignored after the first
+const [todos, setTodos] = useState(JSON.parse(localStorage.getItem('todos') ?? '[]'));
+
+// Lazy initialiser: runs once
+const [todos2, setTodos2] = useState(() =&gt; JSON.parse(localStorage.getItem('todos') ?? '[]'));</code></pre>
+
+<div class="warn"><p>Because React treats a function argument as an initialiser or updater, storing a function in state needs an extra arrow: <code>useState(() =&gt; myFn)</code> and <code>setFn(() =&gt; myFn)</code>. Writing <code>setFn(myFn)</code> would call <code>myFn</code> with the old state.</p></div>
+
+<h3>Functional updates and the update queue</h3>
+<p>Every setter call puts an update object into a queue on the hook. During the next render React runs the queue in order to compute the new state. A plain value replaces the pending state. A function receives the pending state and returns the next.</p>
+<div class="flow" data-title="How the update queue is processed">
+  <div class="step">Handler runs<p><code>setN(n + 1); setN(p =&gt; p * 10);</code> with <code>n = 2</code>. Two updates are queued: "replace with 3" and "function p * 10".</p></div>
+  <div class="step">Batch ends<p>The event handler returns. React schedules one render for all queued updates.</p></div>
+  <div class="step">Render<p>The component function is called. <code>useState</code> processes the queue: 2 → 3 → 30.</p></div>
+  <div class="step">Compare<p>React compares the result with the old state using <code>Object.is</code>. If equal, it can skip children and effects.</p></div>
+  <div class="step">Commit<p>The new state is stored on the hook. The DOM is updated where the output changed.</p></div>
+</div>
+
+<h3>Batching in React 18 and later</h3>
+<p>All updates made in the same synchronous block are batched into one render, wherever they happen: React event handlers, <code>setTimeout</code>, promise callbacks, native listeners. Code after an <code>await</code> runs later, so it forms a new batch. To force a synchronous render in the middle of a handler, wrap the update in <code>flushSync</code> from <code>react-dom</code>. That is rare and slows things down.</p>
+<pre><code class="lang-jsx">import { flushSync } from 'react-dom';
+
+function addMessage(text) {
+  flushSync(() =&gt; setMessages(m =&gt; [...m, text]));  // DOM is updated right here
+  listRef.current.lastElementChild.scrollIntoView(); // the new node exists now
+}</code></pre>
+
+<h3>The Object.is bailout</h3>
+<p>If you set state to a value that is the same as the current one by <code>Object.is</code>, React skips re-rendering the children and running effects. This is the <b>bailout</b>. <code>Object.is</code> is like <code>===</code> except <code>Object.is(NaN, NaN)</code> is true and <code>Object.is(0, -0)</code> is false. For objects it compares references, which is why mutation does not trigger a render.</p>
+
+<h3>State vs ref vs plain variable</h3>
+<table>
+  <tr><th></th><th>State (<code>useState</code>)</th><th>Ref (<code>useRef</code>)</th><th>Local variable</th><th>Module variable</th></tr>
+  <tr><td>Survives re-render</td><td>Yes</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+  <tr><td>Change triggers render</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
+  <tr><td>Separate per instance</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No, shared by all</td></tr>
+  <tr><td>When updated value is visible</td><td>Next render</td><td>Immediately</td><td>Immediately</td><td>Immediately</td></tr>
+  <tr><td>Use for</td><td>Anything shown on screen</td><td>Timer ids, DOM nodes, latest values</td><td>Values derived in this render</td><td>Constants, caches</td></tr>
+</table>
+
+<div class="key"><p>Ask: "does the screen need to change when this value changes?" Yes: state. No, but it must survive renders: ref. Neither: a plain variable computed during render.</p></div>
+
+<details class="qa" data-level="mid">
+  <summary>What is lazy initial state and when do you need it?</summary>
+  <p>Passing a function to <code>useState</code> so React calls it only during the first render. Without it, the initial expression runs on every render and its result is thrown away. You need it when the initial value is expensive or has a cost you do not want repeated: parsing storage, building a large structure, creating an object instance. The initialiser must be pure, and in Strict Mode it is called twice in development.</p>
+  <details class="cross"><summary>Is <code>useState(expensive())</code> a correctness bug or a performance bug?</summary><p>Performance only: the state is still initialised once. It becomes a correctness problem if the call has side effects, such as incrementing an id counter or reading something that changes.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What happens when you call a state setter with the current value?</summary>
+  <p>React compares with <code>Object.is</code>. If the value is the same, it bails out: children are not re-rendered and effects do not run. In some situations React still calls the component function one more time before it discards the result, so a log in the body may appear, but nothing is committed. The comparison is by reference, so a new object with equal content counts as a change, and a mutated object counts as no change.</p>
+  <details class="cross"><summary>How does that interact with data fetched every few seconds?</summary><p>Each poll produces a new array, so the state "changes" and everything re-renders even when the data is identical. Data libraries solve this with structural sharing: they keep the old reference when the content is deep-equal. By hand you can compare before setting.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>When should several values be one state object and when separate states?</summary>
+  <p>Group values that always change together, such as <code>{ x, y }</code> of a pointer, or a request's <code>{ status, data, error }</code>, so they can never be half-updated. Keep unrelated values separate so updates are simple and you do not copy unrelated fields. If the next state depends on several fields and on the kind of action, move to <code>useReducer</code>. Avoid states that contradict each other: one <code>status</code> string is safer than three booleans.</p>
+  <details class="cross"><summary>With batching, can separate states be seen half-updated?</summary><p>Not when they are set in the same synchronous block: React renders once with both new values. They can be inconsistent across an <code>await</code>, because the updates before and after it are different batches. That is a reason to group them or use a reducer.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function init() { console.log('init'); return 0; }
+function A() {
+  const [n, setN] = useState(init());
+  return &lt;button onClick={() =&gt; setN(n + 1)}&gt;{n}&lt;/button&gt;;
+}
+function B() {
+  const [n, setN] = useState(init);
+  return &lt;button onClick={() =&gt; setN(n + 1)}&gt;{n}&lt;/button&gt;;
+}
+// Production build. Each button is clicked twice. How many "init" logs from A and from B?</code></pre>
+  <details><summary>Show output and why</summary><p>A logs 3 times (mount plus two re-renders). B logs once. In A the call <code>init()</code> is evaluated on every render. In B React calls the initialiser only on mount.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [n, setN] = useState(1);
+  function handle() {
+    setN(n + 1);
+    setN(p =&gt; p * 10);
+    setN(n + 5);
+    setN(p =&gt; p + 1);
+  }
+  return &lt;button onClick={handle}&gt;{n}&lt;/button&gt;;
+}
+// Value after one click?</code></pre>
+  <details><summary>Show output and why</summary><p><code>7</code>. Queue with <code>n = 1</code>: replace with 2, then 2 * 10 = 20, then replace with 6, then 6 + 1 = 7. A plain value discards whatever was pending before it.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>useState(() =&gt; expensive())</code> runs the initialiser once.</li>
+  <li>Setter calls queue updates. Values replace, functions transform the pending value.</li>
+  <li>One render per synchronous batch, everywhere since React 18. <code>flushSync</code> opts out.</li>
+  <li>Same value by <code>Object.is</code>: bailout, no child renders, no effects.</li>
+  <li>State for what is shown, ref for what must persist silently, variable for derived values.</li>
+  <li>Storing a function in state needs <code>() =&gt; fn</code>.</li>
+</ul></div>
+
+<h2>useEffect in depth</h2>
+
+<div class="analogy"><p>A component is like an actor who walks onto the stage. An effect is the stage crew: when the actor appears, the crew turns on the spotlight (setup). When the actor leaves, or changes costume, the crew first turns off the old light (cleanup) and then sets the new one. The crew works after the scene is visible, not while the actor is still walking in.</p></div>
+
+<p>An <b>effect</b> lets a component synchronise with something outside React: the network, a timer, a browser API, a third-party widget, a subscription. It runs <i>after</i> React has updated the DOM. It is not a "lifecycle method". Think of it as: "keep this outside thing in sync with these props and state".</p>
+
+<pre><code class="lang-jsx">import { useEffect, useState } from 'react';
+
+function ChatRoom({ roomId }) {
+  const [status, setStatus] = useState('connecting');
+
+  useEffect(() =&gt; {
+    const connection = createConnection(roomId);   // setup: start synchronising
+    connection.on('open', () =&gt; setStatus('online'));
+    connection.connect();
+    return () =&gt; connection.disconnect();          // cleanup: stop synchronising
+  }, [roomId]);                                    // re-run when roomId changes
+
+  return &lt;p&gt;Room {roomId}: {status}&lt;/p&gt;;
+}</code></pre>
+
+<h3>When it runs</h3>
+<div class="flow" data-title="One update, from render to effects" data-dir="v">
+  <div class="step">1. Render<p>React calls the component. Effects are not run here. React only notes which effects have changed dependencies.</p></div>
+  <div class="step">2. Commit: DOM mutations<p>React inserts, updates and removes DOM nodes. Cleanup functions of layout effects that must re-run are called. Insertion effects run.</p></div>
+  <div class="step">3. Refs and layout effects<p>Refs are attached. <code>useLayoutEffect</code> setups run synchronously. The DOM is updated but the user has not seen it yet.</p></div>
+  <div class="step">4. Browser paint<p>The browser calculates layout and draws the frame. The user sees the new UI.</p></div>
+  <div class="step">5. Effect cleanups<p>For every <code>useEffect</code> whose dependencies changed, React runs the previous cleanup, with the old props and state.</p></div>
+  <div class="step">6. Effect setups<p>Then React runs the new effect functions, with the new props and state.</p></div>
+</div>
+
+<div class="note"><p>"After paint" is the normal case. If the update came from a direct user action such as a click, React may run the effects before the browser paints, so that the result of the effect is ready for the next interaction. Do not write code that depends on paint having happened.</p></div>
+
+<h3>Dependency array rules</h3>
+<table>
+  <tr><th>Code</th><th>Effect runs</th></tr>
+  <tr><td><code>useEffect(fn)</code></td><td>After every render</td></tr>
+  <tr><td><code>useEffect(fn, [])</code></td><td>After the first render only (mount). Cleanup on unmount.</td></tr>
+  <tr><td><code>useEffect(fn, [a, b])</code></td><td>After the first render, and after any render where <code>a</code> or <code>b</code> changed by <code>Object.is</code></td></tr>
+</table>
+<ul>
+  <li>Every <b>reactive value</b> the effect reads must be in the array. A reactive value is anything that can change between renders: props, state, and variables or functions declared in the component body.</li>
+  <li>You do not choose dependencies. The code inside the effect decides them. If you want fewer dependencies, change the code, not the array.</li>
+  <li>Setters from <code>useState</code>, <code>dispatch</code> from <code>useReducer</code> and ref objects are stable. Listing them is harmless and optional.</li>
+  <li>Objects and functions created during render are new on every render. As dependencies they make the effect run every time. Move them inside the effect, outside the component, or memoise them.</li>
+</ul>
+
+<pre><code class="lang-jsx">// Runs every render: options is a new object each time
+function Chat({ roomId }) {
+  const options = { roomId, secure: true };
+  useEffect(() =&gt; { const c = connect(options); return () =&gt; c.close(); }, [options]);
+}
+
+// Fixed: create the object inside the effect, depend on the primitive
+function ChatFixed({ roomId }) {
+  useEffect(() =&gt; {
+    const c = connect({ roomId, secure: true });
+    return () =&gt; c.close();
+  }, [roomId]);
+}</code></pre>
+
+<h3>Cleanup timing</h3>
+<p>The function you return from an effect is the cleanup. React calls it in two cases: before running the same effect again (because dependencies changed), and when the component unmounts. The cleanup belongs to the render that created it, so it sees that render's props and state.</p>
+
+<h3>Lab: effect timeline simulator</h3>
+<p>Choose the dependency array, then press the buttons and read the ordered log. Try: mount, change the dep twice, then unmount. Then switch on Strict Mode and mount again.</p>
+
+<div class="lab" id="lab-effect">
+  <div class="viz-head"><span>Effect timeline</span><span class="sp"></span><button class="btn" data-a="clear">Reset</button></div>
+  <div class="lab-body">
+    <div class="lab-row">
+      <label>Dependency array
+        <select data-deps>
+          <option value="dep">useEffect(fn, [dep])</option>
+          <option value="empty">useEffect(fn, [])</option>
+          <option value="none">useEffect(fn) with no array</option>
+        </select>
+      </label>
+      <label><input type="checkbox" data-strict> Strict Mode (development)</label>
+    </div>
+    <div class="lab-row">
+      <button class="btn pri" data-a="mount">Mount</button>
+      <button class="btn" data-a="changed">Render with changed dep</button>
+      <button class="btn" data-a="same">Render with same dep</button>
+      <button class="btn" data-a="unmount">Unmount</button>
+    </div>
+    <div class="lab-row" data-status></div>
+    <div class="lab-out" data-out>Press Mount.</div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-effect');
+  if (!root) return;
+  const out = root.querySelector('[data-out]');
+  const sel = root.querySelector('[data-deps]');
+  const strictBox = root.querySelector('[data-strict]');
+  const status = root.querySelector('[data-status]');
+  let mounted, dep, renders, effectDep, lines;
+  const log = (tag, text) => lines.push((tag + '              ').slice(0, 14) + text);
+  function reset() { mounted = false; dep = 0; renders = 0; effectDep = null; lines = []; }
+  function show() {
+    out.textContent = lines.length ? lines.map((l, i) => String(i + 1).padStart(2, ' ') + '  ' + l).join('\n') : 'Press Mount.';
+    out.scrollTop = out.scrollHeight;
+    status.textContent = '';
+    [['mounted: ' + (mounted ? 'yes' : 'no'), mounted], ['dep = ' + dep, false],
+     ['live effect closes over dep = ' + (effectDep === null ? 'none' : effectDep), effectDep !== null]].forEach(p => {
+      const s = document.createElement('span');
+      s.className = 'pill' + (p[1] ? ' hot' : '');
+      s.textContent = p[0];
+      status.appendChild(s);
+    });
+  }
+  function renderFn(reason) {
+    renders++;
+    log('RENDER', 'component function runs (' + reason + '), sees dep = ' + dep);
+    if (strictBox.checked) log('RENDER x2', 'Strict Mode calls it again and discards the extra result');
+  }
+  function setup() { effectDep = dep; log('EFFECT', 'setup runs, closes over dep = ' + dep); }
+  function cleanup(why) {
+    log('CLEANUP', 'cleanup from the render with dep = ' + effectDep + ' (' + why + ')');
+    effectDep = null;
+  }
+  function update(changed) {
+    if (!mounted) { lines.push('    (not mounted: press Mount first)'); return; }
+    if (changed) dep++;
+    renderFn(changed ? 'dep changed' : 'other state changed');
+    log('COMMIT', changed ? 'DOM updated' : 'no DOM changes needed');
+    log('PAINT', 'browser draws the frame');
+    const mode = sel.value;
+    if (mode === 'none' || (mode === 'dep' && changed)) {
+      cleanup(mode === 'none' ? 'no array: re-run every render' : 'dep changed');
+      setup();
+    } else {
+      log('SKIP', mode === 'empty' ? 'deps [] never change: effect not re-run' : 'deps [' + dep + '] equal to last time: effect not re-run');
+    }
+  }
+  const actions = {
+    clear() { reset(); },
+    mount() {
+      if (mounted) { lines.push('    (already mounted)'); return; }
+      mounted = true;
+      renderFn('mount');
+      log('COMMIT', 'DOM nodes created and inserted');
+      log('PAINT', 'browser draws the frame');
+      setup();
+      if (strictBox.checked) {
+        log('STRICT', 'React simulates unmount and remount to test your cleanup');
+        cleanup('simulated unmount');
+        setup();
+      }
+    },
+    changed() { update(true); },
+    same() { update(false); },
+    unmount() {
+      if (!mounted) { lines.push('    (not mounted)'); return; }
+      mounted = false;
+      log('COMMIT', 'DOM nodes removed');
+      cleanup('unmount');
+    }
+  };
+  root.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]');
+    if (!b || !actions[b.dataset.a]) return;
+    actions[b.dataset.a]();
+    show();
+  });
+  reset(); show();
+})();
+</script>
+
+<h3>Order across parent and child</h3>
+<p>Render goes top down: parent first, then children. Effects go bottom up: a child's effect runs before its parent's effect. On an update, React first runs <i>all</i> cleanups that are due (child before parent), then <i>all</i> setups (child before parent).</p>
+<pre><code class="lang-jsx">function Child({ n }) {
+  console.log('render child');
+  useEffect(() =&gt; {
+    console.log('effect child', n);
+    return () =&gt; console.log('cleanup child', n);
+  }, [n]);
+  return null;
+}
+function Parent() {
+  const [n, setN] = useState(0);
+  console.log('render parent');
+  useEffect(() =&gt; {
+    console.log('effect parent', n);
+    return () =&gt; console.log('cleanup parent', n);
+  }, [n]);
+  return &lt;&gt;&lt;button onClick={() =&gt; setN(n + 1)}&gt;+&lt;/button&gt;&lt;Child n={n} /&gt;&lt;/&gt;;
+}
+// Mount (production):  render parent, render child, effect child 0, effect parent 0
+// Click:               render parent, render child,
+//                      cleanup child 0, cleanup parent 0, effect child 1, effect parent 1</code></pre>
+
+<h3>Stale closures</h3>
+<p>A <b>closure</b> is a function that remembers the variables from the place where it was created. Every render creates new functions that remember that render's props and state. A <b>stale closure</b> is a function from an old render that is still being called and still sees the old values. It happens when an effect does not re-run but its callback lives on, typically in timers and subscriptions.</p>
+
+<pre><code class="lang-jsx">function Timer() {
+  const [count, setCount] = useState(0);
+
+  useEffect(() =&gt; {
+    const id = setInterval(() =&gt; {
+      setCount(count + 1);        // bug: count is always 0 here
+    }, 1000);
+    return () =&gt; clearInterval(id);
+  }, []);                         // the effect never re-runs, so the callback never updates
+
+  return &lt;p&gt;{count}&lt;/p&gt;;           // shows 1 forever
+}</code></pre>
+
+<h3>Lab: stale closure, step by step</h3>
+<p>Both columns run an interval created once, with <code>[]</code> as dependencies. Press Tick to fire the interval callback once in each column.</p>
+
+<div class="lab" id="lab-stale">
+  <div class="viz-head"><span>setCount(count + 1) vs setCount(c =&gt; c + 1)</span><span class="sp"></span><button class="btn pri" data-a="tick">Tick</button> <button class="btn" data-a="reset">Reset</button></div>
+  <div class="lab-body">
+    <div class="lanes">
+      <div class="lane" data-lane="stale"><b>setCount(count + 1)</b></div>
+      <div class="lane" data-lane="fresh"><b>setCount(c =&gt; c + 1)</b></div>
+    </div>
+    <div class="lab-out" data-out>Mounted. Render 1 created the interval callback. It closed over count = 0.</div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-stale');
+  if (!root) return;
+  const out = root.querySelector('[data-out]');
+  const lanes = { stale: root.querySelector('[data-lane="stale"]'), fresh: root.querySelector('[data-lane="fresh"]') };
+  let s, ticks, lines;
+  function reset() {
+    s = { stale: { state: 0, renders: 1, last: 'none yet', hot: false },
+          fresh: { state: 0, renders: 1, last: 'none yet', hot: false } };
+    ticks = 0;
+    lines = ['Mounted. Render 1 created the interval callback. It closed over count = 0.'];
+  }
+  function draw() {
+    Object.keys(lanes).forEach(k => {
+      const lane = lanes[k], d = s[k];
+      while (lane.children.length > 1) lane.removeChild(lane.lastChild);
+      [['screen shows: ' + d.state, d.hot],
+       ['callback closure: count = 0', false],
+       ['last call: ' + d.last, false],
+       ['renders so far: ' + d.renders, false]].forEach(p => {
+        const row = document.createElement('div');
+        const pill = document.createElement('span');
+        pill.className = 'pill' + (p[1] ? ' hot' : '');
+        pill.textContent = p[0];
+        row.appendChild(pill);
+        lane.appendChild(row);
+      });
+    });
+    out.textContent = lines.join('\n');
+    out.scrollTop = out.scrollHeight;
+  }
+  function tick() {
+    ticks++;
+    const a = s.stale, b = s.fresh;
+    // Left: the callback was created in render 1, so `count` is the constant 0.
+    a.last = 'setCount(0 + 1)';
+    if (a.state !== 1) { a.state = 1; a.renders++; a.hot = true; }
+    else a.hot = false;
+    // Right: React passes the latest pending state into the updater.
+    b.last = '(c => c + 1)(' + b.state + ')';
+    b.state++; b.renders++; b.hot = true;
+    lines.push('Tick ' + ticks + ': left calls setCount(1)' +
+      (a.hot ? ' (state changes 0 -> 1, re-render)' : ' (same value, React bails out, no re-render)') +
+      '. Right computes ' + (b.state - 1) + ' + 1 = ' + b.state + ' and re-renders.');
+  }
+  root.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]');
+    if (!b) return;
+    if (b.dataset.a === 'tick') tick(); else reset();
+    draw();
+  });
+  reset(); draw();
+})();
+</script>
+
+<p>Three correct fixes, in order of preference:</p>
+<pre><code class="lang-jsx">// 1. Updater function: the callback no longer reads count at all
+useEffect(() =&gt; {
+  const id = setInterval(() =&gt; setCount(c =&gt; c + 1), 1000);
+  return () =&gt; clearInterval(id);
+}, []);
+
+// 2. Honest dependencies: the interval is recreated on every change (resets the timer)
+useEffect(() =&gt; {
+  const id = setInterval(() =&gt; setCount(count + 1), 1000);
+  return () =&gt; clearInterval(id);
+}, [count]);
+
+// 3. Latest value in a ref: for callbacks that must read fresh values without re-subscribing
+const latest = useRef(count);
+useEffect(() =&gt; { latest.current = count; });
+useEffect(() =&gt; {
+  const id = setInterval(() =&gt; console.log('now', latest.current), 1000);
+  return () =&gt; clearInterval(id);
+}, []);</code></pre>
+
+<h3>Strict Mode double invoke</h3>
+<p>In development, inside <code>&lt;StrictMode&gt;</code>, React mounts every component, then immediately runs a simulated unmount and remount: setup, cleanup, setup. It also calls component bodies twice. This is a stress test. If your effect is correct with its cleanup, the user cannot see the difference between "setup" and "setup, cleanup, setup". Production builds do not do this.</p>
+
+<h3>Fetching in an effect: race conditions and abort</h3>
+<p>A <b>race condition</b> here means two requests are in flight and the older one finishes last, overwriting newer data. Example: the user types "re" then "react". If the response for "re" arrives after the one for "react", the screen shows results for "re". The cleanup function is the fix: when dependencies change, cancel or ignore the old request.</p>
+
+<div class="seq" data-actors="User|Component|Server" data-title="Race condition and the fix">
+  <div class="msg" data-from="0" data-to="1">selects user 1</div>
+  <div class="msg" data-from="1" data-to="2">GET /users/1 (slow)</div>
+  <div class="msg" data-from="0" data-to="1">selects user 2</div>
+  <div class="msg" data-from="1">cleanup: abort request 1</div>
+  <div class="msg" data-from="1" data-to="2">GET /users/2 (fast)</div>
+  <div class="msg ret" data-from="2" data-to="1">user 2 data: setState</div>
+  <div class="msg ret" data-from="2" data-to="1">user 1 response: aborted, ignored</div>
+</div>
+
+<pre><code class="lang-jsx">function UserCard({ userId }) {
+  const [state, setState] = useState({ status: 'loading', user: null, error: null });
+
+  useEffect(() =&gt; {
+    const controller = new AbortController();
+    setState({ status: 'loading', user: null, error: null });
+
+    fetch(`/api/users/${userId}`, { signal: controller.signal })
+      .then(res =&gt; {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then(user =&gt; setState({ status: 'success', user, error: null }))
+      .catch(error =&gt; {
+        if (error.name === 'AbortError') return;          // cancelled on purpose
+        setState({ status: 'error', user: null, error });
+      });
+
+    return () =&gt; controller.abort();                       // runs before the next effect
+  }, [userId]);
+
+  if (state.status === 'loading') return &lt;p&gt;Loading...&lt;/p&gt;;
+  if (state.status === 'error') return &lt;p role="alert"&gt;{state.error.message}&lt;/p&gt;;
+  return &lt;h2&gt;{state.user.name}&lt;/h2&gt;;
+}</code></pre>
+<p>If the API you call cannot be aborted, use a flag: <code>let ignore = false;</code> in the effect, check <code>if (!ignore)</code> before setting state, and set <code>ignore = true</code> in the cleanup. The effect callback itself cannot be <code>async</code>, because an async function returns a promise and React expects the return value to be a cleanup function or nothing. Define an async function inside and call it.</p>
+
+<div class="tip"><p>In production apps, data fetching usually goes through a framework loader or a library such as TanStack Query or SWR. They handle caching, deduplication, races, retries and revalidation. Interviewers still expect you to write the raw effect correctly, because it proves you understand cleanup.</p></div>
+
+<h3>You might not need an effect</h3>
+<p>Effects are for synchronising with <i>outside</i> systems. If no outside system is involved, an effect is usually the wrong tool and costs an extra render.</p>
+<table>
+  <tr><th>You want to</th><th>Wrong: effect</th><th>Right</th></tr>
+  <tr><td>Compute a value from props or state</td><td>Effect that calls <code>setFullName</code></td><td>Calculate during render. <code>useMemo</code> if expensive.</td></tr>
+  <tr><td>Reset all state when a prop changes</td><td>Effect that clears state</td><td>Give the component a <code>key</code></td></tr>
+  <tr><td>React to a user action (submit, click)</td><td>Effect watching a "submitted" flag</td><td>Do it in the event handler</td></tr>
+  <tr><td>Tell the parent about a change</td><td>Effect calling <code>onChange</code></td><td>Call <code>onChange</code> in the same handler that sets state</td></tr>
+  <tr><td>Chain of states updating each other</td><td>Several effects triggering each other</td><td>Compute everything in one handler or a reducer</td></tr>
+  <tr><td>Subscribe to an external store</td><td>Effect plus <code>setState</code></td><td><code>useSyncExternalStore</code></td></tr>
+</table>
+
+<pre><code class="lang-jsx">// Wrong: extra render, and one frame with stale data
+const [visible, setVisible] = useState([]);
+useEffect(() =&gt; { setVisible(todos.filter(t =&gt; !t.done)); }, [todos]);
+
+// Right
+const visible = todos.filter(t =&gt; !t.done);</code></pre>
+
+<div class="trap"><p>"<code>useEffect</code> with <code>[]</code> is <code>componentDidMount</code>." It is close, but the mental model is wrong. An effect describes synchronisation that can start and stop many times. In Strict Mode it runs twice on mount. And it captures the props of the first render forever, which creates stale closures. Say: "it runs after the first commit and its cleanup runs on unmount, as long as it truly depends on no reactive value."</p></div>
+
+<div class="say"><p>"useEffect synchronises a component with an external system. React runs it after committing the DOM, normally after paint. The dependency array lists every reactive value the effect reads. When one changes, React runs the previous cleanup with the old values, then the effect with the new ones, and it runs the cleanup on unmount. For fetching I abort or ignore the old request in the cleanup to avoid race conditions. And I avoid effects for derived data or event logic."</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What does the dependency array of <code>useEffect</code> do?</summary>
+  <p>It tells React when to re-run the effect. After each render React compares every item with its value from the previous render using <code>Object.is</code>. If any differs, React runs the cleanup of the old effect and then the new effect. No array means run after every render. An empty array means run after mount only. The array is not a filter you tune freely: it must list every reactive value the effect uses, or the effect will work with stale values.</p>
+  <details class="cross"><summary>What happens if I leave out a dependency to stop the effect from re-running?</summary><p>The effect keeps the closure from an old render, so it reads old props or state: a stale closure bug. The right way is to remove the need for the dependency: use an updater function, move the object or function inside the effect, or split the effect into two.</p></details>
+  <details class="cross"><summary>Why does an object or array dependency make the effect run on every render?</summary><p>An object literal in the component body is a new reference on each render. <code>Object.is</code> compares references, so it always looks changed. Depend on primitive fields, create the object inside the effect, or memoise it.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When exactly does the cleanup function run, and with which values?</summary>
+  <p>It runs before the effect re-runs because a dependency changed, and once more when the component unmounts. It runs after the new render has been committed, not before the render. It is the function returned by the previous run of the effect, so it closes over the props and state of that earlier render. Order on an update: render with new values, commit, cleanup with old values, setup with new values.</p>
+  <details class="cross"><summary>In what order do cleanups run for a parent and child on an update? And on unmount?</summary><p>On an update, React runs all due cleanups first, child before parent, and then all setups, child before parent. When a whole subtree is removed, the parent's cleanup runs before its children's cleanups.</p></details>
+  <details class="cross"><summary>What happens if you forget the cleanup for a subscription?</summary><p>Each re-run adds another listener, so handlers fire several times. After unmount the listener keeps the component's closure alive, which is a memory leak, and it may call setters on an unmounted component. Timers, sockets and observers behave the same way.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is a stale closure? How do you find and fix one?</summary>
+  <p>It is a callback created in an earlier render that still runs and still sees that render's props and state. It appears when an effect or memoised callback has incomplete dependencies, most often with <code>setInterval</code>, event listeners and debounced functions. To find it: the hooks lint rule reports missing dependencies, and logging inside the callback shows a value that never changes. To fix it: use an updater function for state, list the real dependencies so the callback is recreated, or keep the latest value in a ref when re-subscribing is too costly.</p>
+  <details class="cross"><summary>Why not always put the latest value in a ref?</summary><p>A ref hides the data flow: React cannot tell that the logic depends on the value, nothing re-runs when it changes, and reading refs during render is unsafe. Use it only for "read the latest value at the moment an event fires" cases.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why does my effect run twice on mount in development?</summary>
+  <p>Strict Mode mounts the component, runs a simulated unmount, and mounts again, so you see setup, cleanup, setup. It verifies that your effect has a correct cleanup, because React may really unmount and remount components with preserved state in some features. The fix is to implement cleanup, not to remove Strict Mode or add a "did run" ref. For fetches, abort in the cleanup. Analytics that must fire once belong in an event handler or app start code.</p>
+  <details class="cross"><summary>Does this double run happen in production?</summary><p>No. Double rendering and the extra effect cycle are development-only behaviour.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you prevent race conditions when fetching in an effect?</summary>
+  <p>Tie each request to the effect run that started it and invalidate it in the cleanup. Either pass an <code>AbortController</code> signal to <code>fetch</code> and call <code>abort()</code> in the cleanup, or set a local <code>ignore</code> flag in the cleanup and check it before calling the setter. Underneath, this works because every effect run has its own closure with its own controller or flag. Aborting also saves network and server work. The limit: this handles one component's requests. Caching, deduplication between components and retries need a data library.</p>
+  <details class="cross"><summary>Is the <code>ignore</code> flag enough without aborting?</summary><p>It fixes the wrong-data bug, but the old request still runs to completion and uses bandwidth and server time. Abort when the API supports it. Keep the flag idea for promise APIs that cannot be cancelled.</p></details>
+  <details class="cross"><summary>Why can the effect function not be <code>async</code>?</summary><p>An async function always returns a promise. React treats the return value of an effect as the cleanup function, so it would get a promise instead and the cleanup would never run. Declare an async function inside the effect and call it.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [n, setN] = useState(0);
+  console.log('A render', n);
+  useEffect(() =&gt; {
+    console.log('B effect', n);
+    return () =&gt; console.log('C cleanup', n);
+  }, [n]);
+  return &lt;button onClick={() =&gt; setN(n + 1)}&gt;+&lt;/button&gt;;
+}
+// Production build. Mount, then one click. Full log?</code></pre>
+  <details><summary>Show output and why</summary><p><code>A render 0</code>, <code>B effect 0</code>, then after the click: <code>A render 1</code>, <code>C cleanup 0</code>, <code>B effect 1</code>. The cleanup runs after the new render and sees the old value 0.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  console.log('render');
+  useEffect(() =&gt; {
+    console.log('setup');
+    return () =&gt; console.log('cleanup');
+  }, []);
+  return null;
+}
+// Development build inside &lt;StrictMode&gt;. Log on mount?</code></pre>
+  <details><summary>Show output and why</summary><p><code>render</code>, <code>render</code>, <code>setup</code>, <code>cleanup</code>, <code>setup</code>. Strict Mode calls the body twice and runs one extra setup and cleanup cycle on mount.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [n, setN] = useState(0);
+  useEffect(() =&gt; {
+    setN(n + 1);
+  });
+  return &lt;p&gt;{n}&lt;/p&gt;;
+}</code></pre>
+  <details><summary>Show output and why</summary><p>An infinite loop: the effect runs after every render and sets a new state, which causes another render. React eventually stops with <code>Maximum update depth exceeded</code>. An effect without a dependency array must not set state unconditionally.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Effects synchronise with outside systems and run after commit.</li>
+  <li>No array: every render. <code>[]</code>: mount. <code>[a]</code>: when <code>a</code> changes by <code>Object.is</code>.</li>
+  <li>Update order: render, commit, cleanup (old values), setup (new values).</li>
+  <li>Effects run child before parent. Cleanups on update run before any setup.</li>
+  <li>Stale closure: old callback with old values. Fix with updater, real deps or a ref.</li>
+  <li>Strict Mode in development: setup, cleanup, setup on mount.</li>
+  <li>Fetch: abort or ignore in the cleanup. The effect function cannot be async.</li>
+  <li>No outside system involved: you probably do not need an effect.</li>
+</ul></div>
+
+<h2>useLayoutEffect and useInsertionEffect</h2>
+
+<p>Both have the same signature as <code>useEffect</code>. They differ only in <i>when</i> they run inside the commit.</p>
+
+<table>
+  <tr><th>Hook</th><th>Runs</th><th>Blocks paint</th><th>Use for</th></tr>
+  <tr><td><code>useInsertionEffect</code></td><td>Before layout effects, around DOM mutation. Refs are not attached yet.</td><td>Yes</td><td>CSS-in-JS libraries inserting <code>&lt;style&gt;</code> rules</td></tr>
+  <tr><td><code>useLayoutEffect</code></td><td>After DOM mutation, before the browser paints</td><td>Yes</td><td>Measuring layout and fixing position before the user sees it</td></tr>
+  <tr><td><code>useEffect</code></td><td>After commit, normally after paint</td><td>No</td><td>Everything else: network, subscriptions, timers, logging</td></tr>
+</table>
+
+<div class="flow" data-title="Order inside one commit">
+  <div class="step">Render<p>Components are called. Nothing is on screen yet.</p></div>
+  <div class="step">Insertion effects<p><code>useInsertionEffect</code> runs so style rules exist before anything reads layout.</p></div>
+  <div class="step">DOM mutated, refs set<p>React applies DOM changes and attaches refs.</p></div>
+  <div class="step">Layout effects<p><code>useLayoutEffect</code> runs synchronously. State set here re-renders before paint.</p></div>
+  <div class="step">Paint<p>The browser draws one frame with the final result.</p></div>
+  <div class="step">Effects<p><code>useEffect</code> cleanups and setups run.</p></div>
+</div>
+
+<h3>When useLayoutEffect is the right tool</h3>
+<p>Use it when you must read layout from the DOM (size, position, scroll) and then change something based on it, and the user must not see the in-between state. With <code>useEffect</code> the browser may paint the first, wrong position, then the corrected one: a visible flicker.</p>
+
+<pre><code class="lang-jsx">import { useLayoutEffect, useRef, useState } from 'react';
+
+function Tooltip({ targetRect, children }) {
+  const ref = useRef(null);
+  const [height, setHeight] = useState(0);
+
+  useLayoutEffect(() =&gt; {
+    // The tooltip is in the DOM but not painted yet: measure it
+    setHeight(ref.current.getBoundingClientRect().height);
+  }, [children]);
+
+  // Place above the target. If there is no room, place below.
+  let top = targetRect.top - height;
+  if (top &lt; 0) top = targetRect.bottom;
+
+  return (
+    &lt;div ref={ref} style={{ position: 'fixed', left: targetRect.left, top }}&gt;
+      {children}
+    &lt;/div&gt;
+  );
+}</code></pre>
+<p>React renders once with <code>height = 0</code>, runs the layout effect, sees the state update, renders again with the real height, and only then lets the browser paint. The user sees only the final position.</p>
+
+<div class="warn"><p><code>useLayoutEffect</code> blocks painting. Heavy work in it makes the UI feel frozen. It also does not run during server rendering, because there is no layout on the server. Default to <code>useEffect</code>. Switch only to fix a visible flicker.</p></div>
+
+<h3>useInsertionEffect</h3>
+<p>This hook exists for authors of CSS-in-JS libraries. It lets them inject style rules before layout effects run, so that a layout effect measuring an element sees the correct styles. Inside it you cannot use refs (not attached yet) and you must not update state. In application code you almost never need it. Knowing why it exists is enough for interviews.</p>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between <code>useEffect</code> and <code>useLayoutEffect</code>?</summary>
+  <p>Both run after React has changed the DOM. <code>useLayoutEffect</code> runs synchronously before the browser paints, so any state update inside it is processed and rendered before the user sees anything. <code>useEffect</code> runs later and does not block painting. Use the layout version only to measure the DOM and adjust the UI in the same frame: tooltips, popovers, scroll restoration, auto-growing text areas. Its cost is that it delays the paint.</p>
+  <details class="cross"><summary>How would you prove a flicker is caused by using the wrong one?</summary><p>Record a performance trace or slow the CPU in DevTools: with <code>useEffect</code> you see two paints, the first with the wrong position. Switching to <code>useLayoutEffect</code> leaves one paint. A <code>console.log</code> in the body shows the same two renders in both cases, so logs alone do not prove it.</p></details>
+  <details class="cross"><summary>Which class lifecycle methods match which hook timing?</summary><p><code>componentDidMount</code> and <code>componentDidUpdate</code> run at the same time as <code>useLayoutEffect</code>: synchronously after DOM mutation. <code>useEffect</code> has no exact class equivalent because it is deferred.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Why does <code>useInsertionEffect</code> exist when <code>useLayoutEffect</code> already runs before paint?</summary>
+  <p>Order between components. If a library injected styles in a layout effect, another component's layout effect could run first and measure elements before their styles exist, giving wrong numbers. Injecting during render is worse: it forces style recalculation during rendering and breaks with concurrent rendering. <code>useInsertionEffect</code> runs before every layout effect in the commit, so styles are always in place first. It is limited on purpose: no refs and no state updates.</p>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  useEffect(() =&gt; { console.log('effect'); });
+  useLayoutEffect(() =&gt; { console.log('layout'); });
+  useInsertionEffect(() =&gt; { console.log('insertion'); });
+  console.log('render');
+  return null;
+}
+// Production build. Log on mount?</code></pre>
+  <details><summary>Show output and why</summary><p><code>render</code>, <code>insertion</code>, <code>layout</code>, <code>effect</code>. The order in the source does not matter. The kind of effect decides the phase.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Order: render, insertion effects, DOM and refs, layout effects, paint, effects.</li>
+  <li><code>useLayoutEffect</code>: measure the DOM and fix the UI before paint. Blocks paint.</li>
+  <li><code>useInsertionEffect</code>: for CSS-in-JS libraries only. No refs, no state updates.</li>
+  <li>Default to <code>useEffect</code>. Layout effects do not run on the server.</li>
+</ul></div>
+
+<h2>useRef</h2>
+
+<div class="analogy"><p>A ref is a pocket in the component's jacket. The component can put something in it and find it again on the next render. React never looks inside the pocket, so changing its content does not cause a render.</p></div>
+
+<p><code>useRef(initial)</code> returns a plain object <code>{ current: initial }</code>. React gives you the same object on every render. You can read and write <code>ref.current</code> freely in event handlers and effects. Writing to it does <b>not</b> trigger a re-render.</p>
+
+<h3>Use 1: a mutable value that survives renders</h3>
+<pre><code class="lang-jsx">function Stopwatch() {
+  const [ms, setMs] = useState(0);
+  const intervalRef = useRef(null);          // the id is not shown on screen: ref, not state
+
+  function start() {
+    if (intervalRef.current !== null) return;
+    const startedAt = Date.now() - ms;
+    intervalRef.current = setInterval(() =&gt; setMs(Date.now() - startedAt), 50);
+  }
+  function stop() {
+    clearInterval(intervalRef.current);
+    intervalRef.current = null;
+  }
+  useEffect(() =&gt; () =&gt; clearInterval(intervalRef.current), []);   // stop on unmount
+
+  return (
+    &lt;&gt;
+      &lt;p&gt;{(ms / 1000).toFixed(2)}s&lt;/p&gt;
+      &lt;button onClick={start}&gt;Start&lt;/button&gt;
+      &lt;button onClick={stop}&gt;Stop&lt;/button&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+
+<h3>Use 2: access a DOM node</h3>
+<pre><code class="lang-jsx">function SearchBox() {
+  const inputRef = useRef(null);
+  return (
+    &lt;&gt;
+      &lt;input ref={inputRef} placeholder="Search" /&gt;
+      &lt;button onClick={() =&gt; inputRef.current.focus()}&gt;Focus&lt;/button&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+<p>React sets <code>inputRef.current</code> to the DOM node during commit and back to <code>null</code> when the node is removed. So the ref is <code>null</code> during the first render. Read it in handlers and effects. Use DOM refs for things React does not model: focus, scroll, text selection, measuring, media playback, third-party widgets. Do not use them to change content React renders.</p>
+
+<div class="trap"><p>Do not read or write <code>ref.current</code> during render (except one-time lazy initialisation). Render must be pure, and React does not know when a ref changes, so the screen can show stale values. If the UI depends on the value, it must be state.</p></div>
+
+<h3>Ref as a prop in React 19, and forwardRef</h3>
+<p>To let a parent reach a DOM node inside your component, the component must pass the ref through. In React 19, <code>ref</code> is a normal prop for function components.</p>
+<pre><code class="lang-jsx">// React 19: ref is just a prop
+function MyInput({ label, ref, ...props }) {
+  return (
+    &lt;label&gt;
+      {label}
+      &lt;input ref={ref} {...props} /&gt;
+    &lt;/label&gt;
+  );
+}
+
+// React 18 and earlier (still works, common in existing code and interviews)
+import { forwardRef } from 'react';
+const MyInputOld = forwardRef(function MyInput({ label, ...props }, ref) {
+  return &lt;label&gt;{label}&lt;input ref={ref} {...props} /&gt;&lt;/label&gt;;
+});
+
+function Form() {
+  const ref = useRef(null);
+  return (
+    &lt;&gt;
+      &lt;MyInput label="Email" ref={ref} /&gt;
+      &lt;button onClick={() =&gt; ref.current.focus()}&gt;Edit&lt;/button&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+<p>Before React 19, <code>ref</code> was stripped from props like <code>key</code>, so function components needed the <code>forwardRef</code> wrapper to receive it as a second argument. <code>forwardRef</code> still works in React 19 but is no longer needed for new code.</p>
+
+<h3>useImperativeHandle</h3>
+<p>Sometimes you do not want to give the parent the whole DOM node. <code>useImperativeHandle</code> lets you expose a small custom object instead.</p>
+<pre><code class="lang-jsx">import { useImperativeHandle, useRef } from 'react';
+
+function VideoPlayer({ src, ref }) {
+  const videoRef = useRef(null);
+  useImperativeHandle(ref, () =&gt; ({
+    play() { videoRef.current.play(); },
+    pause() { videoRef.current.pause(); },
+    seek(seconds) { videoRef.current.currentTime = seconds; }
+  }), []);
+  return &lt;video ref={videoRef} src={src} /&gt;;
+}
+// Parent: playerRef.current.play(). It cannot touch styles or remove the node.</code></pre>
+<p>Use it rarely. If something can be expressed as a prop (<code>&lt;Modal isOpen={open} /&gt;</code>), use a prop. Imperative handles are for actions with no state to describe: focus, scroll, play, reset.</p>
+
+<h3>Callback refs and ref cleanup</h3>
+<p>Instead of a ref object you can pass a function to <code>ref</code>. React calls it with the DOM node when the node is attached. In React 19 the function may return a cleanup function, which React calls when the node is detached. Without a returned cleanup, React calls the function with <code>null</code> on detach (the older behaviour).</p>
+<pre><code class="lang-jsx">function Measured() {
+  const [width, setWidth] = useState(0);
+
+  // useCallback keeps the function identity stable so React does not re-attach every render
+  const measureRef = useCallback(node =&gt; {
+    const observer = new ResizeObserver(([entry]) =&gt; setWidth(entry.contentRect.width));
+    observer.observe(node);
+    return () =&gt; observer.disconnect();        // React 19 ref cleanup
+  }, []);
+
+  return &lt;div ref={measureRef}&gt;Width: {Math.round(width)}px&lt;/div&gt;;
+}</code></pre>
+<p>Callback refs are the right tool when you need to run code at the moment a node appears or disappears, for example a node that is rendered conditionally, or a list of nodes stored in a <code>Map</code>.</p>
+
+<details class="qa" data-level="basic">
+  <summary>What is <code>useRef</code> and how is it different from <code>useState</code>?</summary>
+  <p><code>useRef</code> returns a mutable object with a <code>current</code> property that stays the same object for the whole life of the component. Changing <code>current</code> does not re-render and the new value is readable immediately. State is immutable within a render, and changing it through the setter schedules a re-render. Use a ref for DOM nodes and for values that are not shown: timer ids, previous values, flags, instances of non-React objects. Do not use a ref for anything the JSX displays, because the screen will not update.</p>
+  <details class="cross"><summary>How is a ref different from a variable declared outside the component?</summary><p>A module-level variable is shared by every instance of the component and by every server request in SSR. A ref is separate for each mounted instance and disappears when that instance unmounts.</p></details>
+  <details class="cross"><summary>Internally, what is <code>useRef</code>?</summary><p>It is close to <code>useState({ current: initial })[0]</code>: a hook slot that stores one object and always returns the same one. There is no setter because you mutate the object yourself.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why is <code>ref.current</code> null when I read it?</summary>
+  <p>React attaches DOM refs during the commit phase, after render. During the first render the node does not exist yet, so the value is <code>null</code>. It is also <code>null</code> if the element is not rendered right now (conditional rendering) or if the ref was passed to a function component that does not forward it to a DOM element. Read refs in effects, layout effects or event handlers, and use a callback ref when the element appears later.</p>
+  <details class="cross"><summary>An effect with <code>[]</code> reads a ref to an element that is rendered only after data loads. Why does it fail?</summary><p>The effect ran once on mount, when the element was not rendered, and never again. A ref change does not trigger effects. Use a callback ref, or make the effect depend on the state that controls whether the element exists.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What changed about refs in React 19?</summary>
+  <p>Function components receive <code>ref</code> as a regular prop, so <code>forwardRef</code> is not needed for new components. Callback refs may return a cleanup function, which runs when the element is removed, instead of being called with <code>null</code>. <code>forwardRef</code> continues to work so existing code does not break.</p>
+  <details class="cross"><summary>Why did function components need <code>forwardRef</code> before?</summary><p>React treated <code>ref</code> as a special attribute like <code>key</code> and removed it from <code>props</code>. For classes it pointed to the instance. Function components have no instance, so a wrapper was needed to receive the ref as a second argument and attach it somewhere.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>When would you use <code>useImperativeHandle</code>, and what is the risk?</summary>
+  <p>When a parent must trigger an action inside a child that cannot be expressed well as props, and you want to expose only that action rather than the raw DOM node: <code>focus()</code>, <code>scrollToBottom()</code>, <code>play()</code>, <code>reset()</code>. It keeps the child's internals private. The risk is building an imperative API where declarative props would do. That hides data flow, makes components harder to test, and leads to parents and children getting out of sync.</p>
+  <details class="cross"><summary>How would you store refs to every item of a dynamic list?</summary><p>You cannot call <code>useRef</code> in a loop. Keep one ref holding a <code>Map</code>, and give each item a callback ref that adds its node by id and removes it in the cleanup.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const clicks = useRef(0);
+  console.log('render');
+  return (
+    &lt;button onClick={() =&gt; { clicks.current++; console.log(clicks.current); }}&gt;
+      Clicked {clicks.current} times
+    &lt;/button&gt;
+  );
+}
+// Production build. The user clicks 3 times. Logs and button text?</code></pre>
+  <details><summary>Show output and why</summary><p>Logs: <code>render</code> once, then <code>1</code>, <code>2</code>, <code>3</code>. The button still says <code>Clicked 0 times</code>. Changing a ref does not re-render, so the JSX never updates.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const ref = useRef(null);
+  console.log('render:', ref.current === null);
+  useLayoutEffect(() =&gt; { console.log('layout:', ref.current.tagName); });
+  useEffect(() =&gt; { console.log('effect:', ref.current.tagName); });
+  return &lt;p ref={ref}&gt;hi&lt;/p&gt;;
+}
+// Production build, mount.</code></pre>
+  <details><summary>Show output and why</summary><p><code>render: true</code>, <code>layout: P</code>, <code>effect: P</code>. The ref is null during the first render and is attached during commit, before layout effects.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>useRef</code> returns the same <code>{ current }</code> object every render.</li>
+  <li>Writing to a ref does not re-render. Do not read or write it during render.</li>
+  <li>DOM refs are set at commit and are null during the first render.</li>
+  <li>React 19: <code>ref</code> is a prop. <code>forwardRef</code> is legacy but still works.</li>
+  <li><code>useImperativeHandle</code>: expose a small custom API instead of the node.</li>
+  <li>Callback refs run when a node attaches. React 19 allows a returned cleanup.</li>
+</ul></div>
+
+<h2>useMemo</h2>
+
+<p><code>useMemo(calculate, deps)</code> caches the result of a calculation between renders. React calls <code>calculate</code> on the first render, stores the result, and on later renders returns the stored result unless a dependency changed. Caching a result so it is not computed again is called <b>memoisation</b>.</p>
+
+<pre><code class="lang-jsx">import { useMemo, useState } from 'react';
+
+function ProductPage({ products }) {
+  const [query, setQuery] = useState('');
+  const [dark, setDark] = useState(false);
+
+  // Recomputed only when products or query change, not when the theme toggles
+  const visible = useMemo(() =&gt; {
+    const q = query.toLowerCase();
+    return products
+      .filter(p =&gt; p.name.toLowerCase().includes(q))
+      .sort((a, b) =&gt; a.price - b.price);
+  }, [products, query]);
+
+  return (
+    &lt;div className={dark ? 'dark' : ''}&gt;
+      &lt;input value={query} onChange={e =&gt; setQuery(e.target.value)} /&gt;
+      &lt;button onClick={() =&gt; setDark(d =&gt; !d)}&gt;Theme&lt;/button&gt;
+      &lt;ProductList items={visible} /&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+
+<h3>Referential equality</h3>
+<p>Two objects with the same content are still different values in JavaScript: <code>{} === {}</code> is false. <b>Referential equality</b> means "the same object in memory". React uses it everywhere: <code>memo</code> props, effect dependencies, context values. <code>useMemo</code> has two separate jobs:</p>
+<ul>
+  <li><b>Skip expensive work:</b> do not repeat a slow calculation.</li>
+  <li><b>Keep a stable reference:</b> return the <i>same</i> object or array so that a memoised child or an effect dependency does not see a change.</li>
+</ul>
+
+<table>
+  <tr><th>It helps when</th><th>It is waste when</th></tr>
+  <tr><td>The calculation is measurably slow (roughly 1 ms or more) and its inputs rarely change</td><td>The calculation is cheap: string joins, small array maps, arithmetic</td></tr>
+  <tr><td>The result is passed to a component wrapped in <code>memo</code></td><td>The child is not memoised, so it re-renders anyway</td></tr>
+  <tr><td>The result is a dependency of an effect or another memo</td><td>A dependency changes on every render, so the cache never hits</td></tr>
+  <tr><td>You provide a context value object</td><td>The value is a primitive: strings and numbers are compared by value already</td></tr>
+</table>
+
+<div class="warn"><p><code>useMemo</code> is a performance hint, not a guarantee. React may discard the cached value and recalculate. Code must still be correct if the function runs on every render. Never put side effects in it and never rely on it to "run once".</p></div>
+
+<pre><code class="lang-jsx">// Measure before memoising
+console.time('filter');
+const visible = filterAndSort(products, query);
+console.timeEnd('filter');   // if this logs well under 1ms, useMemo is not worth it</code></pre>
+
+<details class="qa" data-level="basic">
+  <summary>What does <code>useMemo</code> do and when should you use it?</summary>
+  <p>It caches the return value of a function between renders and recomputes only when a dependency changes by <code>Object.is</code>. Underneath, the hook slot stores the last value and the last dependency array. Use it for calculations that are proven slow, and to keep a stable reference for memoised children, effect dependencies and context values. Do not wrap everything: each <code>useMemo</code> costs memory, a dependency comparison on every render and harder-to-read code.</p>
+  <details class="cross"><summary>What is the cost of using <code>useMemo</code> everywhere?</summary><p>Each call allocates a closure and a dependency array on every render and compares the dependencies. For cheap calculations that is slower than just computing. It also holds old values in memory and adds dependency lists that can be wrong.</p></details>
+  <details class="cross"><summary>How do you decide if a calculation is expensive?</summary><p>Measure it with <code>console.time</code> or the Profiler, with production-like data and CPU throttling. Developer machines hide problems that real phones have.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between <code>useMemo</code> and <code>React.memo</code>?</summary>
+  <p><code>useMemo</code> is a hook that caches a <i>value</i> inside a component. <code>memo</code> is a function that wraps a <i>component</i> so it skips re-rendering when its props are shallowly equal to the last props. They work together: <code>memo</code> on the child only helps if the parent passes stable props, and <code>useMemo</code> and <code>useCallback</code> are how the parent keeps object and function props stable.</p>
+  <details class="cross"><summary>Does <code>memo</code> stop re-renders caused by state or context inside the component?</summary><p>No. It only compares props coming from the parent. The component still re-renders when its own state changes or when a context it reads changes.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Can you use <code>useMemo</code> to guarantee something runs only once?</summary>
+  <p>No. React documents that it may throw the cache away, for example in development when a file is edited, or when a component suspends during its first mount. Strict Mode also calls the calculation twice. For one-time initialisation of a value use the lazy initialiser of <code>useState</code> or a ref that you fill once. For one-time side effects, run them in app start code outside components.</p>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">const Child = memo(function Child({ style }) {
+  console.log('child render');
+  return &lt;div style={style}&gt;x&lt;/div&gt;;
+});
+function App() {
+  const [n, setN] = useState(0);
+  const style = { color: 'red' };
+  return &lt;&gt;&lt;button onClick={() =&gt; setN(n + 1)}&gt;{n}&lt;/button&gt;&lt;Child style={style} /&gt;&lt;/&gt;;
+}
+// Production build without the React Compiler. Does "child render" log on each click?</code></pre>
+  <details><summary>Show output and why</summary><p>Yes, on every click. <code>style</code> is a new object each render, so <code>memo</code>'s shallow comparison sees a changed prop. Fix: <code>useMemo(() =&gt; ({ color: 'red' }), [])</code> or move the object outside the component.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>useMemo(fn, deps)</code> caches a value until a dependency changes.</li>
+  <li>Two jobs: skip slow work, keep a stable reference.</li>
+  <li>Useful with <code>memo</code> children, effect deps and context values.</li>
+  <li>Waste for cheap work or when deps change every render.</li>
+  <li>It is a hint, not a guarantee. No side effects inside.</li>
+</ul></div>
+
+<h2>useCallback</h2>
+
+<p><code>useCallback(fn, deps)</code> caches a <i>function</i> between renders. It returns the same function object until a dependency changes. It is exactly <code>useMemo(() =&gt; fn, deps)</code>.</p>
+
+<p>Why would you cache a function? Because a function defined in a component body is a new object on every render. That only matters when something compares it by reference: a child wrapped in <code>memo</code>, or a dependency array.</p>
+
+<pre><code class="lang-jsx">import { memo, useCallback, useState } from 'react';
+
+const TodoRow = memo(function TodoRow({ todo, onToggle }) {
+  console.log('row', todo.id);
+  return (
+    &lt;li&gt;
+      &lt;input type="checkbox" checked={todo.done} onChange={() =&gt; onToggle(todo.id)} /&gt;
+      {todo.text}
+    &lt;/li&gt;
+  );
+});
+
+function TodoList() {
+  const [todos, setTodos] = useState(initialTodos);
+  const [text, setText] = useState('');
+
+  // Stable identity: no dependency on todos thanks to the updater function
+  const handleToggle = useCallback(id =&gt; {
+    setTodos(prev =&gt; prev.map(t =&gt; (t.id === id ? { ...t, done: !t.done } : t)));
+  }, []);
+
+  return (
+    &lt;&gt;
+      &lt;input value={text} onChange={e =&gt; setText(e.target.value)} /&gt;
+      &lt;ul&gt;{todos.map(t =&gt; &lt;TodoRow key={t.id} todo={t} onToggle={handleToggle} /&gt;)}&lt;/ul&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+<p>Typing in the input re-renders <code>TodoList</code>, but every <code>TodoRow</code> gets the same <code>todo</code> object and the same <code>onToggle</code> function, so <code>memo</code> skips all rows. Toggling one todo creates one new todo object, so only that row re-renders.</p>
+
+<div class="seq" data-actors="TodoList|memo check|TodoRow" data-title="Why a stable callback lets memo skip the child">
+  <div class="msg" data-from="0">re-render (text changed)</div>
+  <div class="msg" data-from="0" data-to="1">props: same todo, same onToggle</div>
+  <div class="msg" data-from="1">Object.is on each prop: all equal</div>
+  <div class="msg ret" data-from="1" data-to="0">skip: reuse last output</div>
+  <div class="msg" data-from="0" data-to="1">without useCallback: new onToggle</div>
+  <div class="msg" data-from="1" data-to="2">prop changed: render row</div>
+</div>
+
+<h3>Dependency traps</h3>
+<ul>
+  <li><b>Missing dependency:</b> the cached function keeps reading old state (stale closure).</li>
+  <li><b>Dependency that changes every render:</b> the function is recreated every time, so the hook does nothing. Common with <code>[todos]</code> when an updater function would remove the dependency.</li>
+  <li><b><code>useCallback</code> without <code>memo</code> on the child:</b> the child re-renders anyway because its parent rendered. The hook is pure overhead.</li>
+  <li><b>Inline wrappers defeat it:</b> <code>onToggle={() =&gt; handleToggle(t.id)}</code> creates a new function per row per render. Pass the stable function and let the child call it with the id.</li>
+</ul>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between <code>useMemo</code> and <code>useCallback</code>?</summary>
+  <p><code>useMemo</code> calls your function and caches its <i>result</i>. <code>useCallback</code> caches the <i>function itself</i> without calling it. <code>useCallback(fn, deps)</code> is the same as <code>useMemo(() =&gt; fn, deps)</code>. Use <code>useMemo</code> for computed values and objects, <code>useCallback</code> for event handlers and functions passed to memoised children, used as effect dependencies, or returned from custom hooks.</p>
+  <details class="cross"><summary>Does <code>useCallback</code> stop the function from being created on each render?</summary><p>No. The inline function expression is still created on every render and passed to the hook. The hook then returns either the new one or the cached one. What you gain is a stable identity, not fewer allocations.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When does <code>useCallback</code> actually improve performance?</summary>
+  <p>When the stable identity lets something else skip work. First, the function is a prop of a component wrapped in <code>memo</code> and all its other props are stable too. Second, the function is in a dependency array of an effect, so the effect does not re-run each render. Third, a custom hook returns it and callers may depend on it. Without one of those, it adds cost and no benefit.</p>
+  <details class="cross"><summary>You added <code>useCallback</code> and <code>memo</code> but the child still re-renders. How do you debug?</summary><p>Use the Profiler with "record why each component rendered" to see which prop changed. Usual causes: the callback's dependency changes every render, another prop is an inline object or array, <code>children</code> JSX is passed (a new element each time), or the child re-renders from its own state or context.</p></details>
+  <details class="cross"><summary>How do you remove a state dependency from a callback?</summary><p>Use the updater form of the setter, or <code>dispatch</code> from <code>useReducer</code>, both of which are stable and do not need the current state in the closure.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [count, setCount] = useState(0);
+  const log = useCallback(() =&gt; console.log(count), []);
+  return (
+    &lt;&gt;
+      &lt;button onClick={() =&gt; setCount(c =&gt; c + 1)}&gt;inc {count}&lt;/button&gt;
+      &lt;button onClick={log}&gt;log&lt;/button&gt;
+    &lt;/&gt;
+  );
+}
+// The user clicks "inc" 3 times, then "log". What is printed?</code></pre>
+  <details><summary>Show output and why</summary><p><code>0</code>. The callback was cached from the first render and closes over <code>count = 0</code>. With <code>[]</code> it is never replaced. Add <code>count</code> to the dependencies.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>useCallback(fn, deps)</code> = <code>useMemo(() =&gt; fn, deps)</code>: a stable function identity.</li>
+  <li>Helps only with <code>memo</code> children, dependency arrays and custom hook return values.</li>
+  <li>Updater functions and <code>dispatch</code> remove state dependencies.</li>
+  <li>Wrong deps: stale closure. Unstable deps: no caching.</li>
+  <li>It does not avoid creating the function. It avoids changing the reference.</li>
+</ul></div>
+
+<h2>The React Compiler</h2>
+
+<p>The <b>React Compiler</b> is a build-time tool from the React team. It reads your components and hooks and adds memoisation automatically, so you do not have to write <code>useMemo</code>, <code>useCallback</code> and <code>memo</code> by hand in most cases. Its 1.0 stable release came in late 2025. It runs as a plugin in your build (Babel based, with integrations for Vite, Next.js and others). It is opt-in: a project uses it only if it is configured.</p>
+
+<div class="flow" data-title="What the compiler does">
+  <div class="step">Your code<p>Plain components with no manual memoisation.</p></div>
+  <div class="step">Analysis<p>At build time the compiler works out which values depend on which props and state.</p></div>
+  <div class="step">Rewrite<p>It emits code that caches JSX, objects, arrays and functions and reuses them when their inputs did not change.</p></div>
+  <div class="step">Run time<p>Unchanged parts of a component are skipped. Children that receive the same cached elements and props do not re-render.</p></div>
+</div>
+
+<h3>What is honest to say about it</h3>
+<ul>
+  <li><b>It memoises more finely than people do.</b> It can cache individual expressions and JSX inside a component, including after conditions, which hooks cannot do.</li>
+  <li><b>It depends on the Rules of React.</b> Components must be pure, props and state must not be mutated, hooks must follow the rules. When the compiler cannot prove a component is safe, it skips that component and leaves it as written. The app still works, just without the optimisation there.</li>
+  <li><b>Lint rules report violations.</b> The compiler's checks are available through the React hooks ESLint plugin, so you see which code it cannot optimise.</li>
+  <li><b>Existing <code>useMemo</code> and <code>useCallback</code> can stay.</b> The compiler works with them. You do not need to delete them in a migration.</li>
+  <li><b>It does not fix architecture.</b> State placed too high, context that changes too often, huge lists without virtualisation, slow effects and network waterfalls are still your job.</li>
+  <li><b>Escape hatch:</b> the <code>"use no memo"</code> directive at the top of a function tells the compiler to skip it. It is meant as a temporary measure while debugging.</li>
+</ul>
+
+<pre><code class="lang-jsx">// With the compiler you write this
+function TodoList({ todos, filter }) {
+  const visible = todos.filter(t =&gt; (filter === 'done' ? t.done : true));
+  const handleToggle = id =&gt; toggleTodo(id);
+  return visible.map(t =&gt; &lt;TodoRow key={t.id} todo={t} onToggle={handleToggle} /&gt;);
+}
+// and it behaves as if visible were in useMemo, handleToggle in useCallback
+// and TodoRow in memo. You do not write any of them.</code></pre>
+
+<h3>What changes for useMemo and useCallback questions</h3>
+<table>
+  <tr><th>Interview question</th><th>Good answer today</th></tr>
+  <tr><td>"When do you use <code>useMemo</code> and <code>useCallback</code>?"</td><td>Explain referential equality and the cases where it matters. Then add: with the React Compiler enabled this is automatic, and manual hooks become the exception.</td></tr>
+  <tr><td>"So should we delete them?"</td><td>No rush. They are harmless with the compiler. New code can skip them when the compiler is on.</td></tr>
+  <tr><td>"Are they obsolete?"</td><td>No. Many code bases do not use the compiler. Libraries must work without it. And you still need the concepts to debug re-renders.</td></tr>
+  <tr><td>"When is manual memoisation still needed with the compiler?"</td><td>When you need precise control over a value used as an effect dependency, and in code the compiler skips.</td></tr>
+</table>
+
+<div class="say"><p>"The React Compiler is a build-time optimiser that memoises components and values automatically, as long as the code follows the Rules of React. With it on, I rarely write useMemo, useCallback or memo by hand. I still need to understand referential equality, because not every project uses the compiler, it skips code that breaks the rules, and it cannot fix problems like state placed too high or unvirtualised lists."</p></div>
+
+<details class="qa" data-level="mid">
+  <summary>What is the React Compiler and what problem does it solve?</summary>
+  <p>It is a build-time compiler that automatically memoises components, values and callbacks. It solves the manual work and the mistakes of <code>useMemo</code>, <code>useCallback</code> and <code>memo</code>: forgotten memoisation, wrong dependency arrays, and one unstable prop that breaks a whole chain. Underneath, it analyses data flow in each component and emits code that stores computed values in a per-component cache and reuses them when their inputs are unchanged. Limits: it only optimises code that follows the Rules of React, and it does not change how state or data fetching is designed.</p>
+  <details class="cross"><summary>What happens if my component mutates props or reads a ref during render?</summary><p>If the compiler detects the violation it skips that component, so you lose the optimisation there and the lint rule reports it. If the violation is invisible to static analysis, memoising could change behaviour, which is why following the rules and enabling the lint rules matters before adopting it.</p></details>
+  <details class="cross"><summary>How would you verify the compiler optimised a component?</summary><p>React DevTools marks components compiled by the compiler with a badge. You can also check with the Profiler that the component no longer re-renders when unrelated state changes.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>With the React Compiler available, is knowledge of memoisation still needed?</summary>
+  <p>Yes. The compiler automates the mechanics, not the understanding. You still need referential equality to reason about effect dependencies, context values, external store snapshots and keys. You need it to read the large amount of existing code written with manual hooks, to write libraries that run in projects without the compiler, and to diagnose why something re-renders when the compiler skipped it. What changes is day-to-day code: fewer hooks written purely for performance.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Build-time tool that adds memoisation automatically. Stable since late 2025. Opt-in.</li>
+  <li>Requires the Rules of React. Unsafe components are skipped, not broken.</li>
+  <li>Manual <code>useMemo</code>, <code>useCallback</code>, <code>memo</code> become rare but stay valid.</li>
+  <li>It does not fix state design, context churn, long lists or slow effects.</li>
+  <li><code>"use no memo"</code> opts one function out.</li>
+</ul></div>
+
+<h2>useContext</h2>
+
+<div class="analogy"><p>Props are like passing a note hand to hand down a line of people. Context is like a radio broadcast: the station sends once, and anyone in range who tunes in gets it, without the people in between carrying anything.</p></div>
+
+<p><b>Context</b> lets a component provide a value to every component below it, at any depth, without passing props through each level. It has three parts: create, provide, read.</p>
+
+<pre><code class="lang-jsx">import { createContext, useContext, useMemo, useState } from 'react';
+
+// 1. Create. The argument is the default value, used only when there is no provider above.
+const ThemeContext = createContext('light');
+
+// 2. Provide. React 19: render the context itself as the provider.
+function App() {
+  const [theme, setTheme] = useState('light');
+  return (
+    &lt;ThemeContext value={theme}&gt;
+      &lt;Toolbar /&gt;
+      &lt;button onClick={() =&gt; setTheme(t =&gt; (t === 'light' ? 'dark' : 'light'))}&gt;Toggle&lt;/button&gt;
+    &lt;/ThemeContext&gt;
+  );
+}
+// React 18 and earlier: &lt;ThemeContext.Provider value={theme}&gt; (still works in 19)
+
+function Toolbar() {
+  return &lt;ThemedButton /&gt;;          // passes nothing down
+}
+
+// 3. Read. Finds the closest provider above this component.
+function ThemedButton() {
+  const theme = useContext(ThemeContext);
+  return &lt;button className={`btn-${theme}`}&gt;I am {theme}&lt;/button&gt;;
+}</code></pre>
+
+<ul class="tree">
+  <li><b>App</b> <i>ThemeContext value="dark"</i>
+    <ul>
+      <li><span>Toolbar</span> <i>does not read context</i>
+        <ul><li><b>ThemedButton</b> <i>useContext: re-renders when value changes</i></li></ul>
+      </li>
+      <li><span>Sidebar</span>
+        <ul>
+          <li><b>ThemeContext value="light"</b> <i>nested provider overrides</i>
+            <ul><li><b>ThemedButton</b> <i>reads "light"</i></li></ul>
+          </li>
+        </ul>
+      </li>
+    </ul>
+  </li>
+</ul>
+
+<h3>Re-render behaviour</h3>
+<ul>
+  <li>When the provider's <code>value</code> changes (by <code>Object.is</code>), <b>every</b> component that reads that context re-renders, wherever it is.</li>
+  <li><code>memo</code> on a consumer or on components in between does not block it. Context goes through memo boundaries.</li>
+  <li>A consumer re-renders even if it uses only one field of the value and a different field changed. There is no built-in selector.</li>
+  <li>The default value is used only when no provider exists above. It never changes.</li>
+</ul>
+
+<pre><code class="lang-jsx">// Bug: a new object on every render of AuthProvider makes all consumers re-render
+function AuthProviderBad({ children }) {
+  const [user, setUser] = useState(null);
+  return &lt;AuthContext value={{ user, setUser }}&gt;{children}&lt;/AuthContext&gt;;
+}
+
+// Fix 1: memoise the value (the React Compiler does this for you)
+function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const value = useMemo(() =&gt; ({ user, setUser }), [user]);
+  return &lt;AuthContext value={value}&gt;{children}&lt;/AuthContext&gt;;
+}</code></pre>
+
+<h3>Splitting contexts</h3>
+<p>Put values that change at different rates in different contexts. The classic split is state in one context and the functions that change it in another. Components that only trigger actions then never re-render when the state changes.</p>
+<pre><code class="lang-jsx">const CartStateContext = createContext(null);
+const CartActionsContext = createContext(null);
+
+export function CartProvider({ children }) {
+  const [items, setItems] = useState([]);
+  // Stable object: setters never change, updater functions need no dependency on items
+  const actions = useMemo(() =&gt; ({
+    add: item =&gt; setItems(prev =&gt; [...prev, item]),
+    remove: id =&gt; setItems(prev =&gt; prev.filter(i =&gt; i.id !== id)),
+    clear: () =&gt; setItems([])
+  }), []);
+  return (
+    &lt;CartActionsContext value={actions}&gt;
+      &lt;CartStateContext value={items}&gt;{children}&lt;/CartStateContext&gt;
+    &lt;/CartActionsContext&gt;
+  );
+}
+
+// Custom hooks give a clear error when the provider is missing
+export function useCartItems() {
+  const ctx = useContext(CartStateContext);
+  if (ctx === null) throw new Error('useCartItems must be used inside CartProvider');
+  return ctx;
+}
+export function useCartActions() {
+  const ctx = useContext(CartActionsContext);
+  if (ctx === null) throw new Error('useCartActions must be used inside CartProvider');
+  return ctx;
+}</code></pre>
+
+<div class="trap"><p>"Context is a state management tool." Context only <i>transports</i> a value down the tree. The state itself lives in <code>useState</code> or <code>useReducer</code> in the provider component. Context has no selectors, no middleware and no devtools. It is great for values that change rarely (theme, locale, current user). For large, fast-changing shared state a store library with selector subscriptions scales better.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is context and what problem does it solve?</summary>
+  <p>Context lets a parent make a value available to all its descendants without passing props through every level, which removes prop drilling. You create it with <code>createContext</code>, provide a value by rendering the context (or <code>Context.Provider</code>) around a subtree, and read it with <code>useContext</code>, which returns the value of the closest provider above. The trade-off: components that use context depend on a provider being present, which makes them less reusable, and every consumer re-renders when the value changes.</p>
+  <details class="cross"><summary>When is the default value of <code>createContext</code> used?</summary><p>Only when the component has no matching provider above it in the tree. Passing <code>undefined</code> as the provider value does not fall back to the default. Many teams use <code>null</code> as the default and throw in a custom hook when it is seen, to catch a missing provider early.</p></details>
+  <details class="cross"><summary>Before reaching for context, what else can remove prop drilling?</summary><p>Composition. Pass the deep component as <code>children</code> or as a JSX prop from the place that has the data, so the intermediate components do not need the prop at all.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Which components re-render when a context value changes, and how do you limit it?</summary>
+  <p>All components that call <code>useContext</code> for that context, plus their children as usual. <code>memo</code> does not stop a consumer from re-rendering. To limit the cost: keep the value reference stable with <code>useMemo</code>, split one large context into several by how often values change, separate state from actions, keep providers as low in the tree as possible, and let consumers be small components that pass plain props to memoised children. For frequently changing shared state, use a store with selectors or <code>useSyncExternalStore</code>.</p>
+  <details class="cross"><summary>The provider's parent re-renders often. Do all consumers re-render each time?</summary><p>Only if the <code>value</code> reference changes. If the value is a memoised object or a primitive that stayed the same, React does not re-render consumers because of context. Children passed as <code>children</code> into the provider component also keep their element identity, so they are not re-rendered by the provider's own state change unless they read the context.</p></details>
+  <details class="cross"><summary>A consumer needs only <code>user.name</code> but re-renders when <code>user.lastSeen</code> changes. Options?</summary><p>Split the fast-changing field into its own context, or read the context in a thin wrapper and pass <code>name</code> as a prop to a <code>memo</code> child, or move this state to a store that supports selectors.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">const Ctx = createContext('default');
+const Reader = memo(function Reader() {
+  console.log('reader render');
+  return &lt;p&gt;{useContext(Ctx)}&lt;/p&gt;;
+});
+const Middle = memo(function Middle() {
+  console.log('middle render');
+  return &lt;Reader /&gt;;
+});
+function App() {
+  const [v, setV] = useState('a');
+  return (
+    &lt;Ctx value={v}&gt;
+      &lt;button onClick={() =&gt; setV('b')}&gt;change&lt;/button&gt;
+      &lt;Middle /&gt;
+    &lt;/Ctx&gt;
+  );
+}
+// Production build. What is logged after the click?</code></pre>
+  <details><summary>Show output and why</summary><p>Only <code>reader render</code>. <code>Middle</code> is memoised with no changed props and does not read the context, so it is skipped. <code>Reader</code> is also memoised, but a changed context value always re-renders its consumers.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Create with <code>createContext(default)</code>, provide with <code>&lt;Ctx value&gt;</code>, read with <code>useContext</code>.</li>
+  <li>The default is used only when no provider is above.</li>
+  <li>A changed value re-renders every consumer, through <code>memo</code>.</li>
+  <li>Keep the value stable. Split state and actions. Split by change rate.</li>
+  <li>Context transports state. It does not manage it.</li>
+</ul></div>
+
+<h2>useReducer</h2>
+
+<p><code>useReducer</code> is an alternative to <code>useState</code> for state with many related updates. Instead of setting state directly, you <b>dispatch</b> an <b>action</b>: an object that says what happened. A <b>reducer</b> function receives the current state and the action and returns the next state. All update logic lives in that one function, outside the component.</p>
+
+<pre><code class="lang-jsx">import { useReducer } from 'react';
+
+const initialState = { items: [], filter: 'all' };
+
+function reducer(state, action) {
+  switch (action.type) {
+    case 'added':
+      return { ...state, items: [...state.items, { id: action.id, text: action.text, done: false }] };
+    case 'toggled':
+      return {
+        ...state,
+        items: state.items.map(t =&gt; (t.id === action.id ? { ...t, done: !t.done } : t))
+      };
+    case 'deleted':
+      return { ...state, items: state.items.filter(t =&gt; t.id !== action.id) };
+    case 'filter_changed':
+      return { ...state, filter: action.filter };
+    default:
+      throw new Error('Unknown action: ' + action.type);
+  }
+}
+
+function Todos() {
+  const [state, dispatch] = useReducer(reducer, initialState);
+  return (
+    &lt;button onClick={() =&gt; dispatch({ type: 'added', id: crypto.randomUUID(), text: 'New' })}&gt;
+      Add ({state.items.length})
+    &lt;/button&gt;
+  );
+}</code></pre>
+
+<div class="flow" data-title="The reducer loop">
+  <div class="step">Event<p>The user clicks. The handler calls <code>dispatch({ type: 'toggled', id })</code>.</p></div>
+  <div class="step">Queue<p>React queues the action. Like <code>setState</code>, it does not change the current snapshot.</p></div>
+  <div class="step">Reduce<p>On the next render React calls <code>reducer(currentState, action)</code> for each queued action.</p></div>
+  <div class="step">New state<p>The reducer returns a new object. If it returns the same reference, React bails out.</p></div>
+  <div class="step">Render<p>The component renders with the new state.</p></div>
+</div>
+
+<p>Rules for reducers: they must be <b>pure</b>. No mutation of <code>state</code>, no network calls, no random ids or dates inside (create those in the event handler and put them in the action). Strict Mode calls reducers twice in development to catch impurity.</p>
+
+<table>
+  <tr><th></th><th><code>useState</code></th><th><code>useReducer</code></th></tr>
+  <tr><td>Best for</td><td>Independent, simple values</td><td>Several fields that change together, many kinds of update</td></tr>
+  <tr><td>Update logic</td><td>Spread across event handlers</td><td>In one pure function</td></tr>
+  <tr><td>Testing</td><td>Through the component</td><td>Call <code>reducer(state, action)</code> directly</td></tr>
+  <tr><td>Passing down</td><td>Many setter props</td><td>One stable <code>dispatch</code></td></tr>
+  <tr><td>Boilerplate</td><td>Low</td><td>Higher</td></tr>
+</table>
+
+<h3>Reducer plus context: a mini store</h3>
+<pre><code class="lang-jsx">import { createContext, useContext, useReducer } from 'react';
+
+const TodosContext = createContext(null);
+const TodosDispatchContext = createContext(null);
+
+export function TodosProvider({ children }) {
+  const [state, dispatch] = useReducer(reducer, initialState);
+  return (
+    &lt;TodosContext value={state}&gt;
+      &lt;TodosDispatchContext value={dispatch}&gt;{children}&lt;/TodosDispatchContext&gt;
+    &lt;/TodosContext&gt;
+  );
+}
+export const useTodos = () =&gt; useContext(TodosContext);
+export const useTodosDispatch = () =&gt; useContext(TodosDispatchContext);
+
+// Any component below the provider:
+function AddButton() {
+  const dispatch = useTodosDispatch();       // never re-renders because of state changes
+  return (
+    &lt;button onClick={() =&gt; dispatch({ type: 'added', id: crypto.randomUUID(), text: 'Task' })}&gt;
+      Add
+    &lt;/button&gt;
+  );
+}</code></pre>
+<p><code>dispatch</code> has a stable identity for the life of the component, so the dispatch context value never changes. This pattern covers small and medium apps. It lacks selectors: every reader of <code>TodosContext</code> re-renders on any state change.</p>
+
+<details class="qa" data-level="mid">
+  <summary>When would you choose <code>useReducer</code> over <code>useState</code>?</summary>
+  <p>When the next state depends on the previous state in several ways, when several fields must change together, when many event handlers repeat similar update logic, or when you want to test state transitions without rendering. Underneath both use the same hook queue: <code>useState</code> is a <code>useReducer</code> with a built-in reducer. The trade-off is more code and indirection. For a toggle or a text field, a reducer is too much.</p>
+  <details class="cross"><summary>Why must the reducer be pure?</summary><p>React may call it more than once for the same action (Strict Mode does, and so can re-rendering). A reducer that mutates state or has side effects would apply the change twice or behave differently between calls. Purity also makes the result depend only on state and action, which is what makes reducers easy to test and replay.</p></details>
+  <details class="cross"><summary>Where do async calls go if the reducer cannot make them?</summary><p>In the event handler or an effect. Do the request there and dispatch plain actions for each stage: <code>fetch_started</code>, <code>fetch_succeeded</code> with data, <code>fetch_failed</code> with the error.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How is <code>useReducer</code> with context different from Redux?</summary>
+  <p>Both use actions and a pure reducer. With context, the state lives in a component and travels through context, so every consumer re-renders on any change. Redux keeps state in an external store, and components subscribe through selectors, re-rendering only when their selected slice changes. Redux also adds middleware for async work, devtools with action history and time travel, and conventions through Redux Toolkit. The context approach has zero dependencies and is fine for limited, slow-changing state. For large shared state with many subscribers, a store library performs and scales better.</p>
+  <details class="cross"><summary>What is the third argument of <code>useReducer</code>?</summary><p>An initialiser function. <code>useReducer(reducer, initialArg, init)</code> computes the initial state as <code>init(initialArg)</code> once on mount, which is the lazy initialisation equivalent of <code>useState(() =&gt; ...)</code>.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function reducer(state, action) {
+  if (action.type === 'inc') { state.count++; return state; }
+  return state;
+}
+function App() {
+  const [state, dispatch] = useReducer(reducer, { count: 0 });
+  return &lt;button onClick={() =&gt; dispatch({ type: 'inc' })}&gt;{state.count}&lt;/button&gt;;
+}
+// Production build. Button text after 3 clicks?</code></pre>
+  <details><summary>Show output and why</summary><p>Still <code>0</code> on screen. The reducer mutates and returns the same object, so React sees no change and does not re-render. The hidden count is now 3. Return <code>{ ...state, count: state.count + 1 }</code>.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>const [state, dispatch] = useReducer(reducer, initial)</code>.</li>
+  <li>Action says what happened. Reducer computes the next state. Must be pure.</li>
+  <li>Choose it for related fields and many update types.</li>
+  <li><code>dispatch</code> is stable: pass it down or put it in context.</li>
+  <li>Reducer plus two contexts makes a small store without selectors.</li>
+</ul></div>
+
+<h2>useId, useTransition, useDeferredValue, useSyncExternalStore</h2>
+
+<p>Four hooks, each solving one specific problem.</p>
+
+<div class="cards">
+  <div class="card"><h4>useId</h4><p>A unique, stable id for accessibility attributes that matches between server and client.</p></div>
+  <div class="card"><h4>useTransition</h4><p>Mark a state update as non-urgent so it does not block typing or clicking.</p></div>
+  <div class="card"><h4>useDeferredValue</h4><p>Get a copy of a value that lags behind during heavy re-renders.</p></div>
+  <div class="card"><h4>useSyncExternalStore</h4><p>Subscribe safely to data that lives outside React.</p></div>
+</div>
+
+<h3>useId</h3>
+<p>Labels and ARIA attributes need matching ids. Hard-coded ids collide when the component is used twice. Random ids differ between server HTML and client render and cause hydration mismatches. <code>useId</code> returns a string that is unique per component instance and identical on server and client.</p>
+<pre><code class="lang-jsx">import { useId } from 'react';
+
+function PasswordField() {
+  const id = useId();
+  return (
+    &lt;&gt;
+      &lt;label htmlFor={id}&gt;Password&lt;/label&gt;
+      &lt;input id={id} type="password" aria-describedby={`${id}-hint`} /&gt;
+      &lt;p id={`${id}-hint`}&gt;At least 12 characters.&lt;/p&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+<p>Do not use <code>useId</code> for list keys. Keys must come from your data.</p>
+
+<h3>useTransition</h3>
+<p>By default every state update is urgent and React renders it without interruption. If that render is slow, the page cannot respond to input until it finishes. A <b>transition</b> marks an update as low priority. React renders it in the background, keeps the old UI visible, and abandons the work if a newer update arrives.</p>
+<pre><code class="lang-jsx">import { useState, useTransition } from 'react';
+
+function Tabs() {
+  const [tab, setTab] = useState('home');
+  const [isPending, startTransition] = useTransition();
+
+  function select(next) {
+    startTransition(() =&gt; {
+      setTab(next);                 // rendering the heavy tab will not block clicks
+    });
+  }
+  return (
+    &lt;&gt;
+      &lt;button onClick={() =&gt; select('home')}&gt;Home&lt;/button&gt;
+      &lt;button onClick={() =&gt; select('reports')}&gt;Reports&lt;/button&gt;
+      &lt;div style={{ opacity: isPending ? 0.6 : 1 }}&gt;
+        {tab === 'home' ? &lt;Home /&gt; : &lt;HeavyReports /&gt;}
+      &lt;/div&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+<p><code>isPending</code> is true while the transition is in progress. In React 19 the function passed to <code>startTransition</code> may be async. Such functions are called <b>Actions</b>, and <code>isPending</code> stays true until the async work finishes. Do not use a transition for the value of a controlled input: typing must update immediately.</p>
+
+<h3>useDeferredValue</h3>
+<p>Use it when you receive a fast-changing value and render something slow from it, and you do not control the place where the state is set.</p>
+<pre><code class="lang-jsx">import { memo, useDeferredValue, useState } from 'react';
+
+function Search() {
+  const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);     // lags behind while React is busy
+  const isStale = query !== deferredQuery;
+  return (
+    &lt;&gt;
+      &lt;input value={query} onChange={e =&gt; setQuery(e.target.value)} /&gt;
+      &lt;div style={{ opacity: isStale ? 0.6 : 1 }}&gt;
+        &lt;SlowResults query={deferredQuery} /&gt;
+      &lt;/div&gt;
+    &lt;/&gt;
+  );
+}
+const SlowResults = memo(function SlowResults({ query }) {
+  /* expensive rendering for query */
+  return &lt;p&gt;Results for {query}&lt;/p&gt;;
+});</code></pre>
+<p>React first re-renders with the old deferred value, so the input stays responsive, then renders again in the background with the new one. The slow child must be memoised (by <code>memo</code> or the compiler). Otherwise it re-renders on the urgent render too and nothing is gained. This is not debouncing: there is no fixed delay, and it does not reduce network requests.</p>
+
+<table>
+  <tr><th></th><th><code>useTransition</code></th><th><code>useDeferredValue</code></th><th>Debounce</th></tr>
+  <tr><td>You control</td><td>The state update</td><td>Only the value you receive</td><td>When a function fires</td></tr>
+  <tr><td>Delay</td><td>None fixed, adapts to the device</td><td>None fixed, adapts to the device</td><td>Fixed milliseconds</td></tr>
+  <tr><td>Interruptible render</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+  <tr><td>Reduces network calls</td><td>No</td><td>No</td><td>Yes</td></tr>
+</table>
+
+<h3>useSyncExternalStore</h3>
+<p>An <b>external store</b> is data that lives outside React and changes without React knowing: a browser API (<code>navigator.onLine</code>, <code>matchMedia</code>), or a state library. This hook subscribes to it in a way that is safe with concurrent rendering: all components see the same value during one render.</p>
+<pre><code class="lang-jsx">import { useSyncExternalStore } from 'react';
+
+function subscribe(callback) {                 // defined outside: stable identity
+  window.addEventListener('online', callback);
+  window.addEventListener('offline', callback);
+  return () =&gt; {
+    window.removeEventListener('online', callback);
+    window.removeEventListener('offline', callback);
+  };
+}
+const getSnapshot = () =&gt; navigator.onLine;     // current value in the browser
+const getServerSnapshot = () =&gt; true;           // value to use during server rendering
+
+export function useOnlineStatus() {
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}</code></pre>
+
+<div class="warn"><p><code>getSnapshot</code> must return the same value (same reference) when the store has not changed. Returning a new object or array on every call, such as <code>() =&gt; ({ ...store })</code>, makes React think the store always changed and causes an infinite render loop.</p></div>
+
+<details class="qa" data-level="mid">
+  <summary>Why does <code>useId</code> exist? Why not <code>Math.random()</code> or a counter?</summary>
+  <p>Ids for <code>htmlFor</code> and ARIA must be unique per instance and must be the same in the server-rendered HTML and the client render. A random value differs between server and client, which breaks hydration. A global counter depends on render order, which is not guaranteed to match with streaming and concurrent rendering. <code>useId</code> derives the id from the component's position in the tree, so both sides agree. It is not for keys, and not for ids used as data.</p>
+  <details class="cross"><summary>One component needs five related ids. Call <code>useId</code> five times?</summary><p>Call it once and add suffixes: <code>`${id}-label`</code>, <code>`${id}-error`</code>. That keeps one hook and readable related ids.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What is the difference between <code>useTransition</code>, <code>useDeferredValue</code> and debouncing?</summary>
+  <p>Transitions and deferred values use React's scheduler: the urgent update renders first, and the heavy render runs at lower priority and can be interrupted, with no fixed delay, so fast devices see no lag. <code>useTransition</code> wraps the state update when you own it and gives <code>isPending</code>. <code>useDeferredValue</code> wraps a value when you only receive it. Debouncing is a timer: it waits a fixed time before doing anything, which is what you need to reduce network requests, but it adds delay even on fast devices and the eventual render still blocks.</p>
+  <details class="cross"><summary>Does a transition make the slow render faster?</summary><p>No. The same work is done. It becomes interruptible and stops blocking urgent updates. If a single component takes 300 ms to render, you still need to fix that component or virtualise the list.</p></details>
+  <details class="cross"><summary>For a search box calling an API, which do you use?</summary><p>Debounce the request to cut network calls and cancel stale responses. If rendering the results is also heavy, add <code>useDeferredValue</code> for the list. They solve different problems and combine well.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Why use <code>useSyncExternalStore</code> instead of <code>useEffect</code> plus <code>useState</code> for a subscription?</summary>
+  <p>With an effect, the component first renders with an initial value and subscribes only after commit, so a change between render and subscribe is missed unless you re-check. During concurrent rendering, different components can read the store at different moments and show inconsistent values for the same frame, known as tearing. <code>useSyncExternalStore</code> reads the snapshot during render, checks it again before commit, and re-renders synchronously on change, so the UI is always consistent. It also handles server rendering through <code>getServerSnapshot</code>. State libraries use it internally.</p>
+  <details class="cross"><summary>What are the requirements on <code>subscribe</code> and <code>getSnapshot</code>?</summary><p><code>subscribe</code> should have a stable identity, or React re-subscribes on every render. <code>getSnapshot</code> must be fast, pure and return a cached, immutable value that changes reference only when the data changes.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>useId</code>: unique ids for labels and ARIA, same on server and client. Not for keys.</li>
+  <li><code>useTransition</code>: <code>startTransition(() =&gt; setState(...))</code> makes an update interruptible. <code>isPending</code> for feedback.</li>
+  <li><code>useDeferredValue</code>: a lagging copy of a value. Needs a memoised slow child.</li>
+  <li>Neither reduces network calls. Debounce does.</li>
+  <li><code>useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)</code>: tear-free subscription to outside data.</li>
+  <li><code>getSnapshot</code> must return a cached value, not a new object.</li>
+</ul></div>
+
+<h2>React 19 hooks overview</h2>
+
+<p>React 19 added APIs for reading async resources and for forms with async submissions. This is a short, accurate overview. The detailed coverage with Suspense, Actions and server functions is in <a href="../react/04-advanced.html">Phase 4 · Advanced React</a>.</p>
+
+<table>
+  <tr><th>API</th><th>From</th><th>What it does</th></tr>
+  <tr><td><code>use(resource)</code></td><td><code>react</code></td><td>Reads a promise (suspending until it resolves) or a context. May be called conditionally.</td></tr>
+  <tr><td><code>useActionState(fn, initial)</code></td><td><code>react</code></td><td>Runs a form action and tracks its returned state and pending flag.</td></tr>
+  <tr><td><code>useFormStatus()</code></td><td><code>react-dom</code></td><td>Lets a child of a <code>&lt;form&gt;</code> read whether that form is submitting.</td></tr>
+  <tr><td><code>useOptimistic(state, updateFn)</code></td><td><code>react</code></td><td>Shows a temporary optimistic state while an async action is in progress.</td></tr>
+</table>
+
+<h3>use</h3>
+<pre><code class="lang-jsx">import { Suspense, use } from 'react';
+
+function Comments({ commentsPromise }) {
+  const comments = use(commentsPromise);     // suspends until the promise resolves
+  return &lt;ul&gt;{comments.map(c =&gt; &lt;li key={c.id}&gt;{c.text}&lt;/li&gt;)}&lt;/ul&gt;;
+}
+
+function Post({ commentsPromise, showComments }) {
+  return (
+    &lt;Suspense fallback={&lt;p&gt;Loading comments...&lt;/p&gt;}&gt;
+      {showComments &amp;&amp; &lt;Comments commentsPromise={commentsPromise} /&gt;}
+    &lt;/Suspense&gt;
+  );
+}
+
+function Heading({ children, themed }) {
+  let cls = '';
+  if (themed) {
+    cls = use(ThemeContext);                 // allowed inside a condition, unlike useContext
+  }
+  return &lt;h2 className={cls}&gt;{children}&lt;/h2&gt;;
+}</code></pre>
+<p>While the promise is pending, the closest <code>Suspense</code> boundary shows its fallback. If it rejects, the closest error boundary shows. The promise must be stable between renders: create it in a Server Component, a framework loader or a cache, not inside the rendering client component, or every render creates a new promise and suspends again. <code>use</code> cannot be called inside <code>try/catch</code>.</p>
+
+<h3>useActionState and useFormStatus</h3>
+<pre><code class="lang-jsx">import { useActionState } from 'react';
+import { useFormStatus } from 'react-dom';
+
+// The action receives the previous state and the submitted FormData
+async function subscribe(prevState, formData) {
+  const email = String(formData.get('email') ?? '');
+  if (!email.includes('@')) return { ok: false, message: 'Enter a valid email.' };
+  await new Promise(resolve =&gt; setTimeout(resolve, 800));   // stands in for an API call
+  return { ok: true, message: `Subscribed ${email}` };
+}
+
+function SubmitButton() {
+  const { pending } = useFormStatus();       // reads the status of the parent form
+  return &lt;button type="submit" disabled={pending}&gt;{pending ? 'Sending...' : 'Subscribe'}&lt;/button&gt;;
+}
+
+export function Newsletter() {
+  const [state, formAction, isPending] = useActionState(subscribe, { ok: false, message: '' });
+  return (
+    &lt;form action={formAction}&gt;
+      &lt;input name="email" type="email" disabled={isPending} /&gt;
+      &lt;SubmitButton /&gt;
+      {state.message &amp;&amp; &lt;p role="status"&gt;{state.message}&lt;/p&gt;}
+    &lt;/form&gt;
+  );
+}</code></pre>
+<ul>
+  <li>In React 19 a <code>&lt;form&gt;</code> accepts a function as <code>action</code>. React calls it with the <code>FormData</code> on submit, inside a transition.</li>
+  <li><code>useActionState</code> returns the latest state returned by the action, a wrapped action to pass to the form, and a pending flag.</li>
+  <li><code>useFormStatus</code> must be called in a component rendered <i>inside</i> the form. Called in the component that renders the <code>&lt;form&gt;</code> itself, it reports nothing.</li>
+</ul>
+
+<h3>useOptimistic</h3>
+<p>An <b>optimistic update</b> shows the expected result immediately, before the server confirms. If the request fails, the UI goes back to the real state.</p>
+<pre><code class="lang-jsx">import { useOptimistic, useState } from 'react';
+
+function Chat({ sendToServer }) {
+  const [messages, setMessages] = useState([]);
+  const [optimisticMessages, addOptimistic] = useOptimistic(
+    messages,
+    (current, pending) =&gt; [...current, { ...pending, sending: true }]
+  );
+
+  async function sendAction(formData) {
+    const draft = { id: crypto.randomUUID(), text: String(formData.get('text')) };
+    addOptimistic(draft);                           // shown at once
+    const saved = await sendToServer(draft);        // real request
+    setMessages(prev =&gt; [...prev, saved]);          // real state replaces the optimistic one
+  }
+
+  return (
+    &lt;&gt;
+      &lt;ul&gt;
+        {optimisticMessages.map(m =&gt; (
+          &lt;li key={m.id}&gt;{m.text}{m.sending &amp;&amp; ' (sending...)'}&lt;/li&gt;
+        ))}
+      &lt;/ul&gt;
+      &lt;form action={sendAction}&gt;&lt;input name="text" /&gt;&lt;button&gt;Send&lt;/button&gt;&lt;/form&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+<p>The optimistic value exists only while the action is running. When the action finishes, React shows the real <code>messages</code> again. If the request throws, the optimistic item disappears by itself, with no manual rollback code. <code>addOptimistic</code> must be called inside an action or transition.</p>
+
+<details class="qa" data-level="mid">
+  <summary>What is the <code>use</code> API and how is it different from other hooks?</summary>
+  <p><code>use</code> reads the value of a resource during render: a promise or a context. With a promise, the component suspends until it resolves and the nearest <code>Suspense</code> fallback is shown. Unlike hooks, it may be called inside conditions and loops, though still only from a component or hook. Limits: the promise must be created outside the render of the client component and kept stable, and <code>use</code> cannot be wrapped in <code>try/catch</code>. Errors go to an error boundary.</p>
+  <details class="cross"><summary>What happens if I write <code>use(fetch(url).then(r =&gt; r.json()))</code> in a client component?</summary><p>Each render creates a new promise. The component suspends, React retries the render when the promise resolves, the retry creates another new promise and suspends again. You get repeated requests and an endless loading state. The promise must come from a cache, a framework or a Server Component.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What do <code>useActionState</code> and <code>useFormStatus</code> give you for forms?</summary>
+  <p><code>useActionState</code> wraps an action function and returns the state it last returned (for example validation errors or a success message), a form action to pass to <code>&lt;form action&gt;</code>, and an <code>isPending</code> flag. It replaces hand-written <code>isSubmitting</code> and <code>error</code> state. <code>useFormStatus</code> lets nested components, such as a shared submit button, read the pending state of the form they are inside without prop drilling. Both build on Actions, which run in transitions, so the UI stays responsive during submission.</p>
+  <details class="cross"><summary>Why does <code>useFormStatus</code> return <code>pending: false</code> in my form component?</summary><p>It only reads the status of a parent <code>&lt;form&gt;</code>. The component that renders the form is not inside it. Move the button into its own child component and call the hook there, or use the <code>isPending</code> value from <code>useActionState</code>.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How does <code>useOptimistic</code> handle failure, and what must you still design yourself?</summary>
+  <p>The optimistic state is layered on top of the real state only while the action is pending. When the action ends, success or failure, React renders from the real state again. So on failure the optimistic change vanishes automatically. You still design: telling the user it failed and offering retry, keeping the typed input so it is not lost, stable ids so the optimistic row and the saved row do not flicker as different list items, and ordering when several actions are in flight.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>use(promise)</code> suspends. <code>use(context)</code> reads context. Allowed in conditions.</li>
+  <li>The promise given to <code>use</code> must be stable, not created during the client render.</li>
+  <li><code>useActionState(fn, initial)</code> returns <code>[state, formAction, isPending]</code>. The action gets <code>(prevState, formData)</code>.</li>
+  <li><code>useFormStatus</code> comes from <code>react-dom</code> and works only in a child of the form.</li>
+  <li><code>useOptimistic</code> shows a temporary state during an action and reverts automatically.</li>
+</ul></div>
+
+<h2>Custom hooks</h2>
+
+<div class="analogy"><p>A custom hook is a recipe card. Two cooks who follow the same card each make their own dish. They share the method, not the food. Two components that call the same hook share the logic, not the state.</p></div>
+
+<p>A <b>custom hook</b> is a JavaScript function whose name starts with <code>use</code> and that calls other hooks. It is how you reuse stateful logic between components. There is no special API: you extract code into a function.</p>
+
+<h3>Rules, naming, composition</h3>
+<ul>
+  <li><b>Name starts with <code>use</code></b> followed by a capital letter: <code>useOnlineStatus</code>. The lint rules use the name to check hook rules inside it. A function that calls no hooks should not be named <code>use...</code>.</li>
+  <li><b>Same Rules of Hooks:</b> call it at the top level of a component or another hook.</li>
+  <li><b>State is per call:</b> every call gets its own state and effects.</li>
+  <li><b>It re-runs on every render</b> of the component that calls it, like the component body. Keep it pure outside its effects.</li>
+  <li><b>Return what callers need:</b> a value, a tuple <code>[value, setValue]</code> for two items, or an object for more.</li>
+  <li><b>Stable functions:</b> wrap returned functions in <code>useCallback</code> so callers can use them in dependency arrays (the compiler does this when enabled).</li>
+  <li><b>Hooks compose:</b> a hook can call other custom hooks. Build big ones from small ones.</li>
+</ul>
+
+<div class="stack3d" data-title="Hooks compose in layers">
+  <div class="layer"><b>Component: SearchPage</b><span>Calls useSearch(query) and renders the result.</span></div>
+  <div class="layer"><b>useSearch</b><span>A feature hook. Combines useDebounce and useFetch.</span></div>
+  <div class="layer"><b>useDebounce, useFetch</b><span>Generic reusable hooks built from built-in hooks.</span></div>
+  <div class="layer"><b>useState, useEffect, useRef</b><span>React's built-in hooks, stored on the component's fiber.</span></div>
+</div>
+
+<pre><code class="lang-jsx">// Composition: a feature hook built from two generic hooks (both implemented below)
+function useSearch(query) {
+  const debounced = useDebounce(query, 300);
+  const url = debounced ? `/api/search?q=${encodeURIComponent(debounced)}` : null;
+  return useFetch(url);
+}
+
+function SearchPage() {
+  const [query, setQuery] = useState('');
+  const { data, error, loading } = useSearch(query);
+  return (
+    &lt;&gt;
+      &lt;input value={query} onChange={e =&gt; setQuery(e.target.value)} /&gt;
+      {loading &amp;&amp; &lt;p&gt;Searching...&lt;/p&gt;}
+      {error &amp;&amp; &lt;p role="alert"&gt;{error.message}&lt;/p&gt;}
+      {data &amp;&amp; &lt;ul&gt;{data.map(r =&gt; &lt;li key={r.id}&gt;{r.title}&lt;/li&gt;)}&lt;/ul&gt;}
+    &lt;/&gt;
+  );
+}</code></pre>
+
+<details class="qa" data-level="basic">
+  <summary>What is a custom hook and why write one?</summary>
+  <p>It is a function named <code>use...</code> that calls other hooks, used to share stateful logic between components. Underneath there is nothing special: when a component calls it, the hooks inside are added to that component's own hook list, so each caller gets independent state. Write one when the same effect or state logic appears in two places, or to give a complicated effect a clear name. Do not extract every two lines: a hook used once with a vague name makes code harder to follow.</p>
+  <details class="cross"><summary>Why must the name start with <code>use</code>?</summary><p>It is a convention the tooling relies on. The lint plugin treats any <code>use...</code> function as a hook and checks the Rules of Hooks inside it and at its call sites. Without the prefix, a conditional call would not be reported and would break at run time.</p></details>
+  <details class="cross"><summary>How do you test a custom hook?</summary><p>Render it inside a test component, or use <code>renderHook</code> from React Testing Library, then trigger updates with <code>act</code> and assert on the returned values. Use fake timers for time-based hooks.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the "latest ref" pattern used in many custom hooks?</summary>
+  <p>A hook that takes a callback, such as <code>useInterval</code> or <code>useEventListener</code>, should not re-subscribe each time the caller passes a new inline function. So it stores the callback in a ref, updates the ref in an effect after every render, and the long-lived subscription calls <code>ref.current()</code>. The subscription is created once, yet always runs the newest callback with fresh props and state. The ref is written in an effect, not during render, to keep render pure.</p>
+  <details class="cross"><summary>What is the risk of this pattern?</summary><p>Between a render and its effect, the ref still holds the previous callback, so a subscription that fires in that small window calls the older one. For events and timers that is acceptable. It should not be used for values needed during render.</p></details>
+</details>
+
+<p>Now the implementations. Try each one before opening the solution.</p>
+
+<div class="task" data-level="easy">
+  <h4>useToggle</h4>
+  <p>Return a boolean and stable functions to toggle it, set it on and set it off.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useCallback, useState } from 'react';
+
+export function useToggle(initial = false) {
+  const [on, setOn] = useState(initial);
+  const toggle = useCallback(() =&gt; setOn(v =&gt; !v), []);
+  const setTrue = useCallback(() =&gt; setOn(true), []);
+  const setFalse = useCallback(() =&gt; setOn(false), []);
+  return { on, toggle, setTrue, setFalse };
+}
+
+// const modal = useToggle();
+// &lt;button onClick={modal.setTrue}&gt;Open&lt;/button&gt;  {modal.on &amp;&amp; &lt;Modal onClose={modal.setFalse} /&gt;}</code></pre>
+    <p>The updater <code>v =&gt; !v</code> avoids a dependency on <code>on</code>, so <code>toggle</code> is stable forever. A common bug is <code>onClick={toggle}</code> with a version that accepts a value: the click event object would be passed in. Separate functions avoid it.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>usePrevious</h4>
+  <p>Return the value from the previous render. First render returns <code>undefined</code>.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useEffect, useRef, useState } from 'react';
+
+// Classic version: the answer most interviewers expect
+export function usePrevious(value) {
+  const ref = useRef(undefined);
+  useEffect(() =&gt; {
+    ref.current = value;          // runs after render, so render still sees the old value
+  });
+  return ref.current;
+}
+
+// Render-pure version: remembers the last DIFFERENT value, without reading a ref in render
+export function usePreviousDistinct(value) {
+  const [current, setCurrent] = useState(value);
+  const [previous, setPrevious] = useState(undefined);
+  if (!Object.is(value, current)) {   // adjusting state during render is allowed for own state
+    setPrevious(current);
+    setCurrent(value);
+  }
+  return previous;
+}</code></pre>
+    <p>Classic version: the effect runs after the render is committed, so during render the ref still holds the last render's value. It returns the value of the previous <i>render</i>, even when the component re-rendered for an unrelated reason. It reads a ref during render, which the strict rules discourage. The second version follows the rules: setting your own state during render makes React immediately re-render with the new state before touching the DOM. It tracks the previous <i>distinct</i> value. Say which meaning you implement.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>useDebounce</h4>
+  <p>Return a copy of <code>value</code> that updates only after the value has stopped changing for <code>delay</code> milliseconds.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useEffect, useState } from 'react';
+
+export function useDebounce(value, delay = 300) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() =&gt; {
+    const id = setTimeout(() =&gt; setDebounced(value), delay);
+    return () =&gt; clearTimeout(id);     // value changed again: cancel the pending update
+  }, [value, delay]);
+  return debounced;
+}</code></pre>
+    <p>Every change of <code>value</code> runs the cleanup, which cancels the previous timer, and starts a new one. Only the last timer survives. The cleanup also runs on unmount, so no state is set afterwards. Follow-ups: debounce a callback instead of a value, add a "leading" option, explain how this differs from <code>useDeferredValue</code> (fixed delay, reduces requests).</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>useThrottle</h4>
+  <p>Return a copy of <code>value</code> that updates at most once every <code>interval</code> milliseconds, and always ends on the latest value.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useEffect, useRef, useState } from 'react';
+
+export function useThrottle(value, interval = 300) {
+  const [throttled, setThrottled] = useState(value);
+  const lastRun = useRef(0);
+
+  useEffect(() =&gt; {
+    const remaining = interval - (Date.now() - lastRun.current);
+    if (remaining &lt;= 0) {                 // enough time has passed: update now
+      lastRun.current = Date.now();
+      setThrottled(value);
+      return;
+    }
+    const id = setTimeout(() =&gt; {         // otherwise schedule the trailing update
+      lastRun.current = Date.now();
+      setThrottled(value);
+    }, remaining);
+    return () =&gt; clearTimeout(id);
+  }, [value, interval]);
+
+  return throttled;
+}</code></pre>
+    <p>Debounce waits for silence. Throttle guarantees a steady rate during continuous change, for example scroll position or pointer movement. The ref stores the time of the last update without causing renders. The trailing timer makes sure the final value is not lost. On the first run <code>lastRun</code> is 0, so the value is set immediately, which is a no-op because it equals the initial state.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>useLocalStorage</h4>
+  <p>Work like <code>useState</code> but persist the value under a key in <code>localStorage</code>. Must not crash during server rendering, with invalid JSON or when storage is full. Sync between browser tabs.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useEffect, useState } from 'react';
+
+function read(key, fallback) {
+  if (typeof window === 'undefined') return fallback;       // server rendering
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw === null ? fallback : JSON.parse(raw);
+  } catch {
+    return fallback;                                         // blocked storage or bad JSON
+  }
+}
+
+export function useLocalStorage(key, initialValue) {
+  const [value, setValue] = useState(() =&gt; read(key, initialValue));
+
+  useEffect(() =&gt; {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // quota exceeded or private mode: keep working in memory
+    }
+  }, [key, value]);
+
+  useEffect(() =&gt; {
+    function onStorage(e) {                                  // fires in OTHER tabs only
+      if (e.storageArea !== window.localStorage || e.key !== key || e.newValue === null) return;
+      try { setValue(JSON.parse(e.newValue)); } catch { /* ignore bad data */ }
+    }
+    window.addEventListener('storage', onStorage);
+    return () =&gt; window.removeEventListener('storage', onStorage);
+  }, [key]);
+
+  return [value, setValue];
+}</code></pre>
+    <p>The lazy initialiser reads storage once. Writing happens in an effect because storage is an outside system. The <code>storage</code> event keeps tabs in sync. Limits to mention: with server rendering, the server renders <code>initialValue</code> and the client reads the stored value, which can cause a hydration mismatch, so read in an effect or use <code>useSyncExternalStore</code> with a server snapshot. If <code>key</code> changes, pass a <code>key</code> prop to the component to re-initialise. Only JSON-serialisable values work.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>useFetch with abort and race safety</h4>
+  <p>Given a URL (or <code>null</code> to skip), return <code>{ data, error, loading }</code>. A changed URL must cancel the previous request. A late response must never overwrite a newer one. No state updates after unmount. Non-2xx responses are errors.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useEffect, useState } from 'react';
+
+export function useFetch(url) {
+  const [state, setState] = useState({ data: null, error: null, loading: Boolean(url) });
+
+  useEffect(() =&gt; {
+    if (!url) {
+      setState({ data: null, error: null, loading: false });
+      return;
+    }
+    const controller = new AbortController();
+    setState(prev =&gt; ({ ...prev, error: null, loading: true }));   // keep old data while loading
+
+    (async () =&gt; {
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error(`Request failed: HTTP ${res.status}`);
+        const data = await res.json();
+        if (controller.signal.aborted) return;                     // a newer run took over
+        setState({ data, error: null, loading: false });
+      } catch (error) {
+        if (controller.signal.aborted) return;                     // cancelled on purpose
+        setState({ data: null, error, loading: false });
+      }
+    })();
+
+    return () =&gt; controller.abort();    // URL changed or component unmounted
+  }, [url]);
+
+  return state;
+}</code></pre>
+    <p>Each effect run owns one <code>AbortController</code>. The cleanup aborts it, which rejects the pending <code>fetch</code> and marks the signal, so both the success and the error path stop before touching state. That one mechanism covers races, unmount and Strict Mode's double run. One state object keeps <code>data</code>, <code>error</code> and <code>loading</code> consistent. <code>fetch</code> does not reject on HTTP errors, so <code>res.ok</code> is checked. Follow-ups: caching and deduplication (a <code>Map</code> by URL, or use a data library), a <code>refetch</code> function (add a counter state to the dependencies), request options (must be stable or serialised to avoid re-running every render).</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>useOnClickOutside</h4>
+  <p>Call <code>handler</code> when the user presses outside the element in <code>ref</code>. Used for dropdowns and modals.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useEffect, useRef } from 'react';
+
+export function useOnClickOutside(ref, handler) {
+  const saved = useRef(handler);
+  useEffect(() =&gt; { saved.current = handler; });        // always the latest handler
+
+  useEffect(() =&gt; {
+    function onPointerDown(event) {
+      const el = ref.current;
+      if (!el || el.contains(event.target)) return;      // inside: ignore
+      saved.current(event);
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    return () =&gt; document.removeEventListener('pointerdown', onPointerDown);
+  }, [ref]);
+}
+
+// const boxRef = useRef(null);
+// useOnClickOutside(boxRef, () =&gt; setOpen(false));
+// &lt;div ref={boxRef}&gt;...&lt;/div&gt;</code></pre>
+    <p>One listener on <code>document</code>, created once. <code>contains</code> uses the real DOM, so it works with portals. <code>pointerdown</code> covers mouse, touch and pen, and fires before <code>click</code>, so the menu closes before another control reacts. The latest-ref pattern means callers can pass an inline function without re-subscribing. Follow-up: also close on the Escape key, and ignore the trigger button with a second ref.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>useEventListener</h4>
+  <p>Attach an event listener to <code>window</code> by default, or to an element or ref. Clean up automatically. The handler may change every render without re-subscribing.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useEffect, useRef } from 'react';
+
+export function useEventListener(type, handler, target, options) {
+  const saved = useRef(handler);
+  useEffect(() =&gt; { saved.current = handler; });
+
+  useEffect(() =&gt; {
+    // target can be: undefined (window), a ref object, or an EventTarget
+    const node =
+      target === undefined ? window
+      : target &amp;&amp; 'current' in target ? target.current
+      : target;
+    if (!node || typeof node.addEventListener !== 'function') return;
+
+    const listener = event =&gt; saved.current(event);
+    node.addEventListener(type, listener, options);
+    return () =&gt; node.removeEventListener(type, listener, options);
+  }, [type, target, options]);
+}
+
+// useEventListener('keydown', e =&gt; { if (e.key === 'Escape') close(); });
+// useEventListener('scroll', onScroll, listRef, PASSIVE);   // const PASSIVE = { passive: true }</code></pre>
+    <p>The same <code>listener</code> function is passed to add and remove, which is required for removal to work. Accessing <code>window</code> only inside the effect makes it safe for server rendering. <code>options</code> is a dependency, so pass a constant defined outside the component, not an inline object, or the listener is re-attached on every render.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>useInterval (Dan Abramov pattern)</h4>
+  <p>A declarative <code>setInterval</code>: <code>useInterval(callback, delay)</code>. The callback always sees fresh props and state. Changing <code>delay</code> restarts the timer. <code>delay = null</code> pauses it.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useEffect, useRef, useState } from 'react';
+
+export function useInterval(callback, delay) {
+  const saved = useRef(callback);
+
+  // Remember the latest callback after every render
+  useEffect(() =&gt; {
+    saved.current = callback;
+  }, [callback]);
+
+  // Set up the interval. Re-run only when delay changes.
+  useEffect(() =&gt; {
+    if (delay === null) return;                    // paused
+    const id = setInterval(() =&gt; saved.current(), delay);
+    return () =&gt; clearInterval(id);
+  }, [delay]);
+}
+
+function Clock() {
+  const [count, setCount] = useState(0);
+  const [running, setRunning] = useState(true);
+  useInterval(() =&gt; setCount(count + 1), running ? 1000 : null);   // no stale closure
+  return &lt;button onClick={() =&gt; setRunning(r =&gt; !r)}&gt;{count}&lt;/button&gt;;
+}</code></pre>
+    <p>The problem it solves: <code>setInterval</code> keeps the first callback forever, while React creates a new callback every render. Putting the callback in the dependencies would reset the timer on every render, so the interval would drift or never fire. The pattern splits the two concerns: a ref carries the latest callback, and the interval effect depends only on <code>delay</code>. The interval calls <code>saved.current()</code>, so it always runs the newest function. That is why <code>setCount(count + 1)</code> works here without an updater.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>useWindowSize</h4>
+  <p>Return <code>{ width, height }</code> of the viewport and update on resize. Safe on the server.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useEffect, useState } from 'react';
+
+const getSize = () =&gt;
+  typeof window === 'undefined'
+    ? { width: 0, height: 0 }
+    : { width: window.innerWidth, height: window.innerHeight };
+
+export function useWindowSize() {
+  const [size, setSize] = useState(getSize);
+  useEffect(() =&gt; {
+    function onResize() {
+      const next = getSize();
+      // keep the old object when nothing changed, so React bails out
+      setSize(prev =&gt; (prev.width === next.width &amp;&amp; prev.height === next.height ? prev : next));
+    }
+    window.addEventListener('resize', onResize);
+    onResize();                                   // sync once after hydration
+    return () =&gt; window.removeEventListener('resize', onResize);
+  }, []);
+  return size;
+}</code></pre>
+    <p>Resize fires many times per second and every consumer re-renders each time. For layout decisions prefer CSS media queries or <code>useMediaQuery</code>, which change only at breakpoints. If you keep this hook, throttle it. To observe one element instead of the window, use <code>ResizeObserver</code>.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>useIntersectionObserver</h4>
+  <p>Report whether an element is visible in the viewport. Use it for lazy loading images and infinite scroll. Support <code>rootMargin</code>, a numeric <code>threshold</code> and a <code>once</code> option.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useEffect, useState } from 'react';
+
+export function useIntersectionObserver({ root = null, rootMargin = '0px', threshold = 0,
+                                          once = false } = {}) {
+  const [node, setNode] = useState(null);        // callback ref target kept in state
+  const [isIntersecting, setIntersecting] = useState(false);
+
+  useEffect(() =&gt; {
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) =&gt; {
+      setIntersecting(entry.isIntersecting);
+      if (once &amp;&amp; entry.isIntersecting) observer.disconnect();
+    }, { root, rootMargin, threshold });
+    observer.observe(node);
+    return () =&gt; observer.disconnect();
+  }, [node, root, rootMargin, threshold, once]);
+
+  return [setNode, isIntersecting];
+}
+
+function InfiniteList({ items, loadMore }) {
+  const [sentinelRef, visible] = useIntersectionObserver({ rootMargin: '200px' });
+  useEffect(() =&gt; { if (visible) loadMore(); }, [visible, loadMore]);
+  return (
+    &lt;ul&gt;
+      {items.map(i =&gt; &lt;li key={i.id}&gt;{i.title}&lt;/li&gt;)}
+      &lt;li ref={sentinelRef} aria-hidden="true" /&gt;
+    &lt;/ul&gt;
+  );
+}</code></pre>
+    <p>The element is stored with a state setter used as a callback ref. That way the effect re-runs when the element appears, changes or disappears, which a plain ref object cannot do. The browser computes visibility for you and calls back only on changes, so it is much cheaper than a scroll listener with <code>getBoundingClientRect</code>. In the usage, <code>loadMore</code> should be stable, and it runs when the sentinel becomes visible. After new items push the sentinel out of view and it comes back, it fires again.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>useMediaQuery</h4>
+  <p>Return whether a CSS media query matches, and update when it changes. Use <code>useSyncExternalStore</code>.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useCallback, useSyncExternalStore } from 'react';
+
+export function useMediaQuery(query) {
+  const subscribe = useCallback(callback =&gt; {
+    const mql = window.matchMedia(query);
+    mql.addEventListener('change', callback);
+    return () =&gt; mql.removeEventListener('change', callback);
+  }, [query]);
+
+  return useSyncExternalStore(
+    subscribe,
+    () =&gt; window.matchMedia(query).matches,   // client snapshot: a boolean, safe to compare
+    () =&gt; false                               // server snapshot
+  );
+}
+
+// const isMobile = useMediaQuery('(max-width: 640px)');
+// const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');</code></pre>
+    <p>The browser's media query state is an external store, so this is the intended hook. The snapshot is a primitive boolean, so there is no reference problem. <code>subscribe</code> is memoised on <code>query</code> so React re-subscribes only when the query changes. The component re-renders only when the match flips, unlike <code>useWindowSize</code>. During hydration React uses the server snapshot first and then updates, which avoids a mismatch error.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>useAsync</h4>
+  <p>Wrap any async function. Return <code>{ status, data, error, run }</code> where status is <code>idle</code>, <code>pending</code>, <code>success</code> or <code>error</code>. Only the latest call may update state. Nothing may update after unmount.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useCallback, useEffect, useRef, useState } from 'react';
+
+export function useAsync(asyncFn) {
+  const [state, setState] = useState({ status: 'idle', data: null, error: null });
+  const callId = useRef(0);
+
+  // Invalidate any call in flight when the component unmounts
+  useEffect(() =&gt; () =&gt; { callId.current += 1; }, []);
+
+  const run = useCallback(async (...args) =&gt; {
+    const id = ++callId.current;                       // this call's ticket number
+    setState(prev =&gt; ({ ...prev, status: 'pending', error: null }));
+    try {
+      const data = await asyncFn(...args);
+      if (id === callId.current) setState({ status: 'success', data, error: null });
+      return data;
+    } catch (error) {
+      if (id === callId.current) setState({ status: 'error', data: null, error });
+      return undefined;
+    }
+  }, [asyncFn]);
+
+  return { ...state, run };
+}
+
+// const saveUser = useCallback(user =&gt; api.save(user), []);
+// const { status, error, run } = useAsync(saveUser);
+// &lt;button disabled={status === 'pending'} onClick={() =&gt; run(form)}&gt;Save&lt;/button&gt;</code></pre>
+    <p>Each call takes a ticket number from a ref. When its promise settles, it may write state only if its ticket is still the latest. A newer call, or unmount, increases the counter and so invalidates older calls. This is the general race guard for promise APIs that cannot be aborted. One state object with a <code>status</code> string prevents impossible combinations like loading and error together. <code>asyncFn</code> must be stable, or <code>run</code> changes every render. Compare with <code>useFetch</code>: that one runs automatically from a URL, this one runs on demand, which fits mutations.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>useUndo</h4>
+  <p>Keep a value with history. Return <code>{ value, set, undo, redo, reset, canUndo, canRedo }</code>. Setting a new value after an undo must clear the redo history.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useCallback, useState } from 'react';
+
+export function useUndo(initialValue) {
+  const [history, setHistory] = useState({ past: [], present: initialValue, future: [] });
+
+  const set = useCallback(next =&gt; {
+    setHistory(h =&gt; {
+      const value = typeof next === 'function' ? next(h.present) : next;
+      if (Object.is(value, h.present)) return h;               // no change: no history entry
+      return { past: [...h.past, h.present], present: value, future: [] };
+    });
+  }, []);
+
+  const undo = useCallback(() =&gt; {
+    setHistory(h =&gt; {
+      if (h.past.length === 0) return h;
+      return {
+        past: h.past.slice(0, -1),
+        present: h.past[h.past.length - 1],
+        future: [h.present, ...h.future]
+      };
+    });
+  }, []);
+
+  const redo = useCallback(() =&gt; {
+    setHistory(h =&gt; {
+      if (h.future.length === 0) return h;
+      return {
+        past: [...h.past, h.present],
+        present: h.future[0],
+        future: h.future.slice(1)
+      };
+    });
+  }, []);
+
+  const reset = useCallback(value =&gt; {
+    setHistory({ past: [], present: value, future: [] });
+  }, []);
+
+  return {
+    value: history.present, set, undo, redo, reset,
+    canUndo: history.past.length &gt; 0,
+    canRedo: history.future.length &gt; 0
+  };
+}</code></pre>
+    <p>The three stacks change together, so they live in one state object and every transition is one pure updater. That is a reducer in disguise, and writing it with <code>useReducer</code> is equally good. It works only because state is immutable: each past entry is an old snapshot that nobody mutated. <code>canUndo</code> and <code>canRedo</code> are derived. Follow-ups: cap the history length (drop the oldest entry), group rapid changes such as typing into one entry with a debounce, store patches instead of full snapshots for large documents.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Custom hook: a <code>use...</code> function that calls hooks. Shares logic, not state.</li>
+  <li>Return stable functions. Accept changing callbacks through the latest-ref pattern.</li>
+  <li>Every subscription, timer and observer needs a cleanup.</li>
+  <li>Debounce: wait for silence. Throttle: limit the rate.</li>
+  <li>Race safety: abort in cleanup, or a ticket number in a ref.</li>
+  <li><code>useInterval</code>: ref for the callback, effect depends only on the delay.</li>
+  <li>Browser state such as media queries: <code>useSyncExternalStore</code>.</li>
+</ul></div>
+
+<h2>Interview question bank</h2>
+<p>Mixed questions across all hooks. Answer out loud first.</p>
+
+<details class="qa" data-level="basic">
+  <summary>Name the built-in hooks you use most and what each is for.</summary>
+  <p><code>useState</code> for local state. <code>useEffect</code> to synchronise with outside systems. <code>useRef</code> for DOM nodes and silent mutable values. <code>useContext</code> to read shared values. <code>useReducer</code> for complex state transitions. <code>useMemo</code> and <code>useCallback</code> for caching values and functions. Less often: <code>useLayoutEffect</code>, <code>useId</code>, <code>useTransition</code>, <code>useDeferredValue</code>, <code>useSyncExternalStore</code>, and the React 19 additions <code>use</code>, <code>useActionState</code> and <code>useOptimistic</code>.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Can hooks be used inside class components?</summary>
+  <p>No. Hooks work only in function components and custom hooks, because they depend on the function component's hook list. To use hook-based logic from a class, wrap the class in a function component that calls the hook and passes the result down as props.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Does a custom hook re-run on every render?</summary>
+  <p>Yes. It is called as part of the component body, so all its code runs on each render of the calling component. The hooks inside it then decide what to keep: state is preserved, effects re-run only if dependencies changed, memoised values are reused.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Should a side effect go in an event handler or in <code>useEffect</code>?</summary>
+  <p>Ask why the code must run. If it runs because the user did something specific (clicked buy, submitted a form), put it in the event handler. If it runs because the component is visible or because some data is displayed, whatever caused that, put it in an effect. Handlers are simpler, run once per action and are not doubled by Strict Mode.</p>
+  <details class="cross"><summary>Example of logic wrongly placed in an effect?</summary><p>Sending a "purchase" request in an effect that watches <code>cart.submitted</code>. It can fire again on remount or when another dependency changes. The request belongs in the click handler, which knows exactly what happened.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do class lifecycle methods map to hooks?</summary>
+  <p><code>componentDidMount</code>: an effect with <code>[]</code>. <code>componentDidUpdate</code>: an effect with dependencies. <code>componentWillUnmount</code>: the cleanup function. <code>shouldComponentUpdate</code> and <code>PureComponent</code>: <code>memo</code>. <code>getDerivedStateFromProps</code>: compute during render, or adjust state during render. Error boundary methods have no hook. The mapping is only approximate: effects are organised by what they synchronise, not by time, and they run after paint while the class methods run before it.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between <code>useRef</code> and <code>createRef</code>?</summary>
+  <p><code>createRef</code> returns a new ref object every time it is called. It was designed for class components, where it is called once in the constructor. In a function component it would create a new ref on every render and lose the value. <code>useRef</code> returns the same object for the life of the component.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>An effect causes an infinite loop. What are the usual causes and how do you debug it?</summary>
+  <p>Causes: no dependency array plus a state update inside. A dependency that is a new object, array or function on every render. An effect that sets state it also depends on, without a stop condition. Two effects that update each other's dependencies. To debug: log the dependencies and compare references between renders, check the lint warning, and use the Profiler to see what triggered each render. Fix by removing the unneeded state (derive instead), depending on primitives, using updater functions, or memoising the unstable dependency.</p>
+  <details class="cross"><summary>The dependency is an object prop from the parent that you cannot change. What now?</summary><p>Destructure the primitive fields you use and depend on those. If you need the whole object, ask whether the parent can memoise it, or compare by a stable identifier such as <code>options.id</code>. Do not disable the lint rule or stringify large objects on every render.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>An effect must re-run when <code>roomId</code> changes and must read the latest <code>theme</code> without re-running when the theme changes. How?</summary>
+  <p>Separate the reactive part from the non-reactive part. The modern tool is <code>useEffectEvent</code>, stable since React 19.2: it wraps a function that always sees the latest props and state, can be called from effects, and is not a dependency. Before that API, the same result came from the latest-ref pattern: store <code>theme</code> in a ref updated in an effect and read <code>ref.current</code> inside the connection callback.</p>
+  <pre><code class="lang-jsx">import { useEffect, useEffectEvent } from 'react';
+
+function ChatRoom({ roomId, theme }) {
+  const onConnected = useEffectEvent(() =&gt; {
+    showToast('Connected', theme);            // always the latest theme
+  });
+  useEffect(() =&gt; {
+    const c = createConnection(roomId);
+    c.on('connected', () =&gt; onConnected());
+    c.connect();
+    return () =&gt; c.disconnect();
+  }, [roomId]);                                // theme is not a dependency
+  return null;
+}</code></pre>
+  <details class="cross"><summary>Why not leave <code>theme</code> out of the dependency array and silence the linter?</summary><p>The effect would capture the theme from the render when it last ran, so the toast would use an old theme. Silencing the rule also hides every future missing dependency in that effect.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why is setting state inside <code>useEffect</code> often a smell? When is it legitimate?</summary>
+  <p>It causes a second render right after the first, and the user may see the intermediate state. If the new state is computed from props or other state, it should be derived during render instead. It is legitimate when the value comes from an outside system: a response from the network, an event from a subscription, a measurement of the DOM (in a layout effect), or a timer.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>A page with a large table is slow when typing in a filter input above it. Walk through your approach.</summary>
+  <p>Measure first with the Profiler: which components render per keystroke and how long each takes. If the whole table re-renders because the input state lives in a shared parent, move the input state into a smaller component, or memoise the table (<code>memo</code> with stable props, or the compiler). If filtering itself is slow, <code>useMemo</code> it. If rendering the filtered rows is the cost, wrap the filter value in <code>useDeferredValue</code> so typing stays responsive, and virtualise the rows. Verify each step with the Profiler instead of adding memoisation everywhere.</p>
+  <details class="cross"><summary>How do you confirm the improvement is real for users?</summary><p>Test a production build with CPU throttling, compare interaction timings before and after, and watch the Interaction to Next Paint metric in real-user monitoring.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How does React know which state belongs to which <code>useState</code> call across renders?</summary>
+  <p>Each mounted component has a fiber. Its <code>memoizedState</code> field points to a linked list of hook objects, created in call order on mount. On each update React sets a "current hook" pointer to the head of the list and advances it one step per hook call, so the Nth call always gets the Nth hook object. Each state hook also carries an update queue. React keeps two versions of each fiber, the current one on screen and a work-in-progress copy, and swaps them at commit. This is why order must be constant and why state survives re-renders even though the function's local variables do not.</p>
+  <details class="cross"><summary>Write a toy <code>useState</code> to show the idea.</summary>
+    <p>A minimal model with an array and an index that resets before each render:</p>
+    <pre><code class="lang-js">const hooks = [];
+let index = 0;
+
+function useState(initial) {
+  const i = index++;                                   // slot decided by call order
+  if (hooks[i] === undefined) {
+    hooks[i] = typeof initial === 'function' ? initial() : initial;
+  }
+  const setState = next =&gt; {
+    const value = typeof next === 'function' ? next(hooks[i]) : next;
+    if (Object.is(value, hooks[i])) return;            // bailout
+    hooks[i] = value;
+    rerender();
+  };
+  return [hooks[i], setState];
+}
+
+function rerender() {
+  index = 0;                                           // start again from the first slot
+  render();                                            // call the component again
+}</code></pre>
+    <p>Real React uses a linked list per fiber, queues updates and batches renders, but the slot-by-order idea is the same.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Users report that a search page sometimes shows results for an older query. Diagnose and fix.</summary>
+  <p>It is a race condition: responses arrive out of order and the last one to arrive wins, not the last one requested. Reproduce by throttling the network or delaying one request on purpose. Fix in the effect cleanup: abort the previous request with <code>AbortController</code>, or ignore its result with a flag, so only the latest effect run can set state. Add debouncing to reduce the number of requests. A data library with query keys solves it structurally, because results are stored per key and the component reads only the current key.</p>
+  <details class="cross"><summary>Would debouncing alone fix it?</summary><p>No. It makes the race rarer but two requests can still overlap when the user pauses and types again. Cancelling or ignoring stale responses is the actual fix.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What are the costs of putting all global state in one context?</summary>
+  <p>Any change to any field creates a new value object, so every consumer in the app re-renders, including those that use unrelated fields. The provider usually sits at the root, so the blast radius is the whole tree. It also couples unrelated features in one file. Split by domain and by change rate, separate actions from state, or use a store with selector-based subscriptions built on <code>useSyncExternalStore</code>.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>After a route change, the console shows work still running from the old page (timers firing, sockets receiving). What is wrong and how do you find all cases?</summary>
+  <p>Effects without cleanup. The old components unmounted but their intervals, listeners, observers or connections are still alive and hold their closures in memory. Find them by searching for <code>setInterval</code>, <code>addEventListener</code>, <code>subscribe</code>, <code>new WebSocket</code> and observers inside effects and checking each returns a cleanup. Strict Mode helps: an effect that breaks when run setup, cleanup, setup is missing proper cleanup. A heap snapshot showing detached DOM nodes confirms the leak.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>When would you choose <code>useLayoutEffect</code> plus a state update despite the cost, and what is the alternative?</summary>
+  <p>When the correct UI depends on a DOM measurement and showing the unmeasured version for a frame would be visible: tooltip placement, popover flipping, restoring scroll, animating from the previous position. The cost is a blocked paint and a second synchronous render. Alternatives: let CSS do the layout (anchor positioning, flex, grid, <code>position: sticky</code>), or render the element invisible first. Use the layout effect only when CSS cannot express it.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do Actions in React 19 change how you write a form submission compared with React 18?</summary>
+  <p>In React 18 you wrote <code>onSubmit</code>, called <code>preventDefault</code>, kept <code>isSubmitting</code> and <code>error</code> state by hand, and reset the form yourself. In React 19 you pass an async function to <code>&lt;form action&gt;</code>. React runs it in a transition, tracks the pending state, and resets uncontrolled fields after a successful action. <code>useActionState</code> holds the result, <code>useFormStatus</code> exposes pending state to children, and <code>useOptimistic</code> shows instant feedback. With a framework, the same action can be a server function. Controlled inputs and <code>onSubmit</code> still work and are still the choice for rich client-side validation on every keystroke.</p>
+</details>
+
+<h2>Practice set</h2>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function Child() {
+  console.log('render C');
+  useLayoutEffect(() =&gt; { console.log('layout C'); }, []);
+  useEffect(() =&gt; { console.log('effect C'); }, []);
+  return null;
+}
+function Parent() {
+  console.log('render P');
+  useLayoutEffect(() =&gt; { console.log('layout P'); }, []);
+  useEffect(() =&gt; { console.log('effect P'); }, []);
+  return &lt;Child /&gt;;
+}
+// Production build, mount.</code></pre>
+  <details><summary>Show output and why</summary><p><code>render P</code>, <code>render C</code>, <code>layout C</code>, <code>layout P</code>, <code>effect C</code>, <code>effect P</code>. Render goes parent to child. Each effect phase goes child to parent. All layout effects run before any passive effect.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function Child() {
+  useEffect(() =&gt; () =&gt; console.log('cleanup child'), []);
+  return null;
+}
+function Parent() {
+  useEffect(() =&gt; () =&gt; console.log('cleanup parent'), []);
+  return &lt;Child /&gt;;
+}
+function App() {
+  const [show, setShow] = useState(true);
+  return &lt;&gt;{show &amp;&amp; &lt;Parent /&gt;}&lt;button onClick={() =&gt; setShow(false)}&gt;hide&lt;/button&gt;&lt;/&gt;;
+}
+// Production build. Click "hide".</code></pre>
+  <details><summary>Show output and why</summary><p><code>cleanup parent</code>, then <code>cleanup child</code>. When a subtree is removed, React walks it from the top, so the parent's cleanup runs first. This is the opposite of the mount order of effects.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [n, setN] = useState(0);
+  useEffect(() =&gt; { console.log('A', n); return () =&gt; console.log('cleanup A', n); }, [n]);
+  useEffect(() =&gt; { console.log('B', n); return () =&gt; console.log('cleanup B', n); }, [n]);
+  return &lt;button onClick={() =&gt; setN(n + 1)}&gt;+&lt;/button&gt;;
+}
+// Production build. Logs caused by the first click only?</code></pre>
+  <details><summary>Show output and why</summary><p><code>cleanup A 0</code>, <code>cleanup B 0</code>, <code>A 1</code>, <code>B 1</code>. Inside one component, effects run in the order they are declared. All cleanups of the commit run before any new setup.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">let open = 0;
+function Chat() {
+  useEffect(() =&gt; {
+    open++;
+    console.log('connect, open connections:', open);
+    // no cleanup
+  }, []);
+  return null;
+}
+// Development build inside &lt;StrictMode&gt;. Log on mount? What if the effect returned
+// () =&gt; { open--; } as cleanup?</code></pre>
+  <details><summary>Show output and why</summary><p>Without cleanup: <code>connect, open connections: 1</code> then <code>connect, open connections: 2</code>. Strict Mode runs setup, cleanup, setup, and with no cleanup the first connection is never closed. This is the leak Strict Mode is designed to reveal. With the cleanup the logs are <code>1</code> and <code>1</code>: one connection stays open, as intended.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function usePrevious(value) {
+  const ref = useRef(undefined);
+  useEffect(() =&gt; { ref.current = value; });
+  return ref.current;
+}
+function App() {
+  const [n, setN] = useState(0);
+  const prev = usePrevious(n);
+  console.log(n, prev);
+  return &lt;button onClick={() =&gt; setN(n + 5)}&gt;+5&lt;/button&gt;;
+}
+// Production build. Mount, then two clicks.</code></pre>
+  <details><summary>Show output and why</summary><p><code>0 undefined</code>, <code>5 0</code>, <code>10 5</code>. During each render the ref still holds the value stored by the effect of the previous render.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [a, setA] = useState(0);
+  const [b, setB] = useState(0);
+  console.log('render', a, b);
+  useEffect(() =&gt; {
+    setB(a * 2);
+  }, [a]);
+  return &lt;button onClick={() =&gt; setA(a + 1)}&gt;+&lt;/button&gt;;
+}
+// Production build. Logs for mount and one click?</code></pre>
+  <details><summary>Show output and why</summary><p>Mount: <code>render 0 0</code> (the effect sets <code>b</code> to 0, same value, bailout). Click: <code>render 1 0</code>, then <code>render 1 2</code>. The effect causes an extra render and one committed state where <code>b</code> is out of date. Derive it instead: <code>const b = a * 2</code>.</p></details>
+</div>
+
+<div class="quiz">
+  <p>Which hook runs synchronously after DOM mutations but before the browser paints?</p>
+  <ul><li>useEffect</li><li data-correct>useLayoutEffect</li><li>useMemo</li><li>useDeferredValue</li></ul>
+  <p class="why"><code>useLayoutEffect</code> runs in the commit, before paint. <code>useEffect</code> runs afterwards.</p>
+</div>
+
+<div class="quiz">
+  <p>Why must hooks be called in the same order on every render?</p>
+  <ul><li>For readability</li><li>Because JavaScript hoists them</li><li data-correct>React matches each call to a stored hook by its position in a linked list</li><li>Because effects run in alphabetical order</li></ul>
+  <p class="why">Hooks have no names inside React. The Nth call reads the Nth hook object on the fiber.</p>
+</div>
+
+<div class="quiz">
+  <p>A component wrapped in <code>memo</code> reads a context. The context value changes but the props do not. What happens?</p>
+  <ul><li>It is skipped because props are equal</li><li data-correct>It re-renders</li><li>It unmounts and remounts</li><li>React throws an error</li></ul>
+  <p class="why"><code>memo</code> only compares props. A context change always re-renders the components that read that context.</p>
+</div>
+
+<div class="quiz">
+  <p>What does <code>useCallback(fn, [])</code> return on the second render?</p>
+  <ul><li>A new function with fresh closures</li><li data-correct>The function object from the first render</li><li>The result of calling fn</li><li>undefined</li></ul>
+  <p class="why">With unchanged dependencies it returns the cached function, which still closes over the first render's values.</p>
+</div>
+
+<div class="quiz">
+  <p>Where must <code>useFormStatus</code> be called to see the form's pending state?</p>
+  <ul><li>In the component that renders the form element</li><li data-correct>In a component rendered inside the form</li><li>Anywhere in the app</li><li>Only in Server Components</li></ul>
+  <p class="why">It reads the status of the closest parent <code>&lt;form&gt;</code>, so it must be in a child of that form.</p>
+</div>
+
+<div class="scenario">
+  <h4>The chat reconnects every time the user types a message</h4>
+  <p><b>Situation:</b> A chat component connects to a socket in an effect. Typing in the message box makes the connection drop and reconnect on every keystroke. <b>How to investigate:</b> Log in the effect setup and cleanup. They fire on each render, so a dependency changes each render. The dependency list contains an <code>options</code> object or an <code>onMessage</code> function created in the component body. <b>Fix:</b> Build the options inside the effect and depend on primitive values such as <code>roomId</code>. For the callback, use <code>useEffectEvent</code> or the latest-ref pattern so it is not a dependency. Move the input state into a child component so typing does not re-render the connection owner. <b>What to say:</b> "The effect's dependencies were unstable references. I made the effect depend only on the values that should cause a reconnect."</p>
+</div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Hooks are a linked list on the fiber, matched by call order: top level only, same order always.</li>
+  <li><code>useState</code>: snapshot per render, queued updates, batching, <code>Object.is</code> bailout, lazy initialiser.</li>
+  <li><code>useEffect</code>: after commit. Update order: render, cleanup (old), setup (new). Child effects before parent.</li>
+  <li>Stale closure fixes: updater function, real dependencies, latest ref.</li>
+  <li>Fetch in effects: abort or ignore in cleanup. Strict Mode runs setup, cleanup, setup in development.</li>
+  <li><code>useLayoutEffect</code>: before paint, for measuring. <code>useInsertionEffect</code>: CSS-in-JS libraries.</li>
+  <li><code>useRef</code>: persistent, silent, mutable. Null during first render. <code>ref</code> is a prop in React 19.</li>
+  <li><code>useMemo</code> caches values, <code>useCallback</code> caches functions. They matter only where references are compared. The React Compiler automates them.</li>
+  <li>Context re-renders all consumers on change, through <code>memo</code>. Split and stabilise values.</li>
+  <li><code>useReducer</code>: pure reducer, stable <code>dispatch</code>, good for related state.</li>
+  <li>Custom hooks share logic, not state. Always clean up. Guard against races.</li>
+</ul></div>
+
+<table>
+  <tr><th>Hook</th><th>Solves</th><th>Classic trap</th></tr>
+  <tr><td><code>useState</code></td><td>Memory that triggers render</td><td>Reading state right after setting, mutating objects</td></tr>
+  <tr><td><code>useEffect</code></td><td>Sync with outside systems</td><td>Missing deps, missing cleanup, using it for derived data</td></tr>
+  <tr><td><code>useLayoutEffect</code></td><td>Measure and fix before paint</td><td>Heavy work blocking paint</td></tr>
+  <tr><td><code>useInsertionEffect</code></td><td>Style injection for libraries</td><td>Using it in app code</td></tr>
+  <tr><td><code>useRef</code></td><td>DOM access, silent values</td><td>Showing <code>ref.current</code> in JSX</td></tr>
+  <tr><td><code>useMemo</code></td><td>Cache a value or keep a reference</td><td>Memoising cheap work, relying on it to run once</td></tr>
+  <tr><td><code>useCallback</code></td><td>Stable function identity</td><td>No <code>memo</code> child, stale closure with <code>[]</code></td></tr>
+  <tr><td><code>useContext</code></td><td>Avoid prop drilling</td><td>New object value every render</td></tr>
+  <tr><td><code>useReducer</code></td><td>Complex state transitions</td><td>Mutating state in the reducer</td></tr>
+  <tr><td><code>useId</code></td><td>SSR-safe unique ids</td><td>Using it for list keys</td></tr>
+  <tr><td><code>useTransition</code></td><td>Non-urgent, interruptible updates</td><td>Wrapping controlled input updates</td></tr>
+  <tr><td><code>useDeferredValue</code></td><td>Lagging copy of a value</td><td>Child not memoised</td></tr>
+  <tr><td><code>useSyncExternalStore</code></td><td>Subscribe to outside stores</td><td><code>getSnapshot</code> returning a new object</td></tr>
+  <tr><td><code>use</code></td><td>Read a promise or context in render</td><td>Creating the promise during render</td></tr>
+  <tr><td><code>useActionState</code></td><td>Form action state and pending flag</td><td>Forgetting the action gets <code>(prevState, formData)</code></td></tr>
+  <tr><td><code>useFormStatus</code></td><td>Pending state for form children</td><td>Calling it in the form's own component</td></tr>
+  <tr><td><code>useOptimistic</code></td><td>Instant UI during an action</td><td>Calling the setter outside an action</td></tr>
+</table>
+
+<p>Previous: <a href="../react/01-fundamentals.html">Phase 1 · Fundamentals</a>. Next: <a href="../react/03-intermediate.html">Phase 3 · Intermediate React</a>.</p>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

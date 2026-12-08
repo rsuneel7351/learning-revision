@@ -1,0 +1,2290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Interview Prep · Next.js · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">Next.js · Part 4</span>
+  <h1>Next.js Interview Preparation</h1>
+  <p class="lead">A drill page. Questions by level with the follow-ups interviewers really ask, predict-the-behaviour puzzles, deep cross-question chains, production scenarios and eight machine coding tasks with full solutions.</p>
+  <div class="meta"><span>⏱ 4 sessions</span><span>Level: basic → senior</span><span>Prereq: Parts 1 to 3</span></div>
+</header>
+
+<h2>What you will be able to do</h2>
+<ul>
+  <li>Answer Next.js questions in a clear three-layer shape and survive the follow-up.</li>
+  <li>Predict where code runs, whether a route is static or dynamic, and whether data is stale.</li>
+  <li>Choose a rendering strategy for a product requirement and defend it.</li>
+  <li>Build the eight most common machine coding tasks from memory.</li>
+  <li>Compare Next.js with a React SPA, Remix, Nuxt and Astro without sounding like a fan.</li>
+</ul>
+
+<div class="flow" data-title="Map of this page" data-dir="v">
+  <div class="step">How interviews go<p>Round types, the answer shape, and how to talk about versions.</p></div>
+  <div class="step">Basic questions<p>25 questions a fresher must answer without thinking.</p></div>
+  <div class="step">Intermediate questions<p>25 questions for one to three years of experience.</p></div>
+  <div class="step">Advanced questions<p>20 questions on internals, caching, security and scale.</p></div>
+  <div class="step">Predict the behaviour<p>15 code puzzles.</p></div>
+  <div class="step">Cross-question chains<p>8 chains that go four or five levels deep.</p></div>
+  <div class="step">Scenarios<p>15 product and debugging situations.</p></div>
+  <div class="step">Machine coding<p>8 complete builds.</p></div>
+  <div class="step">Comparisons and decision guide<p>Framework comparison, rendering strategy flow, quiz machine.</p></div>
+  <div class="step">Rapid fire and revision<p>40 one-liners and a one-page sheet.</p></div>
+</div>
+
+<p>This page assumes you have read <a href="01-fundamentals-routing.html">Part 1</a>, <a href="02-rendering-data.html">Part 2</a> and <a href="03-production.html">Part 3</a>. Every answer here is still complete on its own.</p>
+
+<h2>How Next.js interviews go and how to answer</h2>
+
+<div class="analogy"><p>An interviewer is like a doctor pressing on different places and watching your face. The first question is the press. The follow-up is where they learn if the knowledge is deep or only on the surface. Your goal is to stay calm and precise under the second and third press.</p></div>
+
+<table>
+  <tr><th>Round</th><th>What they test</th><th>How to prepare here</th></tr>
+  <tr><td>Screening (30 min)</td><td>Definitions: SSR, SSG, ISR, Server and Client Components, routing files</td><td>Basic questions, rapid fire</td></tr>
+  <tr><td>Technical deep dive (60 min)</td><td>Caching, hydration, Server Actions, auth, "why" behind each feature</td><td>Intermediate, advanced, chains</td></tr>
+  <tr><td>Machine coding (60 to 90 min)</td><td>Build a small feature that works: search, CRUD, pagination, auth</td><td>Machine coding section</td></tr>
+  <tr><td>System or product design</td><td>Choose rendering and caching for a product, think about scale and cost</td><td>Scenarios, decision guide</td></tr>
+  <tr><td>Debugging discussion</td><td>How you investigate a production problem</td><td>Scenarios, predict items</td></tr>
+</table>
+
+<div class="flow" data-title="The shape of a strong answer">
+  <div class="step">One sentence<p>Say what it is in plain words. "ISR is static generation that can refresh pages after deployment."</p></div>
+  <div class="step">How it works<p>Two or three sentences on the mechanism. Where does it run, what is stored, what triggers it.</p></div>
+  <div class="step">Trade-off<p>When you would not use it, or what it costs. This is what separates mid from senior.</p></div>
+  <div class="step">Example<p>One real case from your work or a clear product example.</p></div>
+  <div class="step">Stop<p>Stop talking. Let the interviewer choose the follow-up.</p></div>
+</div>
+
+<h3>How to say "it depends on the version"</h3>
+<p>Next.js behaviour changed across versions, and interviewers may work on an older one. Use this pattern: concept first, then versions you are sure of.</p>
+<table>
+  <tr><th>Topic</th><th>v13 and v14</th><th>v15</th><th>v16</th></tr>
+  <tr><td><code>fetch</code> in Server Components</td><td>Cached by default</td><td>Not cached by default, opt in</td><td>Same as v15. With Cache Components, cache with <code>'use cache'</code>.</td></tr>
+  <tr><td>GET Route Handlers</td><td>Cached by default when static</td><td>Not cached by default</td><td>Same as v15</td></tr>
+  <tr><td>Client router cache for pages</td><td>Reused for 30 s or 5 min</td><td>Page segments not reused by default</td><td>Same as v15</td></tr>
+  <tr><td><code>params</code>, <code>cookies()</code>, <code>headers()</code></td><td>Synchronous</td><td>Async, <code>await</code> needed</td><td>Async only</td></tr>
+  <tr><td>Partial Prerendering</td><td>Experimental (v14)</td><td>Experimental, per route</td><td>Part of Cache Components (<code>cacheComponents: true</code>)</td></tr>
+  <tr><td>Middleware file</td><td><code>middleware.ts</code>, Edge</td><td><code>middleware.ts</code>, Node option stable in 15.5</td><td><code>proxy.ts</code>, Node. Old name deprecated.</td></tr>
+  <tr><td>Bundler</td><td>webpack</td><td>Turbopack stable for dev</td><td>Turbopack default for dev and build</td></tr>
+</table>
+
+<div class="say"><p>"In the version I use, fetch is not cached unless I opt in. I know this was the opposite before version 15, so on an older codebase I would check the fetch options and the build output before assuming anything."</p></div>
+
+<div class="trap"><p><b>Trap:</b> saying "Server Components are SSR". They are different things. SSR turns components into HTML for the first load, and it applies to Client Components too. Server Components are components that run only on the server and never hydrate. Mixing the two is the fastest way to lose a deep-dive round.</p></div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Answer shape: one sentence, mechanism, trade-off, example, stop.</li>
+  <li>Say the concept first, then the version you are sure about.</li>
+  <li>v15: fetch and GET handlers uncached by default, request APIs async.</li>
+  <li>v16: Cache Components and <code>'use cache'</code>, <code>proxy.ts</code>, Turbopack by default.</li>
+  <li>Never say "always" or "never" about rendering. Say "for this requirement".</li>
+</ul></div>
+
+<h2>Basic questions</h2>
+
+<details class="qa" data-level="basic">
+  <summary>What is Next.js and what does it add on top of React?</summary>
+  <p>Next.js is a framework built on React for full web applications. React alone is a library for building UI. Next.js adds file-based routing, rendering on the server (static and per request), data fetching and caching, Server Actions and API endpoints, and optimizations for images, fonts and scripts, plus the build tooling. The trade-off: you accept its conventions and, for server features, you need a server to run it.</p>
+  <details class="cross"><summary>When would you not choose Next.js?</summary><p>For an app that lives fully behind a login with no SEO need and a separate backend, a plain React SPA is simpler to host. For a content site with almost no interactivity, a lighter static tool can ship less JavaScript.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the App Router and how is it different from the Pages Router?</summary>
+  <p>The App Router is the routing system in the <code>app/</code> folder, built on React Server Components. Folders define URL segments and special files (<code>page</code>, <code>layout</code>, <code>loading</code>, <code>error</code>) define UI. The older Pages Router in <code>pages/</code> maps each file to a route and fetches data with <code>getServerSideProps</code> or <code>getStaticProps</code>. The App Router adds nested layouts, streaming and server-first components. Both can exist in one project.</p>
+  <details class="cross"><summary>Is the Pages Router deprecated?</summary><p>No. It is still supported. New features land in the App Router, so new projects should use it.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is a Server Component?</summary>
+  <p>A React component that runs only on the server. It can be async, read the database or file system and use secrets, and its code is not sent to the browser. It cannot use state, effects, event handlers or browser APIs. In the App Router every component is a Server Component unless a <code>'use client'</code> boundary is above it.</p>
+  <details class="cross"><summary>If its code is not sent, what does the browser receive?</summary><p>The rendered result: HTML for the first load, and a serialized description of the UI called the RSC payload, which React uses to update the page without losing client state.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is a Client Component and what does 'use client' do?</summary>
+  <p>A Client Component is a normal React component that can use state, effects and event handlers. <code>'use client'</code> at the top of a file marks a boundary: that file and everything it imports are included in the browser bundle. Client Components still render on the server to produce the first HTML, then hydrate in the browser.</p>
+  <details class="cross"><summary>Do you need 'use client' in every client file?</summary><p>No. Only in the file that is the entry point from server code. Files imported by it are already on the client side of the boundary.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What are SSR, SSG, ISR and CSR?</summary>
+  <p>SSR (server-side rendering): HTML is built on the server for every request. SSG (static site generation): HTML is built once at build time. ISR (incremental static regeneration): static pages that are rebuilt in the background after a time or on demand. CSR (client-side rendering): the browser gets a mostly empty page and JavaScript fetches data and builds the UI. In the App Router you do not pick a mode by name. A route is static or dynamic depending on what it uses.</p>
+  <details class="cross"><summary>Which one is best for SEO?</summary><p>Any that sends full HTML: SSG, ISR and SSR. SSG and ISR are also the fastest because the HTML comes from a cache. CSR is the weakest.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is hydration?</summary>
+  <p>Hydration is the step where React in the browser takes HTML that the server already rendered and attaches event handlers and state to it, so it becomes interactive. React renders the Client Components again in memory and expects the result to match the existing HTML. Until hydration finishes the page is visible but buttons do not respond.</p>
+  <details class="cross"><summary>Do Server Components hydrate?</summary><p>No. They have no client code. Only Client Components hydrate, which is why fewer Client Components means faster interactivity.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How does file-based routing work in the App Router?</summary>
+  <p>Each folder inside <code>app/</code> is a URL segment. A folder becomes a public route only when it contains a <code>page</code> file (or a <code>route</code> file for an API endpoint). <code>app/blog/[slug]/page.tsx</code> matches <code>/blog/anything</code>. Other files in the folder are not routable, so you can keep components next to the route.</p>
+  <details class="cross"><summary>What is the difference between [slug], [...slug] and [[...slug]]?</summary><p><code>[slug]</code> matches one segment. <code>[...slug]</code> is a catch-all for one or more segments. <code>[[...slug]]</code> is an optional catch-all that also matches the path without any extra segment.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between layout.tsx and page.tsx?</summary>
+  <p>A page is the unique UI of one route. A layout wraps pages and child layouts in its folder and receives them as <code>children</code>. Layouts keep their state and do not re-render when you navigate between pages under them. The root layout is required and holds the <code>html</code> and <code>body</code> tags.</p>
+  <details class="cross"><summary>What if you need the wrapper to reset on every navigation?</summary><p>Use <code>template.tsx</code>. It looks like a layout but gets a new instance on each navigation, so state resets and effects run again.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What do loading.tsx, error.tsx and not-found.tsx do?</summary>
+  <p><code>loading.tsx</code> shows instantly while the page for that segment is rendering on the server. Next.js wraps the page in a Suspense boundary with it as fallback. <code>error.tsx</code> is an error boundary for the segment and must be a Client Component. <code>not-found.tsx</code> renders when <code>notFound()</code> is called or no route matches.</p>
+  <details class="cross"><summary>Does error.tsx catch an error thrown in the layout of the same folder?</summary><p>No. The boundary sits inside that layout. An error in a layout is caught by the <code>error.tsx</code> of the parent segment, and the root layout needs <code>global-error.tsx</code>.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How do you navigate between pages?</summary>
+  <p>With the <code>Link</code> component for normal links, which does a client-side transition without a full reload and prefetches the target route. In Client Components, <code>useRouter()</code> from <code>next/navigation</code> gives <code>push</code>, <code>replace</code>, <code>back</code> and <code>refresh</code>. On the server, <code>redirect()</code> sends the user elsewhere.</p>
+  <details class="cross"><summary>Why not use a plain anchor tag?</summary><p>A plain <code>a</code> tag causes a full page load: the browser throws away the JavaScript state and downloads everything again. Use it only for external links or when leaving the app.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How do you fetch data in the App Router?</summary>
+  <p>In an async Server Component, with <code>await fetch()</code> or a direct database call. The data is ready before HTML is sent, with no loading state in the browser and no client JavaScript for fetching. In Client Components you fetch in the browser with a library such as SWR or TanStack Query, or receive a promise from the server and read it with React <code>use</code>.</p>
+  <details class="cross"><summary>What replaced getServerSideProps?</summary><p>Nothing with that name. An async Server Component that reads request data or fetches without caching does the same job, at the component level instead of the page level.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is a Route Handler?</summary>
+  <p>A <code>route.ts</code> file that exports functions named after HTTP methods (<code>GET</code>, <code>POST</code> and so on). It receives a web <code>Request</code> and returns a <code>Response</code>. It is how you build API endpoints, webhooks and file downloads in the App Router. A folder cannot have both <code>route.ts</code> and <code>page.tsx</code> at the same segment.</p>
+  <details class="cross"><summary>Do your own Server Components need to call your Route Handlers?</summary><p>No. That adds a useless network hop. Call the same data function directly from the Server Component.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is a Server Action?</summary>
+  <p>An async function marked with <code>'use server'</code> that runs on the server and can be called from the client, most often as a form <code>action</code>. Next.js turns the call into a POST request. It is the standard way to change data: write to the database, then revalidate the cache or redirect.</p>
+  <details class="cross"><summary>Does a form with a Server Action work without JavaScript?</summary><p>Yes, when the action is passed directly to the form. The browser does a normal form post. This is called progressive enhancement.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between static and dynamic rendering?</summary>
+  <p>Static rendering builds the route's HTML ahead of time (at build or during revalidation) and serves the same result to everyone from a cache. Dynamic rendering builds it for each request. A route becomes dynamic when it uses request-time information: <code>cookies()</code>, <code>headers()</code>, <code>searchParams</code>, or data that is marked as not cacheable.</p>
+  <details class="cross"><summary>How do you check which one a route is?</summary><p>Read the output of <code>next build</code>. It lists every route with a symbol for static, dynamic or partially prerendered.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is generateStaticParams?</summary>
+  <p>A function exported from a dynamic route that returns the list of param values to prerender at build time, for example every blog slug. It replaces <code>getStaticPaths</code> from the Pages Router. Params not in the list are, by default, rendered on first request and then cached.</p>
+  <details class="cross"><summary>How do you return 404 for params that are not in the list?</summary><p>Export <code>dynamicParams = false</code> from the route segment. Then only the listed params exist.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How do you add SEO metadata to a page?</summary>
+  <p>Export a <code>metadata</code> object for fixed values or an async <code>generateMetadata</code> function for values that depend on params or data. Next.js renders the title, description, Open Graph and other tags into the head. This works only in Server Components.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What does the next/image component do?</summary>
+  <p>It serves images resized for the device and in modern formats, lazy loads images below the fold, and reserves space to prevent layout shift. You must provide <code>width</code> and <code>height</code> or use <code>fill</code>. Remote image hosts must be allowed in <code>next.config</code>.</p>
+  <details class="cross"><summary>Why must remote hosts be allowed?</summary><p>The optimizer fetches the source image from your server. Without an allowlist anyone could use your server to fetch and process any URL.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How do environment variables work in Next.js?</summary>
+  <p>Variables from <code>.env</code> files are available on the server through <code>process.env</code>. Only variables that start with <code>NEXT_PUBLIC_</code> are available in browser code, and they are copied into the bundle at build time, so they are public and fixed until the next build.</p>
+  <details class="cross"><summary>Where do secrets go?</summary><p>In server-only variables without the prefix, set in the hosting environment, never committed to git.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is middleware?</summary>
+  <p>One function that runs before a request reaches a route. It can redirect, rewrite, set headers and cookies, or respond. Typical uses are auth redirects, locale detection and A/B tests. In v16 the file is named <code>proxy.ts</code>. It should be fast and must not be the only security check.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What are route groups?</summary>
+  <p>Folders with a name in parentheses, such as <code>(marketing)</code>. They organise routes and let a set of routes share a layout without adding a segment to the URL. <code>app/(marketing)/about/page.tsx</code> is served at <code>/about</code>.</p>
+  <details class="cross"><summary>Can two groups define the same URL?</summary><p>No. <code>(a)/about</code> and <code>(b)/about</code> both resolve to <code>/about</code> and the build fails with a conflict.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Can a Server Component use useState or onClick?</summary>
+  <p>No. State, effects and event handlers need JavaScript running in the browser, and a Server Component sends none. Move the interactive part into a small Client Component and render it from the Server Component.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Can a Client Component render a Server Component?</summary>
+  <p>Not by importing it. Anything a client file imports becomes client code. But a Server Component can pass another Server Component to a Client Component as <code>children</code> or another prop. The server renders it first and the client component receives the finished output.</p>
+  <details class="cross"><summary>Give a real use of that pattern.</summary><p>A client-side modal or accordion that handles open and close state, with server-rendered content inside. Or a context provider in the root layout around server-rendered pages.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is streaming?</summary>
+  <p>Sending the HTML in several chunks instead of waiting for the whole page. The server sends the layout and fallbacks first, then each slow part when its data is ready. You enable it with <code>loading.tsx</code> or <code>Suspense</code> boundaries. The user sees content sooner.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What does revalidation mean?</summary>
+  <p>Throwing away cached data or pages so that fresh ones are produced. Time-based revalidation does it after a number of seconds. On-demand revalidation does it when you call <code>revalidatePath</code> or <code>revalidateTag</code>, usually in a Server Action after a write.</p>
+  <details class="cross"><summary>Which one would you use for a product price?</summary><p>On-demand, by tag, from the action or webhook that changes the price, with a time-based value as a safety net.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How do you read URL query parameters?</summary>
+  <p>In a page Server Component, from the <code>searchParams</code> prop, which is a promise from v15 and must be awaited. In a Client Component, with the <code>useSearchParams()</code> hook. Reading them on the server makes the page dynamic, because the value is known only at request time.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the public folder for?</summary>
+  <p>Static files served as they are from the site root: <code>public/logo.png</code> is at <code>/logo.png</code>. Use it for favicons, robots files and images that need a fixed URL. Files there are not processed or content-hashed, so they do not get automatic long-term caching the way imported assets do.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Server Component: server only, async, no state, no JavaScript sent.</li>
+  <li>Client Component: <code>'use client'</code>, prerendered on the server, hydrated in the browser.</li>
+  <li>Folders are segments. <code>page</code> makes a route, <code>layout</code> wraps and persists.</li>
+  <li>Static is built ahead and cached. Dynamic is per request. Request APIs make a route dynamic.</li>
+  <li>Reads in Server Components, writes in Server Actions, external clients through Route Handlers.</li>
+  <li>Client imports become client code. Pass Server Components as <code>children</code>.</li>
+</ul></div>
+
+<h2>Intermediate questions</h2>
+
+<details class="qa" data-level="mid">
+  <summary>What is the RSC payload?</summary>
+  <p>It is the serialized output of rendering Server Components: a compact stream that describes the UI tree. It contains the rendered result of Server Components, placeholders that say "a Client Component goes here" with a reference to its JavaScript file, and the props for those Client Components. On first load it is embedded in the HTML. On navigation the browser fetches only the payload and React merges it into the current tree.</p>
+  <details class="cross"><summary>Why not just send HTML on navigation?</summary><p>Replacing HTML would destroy client state such as input text, scroll position and open menus. The payload lets React reconcile, keeping state in Client Components that stay mounted.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What can you pass as props from a Server Component to a Client Component?</summary>
+  <p>Only values React can serialize: strings, numbers, booleans, null, plain objects and arrays, Dates, Maps, Sets, promises, and JSX. You cannot pass functions, class instances or event handlers, because they cannot travel over the network. The exception is a Server Action, which is passed as a reference that the client can call.</p>
+  <details class="cross"><summary>You need to pass an onSave callback. How?</summary><p>Make it a Server Action and pass that, or define the callback inside the Client Component itself.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Explain the caching layers in Next.js.</summary>
+  <p>There are four ideas. <b>Request memoization</b>: identical <code>fetch</code> calls inside one render are done once. <b>Data cache</b>: results of data requests stored on the server across requests, when you opt in. <b>Full route cache</b>: the rendered HTML and RSC payload of static routes. <b>Client router cache</b>: RSC payloads kept in the browser memory for visited and prefetched routes. In v16 with Cache Components, the server-side caching is expressed with the <code>'use cache'</code> directive.</p>
+  <details class="cross"><summary>A user sees old data. Which layer do you check first?</summary><p>I ask how they got there. After a soft navigation, the client router cache. After a hard reload, the server data cache or full route cache. If it differs between reloads, a CDN or per-instance cache.</p></details>
+  <details class="cross"><summary>Does request memoization work for database calls?</summary><p>Not automatically. It applies to <code>fetch</code>. For other functions wrap them in React <code>cache()</code>.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>In v15 and later, fetch is not cached by default. Does that make every page dynamic?</summary>
+  <p>No. If the route uses no request-time API, Next.js still prerenders it at build time, and the fetch runs once during the build. The page is static HTML until the next build or revalidation. The fetch default only decides whether the data is stored in the data cache. To make the route render per request you need a dynamic API, <code>cache: 'no-store'</code>, or a dynamic segment setting.</p>
+  <details class="cross"><summary>So how do I make a static page refresh every minute?</summary><p>Set a revalidation time, for example <code>export const revalidate = 60</code> or <code>fetch(url, { next: { revalidate: 60 } })</code>, or in Cache Components mode use <code>'use cache'</code> with <code>cacheLife</code>.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between revalidatePath and revalidateTag?</summary>
+  <p><code>revalidatePath('/products')</code> invalidates the cached output of one route path. <code>revalidateTag('products')</code> invalidates every cached data entry that was labelled with that tag, wherever it is used. Tags are better when the same data appears on many pages. Paths are simpler when one page is affected.</p>
+  <details class="cross"><summary>How do you attach a tag?</summary><p>With <code>fetch(url, { next: { tags: ['products'] } })</code>, or inside a <code>'use cache'</code> function with <code>cacheTag('products')</code>.</p></details>
+  <details class="cross"><summary>What is updateTag in v16?</summary><p>An API for Server Actions that expires a tag immediately, so the same request can show the user their own write. <code>revalidateTag</code> in v16 takes a cache-life profile as second argument and serves stale content while it refreshes in the background.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How does ISR work step by step?</summary>
+  <p>The page is generated and cached. Requests get the cached page. After the revalidation time passes, the next request still gets the old page, and that request triggers a regeneration in the background. When the new page is ready it replaces the old one. If regeneration fails, the old page stays. This is the stale-while-revalidate pattern.</p>
+  <details class="cross"><summary>So with revalidate 60, is data at most 60 seconds old?</summary><p>No. It can be older. If nobody visits for an hour, the first visitor still gets the hour-old page. Only the visitor after that gets fresh content.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What causes a hydration mismatch and how do you fix it?</summary>
+  <p>The first render in the browser produced different output from the server HTML. Causes: time and random values, locale or time-zone formatting, reading <code>window</code> or <code>localStorage</code> during render, invalid HTML nesting, and browser extensions. Fix by making the first render identical on both sides and applying browser-only values in <code>useEffect</code>, or by passing the value from the server as a prop.</p>
+  <details class="cross"><summary>When is suppressHydrationWarning acceptable?</summary><p>On a single element whose text is expected to differ, such as a timestamp. It is one level deep and does not fix the mismatch, it only silences the warning.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How does Suspense streaming work in the App Router?</summary>
+  <p>The server starts rendering and sends everything that is ready, with the fallback in place of any suspended part. The HTTP response stays open. When the suspended component finishes, the server sends its HTML in a later chunk with a small inline script that moves it into the place of the fallback. React can also hydrate parts in any order as their code arrives, which is called selective hydration.</p>
+  <details class="cross"><summary>What is the difference between loading.tsx and a Suspense boundary?</summary><p><code>loading.tsx</code> is one boundary around the whole page of a segment. Manual <code>Suspense</code> boundaries let you stream several independent parts of the page with their own fallbacks.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What are parallel routes?</summary>
+  <p>Named slots, written as folders starting with <code>@</code>, that a layout receives as props next to <code>children</code>. They let one layout render several pages at once, each with its own loading and error states, for example <code>@analytics</code> and <code>@team</code> on a dashboard. A slot needs a <code>default.tsx</code> to render when the current URL has no match for it after a hard load.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What are intercepting routes?</summary>
+  <p>A convention such as <code>(.)photo/[id]</code> that lets a route load inside the current layout when reached by client navigation, while the same URL shows its own full page on a direct load. With a parallel route this builds a modal that has a shareable URL: clicking a photo in a feed opens a modal, and refreshing shows the photo page.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you show pending and error state for a form that uses a Server Action?</summary>
+  <p><code>useActionState(action, initialState)</code> returns the last state the action returned, a wrapped action for the form, and an <code>isPending</code> flag. <code>useFormStatus()</code> gives pending state to a child of the form, such as a submit button. Validation errors are returned as state. Unexpected errors are thrown to the error boundary.</p>
+  <details class="cross"><summary>Why does useFormStatus not work in the same component that renders the form?</summary><p>It reads the status of the nearest parent form through context. The component that renders the form tag is not inside it.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is useOptimistic for?</summary>
+  <p>It shows the expected result of a mutation at once, before the server confirms. You give it the real state and a function that applies an optimistic change. While the action runs, the hook returns the optimistic value. When the action finishes and the real state updates, the optimistic value is dropped. If the action fails, the UI returns to the real state automatically.</p>
+  <details class="cross"><summary>What must you still handle yourself?</summary><p>Telling the user that it failed, and making sure the server data is revalidated so the real state arrives.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you avoid request waterfalls in Server Components?</summary>
+  <p>A waterfall is when requests run one after another although they do not depend on each other. Start independent requests together with <code>Promise.all</code>, or put each one in its own async component under a Suspense boundary so they render in parallel. A parent that awaits before rendering children that also fetch creates a hidden waterfall, so move fetches down or start them early and pass the promise.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you protect a page that needs login?</summary>
+  <p>Read the session cookie on the server and verify it in a data access function that the page calls. If there is no valid session, <code>redirect('/login')</code>. Middleware adds an early redirect for speed. The check must also run in every Server Action and Route Handler that the page uses, because those are reachable without the page.</p>
+  <details class="cross"><summary>Why not check in the dashboard layout once?</summary><p>Layouts are not rendered again on navigation between their pages, so the check does not run for each page.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What does the Link component prefetch?</summary>
+  <p>In production, links that enter the viewport are prefetched. A static route is prefetched fully. For a dynamic route only the shared layout and the nearest <code>loading</code> fallback are prefetched, so the click shows the skeleton at once and the data streams in. <code>prefetch={false}</code> disables it.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between router.refresh(), revalidatePath and a hard reload?</summary>
+  <p><code>router.refresh()</code> asks the server for a new RSC payload of the current route and merges it, keeping client state. It clears the client router cache for that route but does not invalidate server caches. <code>revalidatePath</code> runs on the server and invalidates the cached data and output for a path. A hard reload discards all client state and loads the document again.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What does import 'server-only' do?</summary>
+  <p>It makes the build fail if that module is ever imported into client code. It protects modules that use secrets or the database from being bundled for the browser by mistake.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you share data between a layout and a page without fetching twice?</summary>
+  <p>Call the same function in both. For <code>fetch</code>, identical calls are memoized within one render. For database queries wrap the function with React <code>cache()</code>. There is no need to pass data from layout to page, and layouts cannot pass props to pages anyway.</p>
+  <details class="cross"><summary>How long does React cache() keep the value?</summary><p>Only for the current server request. It is dedupe, not a persistent cache.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When would you use next/dynamic?</summary>
+  <p>To split a Client Component into its own chunk that loads only when rendered: heavy charts, editors, maps, modals. With <code>ssr: false</code> (allowed inside a Client Component) the component is skipped on the server, for libraries that need <code>window</code> at import time. Give a <code>loading</code> placeholder with fixed size to avoid layout shift.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you handle a 404 for a missing database record?</summary>
+  <p>Call <code>notFound()</code> from <code>next/navigation</code> in the page when the record is null. It stops rendering and shows the nearest <code>not-found.tsx</code> with a 404 status. Call it before streaming starts, so the real status code is sent.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why did params and cookies() become async in v15?</summary>
+  <p>So the framework can start rendering the parts of a page that do not need request data before the request data is read. If access is a promise, Next.js knows exactly which component waits for request information and can prerender the rest. This is the base for Partial Prerendering and Cache Components.</p>
+  <details class="cross"><summary>How do you read params in a Client Component page?</summary><p>With React <code>use(params)</code>, or with the <code>useParams()</code> hook.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you run code after the response is sent?</summary>
+  <p>With <code>after()</code> from <code>next/server</code>. The callback runs once the response has finished streaming, so logging, analytics or cache warming do not delay the user. On serverless platforms the platform must support keeping the function alive for it.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is draft mode?</summary>
+  <p>A way to bypass static caching for editors. A Route Handler verifies a secret and enables draft mode, which sets a cookie. Requests with the cookie are rendered at request time and your data code loads unpublished content. Other visitors keep getting the cached page.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How are Server Actions invoked under the hood?</summary>
+  <p>The build gives each action an id. The client sends a POST request to the current page URL with the id in a header and the serialized arguments in the body. The server finds the function, runs it, and answers with the return value plus, when the action revalidated or redirected, a fresh RSC payload in the same response. One round trip updates both data and UI.</p>
+  <details class="cross"><summary>Can several actions run in parallel?</summary><p>From one client they are dispatched one at a time, in order. For parallel reads, use Server Components or Route Handlers instead.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between redirect() and permanentRedirect()?</summary>
+  <p><code>redirect()</code> sends a temporary redirect (status 307, or 303 after a Server Action). <code>permanentRedirect()</code> sends 308, which browsers and search engines remember. Use permanent only when a URL has moved for good, such as a renamed slug. Both work by throwing, so do not call them inside <code>try/catch</code>.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you set up global providers such as a theme or query client?</summary>
+  <p>Create a <code>Providers</code> Client Component that renders the providers around <code>children</code>, and use it in the root layout. Create per-request instances (stores, query clients) inside the component with <code>useState</code>, not at module level, so that server renders for different users do not share them.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>RSC payload: rendered server tree plus client component references and props.</li>
+  <li>Props across the boundary must be serializable. Functions only as Server Actions.</li>
+  <li>Four caches: request memoization, data cache, full route cache, client router cache.</li>
+  <li>Uncached fetch does not make a route dynamic. Request APIs do.</li>
+  <li>ISR is stale-while-revalidate: the first visitor after expiry still gets the old page.</li>
+  <li><code>useActionState</code>, <code>useFormStatus</code>, <code>useOptimistic</code> for forms.</li>
+  <li><code>Promise.all</code> and Suspense remove waterfalls.</li>
+</ul></div>
+
+<h2>Advanced questions</h2>
+
+<div class="seq" data-actors="Browser|Next.js server|React (server)|Data" data-title="First load of a page with Server and Client Components">
+  <div class="msg" data-from="0" data-to="1">GET /products/7</div>
+  <div class="msg" data-from="1" data-to="2">render Server Components</div>
+  <div class="msg" data-from="2" data-to="3">await getProduct(7)</div>
+  <div class="msg ret" data-from="3" data-to="2">row</div>
+  <div class="msg ret" data-from="2" data-to="1">RSC payload (client refs + props)</div>
+  <div class="msg" data-from="1">SSR: payload + client code to HTML</div>
+  <div class="msg ret" data-from="1" data-to="0">HTML stream + inline RSC payload</div>
+  <div class="msg" data-from="0">paint, load client chunks</div>
+  <div class="msg" data-from="0">hydrate Client Components only</div>
+</div>
+
+<div class="stack3d" data-title="Caching layers, from the user to the data">
+  <div class="layer"><b>Client router cache</b><span>In browser memory. RSC payloads of visited and prefetched routes. Cleared by refresh, revalidation in an action, or reload.</span></div>
+  <div class="layer"><b>CDN</b><span>Outside Next.js. Caches responses by URL and headers. Must be purged or told through Cache-Control.</span></div>
+  <div class="layer"><b>Full route cache</b><span>On the server. HTML and RSC payload of static routes. Built at build time and by revalidation.</span></div>
+  <div class="layer"><b>Data cache / 'use cache'</b><span>On the server. Results of data functions and fetches you opted in. Invalidated by time or tag.</span></div>
+  <div class="layer"><b>Request memoization</b><span>In memory for one render. Dedupes identical fetches and React cache() calls.</span></div>
+  <div class="layer"><b>Data source</b><span>Database or API. The only place that is always correct.</span></div>
+</div>
+
+<details class="qa" data-level="senior">
+  <summary>Walk through what happens on the server and client when a page with both Server and Client Components is first requested.</summary>
+  <p>The server renders the Server Component tree. Where it meets a Client Component it does not run it in this pass. It records a reference to the client module and its props. The result is the RSC payload. Then, for the first load, the server runs a second pass: it uses the payload and the Client Component code to produce HTML. The browser receives HTML with the payload inlined, paints, downloads the client chunks, rebuilds the tree from the payload, and hydrates only the Client Components.</p>
+  <details class="cross"><summary>What is different on a client-side navigation?</summary><p>No HTML is produced. The browser requests only the RSC payload for the segments that changed, and React reconciles it into the existing tree. Shared layouts are not re-rendered.</p></details>
+  <details class="cross"><summary>Why is the payload inlined in the HTML when the HTML already shows the content?</summary><p>React needs the component tree, not just markup, to hydrate and to know where Client Components and their props are. Without it the client would have to fetch the same data again.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How does the bundler know what goes to the client?</summary>
+  <p>It builds separate module graphs. In the server graph, a file with <code>'use client'</code> is replaced by a reference object that only holds an id and export names. In the client graph, that file is a real entry point and is bundled with everything it imports. In the other direction, a <code>'use server'</code> function seen from the client graph is replaced by a stub that calls the server by action id. So the two directives are the two doors between the graphs.</p>
+  <details class="cross"><summary>What happens if the same utility file is imported from both a server and a client file?</summary><p>It exists in both graphs: it runs on the server for Server Components and is shipped to the browser for the client side. That is fine for pure helpers and dangerous for modules with secrets, which is what <code>server-only</code> prevents.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What is Partial Prerendering and how does v16 expose it?</summary>
+  <p>PPR prerenders a static shell of a route at build time and leaves holes for request-dependent parts, marked by Suspense boundaries. At request time the shell is served immediately and the holes are rendered and streamed in the same response. In v16 this is part of Cache Components: with <code>cacheComponents: true</code>, data work runs at request time by default, anything that should be in the shell is cached with <code>'use cache'</code>, and uncached or request-bound work must be wrapped in Suspense or the build reports an error.</p>
+  <details class="cross"><summary>How is 'use cache' different from the older fetch cache options?</summary><p>It caches the return value of any async function or component, not only <code>fetch</code>. The cache key is derived from the function and its serializable arguments and captured values. Lifetime and tags are set inside with <code>cacheLife</code> and <code>cacheTag</code>.</p></details>
+  <details class="cross"><summary>Can a 'use cache' function read cookies?</summary><p>Not directly, because the result would be shared between users. Read the cookie outside and pass the needed value as an argument, so it becomes part of the cache key.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How does streaming work at the HTTP level, and what are its limits?</summary>
+  <p>The response uses chunked transfer (or HTTP/2 data frames) and stays open. The first chunk has the head, the shell and the fallbacks. Later chunks contain hidden HTML fragments for the resolved boundaries plus tiny scripts that swap them in. Limits: the status code and headers are sent with the first chunk, so you cannot change the status or set cookies after that. Proxies and some hosting layers buffer responses and cancel the benefit. And content below the fold that streams late can cause layout shift if fallbacks have the wrong size.</p>
+  <details class="cross"><summary>How do search engines see a streamed page?</summary><p>They read the complete response, so all content is there. For bots that cannot run JavaScript, Next.js can wait for metadata before sending the head. Keep primary content outside late boundaries.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What makes Server Actions a security risk and how does Next.js reduce it?</summary>
+  <p>Each action is a public POST endpoint. A user can call it with any arguments at any time, even actions that are not shown to them. Next.js reduces the risk in four ways: action ids are unguessable and change between builds, unused actions are removed from the bundle, variables captured by inline actions are encrypted, and the <code>Origin</code> header is compared with the host to block cross-site posts. None of this replaces authentication, authorization and input validation inside each action.</p>
+  <details class="cross"><summary>An action takes userId as an argument. What is wrong?</summary><p>The client chooses the argument, so a user can act as anyone. The user id must come from the verified session on the server.</p></details>
+  <details class="cross"><summary>Is .bind() to pass an id to an action safe?</summary><p>It is a convenient way to pass extra arguments, and bound values are sent to the client. They are not secret and can be replayed with other values, so the action must still check that the user may act on that id.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you self-host ISR across several instances?</summary>
+  <p>The default cache is on each instance's disk and memory, so instances disagree and on-demand revalidation reaches only one. Configure a custom cache handler that stores entries and tag mappings in a shared store such as Redis, and disable the in-memory cache. All instances must run the same build. Protect against stampedes with a lock so one instance regenerates an expired page. Put a CDN in front with cache headers that respect revalidation.</p>
+  <details class="cross"><summary>How does the CDN learn that a page was revalidated?</summary><p>Either keep the CDN time short and let it revalidate against the origin (stale-while-revalidate headers), or call the CDN purge API from the same place where you call <code>revalidateTag</code>.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Edge runtime or Node.js runtime: how do you decide per route?</summary>
+  <p>Default to Node.js: it has every API and every package. Choose Edge only for small logic that benefits from running near the user and needs no origin data, such as redirects, geolocation-based rewrites, or token checks. Edge has no file system or native modules, has size and CPU limits, and makes regional database access slower if it is far from the database.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How does the client router cache work and what changed in v15?</summary>
+  <p>The router keeps RSC payloads per route segment in memory. Layouts are reused during navigation, and back and forward restore the previous payload and scroll position. Prefetched routes are stored too. Before v15, page segments were reused for a time, which made users see old data after navigation. From v15, page segments are fetched again on navigation by default, while shared layouts and back/forward still use the cache. Calling <code>revalidatePath</code> or <code>revalidateTag</code> in a Server Action, or <code>router.refresh()</code>, clears it.</p>
+  <details class="cross"><summary>Can you tune it?</summary><p>There is a <code>staleTimes</code> configuration to keep page segments for some seconds. I would only raise it for data that is safe to show slightly old.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Why can a single cookies() call in the root layout hurt the whole site?</summary>
+  <p>Without Partial Prerendering, reading request data in a layout makes every route under it dynamic, because the layout output now depends on the request. The whole site loses static rendering and CDN-level HTML caching, and TTFB rises for all pages. Fix: move the cookie read into a small component under a Suspense boundary (with PPR or Cache Components the rest stays static), or read it on the client for non-critical UI.</p>
+  <details class="cross"><summary>How would you notice this happened?</summary><p>The <code>next build</code> route table changes from static to dynamic for every route, and TTFB in monitoring jumps after one deploy.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How does React decide the order of hydration with Suspense?</summary>
+  <p>With streaming, each Suspense boundary can hydrate on its own once its HTML and code have arrived. React hydrates boundaries in the background at low priority. If the user clicks inside a boundary that is not yet hydrated, React raises that boundary's priority, hydrates it first and then replays the event. This is selective hydration. It keeps large pages responsive instead of blocking on one long hydration pass.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How would you find why a route's TTFB is two seconds?</summary>
+  <p>First check if the route is dynamic by intention, in the build output. Then trace the server render: look for sequential awaits, slow queries, calls to far regions, uncached calls repeated in <code>generateMetadata</code> and the page, heavy middleware, and cold starts. Fixes in order of gain: cache or prerender, parallelise, stream slow parts behind Suspense, move compute near data, optimise queries.</p>
+  <details class="cross"><summary>Streaming did not improve TTFB in production but did locally. Why?</summary><p>Something buffers the response: a reverse proxy, compression middleware, or the hosting layer. Or an <code>await</code> in the layout runs before any Suspense boundary, so nothing can be sent early.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What is the cost of generateStaticParams for 500,000 pages, and what do you do?</summary>
+  <p>Building all of them makes builds take hours and hits the data source hard, and most pages get no traffic. Prerender only the top pages (for example the best sellers), return those from <code>generateStaticParams</code>, and let the rest be generated on first request and cached. Revalidate by tag on change. Split the sitemap into several files.</p>
+  <details class="cross"><summary>The first visitor to an unbuilt page waits. Is that acceptable?</summary><p>Usually yes, it is one slow request per page per cache lifetime. If not, warm the cache after deploy with a script that requests the most important URLs, or use a streamed shell so the wait is not blank.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you keep a large client bundle under control over time?</summary>
+  <p>Measure in CI: fail the build when a route's first-load JavaScript passes a budget. Keep <code>'use client'</code> at leaves, forbid heavy libraries in shared client code with lint rules, lazy load rarely used widgets, and review third-party scripts regularly. Watch INP from real users, because bundle size is a cause and INP is the effect users feel.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What does React cache() do and how is it different from 'use cache' or unstable_cache?</summary>
+  <p>React <code>cache()</code> memoizes a function for one server request, so several components can ask for the same data and it is fetched once. Nothing survives the request. <code>'use cache'</code> (and the older <code>unstable_cache</code>) store results across requests and users on the server, with lifetimes and tags. The first is dedupe. The second is real caching, with the usual risk of stale data and the need for invalidation.</p>
+  <details class="cross"><summary>Which one is safe for per-user data?</summary><p><code>cache()</code>, since it is scoped to the request. With cross-request caching, per-user data must have the user id in the cache key, and usually should not be cached there at all.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do multiple Suspense boundaries affect the number of requests and the response?</summary>
+  <p>They do not add HTTP requests. All boundaries of a route stream inside the same response. They change the order of bytes: the shell first, then each boundary's content as it resolves. Each boundary's data fetching runs in parallel on the server. Too many small boundaries cause a "popcorn" effect of many separate reveals, so group related content in one boundary.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you handle version skew between client and server during deploys?</summary>
+  <p>Old tabs run old JavaScript against a new server. Keep content-hashed assets from previous builds available, so old chunks still load. Detect a build mismatch on navigation and do a full reload. For Server Actions, old action ids are unknown to the new build, so handle the failure by reloading. Some platforms route old clients to their original deployment for a period, which is called skew protection.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How would you build real-time features in a Next.js app?</summary>
+  <p>Next.js request handling is request and response, so I pick by need. For server-to-client updates, Server-Sent Events from a Route Handler with a <code>ReadableStream</code> work on a Node server. For two-way low-latency communication, use WebSockets on a separate long-running service or a managed realtime provider, because serverless functions do not hold connections. The page shell and initial data still come from Server Components, and a Client Component subscribes for updates.</p>
+  <details class="cross"><summary>Why not poll with router.refresh() every few seconds?</summary><p>It works for low-frequency data and small audiences, and it is the simplest option. Each poll is a full server render, so it does not scale to many users or to updates every second.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What are the trade-offs of putting auth logic in middleware versus the Data Access Layer?</summary>
+  <p>Middleware runs once before everything, so it gives fast redirects and keeps unauthenticated users from triggering renders. But it should not do database lookups, it does not know which data a route reads, and it can be bypassed by a wrong matcher. The DAL runs exactly where data is read or written, has full access to the database, and cannot be skipped, but it runs later in the request. Use both: an optimistic check in middleware and the authoritative check in the DAL.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What does Turbopack change, and what should you check when adopting it?</summary>
+  <p>Turbopack is the Rust-based bundler that replaces webpack as the default in v16 for both development and production builds. It is incremental: it caches work at function level, so rebuilds are fast. It does not change runtime behaviour. Before adopting, check custom webpack configuration and loaders, because webpack plugins do not run in Turbopack and need an equivalent or the webpack opt-out flag.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you measure whether moving to Server Components helped?</summary>
+  <p>Compare before and after on the same routes: first-load JavaScript size from the build output, real-user LCP and INP at the 75th percentile, hydration time in the Performance panel, and server cost per request. Server Components move work to the server, so I also watch TTFB and server CPU. A good migration lowers JavaScript and INP without raising TTFB.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Two server passes on first load: RSC render, then HTML render. Navigation needs only the payload.</li>
+  <li><code>'use client'</code> and <code>'use server'</code> are the two doors between module graphs.</li>
+  <li>PPR: static shell plus streamed holes. v16: Cache Components with <code>'use cache'</code>.</li>
+  <li>Streaming fixes status and headers at the first chunk.</li>
+  <li>Actions are public: ids and origin checks help, authorization is still yours.</li>
+  <li>Self-hosted ISR: shared cache handler, one build, stampede lock.</li>
+  <li>React <code>cache()</code> is per request. <code>'use cache'</code> is across requests.</li>
+</ul></div>
+
+<h2>Predict the behaviour</h2>
+
+<p>Cover the answer, decide, then open it. Unless stated, assume a production build (<code>next build</code> and <code>next start</code>) on v15 or v16 without Cache Components.</p>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// app/page.tsx
+import { Counter } from './Counter';
+export default function Page() {
+  console.log('A: page');
+  return &lt;Counter /&gt;;
+}
+
+// app/Counter.tsx
+'use client';
+import { useEffect, useState } from 'react';
+export function Counter() {
+  const [n, setN] = useState(0);
+  console.log('B: counter render');
+  useEffect(() =&gt; { console.log('C: effect'); }, []);
+  return &lt;button onClick={() =&gt; setN(n + 1)}&gt;{n}&lt;/button&gt;;
+}
+// What is logged in the server terminal and in the browser console on first load?</code></pre>
+  <details><summary>Show output and why</summary><p>Server: <code>A</code> and <code>B</code>. Browser: <code>B</code> then <code>C</code>. The page is a Server Component, so <code>A</code> never appears in the browser. The Client Component is rendered on the server for HTML (first <code>B</code>) and again in the browser during hydration (second <code>B</code>). Effects run only in the browser. If the page is static, the server logs appear at build time, not per request. In development you may also see doubled logs from Strict Mode and server logs replayed in the browser console.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// app/news/page.tsx
+export default async function Page() {
+  const res = await fetch('https://api.example.com/news');
+  const news = await res.json();
+  return &lt;NewsList items={news} /&gt;;
+}
+// Static or dynamic? When does the list change?</code></pre>
+  <details><summary>Show output and why</summary><p>Static. The route uses no request-time API, so it is prerendered at build time. The fetch is not stored in the data cache (v15 default), but it ran once during the build and its result is frozen in the HTML. The list changes only on the next build or revalidation. To refresh, add a revalidate time, or make the route dynamic on purpose.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// app/layout.tsx
+import { cookies } from 'next/headers';
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const theme = (await cookies()).get('theme')?.value ?? 'light';
+  return &lt;html lang="en" data-theme={theme}&gt;&lt;body&gt;{children}&lt;/body&gt;&lt;/html&gt;;
+}
+// app/about/page.tsx has no data fetching at all. Is /about static?</code></pre>
+  <details><summary>Show output and why</summary><p>No. The root layout reads cookies, so every route under it is rendered per request, including <code>/about</code>. One line made the whole site dynamic. Options: read the theme in a small inline script or Client Component, or isolate the cookie read under Suspense with Cache Components so the shell stays static.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// app/time/page.tsx
+export const revalidate = 60;
+export default function Page() {
+  return &lt;p&gt;{new Date().toISOString()}&lt;/p&gt;;
+}
+// Built at 10:00:00. Requests arrive at 10:00:30, 10:01:10, 10:01:15. What does each show?</code></pre>
+  <details><summary>Show output and why</summary><p><code>10:00:00</code>, <code>10:00:00</code>, and about <code>10:01:10</code>. The first is inside the 60 seconds. The second arrives after expiry, still gets the stale page, and triggers regeneration in the background. The third gets the regenerated page. ISR never makes a visitor wait for fresh content.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// app/page.tsx (Server Component)
+import { LikeButton } from './LikeButton'; // 'use client'
+
+export default function Page() {
+  return &lt;LikeButton onLike={() =&gt; console.log('liked')} /&gt;;
+}
+// What happens?</code></pre>
+  <details><summary>Show output and why</summary><p>An error: functions cannot be passed from a Server Component to a Client Component, because they cannot be serialized. Fix: define the handler inside <code>LikeButton</code>, or pass a Server Action (a function marked <code>'use server'</code>), which is sent as a callable reference.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">'use client';
+export function ThemeLabel() {
+  const theme =
+    typeof window === 'undefined' ? 'light' : localStorage.getItem('theme') ?? 'light';
+  return &lt;p&gt;Theme: {theme}&lt;/p&gt;;
+}
+// Case 1: localStorage has no theme. Case 2: localStorage has theme = "dark".
+// Hydration mismatch or not?</code></pre>
+  <details><summary>Show output and why</summary><p>Case 1: no mismatch, both sides render "light". Case 2: mismatch. The server rendered "light" and the first browser render gives "dark". The bug appears only for some users, which makes it hard to reproduce. Fix: render "light" first, then read storage in <code>useEffect</code>, or store the theme in a cookie so the server knows it.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// app/layout.tsx, app/page.tsx and generateMetadata in page.tsx each run:
+const user = await fetch('https://api.example.com/users/1').then((r) =&gt; r.json());
+
+// How many HTTP requests reach api.example.com for one page render?</code></pre>
+  <details><summary>Show output and why</summary><p>One. Identical GET <code>fetch</code> calls (same URL and options) during one server render are memoized by React. This is request memoization. It lasts only for that render. A different URL, different options or a POST would not be shared.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// lib/user.ts
+export async function getUser(id: string) {
+  console.log('query');
+  return db.user.findUnique({ where: { id } });
+}
+// layout.tsx calls getUser('1'). page.tsx calls getUser('1').
+// How many times is "query" logged per request? How do you make it one?</code></pre>
+  <details><summary>Show output and why</summary><p>Twice. Automatic memoization covers <code>fetch</code>, not arbitrary functions. Wrap it: <code>export const getUser = cache(async (id: string) =&gt; ...)</code> with <code>cache</code> from <code>react</code>. Then the same argument within one request returns the same promise and the query runs once.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// app/todos/page.tsx
+export default async function Page() {
+  const res = await fetch('https://api.example.com/todos', { cache: 'force-cache' });
+  const todos = await res.json();
+  return &lt;TodoList todos={todos} /&gt;;
+}
+
+// app/todos/actions.ts
+'use server';
+export async function addTodo(formData: FormData) {
+  await fetch('https://api.example.com/todos', {
+    method: 'POST',
+    body: JSON.stringify({ title: formData.get('title') }),
+  });
+}
+// The user adds a todo. Does the list show it?</code></pre>
+  <details><summary>Show output and why</summary><p>No. The GET result is in the data cache and the page is static, and the action does not invalidate anything. The new todo exists in the API but the page keeps the old list, even after a reload. Fix: call <code>revalidatePath('/todos')</code> in the action, or tag the fetch and call <code>revalidateTag</code> (or <code>updateTag</code> in v16).</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// app/search/page.tsx
+import { Filters } from './Filters';
+export default function Page() {
+  return &lt;main&gt;&lt;h1&gt;Search&lt;/h1&gt;&lt;Filters /&gt;&lt;/main&gt;;
+}
+
+// app/search/Filters.tsx
+'use client';
+import { useSearchParams } from 'next/navigation';
+export function Filters() {
+  const q = useSearchParams().get('q');
+  return &lt;p&gt;Query: {q}&lt;/p&gt;;
+}
+// What does next build do?</code></pre>
+  <details><summary>Show output and why</summary><p>The build fails with a message that <code>useSearchParams()</code> should be wrapped in a Suspense boundary. The page is static, but the query string is unknown at build time, so the part that reads it cannot be prerendered. Wrap <code>&lt;Filters /&gt;</code> in <code>&lt;Suspense&gt;</code>: the rest of the page is prerendered and that part renders on the client.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// app/dash/layout.tsx  -&gt; console.log('layout') and reads cookies()
+// app/dash/a/page.tsx  -&gt; console.log('page a')
+// app/dash/b/page.tsx  -&gt; console.log('page b')
+// The user loads /dash/a, then clicks a Link to /dash/b.
+// What does the server log for the second navigation?</code></pre>
+  <details><summary>Show output and why</summary><p>Only <code>page b</code>. On client navigation the server renders only the segments that changed. The shared layout is kept on the client and not rendered again. This is partial rendering, and it is the reason an auth check that lives only in a layout does not protect each page.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">'use client';
+export function Debug() {
+  return &lt;p&gt;Key: {process.env.PAYMENT_SECRET ?? 'none'}&lt;/p&gt;;
+}
+// PAYMENT_SECRET is set on the server and has no NEXT_PUBLIC_ prefix.
+// What is in the HTML source, and what does the browser show after hydration?</code></pre>
+  <details><summary>Show output and why</summary><p>The HTML source contains the real secret. Client Components are prerendered on the server, where the variable exists. In the browser bundle the variable is not inlined, so hydration renders "none" and React reports a mismatch. The secret has already leaked in the HTML. Never read server secrets in a file that has <code>'use client'</code>.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-ts">// app/api/time/route.ts
+export async function GET() {
+  return Response.json({ now: Date.now() });
+}
+// You call /api/time twice, ten seconds apart. Same value or different?</code></pre>
+  <details><summary>Show output and why</summary><p>Different on v15 and v16: GET Route Handlers are not cached by default. On v13 and v14 a GET handler that used no request data was treated as static and cached, so both calls returned the build-time value. This is a good place to say "it depends on the version". To cache on purpose in v15, export <code>dynamic = 'force-static'</code>.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// app/blog/[slug]/page.tsx
+export function generateStaticParams() {
+  return [{ slug: 'hello' }];
+}
+export default async function Page({ params }: { params: Promise&lt;{ slug: string }&gt; }) {
+  const { slug } = await params;
+  return &lt;h1&gt;{slug}&lt;/h1&gt;;
+}
+// What happens for /blog/hello and for /blog/other?
+// What changes with: export const dynamicParams = false;</code></pre>
+  <details><summary>Show output and why</summary><p><code>/blog/hello</code> is prerendered at build. <code>/blog/other</code> is rendered on the first request and then cached like a static page, because <code>dynamicParams</code> is true by default. With <code>dynamicParams = false</code>, <code>/blog/other</code> returns 404. In real code you would also call <code>notFound()</code> when the slug has no post, otherwise any random slug creates a cached page.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// components/Panel.tsx
+'use client';
+import { Stats } from './Stats';
+export function Panel() { return &lt;div&gt;&lt;Stats /&gt;&lt;/div&gt;; }
+
+// components/Stats.tsx  (no directive)
+import { format } from 'date-fns';
+export function Stats() { return &lt;p&gt;{format(new Date(2026, 0, 1), 'PPP')}&lt;/p&gt;; }
+// Is Stats a Server Component? Is date-fns in the browser bundle?</code></pre>
+  <details><summary>Show output and why</summary><p>Here <code>Stats</code> is a Client Component and <code>date-fns</code> is shipped to the browser. A file without a directive takes the side of whoever imports it. It was imported by a client file, so it is in the client graph. To keep it on the server, render <code>&lt;Stats /&gt;</code> in a Server Component and pass it to <code>Panel</code> as <code>children</code>.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// app/cart/page.tsx
+export default async function Page() {
+  const items = await getCartItems();   // 400 ms
+  const user = await getUser();         // 300 ms
+  const recs = await getRecs(user.id);  // 500 ms
+  return &lt;Cart items={items} user={user} recs={recs} /&gt;;
+}
+// How long does the server take? What is the best possible time?</code></pre>
+  <details><summary>Show output and why</summary><p>About 1200 ms, the sum. <code>getCartItems</code> and <code>getUser</code> are independent, and <code>getRecs</code> needs the user. Best: <code>const [items, user] = await Promise.all([getCartItems(), getUser()])</code> (400 ms), then <code>getRecs</code> (500 ms): about 900 ms. Better for the user: move the recommendations into their own component under Suspense, so the cart shows after 400 ms.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Client Components log on the server and in the browser. Effects only in the browser.</li>
+  <li>No request API means static, even with an uncached fetch.</li>
+  <li>A dynamic API in the root layout makes everything dynamic.</li>
+  <li>ISR serves stale once after expiry.</li>
+  <li>fetch is memoized per render. Other functions need <code>cache()</code>.</li>
+  <li>A file with no directive belongs to the side that imports it.</li>
+  <li>Mutation without revalidation means stale pages.</li>
+</ul></div>
+
+<h2>Cross-question chains</h2>
+
+<p>Each chain shows how one question is pushed deeper. Open one level at a time and answer aloud before reading.</p>
+
+<details class="qa" data-level="senior">
+  <summary>Chain 1. What is the difference between SSR and React Server Components?</summary>
+  <p>SSR is a technique: run components on the server to produce HTML for the first load, then hydrate them in the browser. Server Components are a kind of component: they run only on the server and their code never reaches the browser. SSR applies to Client Components too. The two work together: Server Components produce the RSC payload, and SSR turns payload plus Client Components into HTML.</p>
+  <details class="cross">
+    <summary>If I already have SSR, what do Server Components give me?</summary>
+    <p>With SSR alone, every component is also shipped and hydrated, so JavaScript size grows with the page. Server Components remove the code and hydration cost for non-interactive parts, and let components fetch data directly without an API layer.</p>
+    <details class="cross">
+      <summary>Do Server Components need SSR at all?</summary>
+      <p>No. They produce a payload that could be rendered only in the browser. SSR is added for a fast first paint and SEO. On client navigation Next.js uses the payload without generating HTML.</p>
+      <details class="cross">
+        <summary>Then is a Server Component re-rendered when client state changes?</summary>
+        <p>No. It runs again only when the server is asked for a new payload: navigation, <code>router.refresh()</code>, or a Server Action that revalidates. Client state changes re-render Client Components only.</p>
+        <details class="cross"><summary>How would you prove a component did not ship to the client?</summary><p>Search the built client chunks or the Network panel for a unique string from its source, check the bundle analyzer, or add <code>import 'server-only'</code> and confirm the build passes.</p></details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Chain 2. How does caching and revalidation work in Next.js?</summary>
+  <p>Static routes and opted-in data are stored on the server and reused. They are refreshed by time (a revalidate period) or on demand by path or tag. In the browser, the router keeps payloads of visited routes. In v15 and later, data is uncached unless you opt in.</p>
+  <details class="cross">
+    <summary>A product price is updated in the admin panel. Walk me through making all pages show it.</summary>
+    <p>Product data is cached with a tag such as <code>product-42</code>. The admin's Server Action writes the price and calls <code>revalidateTag('product-42')</code>. Every cached entry and route that used that tag is marked stale and regenerated on next request.</p>
+    <details class="cross">
+      <summary>The admin is redirected to the product page and still sees the old price. Why?</summary>
+      <p>Possible causes: the page data is not tagged with that tag, the revalidation serves stale while refreshing in the background (use <code>updateTag</code> in v16 for read-your-own-writes), another server instance served the request from its own local cache, or a CDN cached the HTML.</p>
+      <details class="cross">
+        <summary>How do you tell which of those it is?</summary>
+        <p>Request the page with curl directly from the origin and through the CDN, and compare. Check response headers for cache status and age. Hit each instance. Log the tags attached to the fetch. In v15 and later you can also enable fetch logging to see cache hits.</p>
+        <details class="cross"><summary>What is your caching rule for prices to avoid this class of bug?</summary><p>Cache the product description for long and by tag. Keep price and stock either uncached and streamed in a Suspense boundary, or cached with a very short life plus tag invalidation. Never show a cached price at checkout: read it from the database.</p></details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Chain 3. What is a Server Action?</summary>
+  <p>An async server function that the client can call, compiled to a POST endpoint. It is used for mutations and integrates with forms, pending state and cache revalidation.</p>
+  <details class="cross">
+    <summary>How is it different from calling an API route with fetch?</summary>
+    <p>There is no manual endpoint, serialization or client fetch code. It works without JavaScript as a form post, and its response can carry the updated UI in the same round trip. An API route is better when other clients need the same endpoint.</p>
+    <details class="cross">
+      <summary>Is it secure by default?</summary>
+      <p>Partly. Next.js checks the origin, uses unguessable ids and removes unused actions. But anyone logged in can call any action with any arguments, so each action must authenticate, validate and authorize.</p>
+      <details class="cross">
+        <summary>Show me how an attacker would abuse an unchecked action.</summary>
+        <p>They open the Network panel, copy the POST request of a real action call, change the arguments (for example another user's record id) and resend it with their own cookie. If the action trusts the argument, it changes someone else's data.</p>
+        <details class="cross"><summary>And how do you stop duplicate submissions?</summary><p>Disable the button with pending state for the user, and make the write idempotent with a client-generated key stored under a unique index for correctness.</p></details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Chain 4. What is hydration?</summary>
+  <p>React attaching event handlers and state to server-rendered HTML by rendering Client Components in the browser and matching them to existing DOM nodes.</p>
+  <details class="cross">
+    <summary>What happens if the output does not match?</summary>
+    <p>React reports a hydration error and re-renders that part on the client, discarding the server HTML for it. The user may see a flash, and the benefit of server rendering is lost for that subtree.</p>
+    <details class="cross">
+      <summary>Name three causes you have seen and the fix for each.</summary>
+      <p>Dates formatted in different time zones: format on the server and pass a string, or format after mount. Reading <code>localStorage</code> in render: move to an effect or use a cookie. Invalid nesting such as a <code>div</code> inside <code>p</code>: fix the markup, because the browser repairs it and the DOM no longer matches.</p>
+      <details class="cross">
+        <summary>The page is visible but clicks do nothing for three seconds. What is that and how do you fix it?</summary>
+        <p>The gap between paint and hydration. The JavaScript is still downloading or hydrating. Fix by shipping less client code, splitting with dynamic imports, and using Suspense boundaries so React hydrates in pieces and prioritises the part the user touches.</p>
+        <details class="cross"><summary>Which metric shows this problem?</summary><p>INP for real users, and Total Blocking Time in lab tools. Long tasks during hydration appear in the Performance panel.</p></details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Chain 5. How do you protect routes with middleware?</summary>
+  <p>Middleware checks for a session cookie on matched paths and redirects to login when it is missing, before any rendering happens.</p>
+  <details class="cross">
+    <summary>Is that enough to secure the app?</summary>
+    <p>No. It is an optimistic check. It usually only verifies that a token exists or has a valid signature. It can be skipped by a matcher mistake and does not cover what a Server Action or Route Handler does with data.</p>
+    <details class="cross">
+      <summary>Where is the real check then?</summary>
+      <p>In a server-only Data Access Layer. Each function verifies the session, checks the role and the ownership of the record, and returns only needed fields. Pages, actions and handlers all go through it.</p>
+      <details class="cross">
+        <summary>Does that not verify the session many times per request?</summary>
+        <p>The verify function is wrapped in React <code>cache()</code>, so within one request it runs once however many components call it.</p>
+        <details class="cross"><summary>Why not verify against the database in middleware and pass the user in a header?</summary><p>It adds a database call to every request and prefetch, the header becomes a trusted input that must never be spoofable, and on the Edge runtime the database driver may not work. A signature check in middleware plus a database check in the DAL is the safer split.</p></details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Chain 6. How does ISR work?</summary>
+  <p>Static pages are regenerated in the background after a time period or on demand, without a new build. Visitors always get a cached page.</p>
+  <details class="cross">
+    <summary>You have 2 million product pages. How do you build?</summary>
+    <p>I do not build them all. I prerender the most visited ones with <code>generateStaticParams</code> and let the rest be generated on first request and cached. Changes are pushed with tag revalidation from the product system's webhook.</p>
+    <details class="cross">
+      <summary>The site runs on 10 containers. What goes wrong?</summary>
+      <p>Each container has its own cache. Pages are generated up to ten times, revalidation reaches only one container, and users see different versions. I add a shared cache handler backed by Redis or object storage.</p>
+      <details class="cross">
+        <summary>A popular page expires and 500 requests arrive in the same second. What happens?</summary>
+        <p>With stale-while-revalidate, all 500 get the stale page, which is good. But several containers may each start regenerating it. A lock in the shared store lets one regenerate. Without a previous copy (first ever request), requests wait, so I warm important pages after deploy.</p>
+        <details class="cross"><summary>Regeneration fails because the upstream API is down. What do users see?</summary><p>The last good page. Failed regeneration keeps the old entry and retries later. That is an advantage of ISR over SSR, which would show errors. I alert on repeated regeneration failures.</p></details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Chain 7. Where do you put the boundary between Server and Client Components?</summary>
+  <p>As low in the tree as possible. Pages and layouts stay on the server. Only the interactive leaves (buttons, forms with live state, menus) are Client Components.</p>
+  <details class="cross">
+    <summary>A whole page needs a client-side context provider. Does that make the page a Client Component?</summary>
+    <p>No. The provider is a Client Component that takes <code>children</code>. The server-rendered page is passed through it as already-rendered output.</p>
+    <details class="cross">
+      <summary>A product card is mostly static but has a "like" button. How do you split it?</summary>
+      <p>The card is a Server Component that renders the image, title and price, and includes a small <code>LikeButton</code> Client Component that receives the product id and initial state as props.</p>
+      <details class="cross">
+        <summary>The like count must update for the user at once. How?</summary>
+        <p>The button calls a Server Action and uses <code>useOptimistic</code> to show the new count before the server answers. The action writes and revalidates the tag for that product.</p>
+        <details class="cross"><summary>What is the cost of making the whole card a Client Component instead?</summary><p>All of its code and its imports ship to the browser and hydrate for every card in a list. With 50 cards that is real main-thread time. It also forces data to be passed as serialized props, which can leak fields.</p></details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Chain 8. How does your rendering choice affect SEO?</summary>
+  <p>Search engines rank what they can read quickly. Static and server-rendered pages deliver full HTML and metadata on the first response. Client-rendered pages depend on the crawler running JavaScript.</p>
+  <details class="cross">
+    <summary>Google runs JavaScript. Why not use CSR?</summary>
+    <p>JavaScript rendering is a delayed second step with limited budget, other crawlers and social previews often skip it, and client rendering gives a worse LCP, which is a ranking factor and a user problem.</p>
+    <details class="cross">
+      <summary>Is SSR or static better for SEO?</summary>
+      <p>Both give full HTML. Static or ISR is faster and more stable because it comes from cache, so it usually wins on Core Web Vitals. SSR is needed only when content truly differs per request.</p>
+      <details class="cross">
+        <summary>The page is personalised (user name, cart). Does that force SSR?</summary>
+        <p>No. Keep the indexable content static and stream the personal parts in Suspense boundaries, or load them on the client. Crawlers are not logged in, so they need only the shared content.</p>
+        <details class="cross"><summary>What else besides rendering do you set up for SEO in Next.js?</summary><p>Unique titles and descriptions with <code>generateMetadata</code>, canonical URLs, structured data in JSON-LD, a sitemap and robots file, correct 404 and redirect status codes, <code>hreflang</code> for languages, and image <code>alt</code> text and sizes.</p></details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>SSR is a technique for first-load HTML. RSC is a component type with no client code.</li>
+  <li>Stale data: name the layer, test origin and CDN separately.</li>
+  <li>Actions: convenient, origin-checked, still need auth, validation and idempotency.</li>
+  <li>Hydration cost is paid per Client Component. Measure with INP.</li>
+  <li>Middleware is optimistic. The DAL is authoritative and cached per request.</li>
+  <li>ISR at scale: partial prerender list, shared cache, lock, warm-up.</li>
+</ul></div>
+
+<h2>Scenario questions</h2>
+
+<div class="scenario">
+  <h4>1. E-commerce product page</h4>
+  <p><b>Situation:</b> 200,000 products, prices change a few times a day, stock changes every minute, SEO is critical. <b>Answer:</b> static with on-demand revalidation for the product content (name, images, description), tagged per product. Prerender the top sellers, generate the rest on first visit. Price and stock: short cache with tag invalidation from the inventory webhook, or streamed in a Suspense boundary. Cart badge and recommendations: dynamic, streamed. <b>What to say:</b> "I split the page by how fresh each part must be, not one strategy for the whole page."</p>
+</div>
+
+<div class="scenario">
+  <h4>2. Dashboard behind login</h4>
+  <p><b>Situation:</b> an analytics dashboard, per-user data, no SEO. <b>Answer:</b> dynamic rendering, since every response depends on the session. Server Components fetch the data, each widget in its own Suspense boundary so slow charts do not block fast ones. Interactive filters in the URL. Charts as lazy-loaded Client Components. Auth: middleware redirect plus DAL checks. <b>What to say:</b> "No SEO does not mean CSR. Server fetching avoids client waterfalls and keeps tokens off the browser."</p>
+</div>
+
+<div class="scenario">
+  <h4>3. Blog with 100,000 pages</h4>
+  <p><b>Situation:</b> content changes rarely, builds must stay under ten minutes. <b>Answer:</b> prerender recent and popular posts with <code>generateStaticParams</code>, generate others on demand and cache them. The CMS calls a revalidation webhook with the post's tag on publish. Split the sitemap with <code>generateSitemaps</code>. Call <code>notFound()</code> for unknown slugs so junk URLs are not cached as pages. <b>What to say:</b> "Build time should depend on what changed, not on the total page count."</p>
+</div>
+
+<div class="scenario">
+  <h4>4. Real-time data</h4>
+  <p><b>Situation:</b> a live sports score or stock ticker. <b>Answer:</b> render the page shell and the latest snapshot on the server for a fast first paint. A Client Component then subscribes to updates: Server-Sent Events for one-way streams, WebSockets through a dedicated realtime service for two-way. For updates every 10 to 30 seconds, simple polling with a client cache library is enough. <b>What to say:</b> "Server rendering gives the first value, a subscription keeps it live. I pick the transport by update frequency and hosting model."</p>
+</div>
+
+<div class="scenario">
+  <h4>5. Slow TTFB on the home page</h4>
+  <p><b>Situation:</b> the home page takes 1.8 s to first byte after a release. <b>Investigate:</b> compare the build route table before and after: did the page become dynamic? Look for a new <code>cookies()</code> or <code>headers()</code> call in a shared layout, sequential awaits, a new uncached API call, heavier middleware. <b>Fix:</b> restore static rendering, isolate the request-dependent part under Suspense, parallelise fetches, cache the slow call. <b>What to say:</b> "A sudden TTFB change after a deploy is usually a route that silently turned dynamic."</p>
+</div>
+
+<div class="scenario">
+  <h4>6. Stale content after a CMS update</h4>
+  <p><b>Situation:</b> editors publish and the site shows the old article for an hour. <b>Investigate:</b> is there on-demand revalidation, or only a time period? Does the webhook reach the app, with the right secret and tag? Is a CDN caching HTML with a long max-age? Are there several instances with local caches? <b>Fix:</b> a webhook Route Handler that verifies a secret and calls <code>revalidateTag</code>, matching tags on the fetches, a shared cache handler when self-hosting, and a CDN purge or short CDN TTL. <b>What to say:</b> "I follow the content from the CMS to the browser and find the first layer that still has the old copy."</p>
+</div>
+
+<div class="scenario">
+  <h4>7. Multi-tenant app with subdomains</h4>
+  <p><b>Situation:</b> <code>acme.app.com</code> and <code>globex.app.com</code> must show different data and branding from one codebase. <b>Answer:</b> wildcard DNS and certificate. Middleware reads the host and rewrites to <code>/[tenant]/...</code>. Pages take the tenant from <code>params</code>, so they stay cacheable per tenant. All queries and cache tags include the tenant id. The session is checked against the tenant. <b>What to say:</b> "Tenant comes from the verified host, is part of every query and every cache key."</p>
+</div>
+
+<div class="scenario">
+  <h4>8. Internationalization</h4>
+  <p><b>Situation:</b> the site must launch in five languages with good SEO. <b>Answer:</b> a <code>[lang]</code> segment at the top of <code>app/</code>, middleware that redirects based on a cookie or <code>Accept-Language</code>, dictionaries loaded in Server Components, <code>generateStaticParams</code> for the locales, <code>hreflang</code> alternates in metadata, and <code>Intl</code> for dates and currency. <b>What to say:</b> "Locale in the URL keeps each language static, cacheable and indexable."</p>
+</div>
+
+<div class="scenario">
+  <h4>9. Migrating a Create React App project to Next.js</h4>
+  <p><b>Situation:</b> a large SPA with React Router and a separate REST backend. <b>Answer:</b> phase 1: move into Next.js as a client-rendered app. Create the root layout, mount the existing app in a catch-all route as a Client Component loaded without SSR, and fix environment variable names and <code>window</code> usage. Phase 2: convert routes one by one to file-based routes. Phase 3: move data fetching for those routes to Server Components and shrink the client parts. Keep the REST backend. <b>What to say:</b> "First make it run unchanged, then migrate route by route, with value at each step."</p>
+</div>
+
+<div class="scenario">
+  <h4>10. Image-heavy page with poor LCP</h4>
+  <p><b>Situation:</b> a gallery landing page has LCP of 4.5 s on mobile. <b>Investigate:</b> identify the LCP element. Check if the hero is lazy loaded, oversized, in an old format, loaded through CSS background, or discovered late because it is rendered by client JavaScript. <b>Fix:</b> use <code>next/image</code> with correct <code>sizes</code>, preload only the hero, render it in server HTML, compress the source, serve from a CDN, and keep below-the-fold images lazy. <b>What to say:</b> "LCP is usually one image. I make it small, early and discoverable in the HTML."</p>
+</div>
+
+<div class="scenario">
+  <h4>11. Protecting API keys</h4>
+  <p><b>Situation:</b> the app calls a paid third-party API, and the key was found in the browser bundle. <b>Fix now:</b> rotate the key. <b>Proper design:</b> call the API only from the server (Server Component, Server Action or Route Handler). Keep the key in a server-only variable without the public prefix, in a module with <code>import 'server-only'</code>. Add authentication and rate limiting to the server endpoint so it does not become an open proxy for your key. <b>What to say:</b> "The browser never talks to the provider. My server does, with limits."</p>
+</div>
+
+<div class="scenario">
+  <h4>12. Rate limiting</h4>
+  <p><b>Situation:</b> bots hammer the signup action and the AI summary endpoint. <b>Answer:</b> block at the edge first (CDN or WAF rules). In the app, a token bucket or sliding window per IP and per user in Redis, checked at the start of the action or handler, returning 429 with <code>Retry-After</code>. For expensive AI calls add per-user daily quotas. In-memory counters do not work across instances. <b>What to say:</b> "The counter must be shared, and the check must come before the expensive work."</p>
+</div>
+
+<div class="scenario">
+  <h4>13. A/B testing a landing page</h4>
+  <p><b>Situation:</b> marketing wants to test two hero designs without hurting performance. <b>Answer:</b> build both variants as static routes. Middleware assigns a bucket cookie and rewrites to the variant. No flicker, both cached. Log the bucket with analytics events. <b>What to say:</b> "The decision is made before HTML is sent, so there is no layout flash and no dynamic rendering."</p>
+</div>
+
+<div class="scenario">
+  <h4>14. Preview and draft mode</h4>
+  <p><b>Situation:</b> editors need to see unpublished changes on the real site. <b>Answer:</b> a Route Handler that the CMS links to with a secret. It validates the secret and the slug, enables draft mode and redirects to the page. In draft mode the page renders per request and the data layer loads draft content. A visible banner offers "exit preview", which disables it. <b>What to say:</b> "Draft mode bypasses the static cache only for the editor's cookie."</p>
+</div>
+
+<div class="scenario">
+  <h4>15. Search page with filters</h4>
+  <p><b>Situation:</b> a catalogue search with text, category, sort and pagination. Results must be shareable and work with the back button. <b>Answer:</b> all state in the query string. The page is a Server Component that validates <code>searchParams</code> and queries the database. The text input is a small Client Component that debounces and calls <code>router.replace</code>. A Suspense boundary keyed by the query shows a skeleton while new results load. Canonical URL without tracking parameters. <b>What to say:</b> "URL as state, server as renderer, a tiny client part for typing."</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Split a page by freshness need. Do not pick one strategy per page.</li>
+  <li>Private screens: dynamic server rendering with Suspense per widget.</li>
+  <li>Huge sites: prerender a subset, generate the rest on demand, revalidate by tag.</li>
+  <li>Realtime: server snapshot first, then a subscription.</li>
+  <li>Stale or slow after a deploy: check the route table and each cache layer.</li>
+  <li>Tenant and locale belong in the URL path after a middleware rewrite or redirect.</li>
+</ul></div>
+
+<h2>Machine coding with Next.js</h2>
+
+<p>In a machine coding round you build a small working feature in 60 to 90 minutes. Interviewers look at five things: does it work, is the server and client split sensible, is the URL used for state, are inputs validated, and can you explain your choices. Say your plan in one minute before typing.</p>
+
+<div class="flow" data-title="How to attack a machine coding task">
+  <div class="step">Clarify<p>Ask about data source, auth, pagination size, empty and error states. Two minutes.</p></div>
+  <div class="step">Sketch routes<p>Write the folder tree first. Decide what is a Server Component and what is a small Client Component.</p></div>
+  <div class="step">Data layer<p>Write the data functions with fake or real storage. Keep them in <code>lib/</code>.</p></div>
+  <div class="step">Happy path<p>Make the main flow work end to end before any polish.</p></div>
+  <div class="step">Edges<p>Validation, empty state, not found, loading, errors.</p></div>
+  <div class="step">Explain<p>Say what you would add with more time: tests, caching, rate limits.</p></div>
+</div>
+
+<p>The solutions use a Prisma-style <code>db</code> client from <code>@/lib/db</code> and the session helpers from <a href="03-production.html">Part 3</a>. Any data source works the same way.</p>
+
+<div class="task" data-level="easy">
+  <h4>1. Blog with dynamic routes and generateStaticParams</h4>
+  <p>Build <code>/blog</code> (list) and <code>/blog/[slug]</code> (post). All posts are prerendered at build. Unknown slugs return 404. Each post has its own title and description metadata.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-ts">// lib/posts.ts
+import 'server-only';
+import { cache } from 'react';
+
+export type Post = { slug: string; title: string; summary: string; body: string; date: string };
+
+const posts: Post[] = [
+  { slug: 'hello-next', title: 'Hello Next', summary: 'First post.', body: 'Welcome.', date: '2026-11-01' },
+  { slug: 'server-components', title: 'Server Components', summary: 'What they are.',
+    body: 'They run on the server.', date: '2026-11-15' },
+];
+
+export const getAllPosts = cache(async (): Promise&lt;Post[]&gt; =&gt;
+  [...posts].sort((a, b) =&gt; b.date.localeCompare(a.date))
+);
+
+export const getPost = cache(async (slug: string): Promise&lt;Post | null&gt; =&gt;
+  posts.find((p) =&gt; p.slug === slug) ?? null
+);</code></pre>
+    <pre><code class="lang-tsx">// app/blog/page.tsx
+import Link from 'next/link';
+import { getAllPosts } from '@/lib/posts';
+
+export const metadata = { title: 'Blog' };
+
+export default async function BlogPage() {
+  const posts = await getAllPosts();
+  if (posts.length === 0) return &lt;p&gt;No posts yet.&lt;/p&gt;;
+  return (
+    &lt;ul&gt;
+      {posts.map((post) =&gt; (
+        &lt;li key={post.slug}&gt;
+          &lt;Link href={`/blog/${post.slug}`}&gt;{post.title}&lt;/Link&gt;
+          &lt;p&gt;{post.summary}&lt;/p&gt;
+        &lt;/li&gt;
+      ))}
+    &lt;/ul&gt;
+  );
+}</code></pre>
+    <pre><code class="lang-tsx">// app/blog/[slug]/page.tsx
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { getAllPosts, getPost } from '@/lib/posts';
+
+type Props = { params: Promise&lt;{ slug: string }&gt; };
+
+export const dynamicParams = false; // only slugs from generateStaticParams exist
+
+export async function generateStaticParams() {
+  const posts = await getAllPosts();
+  return posts.map((post) =&gt; ({ slug: post.slug }));
+}
+
+export async function generateMetadata({ params }: Props): Promise&lt;Metadata&gt; {
+  const { slug } = await params;
+  const post = await getPost(slug);
+  if (!post) return { title: 'Post not found' };
+  return {
+    title: post.title,
+    description: post.summary,
+    alternates: { canonical: `/blog/${post.slug}` },
+  };
+}
+
+export default async function PostPage({ params }: Props) {
+  const { slug } = await params;
+  const post = await getPost(slug);
+  if (!post) notFound();
+  return (
+    &lt;article&gt;
+      &lt;h1&gt;{post.title}&lt;/h1&gt;
+      &lt;time dateTime={post.date}&gt;{post.date}&lt;/time&gt;
+      &lt;p&gt;{post.body}&lt;/p&gt;
+    &lt;/article&gt;
+  );
+}</code></pre>
+    <p><code>generateStaticParams</code> gives the build the list of slugs, so each post is static HTML. <code>dynamicParams = false</code> makes other slugs 404 without rendering. <code>getPost</code> is wrapped in <code>cache()</code>, so metadata and page share one lookup. Follow-ups: "How do you update a post without a rebuild?" Remove <code>dynamicParams = false</code> if new slugs can appear, tag the data and revalidate from a CMS webhook. "What with 100,000 posts?" Return only recent ones and generate the rest on demand.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>2. Search with URL searchParams and debounce</h4>
+  <p>A <code>/products</code> page with a search box. Typing updates <code>?q=</code> after 300 ms without adding history entries. Results are rendered on the server. A refresh or shared link keeps the query. Show a fallback while results load.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-tsx">// app/products/SearchBox.tsx
+'use client';
+import { useEffect, useState, useTransition } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+
+export function SearchBox() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [value, setValue] = useState(searchParams.get('q') ?? '');
+  const [isPending, startTransition] = useTransition();
+
+  useEffect(() =&gt; {
+    const id = setTimeout(() =&gt; {
+      const params = new URLSearchParams(searchParams.toString());
+      if ((params.get('q') ?? '') === value) return; // URL already matches
+      if (value) params.set('q', value);
+      else params.delete('q');
+      params.delete('page');
+      startTransition(() =&gt; {
+        router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+      });
+    }, 300);
+    return () =&gt; clearTimeout(id); // typing again cancels the previous timer
+  }, [value, pathname, router, searchParams]);
+
+  return (
+    &lt;label&gt;
+      Search
+      &lt;input
+        type="search"
+        value={value}
+        onChange={(e) =&gt; setValue(e.target.value)}
+        placeholder="Type a product name"
+      /&gt;
+      {isPending &amp;&amp; &lt;span aria-live="polite"&gt; Searching...&lt;/span&gt;}
+    &lt;/label&gt;
+  );
+}</code></pre>
+    <pre><code class="lang-tsx">// app/products/page.tsx
+import { Suspense } from 'react';
+import { db } from '@/lib/db';
+import { SearchBox } from './SearchBox';
+
+type Props = { searchParams: Promise&lt;{ q?: string | string[] }&gt; };
+
+async function Results({ q }: { q: string }) {
+  const products = await db.product.findMany({
+    where: q ? { name: { contains: q, mode: 'insensitive' } } : undefined,
+    orderBy: { name: 'asc' },
+    take: 20,
+    select: { id: true, name: true, price: true },
+  });
+  if (products.length === 0) return &lt;p&gt;No products match "{q}".&lt;/p&gt;;
+  return (
+    &lt;ul&gt;
+      {products.map((p) =&gt; &lt;li key={p.id}&gt;{p.name} : {p.price}&lt;/li&gt;)}
+    &lt;/ul&gt;
+  );
+}
+
+export default async function ProductsPage({ searchParams }: Props) {
+  const raw = (await searchParams).q;
+  const q = (Array.isArray(raw) ? raw[0] : raw ?? '').trim().slice(0, 100);
+  return (
+    &lt;main&gt;
+      &lt;h1&gt;Products&lt;/h1&gt;
+      &lt;Suspense fallback={null}&gt;
+        &lt;SearchBox /&gt;
+      &lt;/Suspense&gt;
+      &lt;Suspense key={q} fallback={&lt;p&gt;Loading results...&lt;/p&gt;}&gt;
+        &lt;Results q={q} /&gt;
+      &lt;/Suspense&gt;
+    &lt;/main&gt;
+  );
+}</code></pre>
+    <p>The URL is the source of truth: the input writes to it, the server reads from it. The effect's cleanup is the debounce. <code>replace</code> keeps history clean. <code>key={q}</code> on Suspense makes React show the fallback again for each new query instead of holding the old list. The query value is trimmed and length-limited on the server, and the ORM parameterizes it. Follow-ups: "Why useTransition?" It gives a pending flag while the server renders. "What about a race between two responses?" The router applies only the latest navigation.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>3. Auth-protected dashboard with middleware</h4>
+  <p>Build login with email and password, a session cookie, a <code>/dashboard</code> that only logged-in users can open, an early redirect in middleware, and logout. No client JavaScript is required.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-ts">// lib/session.ts
+import 'server-only';
+import { cache } from 'react';
+import { SignJWT, jwtVerify } from 'jose';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+
+const key = new TextEncoder().encode(process.env.SESSION_SECRET);
+export const COOKIE = 'session';
+
+export async function createSession(userId: string) {
+  const token = await new SignJWT({ userId })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime('7d')
+    .sign(key);
+  (await cookies()).set(COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 7,
+  });
+}
+
+export const verifySession = cache(async () =&gt; {
+  const token = (await cookies()).get(COOKIE)?.value;
+  if (!token) redirect('/login');
+  try {
+    const { payload } = await jwtVerify(token, key, { algorithms: ['HS256'] });
+    return { userId: String(payload.userId) };
+  } catch {
+    redirect('/login');
+  }
+});
+
+export async function destroySession() {
+  (await cookies()).delete(COOKIE);
+}</code></pre>
+    <pre><code class="lang-ts">// proxy.ts  (middleware.ts and `export function middleware` before v16)
+import { NextResponse, type NextRequest } from 'next/server';
+import { jwtVerify } from 'jose';
+
+const key = new TextEncoder().encode(process.env.SESSION_SECRET);
+
+async function isValid(token: string | undefined) {
+  if (!token) return false;
+  try {
+    await jwtVerify(token, key, { algorithms: ['HS256'] });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const loggedIn = await isValid(request.cookies.get('session')?.value);
+
+  if (pathname.startsWith('/dashboard') &amp;&amp; !loggedIn) {
+    const url = new URL('/login', request.url);
+    url.searchParams.set('next', pathname);
+    return NextResponse.redirect(url);
+  }
+  if (pathname === '/login' &amp;&amp; loggedIn) {
+    return NextResponse.redirect(new URL('/dashboard', request.url));
+  }
+  return NextResponse.next();
+}
+
+export const config = { matcher: ['/dashboard/:path*', '/login'] };</code></pre>
+    <pre><code class="lang-ts">// app/login/actions.ts
+'use server';
+import bcrypt from 'bcryptjs';
+import { redirect } from 'next/navigation';
+import { z } from 'zod';
+import { db } from '@/lib/db';
+import { createSession, destroySession } from '@/lib/session';
+
+const schema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1).max(200),
+  next: z.string().optional(),
+});
+
+export async function login(formData: FormData) {
+  const parsed = schema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) redirect('/login?error=1');
+
+  const { email, password, next } = parsed.data;
+  const user = await db.user.findUnique({ where: { email } });
+  const ok = user ? await bcrypt.compare(password, user.passwordHash) : false;
+  if (!user || !ok) redirect('/login?error=1');
+
+  await createSession(user.id);
+  // Only allow internal paths, to avoid an open redirect.
+  const target = next &amp;&amp; next.startsWith('/') &amp;&amp; !next.startsWith('//') ? next : '/dashboard';
+  redirect(target);
+}
+
+export async function logout() {
+  await destroySession();
+  redirect('/login');
+}</code></pre>
+    <pre><code class="lang-tsx">// app/login/page.tsx
+import { login } from './actions';
+
+type Props = { searchParams: Promise&lt;{ error?: string; next?: string }&gt; };
+
+export default async function LoginPage({ searchParams }: Props) {
+  const { error, next } = await searchParams;
+  return (
+    &lt;form action={login}&gt;
+      &lt;h1&gt;Sign in&lt;/h1&gt;
+      {error &amp;&amp; &lt;p role="alert"&gt;Invalid email or password.&lt;/p&gt;}
+      &lt;input type="hidden" name="next" value={next ?? ''} /&gt;
+      &lt;label&gt;Email &lt;input name="email" type="email" required autoComplete="email" /&gt;&lt;/label&gt;
+      &lt;label&gt;Password
+        &lt;input name="password" type="password" required autoComplete="current-password" /&gt;
+      &lt;/label&gt;
+      &lt;button&gt;Sign in&lt;/button&gt;
+    &lt;/form&gt;
+  );
+}</code></pre>
+    <pre><code class="lang-tsx">// app/dashboard/page.tsx
+import { verifySession } from '@/lib/session';
+import { db } from '@/lib/db';
+import { logout } from '../login/actions';
+
+export default async function DashboardPage() {
+  const { userId } = await verifySession(); // the real check, next to the data
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { name: true, email: true },
+  });
+  return (
+    &lt;main&gt;
+      &lt;h1&gt;Dashboard&lt;/h1&gt;
+      &lt;p&gt;Signed in as {user?.name ?? user?.email}&lt;/p&gt;
+      &lt;form action={logout}&gt;&lt;button&gt;Sign out&lt;/button&gt;&lt;/form&gt;
+    &lt;/main&gt;
+  );
+}</code></pre>
+    <p>Two layers. Middleware verifies the token signature with no database call and redirects early in both directions. The page calls <code>verifySession</code> again, so the route is safe even if the matcher misses it. The cookie is <code>httpOnly</code>, <code>secure</code> and <code>sameSite: 'lax'</code>. The <code>next</code> parameter is checked so that it cannot send users to another site. Logout is a POST through a Server Action, never a GET link. Follow-ups: rate limit the login, return the same error for unknown email and wrong password, and add roles to the session.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>4. CRUD with Server Actions and optimistic UI</h4>
+  <p>A todo list: add, toggle done, delete. Each change shows at once and is confirmed by the server. Validate input. A user may change only their own todos.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-ts">// app/todos/actions.ts
+'use server';
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { db } from '@/lib/db';
+import { verifySession } from '@/lib/session';
+
+const titleSchema = z.string().trim().min(1, 'Title is required').max(120);
+const idSchema = z.string().min(1);
+
+export async function addTodo(formData: FormData) {
+  const { userId } = await verifySession();
+  const title = titleSchema.safeParse(formData.get('title'));
+  if (!title.success) return { error: title.error.issues[0].message };
+  await db.todo.create({ data: { title: title.data, userId } });
+  revalidatePath('/todos');
+  return { error: null };
+}
+
+export async function toggleTodo(id: string, done: boolean) {
+  const { userId } = await verifySession();
+  const parsedId = idSchema.parse(id);
+  // updateMany with userId: other users' rows can never match.
+  await db.todo.updateMany({ where: { id: parsedId, userId }, data: { done: Boolean(done) } });
+  revalidatePath('/todos');
+}
+
+export async function deleteTodo(id: string) {
+  const { userId } = await verifySession();
+  await db.todo.deleteMany({ where: { id: idSchema.parse(id), userId } });
+  revalidatePath('/todos');
+}</code></pre>
+    <pre><code class="lang-tsx">// app/todos/page.tsx
+import { db } from '@/lib/db';
+import { verifySession } from '@/lib/session';
+import { TodoList } from './TodoList';
+
+export default async function TodosPage() {
+  const { userId } = await verifySession();
+  const todos = await db.todo.findMany({
+    where: { userId },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, title: true, done: true },
+  });
+  return (
+    &lt;main&gt;
+      &lt;h1&gt;Todos&lt;/h1&gt;
+      &lt;TodoList todos={todos} /&gt;
+    &lt;/main&gt;
+  );
+}</code></pre>
+    <pre><code class="lang-tsx">// app/todos/TodoList.tsx
+'use client';
+import { useOptimistic, useRef, useState, useTransition } from 'react';
+import { addTodo, deleteTodo, toggleTodo } from './actions';
+
+type Todo = { id: string; title: string; done: boolean; pending?: boolean };
+type Change =
+  | { type: 'add'; todo: Todo }
+  | { type: 'toggle'; id: string }
+  | { type: 'delete'; id: string };
+
+function apply(state: Todo[], change: Change): Todo[] {
+  switch (change.type) {
+    case 'add':
+      return [change.todo, ...state];
+    case 'toggle':
+      return state.map((t) =&gt; (t.id === change.id ? { ...t, done: !t.done, pending: true } : t));
+    case 'delete':
+      return state.filter((t) =&gt; t.id !== change.id);
+  }
+}
+
+export function TodoList({ todos }: { todos: Todo[] }) {
+  const [optimistic, addOptimistic] = useOptimistic(todos, apply);
+  const [error, setError] = useState&lt;string | null&gt;(null);
+  const [, startTransition] = useTransition();
+  const formRef = useRef&lt;HTMLFormElement&gt;(null);
+
+  async function onAdd(formData: FormData) {
+    const title = String(formData.get('title') ?? '').trim();
+    if (!title) return;
+    setError(null);
+    addOptimistic({
+      type: 'add',
+      todo: { id: `temp-${crypto.randomUUID()}`, title, done: false, pending: true },
+    });
+    formRef.current?.reset();
+    const result = await addTodo(formData);
+    if (result.error) setError(result.error);
+  }
+
+  function onToggle(todo: Todo) {
+    startTransition(async () =&gt; {
+      addOptimistic({ type: 'toggle', id: todo.id });
+      try {
+        await toggleTodo(todo.id, !todo.done);
+      } catch {
+        setError('Could not update. Please try again.');
+      }
+    });
+  }
+
+  function onDelete(id: string) {
+    startTransition(async () =&gt; {
+      addOptimistic({ type: 'delete', id });
+      try {
+        await deleteTodo(id);
+      } catch {
+        setError('Could not delete. Please try again.');
+      }
+    });
+  }
+
+  return (
+    &lt;div&gt;
+      &lt;form ref={formRef} action={onAdd}&gt;
+        &lt;input name="title" placeholder="New todo" required maxLength={120} /&gt;
+        &lt;button&gt;Add&lt;/button&gt;
+      &lt;/form&gt;
+      {error &amp;&amp; &lt;p role="alert"&gt;{error}&lt;/p&gt;}
+      {optimistic.length === 0 &amp;&amp; &lt;p&gt;Nothing to do.&lt;/p&gt;}
+      &lt;ul&gt;
+        {optimistic.map((todo) =&gt; (
+          &lt;li key={todo.id} style={{ opacity: todo.pending ? 0.6 : 1 }}&gt;
+            &lt;label&gt;
+              &lt;input
+                type="checkbox"
+                checked={todo.done}
+                disabled={todo.id.startsWith('temp-')}
+                onChange={() =&gt; onToggle(todo)}
+              /&gt;
+              {todo.title}
+            &lt;/label&gt;
+            &lt;button
+              onClick={() =&gt; onDelete(todo.id)}
+              disabled={todo.id.startsWith('temp-')}
+              aria-label={`Delete ${todo.title}`}
+            &gt;
+              Delete
+            &lt;/button&gt;
+          &lt;/li&gt;
+        ))}
+      &lt;/ul&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+    <p><code>useOptimistic</code> holds a temporary version of the list while an action runs. Optimistic updates must happen inside an action or a transition: a form <code>action</code> already is one, and the click handlers use <code>startTransition</code>. When the action finishes, <code>revalidatePath</code> has produced a fresh list, the <code>todos</code> prop changes, and the optimistic layer is dropped. If the action throws, the list returns to the server state by itself. Security lives on the server: the user id comes from the session, and <code>updateMany</code>/<code>deleteMany</code> include it in the <code>where</code> clause. Follow-ups: "edit title?" Same pattern with a small inline form. "Many users?" Paginate and revalidate by tag per user.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>5. Infinite scroll with a Server Action</h4>
+  <p>Show posts ten at a time. The first page is rendered on the server. When the user nears the bottom, load the next page. Use cursor pagination. Stop when there is no more data. Do not load the same page twice.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-ts">// lib/feed.ts
+import 'server-only';
+import { db } from '@/lib/db';
+
+export type FeedItem = { id: string; title: string };
+export type FeedPage = { items: FeedItem[]; nextCursor: string | null };
+
+const PAGE_SIZE = 10;
+
+export async function getFeedPage(cursor: string | null): Promise&lt;FeedPage&gt; {
+  // Ask for one extra row to learn whether another page exists.
+  const rows = await db.post.findMany({
+    take: PAGE_SIZE + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    orderBy: { id: 'desc' },
+    select: { id: true, title: true },
+  });
+  const hasMore = rows.length &gt; PAGE_SIZE;
+  const items = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
+  return { items, nextCursor: hasMore ? items[items.length - 1].id : null };
+}</code></pre>
+    <pre><code class="lang-ts">// app/feed/actions.ts
+'use server';
+import { z } from 'zod';
+import { getFeedPage } from '@/lib/feed';
+
+export async function loadMore(cursor: string) {
+  return getFeedPage(z.string().min(1).max(64).parse(cursor));
+}</code></pre>
+    <pre><code class="lang-tsx">// app/feed/page.tsx
+import { getFeedPage } from '@/lib/feed';
+import { Feed } from './Feed';
+
+export default async function FeedPage() {
+  const first = await getFeedPage(null);
+  return (
+    &lt;main&gt;
+      &lt;h1&gt;Feed&lt;/h1&gt;
+      &lt;Feed initialItems={first.items} initialCursor={first.nextCursor} /&gt;
+    &lt;/main&gt;
+  );
+}</code></pre>
+    <pre><code class="lang-tsx">// app/feed/Feed.tsx
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { FeedItem } from '@/lib/feed';
+import { loadMore } from './actions';
+
+export function Feed({ initialItems, initialCursor }: {
+  initialItems: FeedItem[];
+  initialCursor: string | null;
+}) {
+  const [items, setItems] = useState(initialItems);
+  const [cursor, setCursor] = useState(initialCursor);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const busy = useRef(false);            // guards against overlapping calls
+  const sentinel = useRef&lt;HTMLDivElement&gt;(null);
+
+  const fetchNext = useCallback(async () =&gt; {
+    if (!cursor || busy.current) return;
+    busy.current = true;
+    setLoading(true);
+    setError(false);
+    try {
+      const page = await loadMore(cursor);
+      setItems((prev) =&gt; [...prev, ...page.items]);
+      setCursor(page.nextCursor);
+    } catch {
+      setError(true);
+    } finally {
+      busy.current = false;
+      setLoading(false);
+    }
+  }, [cursor]);
+
+  useEffect(() =&gt; {
+    const node = sentinel.current;
+    if (!node || !cursor || error) return;
+    const observer = new IntersectionObserver(
+      (entries) =&gt; { if (entries[0].isIntersecting) fetchNext(); },
+      { rootMargin: '200px' } // start loading shortly before the end is visible
+    );
+    observer.observe(node);
+    return () =&gt; observer.disconnect();
+  }, [cursor, error, fetchNext]);
+
+  return (
+    &lt;div&gt;
+      &lt;ul&gt;
+        {items.map((item) =&gt; &lt;li key={item.id}&gt;{item.title}&lt;/li&gt;)}
+      &lt;/ul&gt;
+      {loading &amp;&amp; &lt;p&gt;Loading...&lt;/p&gt;}
+      {error &amp;&amp; &lt;button onClick={fetchNext}&gt;Retry&lt;/button&gt;}
+      {!cursor &amp;&amp; &lt;p&gt;You have reached the end.&lt;/p&gt;}
+      &lt;div ref={sentinel} /&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+    <p>The first page is in the server HTML, so it is fast and indexable. An <code>IntersectionObserver</code> watches an empty element at the bottom. Cursor pagination ("rows after this id") stays correct when new posts are inserted, while offset pagination would repeat or skip rows. The <code>busy</code> ref stops double loads when the observer fires twice. Follow-ups: "Action or Route Handler?" A GET Route Handler is better if you want HTTP caching or parallel requests, because actions are POST and run one at a time. "10,000 items in the DOM?" Add list virtualization.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>6. File upload Route Handler</h4>
+  <p>Build <code>POST /api/upload</code> that accepts one image in <code>multipart/form-data</code> under the field <code>file</code>. Only logged-in users. Allow PNG, JPEG and WebP up to 2 MB. Store with a safe generated name. Return JSON. Add a client form with progress text and error display.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-ts">// app/api/upload/route.ts
+import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { cookies } from 'next/headers';
+import { jwtVerify } from 'jose';
+
+const MAX_BYTES = 2 * 1024 * 1024;
+const EXTENSIONS: Record&lt;string, string&gt; = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+};
+const UPLOAD_DIR = path.join(process.cwd(), 'uploads');
+const key = new TextEncoder().encode(process.env.SESSION_SECRET);
+
+async function getUserId() {
+  const token = (await cookies()).get('session')?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, key, { algorithms: ['HS256'] });
+    return String(payload.userId);
+  } catch {
+    return null;
+  }
+}
+
+export async function POST(request: Request) {
+  const userId = await getUserId();
+  if (!userId) return Response.json({ error: 'Not signed in' }, { status: 401 });
+
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return Response.json({ error: 'Expected multipart form data' }, { status: 400 });
+  }
+
+  const file = form.get('file');
+  if (!(file instanceof File) || file.size === 0) {
+    return Response.json({ error: 'No file sent' }, { status: 400 });
+  }
+  if (file.size &gt; MAX_BYTES) {
+    return Response.json({ error: 'File is larger than 2 MB' }, { status: 413 });
+  }
+  const ext = EXTENSIONS[file.type];
+  if (!ext) {
+    return Response.json({ error: 'Only PNG, JPEG or WebP' }, { status: 415 });
+  }
+
+  const bytes = Buffer.from(await file.arrayBuffer());
+  // Never use file.name in the path: it is user input and may contain "../".
+  const name = `${randomUUID()}.${ext}`;
+  await mkdir(UPLOAD_DIR, { recursive: true });
+  await writeFile(path.join(UPLOAD_DIR, name), bytes);
+
+  return Response.json({ id: name, size: file.size, type: file.type }, { status: 201 });
+}</code></pre>
+    <pre><code class="lang-tsx">// app/upload/UploadForm.tsx
+'use client';
+import { useState } from 'react';
+
+export function UploadForm() {
+  const [status, setStatus] = useState&lt;'idle' | 'uploading' | 'done' | 'error'&gt;('idle');
+  const [message, setMessage] = useState('');
+
+  async function onSubmit(e: React.FormEvent&lt;HTMLFormElement&gt;) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    const file = data.get('file');
+    if (!(file instanceof File) || file.size === 0) {
+      setStatus('error'); setMessage('Choose a file first.'); return;
+    }
+    setStatus('uploading'); setMessage('');
+    try {
+      // Do not set Content-Type: the browser adds the multipart boundary itself.
+      const res = await fetch('/api/upload', { method: 'POST', body: data });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? 'Upload failed');
+      setStatus('done'); setMessage(`Saved as ${json.id}`);
+      form.reset();
+    } catch (err) {
+      setStatus('error'); setMessage((err as Error).message);
+    }
+  }
+
+  return (
+    &lt;form onSubmit={onSubmit}&gt;
+      &lt;input type="file" name="file" accept="image/png,image/jpeg,image/webp" required /&gt;
+      &lt;button disabled={status === 'uploading'}&gt;
+        {status === 'uploading' ? 'Uploading...' : 'Upload'}
+      &lt;/button&gt;
+      {message &amp;&amp; &lt;p role={status === 'error' ? 'alert' : 'status'}&gt;{message}&lt;/p&gt;}
+    &lt;/form&gt;
+  );
+}</code></pre>
+    <p>The handler checks auth first, then size, then type, and creates its own file name, which blocks path traversal. The client check is only for convenience. Things to say aloud: <code>file.type</code> comes from the client, so a strict system also inspects the first bytes of the file. Local disk works on one long-running server only. On serverless or several replicas, store in object storage, and for large files give the browser a pre-signed URL so the bytes never pass through your server. Files in <code>public/</code> added after the build are not reliably served, so serve uploads from storage or a handler that checks access.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>7. Streaming AI chat UI with a Route Handler and ReadableStream</h4>
+  <p>Build <code>POST /api/chat</code> that streams the answer token by token, and a chat UI that renders the text as it arrives, with a Stop button. Use a fake token generator in place of a model so it runs without keys.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-ts">// app/api/chat/route.ts
+import { z } from 'zod';
+
+const Body = z.object({
+  messages: z.array(z.object({
+    role: z.enum(['user', 'assistant']),
+    content: z.string().max(4000),
+  })).min(1).max(50),
+});
+
+// Stand-in for a model SDK: yields one word at a time.
+async function* generateReply(prompt: string, signal: AbortSignal) {
+  const text = `You asked: "${prompt}". Here is a streamed answer, one word at a time.`;
+  for (const word of text.split(' ')) {
+    if (signal.aborted) return;
+    await new Promise((resolve) =&gt; setTimeout(resolve, 60));
+    yield word + ' ';
+  }
+}
+
+export async function POST(request: Request) {
+  const parsed = Body.safeParse(await request.json().catch(() =&gt; null));
+  if (!parsed.success) return Response.json({ error: 'Invalid body' }, { status: 400 });
+
+  const last = parsed.data.messages[parsed.data.messages.length - 1];
+  if (last.role !== 'user') return Response.json({ error: 'Last message must be from user' }, { status: 400 });
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream&lt;Uint8Array&gt;({
+    async start(controller) {
+      try {
+        for await (const token of generateReply(last.content, request.signal)) {
+          controller.enqueue(encoder.encode(token));
+        }
+        controller.close();
+      } catch (err) {
+        controller.error(err);
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Accel-Buffering': 'no', // ask reverse proxies not to buffer
+    },
+  });
+}</code></pre>
+    <pre><code class="lang-tsx">// app/chat/Chat.tsx
+'use client';
+import { useRef, useState } from 'react';
+
+type Message = { role: 'user' | 'assistant'; content: string };
+
+export function Chat() {
+  const [messages, setMessages] = useState&lt;Message[]&gt;([]);
+  const [input, setInput] = useState('');
+  const [streaming, setStreaming] = useState(false);
+  const abortRef = useRef&lt;AbortController | null&gt;(null);
+
+  function appendToLast(text: string) {
+    setMessages((prev) =&gt; {
+      const next = [...prev];
+      const last = next[next.length - 1];
+      next[next.length - 1] = { ...last, content: last.content + text };
+      return next;
+    });
+  }
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const text = input.trim();
+    if (!text || streaming) return;
+
+    const history: Message[] = [...messages, { role: 'user', content: text }];
+    setMessages([...history, { role: 'assistant', content: '' }]);
+    setInput('');
+    setStreaming(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: history }),
+        signal: controller.signal,
+      });
+      if (!res.ok || !res.body) throw new Error(`Request failed with ${res.status}`);
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        // stream: true keeps a multi-byte character split across chunks intact
+        appendToLast(decoder.decode(value, { stream: true }));
+      }
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') appendToLast(' [Something went wrong]');
+    } finally {
+      setStreaming(false);
+      abortRef.current = null;
+    }
+  }
+
+  return (
+    &lt;div&gt;
+      &lt;ul aria-live="polite"&gt;
+        {messages.map((m, i) =&gt; (
+          &lt;li key={i}&gt;&lt;b&gt;{m.role === 'user' ? 'You' : 'AI'}:&lt;/b&gt; {m.content}&lt;/li&gt;
+        ))}
+      &lt;/ul&gt;
+      &lt;form onSubmit={onSubmit}&gt;
+        &lt;input
+          value={input}
+          onChange={(e) =&gt; setInput(e.target.value)}
+          placeholder="Ask something"
+          disabled={streaming}
+        /&gt;
+        {streaming
+          ? &lt;button type="button" onClick={() =&gt; abortRef.current?.abort()}&gt;Stop&lt;/button&gt;
+          : &lt;button&gt;Send&lt;/button&gt;}
+      &lt;/form&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+    <div class="seq" data-actors="Chat UI|Route Handler|Model" data-title="Streaming chat">
+      <div class="msg" data-from="0" data-to="1">POST /api/chat (messages)</div>
+      <div class="msg" data-from="1" data-to="2">start generation</div>
+      <div class="msg ret" data-from="2" data-to="1">token</div>
+      <div class="msg ret" data-from="1" data-to="0">chunk (response stays open)</div>
+      <div class="msg" data-from="0">append to last message</div>
+      <div class="msg ret" data-from="2" data-to="1">token ... done</div>
+      <div class="msg ret" data-from="1" data-to="0">last chunk, stream closed</div>
+    </div>
+    <p>A <code>ReadableStream</code> lets the handler return the <code>Response</code> at once and push bytes later with <code>controller.enqueue</code>. The client reads the body with a reader loop and appends each decoded chunk to the last message. Aborting the fetch cancels the request, and <code>request.signal</code> lets the server stop generating, which saves model cost. Why a Route Handler and not a Server Action: an action returns one value at the end, a handler gives you the raw streaming response. To extend: call the real model SDK inside the generator, keep the key in a server-only variable, add auth and a per-user rate limit, and use Server-Sent Events format if you need typed events such as tool calls.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>8. Paginated table with server-side sort and filter</h4>
+  <p>A products table with text filter, category filter, sortable columns and pagination. Everything is in the URL and rendered on the server. Invalid parameters fall back to defaults. Only whitelisted sort columns are allowed.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-tsx">// app/admin/products/page.tsx
+import Link from 'next/link';
+import { z } from 'zod';
+import { db } from '@/lib/db';
+
+const PAGE_SIZE = 20;
+const CATEGORIES = ['all', 'shoes', 'bags', 'hats'] as const;
+const SORTS = ['name', 'price', 'createdAt'] as const;
+
+// .catch() replaces any invalid or missing value with a safe default.
+const Params = z.object({
+  q: z.string().trim().max(100).catch(''),
+  category: z.enum(CATEGORIES).catch('all'),
+  sort: z.enum(SORTS).catch('createdAt'),
+  dir: z.enum(['asc', 'desc']).catch('desc'),
+  page: z.coerce.number().int().min(1).max(100000).catch(1),
+});
+type Query = z.infer&lt;typeof Params&gt;;
+
+function href(current: Query, changes: Partial&lt;Query&gt;) {
+  const next = { ...current, ...changes };
+  const params = new URLSearchParams();
+  if (next.q) params.set('q', next.q);
+  if (next.category !== 'all') params.set('category', next.category);
+  if (next.sort !== 'createdAt') params.set('sort', next.sort);
+  if (next.dir !== 'desc') params.set('dir', next.dir);
+  if (next.page &gt; 1) params.set('page', String(next.page));
+  const qs = params.toString();
+  return qs ? `/admin/products?${qs}` : '/admin/products';
+}
+
+function SortHeader({ query, column, label }: {
+  query: Query; column: Query['sort']; label: string;
+}) {
+  const active = query.sort === column;
+  const dir = active &amp;&amp; query.dir === 'asc' ? 'desc' : 'asc';
+  return (
+    &lt;th aria-sort={active ? (query.dir === 'asc' ? 'ascending' : 'descending') : 'none'}&gt;
+      &lt;Link href={href(query, { sort: column, dir, page: 1 })}&gt;
+        {label}{active ? (query.dir === 'asc' ? ' ▲' : ' ▼') : ''}
+      &lt;/Link&gt;
+    &lt;/th&gt;
+  );
+}
+
+type Props = { searchParams: Promise&lt;Record&lt;string, string | string[] | undefined&gt;&gt; };
+
+export default async function ProductsTablePage({ searchParams }: Props) {
+  const query = Params.parse(await searchParams);
+
+  const where = {
+    ...(query.q ? { name: { contains: query.q, mode: 'insensitive' as const } } : {}),
+    ...(query.category !== 'all' ? { category: query.category } : {}),
+  };
+
+  const [rows, total] = await Promise.all([
+    db.product.findMany({
+      where,
+      orderBy: [{ [query.sort]: query.dir }, { id: 'asc' }], // id breaks ties: stable pages
+      skip: (query.page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      select: { id: true, name: true, category: true, price: true, createdAt: true },
+    }),
+    db.product.count({ where }),
+  ]);
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  return (
+    &lt;main&gt;
+      &lt;h1&gt;Products ({total})&lt;/h1&gt;
+
+      {/* A GET form: submitting it only changes the URL. Works without JavaScript. */}
+      &lt;form action="/admin/products" method="get"&gt;
+        &lt;input type="search" name="q" defaultValue={query.q} placeholder="Filter by name" /&gt;
+        &lt;select name="category" defaultValue={query.category}&gt;
+          {CATEGORIES.map((c) =&gt; &lt;option key={c} value={c}&gt;{c}&lt;/option&gt;)}
+        &lt;/select&gt;
+        &lt;input type="hidden" name="sort" value={query.sort} /&gt;
+        &lt;input type="hidden" name="dir" value={query.dir} /&gt;
+        &lt;button&gt;Apply&lt;/button&gt;
+      &lt;/form&gt;
+
+      &lt;table&gt;
+        &lt;thead&gt;
+          &lt;tr&gt;
+            &lt;SortHeader query={query} column="name" label="Name" /&gt;
+            &lt;th&gt;Category&lt;/th&gt;
+            &lt;SortHeader query={query} column="price" label="Price" /&gt;
+            &lt;SortHeader query={query} column="createdAt" label="Created" /&gt;
+          &lt;/tr&gt;
+        &lt;/thead&gt;
+        &lt;tbody&gt;
+          {rows.length === 0 &amp;&amp; (
+            &lt;tr&gt;&lt;td colSpan={4}&gt;No products match these filters.&lt;/td&gt;&lt;/tr&gt;
+          )}
+          {rows.map((p) =&gt; (
+            &lt;tr key={p.id}&gt;
+              &lt;td&gt;{p.name}&lt;/td&gt;
+              &lt;td&gt;{p.category}&lt;/td&gt;
+              &lt;td&gt;{p.price.toString()}&lt;/td&gt;
+              &lt;td&gt;{p.createdAt.toISOString().slice(0, 10)}&lt;/td&gt;
+            &lt;/tr&gt;
+          ))}
+        &lt;/tbody&gt;
+      &lt;/table&gt;
+
+      &lt;nav aria-label="Pagination"&gt;
+        {query.page &gt; 1
+          ? &lt;Link href={href(query, { page: query.page - 1 })}&gt;Previous&lt;/Link&gt;
+          : &lt;span&gt;Previous&lt;/span&gt;}
+        &lt;span&gt; Page {Math.min(query.page, pages)} of {pages} &lt;/span&gt;
+        {query.page &lt; pages
+          ? &lt;Link href={href(query, { page: query.page + 1 })}&gt;Next&lt;/Link&gt;
+          : &lt;span&gt;Next&lt;/span&gt;}
+      &lt;/nav&gt;
+    &lt;/main&gt;
+  );
+}</code></pre>
+    <p>There is no client JavaScript at all. Sorting and paging are links, and filtering is a GET form, so the URL always describes the view and the back button works. The schema whitelists the sort column and direction, which matters because a sort key from the URL goes into the query. Count and rows run in parallel. A second sort key on <code>id</code> keeps the order stable, so a row does not appear on two pages. A new filter or sort resets to page 1. Follow-ups: "Deep pages are slow?" Offset pagination scans skipped rows, so switch to cursor (keyset) pagination. "Count is slow on millions of rows?" Show "next" without a total, or use an estimate. "Live typing?" Add the debounced search box from task 2. This page must also call the admin check from the DAL in a real app.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Plan aloud: routes, server and client split, data functions, then code.</li>
+  <li>Lists and details: <code>generateStaticParams</code>, <code>notFound()</code>, <code>generateMetadata</code>.</li>
+  <li>Search, sort, filter, page: all in the URL, validated on the server.</li>
+  <li>Mutations: Server Action, zod, session user id in the <code>where</code> clause, revalidate.</li>
+  <li>Optimistic UI: <code>useOptimistic</code> inside an action or transition.</li>
+  <li>Streaming and uploads: Route Handlers with web <code>Request</code>, <code>Response</code>, <code>ReadableStream</code>, <code>FormData</code>.</li>
+  <li>Cursor pagination for feeds, offset for small admin tables.</li>
+</ul></div>
+
+<h2>Next.js vs React SPA vs Remix vs Nuxt vs Astro</h2>
+
+<div class="analogy"><p>Asking "which framework is best" is like asking "which vehicle is best". A truck, a city car and a bicycle are each best for one kind of trip. A good answer names the trip first.</p></div>
+
+<table>
+  <tr><th>Aspect</th><th>Next.js</th><th>React SPA (Vite)</th><th>Remix / React Router framework mode</th><th>Nuxt</th><th>Astro</th></tr>
+  <tr><td>UI library</td><td>React</td><td>React</td><td>React</td><td>Vue</td><td>Any (React, Vue, Svelte) or none</td></tr>
+  <tr><td>Default rendering</td><td>Server Components, static where possible</td><td>Client only</td><td>Server render per request</td><td>Server render, hybrid per route</td><td>Static HTML, zero JS by default</td></tr>
+  <tr><td>Data loading</td><td>Async Server Components</td><td>Client fetch libraries</td><td>Route <code>loader</code> functions</td><td><code>useFetch</code>, <code>useAsyncData</code></td><td>Top of the component file, at build or request time</td></tr>
+  <tr><td>Mutations</td><td>Server Actions</td><td>Calls to a separate API</td><td>Route <code>action</code> functions with forms</td><td>Server routes</td><td>Actions and endpoints</td></tr>
+  <tr><td>Interactivity model</td><td>Client Components hydrate</td><td>Whole app in the browser</td><td>Whole route hydrates</td><td>Whole app hydrates</td><td>Islands: only marked components hydrate</td></tr>
+  <tr><td>Caching</td><td>Built in, several layers</td><td>Client cache only</td><td>HTTP cache headers, you control</td><td>Route rules and server cache</td><td>Static files, CDN</td></tr>
+  <tr><td>Hosting</td><td>Node server, serverless, or static export</td><td>Any static host</td><td>Node or edge server</td><td>Node, serverless or static</td><td>Static host, or a server adapter</td></tr>
+  <tr><td>Best for</td><td>Full products that mix content, SEO and app screens</td><td>Apps behind login, internal tools</td><td>Form-heavy apps that follow web standards closely</td><td>The same needs as Next.js for Vue teams</td><td>Content sites: blogs, docs, marketing</td></tr>
+  <tr><td>Main cost</td><td>Many concepts, caching model to learn, server needed for full features</td><td>Weak SEO and first load, you build routing and data layers</td><td>Less built-in caching and static generation</td><td>Smaller ecosystem than React</td><td>Not ideal for highly interactive apps</td></tr>
+</table>
+
+<details class="qa" data-level="mid">
+  <summary>Next.js or a plain React SPA: how do you choose?</summary>
+  <p>I ask three things. Does the content need SEO or link previews? Does first-load speed matter on slow devices? Do I want server code (auth, database, secrets) in the same project? If yes to any, Next.js. If the product is an internal tool behind login with a separate API and a team that wants the simplest hosting, a Vite SPA is enough and has fewer concepts.</p>
+  <details class="cross"><summary>Can Next.js behave like an SPA?</summary><p>Yes. With static export and client-side data fetching it is a statically hosted app with file-based routing. You lose the server features but keep the tooling.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How is Remix different from Next.js in philosophy?</summary>
+  <p>Remix, which has merged into React Router as its framework mode, is built around web fundamentals: each route has a <code>loader</code> for reads and an <code>action</code> for writes, forms work without JavaScript, and caching is done with standard HTTP headers that you write yourself. Next.js adds more framework-level machinery: Server Components, several built-in caches, static generation and ISR. Remix is simpler to reason about and gives more control. Next.js gives more out of the box and more to learn.</p>
+  <details class="cross"><summary>After every Remix action, loaders run again. What is the Next.js equivalent?</summary><p>Calling <code>revalidatePath</code> or <code>revalidateTag</code> in a Server Action. Remix revalidates automatically, Next.js makes you state what to invalidate because it caches more.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is Nuxt, and what is the closest mapping to Next.js concepts?</summary>
+  <p>Nuxt is the full-stack framework for Vue, as Next.js is for React. It has file-based routing in <code>pages/</code>, server rendering by default, per-route rendering rules (static, server, client, timed revalidation), server routes in <code>server/api</code>, and auto-imported composables such as <code>useFetch</code>. The main difference is the component model: Vue components hydrate on the client by default, and there is no direct equivalent of React Server Components as the default model.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When would you pick Astro over Next.js?</summary>
+  <p>For content-first sites where most pages are text and images with little interaction: documentation, blogs, marketing. Astro renders to HTML and sends no JavaScript unless a component is marked to hydrate, and each such component is an independent island. That gives excellent performance with little effort. For an application with shared client state across pages, complex auth flows and many mutations, Next.js fits better.</p>
+  <details class="cross"><summary>Server Components also send no JavaScript. So what is the real difference?</summary><p>Next.js still ships the React runtime and router for client-side navigation and hydrates all Client Components as one app. Astro pages are separate documents by default and islands do not share a runtime tree. Less capability, less JavaScript.</p></details>
+</details>
+
+<div class="say"><p>"I do not rank frameworks. For a content site I would look at Astro first. For an app behind login with a separate API, a React SPA is fine. For a product that needs SEO pages, authenticated app screens and server logic in one codebase, Next.js is the practical choice in the React world, and Nuxt in the Vue world. Remix, now React Router framework mode, is my pick when the team wants a thinner abstraction over HTTP."</p></div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>SPA: client only, simple hosting, weak SEO and first load.</li>
+  <li>Next.js: server-first React with built-in caching, static and dynamic in one app.</li>
+  <li>Remix / React Router: loaders and actions, HTTP caching, web standards.</li>
+  <li>Nuxt: the Vue counterpart of Next.js.</li>
+  <li>Astro: HTML first, islands of interactivity, best for content.</li>
+  <li>Always name the requirement before the framework.</li>
+</ul></div>
+
+<h2>Rendering strategy decision guide</h2>
+
+<p>Short names used in interviews, mapped to the App Router:</p>
+<table>
+  <tr><th>Name</th><th>In the App Router</th><th>HTML built</th><th>Freshness</th><th>Server cost</th></tr>
+  <tr><td>SSG</td><td>A route with no request APIs and no revalidation</td><td>At build</td><td>Until next build</td><td>None per request</td></tr>
+  <tr><td>ISR</td><td>Static route with a revalidate time, or tag/path revalidation</td><td>At build or first request, refreshed in background</td><td>Seconds to minutes, or on change</td><td>Low</td></tr>
+  <tr><td>SSR</td><td>Dynamic route: uses cookies, headers, searchParams or uncached data</td><td>Every request</td><td>Always fresh</td><td>High</td></tr>
+  <tr><td>Streaming</td><td>Dynamic or partially prerendered route with Suspense</td><td>Shell first, slow parts later</td><td>Fresh for streamed parts</td><td>High, but better perceived speed</td></tr>
+  <tr><td>CSR</td><td>Client Component that fetches in the browser</td><td>In the browser</td><td>Live</td><td>API calls only</td></tr>
+</table>
+
+<div class="flow" data-title="Decision flow for one page (or one part of a page)" data-dir="v">
+  <div class="step">Is it the same for every visitor?<p>If yes, it can be cached and shared. Go to "How often does it change". If no (it depends on the user or the request), go to "Does it need SEO or a fast first paint".</p></div>
+  <div class="step">How often does it change?<p>Almost never, or only with a deploy: <b>SSG</b>. Sometimes, and a short delay is acceptable or you can trigger an update on change: <b>ISR</b>.</p></div>
+  <div class="step">Does it need SEO or a fast first paint?<p>Per-request content that must be in the HTML: <b>SSR</b>. Private, highly interactive content where HTML has little value: <b>CSR</b> inside a server-rendered shell.</p></div>
+  <div class="step">Is any part slow?<p>If one part takes much longer than the rest, do not make the whole page wait. Wrap it in Suspense: <b>streaming</b>.</p></div>
+  <div class="step">Mixed page?<p>Most real pages are. Static shell, cached blocks, and streamed dynamic holes: Partial Prerendering, part of Cache Components in v16.</p></div>
+  <div class="step">Does it update after load?<p>Live values (scores, chat, presence) need a client subscription on top of whatever rendered the first view.</p></div>
+</div>
+
+<table>
+  <tr><th>Requirement</th><th>Choice</th><th>Reason</th></tr>
+  <tr><td>Marketing page, docs</td><td>SSG</td><td>Same for all, rarely changes</td></tr>
+  <tr><td>Blog, news article, product description</td><td>ISR with on-demand revalidation</td><td>Same for all, changes sometimes, many pages</td></tr>
+  <tr><td>Search results with SEO</td><td>SSR</td><td>Depends on the query string</td></tr>
+  <tr><td>Account page, order history</td><td>SSR with streaming</td><td>Per user, must be fresh</td></tr>
+  <tr><td>Product page with personal recommendations</td><td>Static shell plus streamed part</td><td>Mixed freshness</td></tr>
+  <tr><td>Admin kanban board, editor, whiteboard</td><td>CSR in a server shell</td><td>Heavy interaction, no SEO</td></tr>
+  <tr><td>Dashboard with slow reports</td><td>Streaming, one boundary per widget</td><td>Do not block fast parts</td></tr>
+  <tr><td>Live prices, chat</td><td>Server snapshot plus client subscription</td><td>Updates after load</td></tr>
+</table>
+
+<div class="lab" id="lab-strategy">
+  <div class="viz-head"><span>Pick the rendering strategy</span><span class="sp"></span><button class="btn pri" data-next>New requirement</button></div>
+  <div class="lab-body">
+    <div class="lab-out" data-req>Press "New requirement" to start.</div>
+    <div class="lab-row" data-options>
+      <button class="btn" data-pick="SSG">SSG</button>
+      <button class="btn" data-pick="ISR">ISR</button>
+      <button class="btn" data-pick="SSR">SSR</button>
+      <button class="btn" data-pick="CSR">CSR</button>
+      <button class="btn" data-pick="Streaming">Streaming</button>
+    </div>
+    <div class="lab-row"><span class="pill" data-score>Score 0 / 0</span><span class="pill" data-verdict>Waiting</span></div>
+    <div class="lab-out" data-why></div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-strategy');
+  if (!root) return;
+  const ITEMS = [
+    { t: 'Company "About us" page. Text changes about twice a year, through a code change.', a: 'SSG',
+      w: 'Same for every visitor and changes only with a deploy. Build it once, serve from the CDN.' },
+    { t: 'Documentation site with 300 pages written in Markdown in the git repository.', a: 'SSG',
+      w: 'Content changes only when the repository changes, and that triggers a build anyway.' },
+    { t: 'News site with 50,000 articles. Editors fix typos after publishing and expect the fix within a minute.', a: 'ISR',
+      w: 'Same for all readers, too many pages to rebuild, and it changes after deploy. Revalidate the article by tag when the CMS saves.' },
+    { t: 'Product pages for 200,000 products. Prices change a few times a day. SEO is critical.', a: 'ISR',
+      w: 'Shared content that changes sometimes. Prerender top products, generate the rest on demand, revalidate on price change.' },
+    { t: 'Bank account statement page. Different for every user and must never show old data.', a: 'SSR', ok: ['Streaming'],
+      w: 'Per user and always fresh, so render per request. Nothing shared can be cached. Streaming the slow parts is a valid refinement.' },
+    { t: 'Public search results page. Any query can be typed. The pages should be indexable.', a: 'SSR',
+      w: 'The content depends on the query string, known only at request time, and the HTML must contain results for crawlers.' },
+    { t: 'Internal kanban board behind login. Drag and drop everywhere, live edits, no SEO.', a: 'CSR',
+      w: 'Interaction-heavy and private. Server HTML adds little. Use a server-rendered shell and fetch on the client.' },
+    { t: 'Dashboard after login. One widget is fast. Two reports take three seconds each.', a: 'Streaming',
+      w: 'The page is dynamic, but slow parts must not block fast ones. Put each report in its own Suspense boundary.' },
+    { t: 'Product page: the description is the same for all, but "recommended for you" takes two seconds to compute.', a: 'Streaming', ok: ['ISR'],
+      w: 'A mixed page. Serve the static shell at once and stream the personal block (Partial Prerendering). ISR alone covers only the shared part.' },
+    { t: 'Collaborative whiteboard where many users draw at the same time.', a: 'CSR',
+      w: 'State lives in the browser and changes many times per second through a realtime connection. Server rendering cannot help after load.' },
+    { t: 'Campaign landing page. Same for everyone, heavy traffic for one week.', a: 'SSG',
+      w: 'Shared, fixed content with a traffic spike. Static files on a CDN handle any load at no server cost.' },
+    { t: 'Job listings. New jobs are posted every few minutes. A delay of ten minutes is fine. SEO matters.', a: 'ISR',
+      w: 'Shared content with an accepted staleness window. Time-based revalidation of ten minutes gives cached speed.' },
+    { t: 'Checkout page with the live cart, stock and final price for the logged-in user.', a: 'SSR',
+      w: 'Per user and must be correct at this moment. Never cache prices or stock at checkout.' },
+    { t: 'Flight results page that calls five airline APIs. Some answer in 300 ms, some in 4 seconds.', a: 'Streaming',
+      w: 'Show each result group as soon as its API answers. One Suspense boundary per airline, all in a single response.' }
+  ];
+  const reqEl = root.querySelector('[data-req]');
+  const whyEl = root.querySelector('[data-why]');
+  const scoreEl = root.querySelector('[data-score]');
+  const verdictEl = root.querySelector('[data-verdict]');
+  const buttons = Array.from(root.querySelectorAll('[data-pick]'));
+  let current = null, lastIndex = -1, answered = true, right = 0, total = 0;
+
+  function next() {
+    let i = Math.floor(Math.random() * ITEMS.length);
+    if (i === lastIndex) i = (i + 1) % ITEMS.length;
+    lastIndex = i;
+    current = ITEMS[i];
+    answered = false;
+    reqEl.textContent = 'Requirement: ' + current.t;
+    whyEl.textContent = 'Pick one strategy.';
+    verdictEl.textContent = 'Your turn';
+    verdictEl.className = 'pill';
+    buttons.forEach((b) => { b.className = 'btn'; });
+  }
+
+  function pick(choice, btn) {
+    if (!current || answered) return;
+    answered = true;
+    total++;
+    const exact = choice === current.a;
+    const partial = !exact && (current.ok || []).includes(choice);
+    if (exact) right++;
+    verdictEl.textContent = exact ? 'Correct' : partial ? 'Acceptable, not the best' : 'Not the best fit';
+    verdictEl.className = exact ? 'pill hot' : 'pill';
+    scoreEl.textContent = 'Score ' + right + ' / ' + total;
+    buttons.forEach((b) => { if (b.getAttribute('data-pick') === current.a) b.className = 'btn pri'; });
+    whyEl.textContent = 'Best answer: ' + current.a + '\n' + current.w +
+      (exact ? '' : '\nYou picked ' + choice + '. Ask: is it the same for everyone, how often does it change, is a part slow?');
+  }
+
+  root.querySelector('[data-next]').addEventListener('click', next);
+  buttons.forEach((b) => b.addEventListener('click', () => pick(b.getAttribute('data-pick'), b)));
+})();
+</script>
+
+<div class="quiz">
+  <p>A page is the same for all users and changes when an editor presses "publish". Which fits best?</p>
+  <ul><li>SSR on every request</li><li data-correct>Static with on-demand revalidation by tag</li><li>CSR with a loading spinner</li><li>SSG with a full rebuild per edit</li></ul>
+  <p class="why">Shared content should be cached. On-demand revalidation updates exactly the changed pages without a rebuild and without per-request rendering.</p>
+</div>
+
+<div class="quiz">
+  <p>Which single change turns a static route into a dynamic one?</p>
+  <ul><li>Adding a Client Component</li><li>Using <code>fetch</code> without options in v15</li><li data-correct>Calling <code>cookies()</code> in the page</li><li>Adding <code>generateMetadata</code></li></ul>
+  <p class="why">Request-time APIs make the output depend on the request. Client Components and uncached fetches alone do not make a route dynamic.</p>
+</div>
+
+<div class="quiz">
+  <p>A dynamic page has one slow query. What improves perceived speed most with least change?</p>
+  <ul><li>Move the whole page to the client</li><li data-correct>Wrap the slow part in a Suspense boundary</li><li>Add <code>'use client'</code> to the page</li><li>Increase the server memory</li></ul>
+  <p class="why">Streaming sends the rest of the page immediately and fills the slow part when ready, in the same response.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Question 1: same for everyone? Then cache: SSG or ISR.</li>
+  <li>Question 2: how often does it change? Never: SSG. Sometimes: ISR.</li>
+  <li>Question 3: per request and needed in HTML? SSR.</li>
+  <li>Question 4: one slow part? Streaming.</li>
+  <li>Private and interaction-heavy: CSR in a server shell.</li>
+  <li>Decide per part of the page, not per page.</li>
+</ul></div>
+
+<h2>Forty rapid-fire one-liners</h2>
+
+<p>Cover the right column and answer in one breath.</p>
+
+<table>
+  <tr><th>#</th><th>Question</th><th>One-line answer</th></tr>
+  <tr><td>1</td><td>Default component type in <code>app/</code>?</td><td>Server Component.</td></tr>
+  <tr><td>2</td><td>Directive for a Client Component?</td><td><code>'use client'</code> at the top of the file.</td></tr>
+  <tr><td>3</td><td>Directive for a Server Action?</td><td><code>'use server'</code> in the function or at the top of the file.</td></tr>
+  <tr><td>4</td><td>File that makes a folder a route?</td><td><code>page.tsx</code> (or <code>route.ts</code> for an endpoint).</td></tr>
+  <tr><td>5</td><td>File for shared, persistent UI?</td><td><code>layout.tsx</code>.</td></tr>
+  <tr><td>6</td><td>Layout that remounts on navigation?</td><td><code>template.tsx</code>.</td></tr>
+  <tr><td>7</td><td>Instant loading UI for a segment?</td><td><code>loading.tsx</code>, a Suspense fallback.</td></tr>
+  <tr><td>8</td><td>Error boundary file?</td><td><code>error.tsx</code>, must be a Client Component.</td></tr>
+  <tr><td>9</td><td>Catches errors in the root layout?</td><td><code>global-error.tsx</code>.</td></tr>
+  <tr><td>10</td><td>Dynamic segment syntax?</td><td><code>[id]</code>, catch-all <code>[...slug]</code>, optional <code>[[...slug]]</code>.</td></tr>
+  <tr><td>11</td><td>Folder that does not affect the URL?</td><td>Route group <code>(name)</code>.</td></tr>
+  <tr><td>12</td><td>Folder ignored by the router?</td><td>Private folder <code>_name</code>.</td></tr>
+  <tr><td>13</td><td>Parallel route syntax?</td><td><code>@slot</code> folder, passed to the layout as a prop.</td></tr>
+  <tr><td>14</td><td>Prerender dynamic params at build?</td><td><code>generateStaticParams</code>.</td></tr>
+  <tr><td>15</td><td>Trigger a 404?</td><td><code>notFound()</code>.</td></tr>
+  <tr><td>16</td><td>Redirect on the server?</td><td><code>redirect()</code>, outside <code>try/catch</code>.</td></tr>
+  <tr><td>17</td><td>Is <code>fetch</code> cached by default in v15?</td><td>No. Opt in with <code>force-cache</code> or <code>next.revalidate</code>.</td></tr>
+  <tr><td>18</td><td>How do you read <code>params</code> in v15 and later?</td><td><code>await params</code>.</td></tr>
+  <tr><td>19</td><td>What makes a route dynamic?</td><td><code>cookies()</code>, <code>headers()</code>, <code>searchParams</code>, uncacheable data settings.</td></tr>
+  <tr><td>20</td><td>Invalidate one page?</td><td><code>revalidatePath('/path')</code>.</td></tr>
+  <tr><td>21</td><td>Invalidate data used on many pages?</td><td><code>revalidateTag('tag')</code>.</td></tr>
+  <tr><td>22</td><td>Dedupe a database call within a request?</td><td>React <code>cache()</code>.</td></tr>
+  <tr><td>23</td><td>Cache directive in v16?</td><td><code>'use cache'</code> with Cache Components enabled.</td></tr>
+  <tr><td>24</td><td>Middleware file name in v16?</td><td><code>proxy.ts</code>.</td></tr>
+  <tr><td>25</td><td>Where can cookies be set?</td><td>Server Actions, Route Handlers, middleware.</td></tr>
+  <tr><td>26</td><td>Env variable prefix for the browser?</td><td><code>NEXT_PUBLIC_</code>, inlined at build.</td></tr>
+  <tr><td>27</td><td>Block a module from client bundles?</td><td><code>import 'server-only'</code>.</td></tr>
+  <tr><td>28</td><td>Form state hook for actions?</td><td><code>useActionState</code>.</td></tr>
+  <tr><td>29</td><td>Pending state inside a form child?</td><td><code>useFormStatus</code>.</td></tr>
+  <tr><td>30</td><td>Instant UI before server confirms?</td><td><code>useOptimistic</code>.</td></tr>
+  <tr><td>31</td><td>Client navigation hook import?</td><td><code>useRouter</code> from <code>next/navigation</code>.</td></tr>
+  <tr><td>32</td><td>Re-fetch the current route from the client?</td><td><code>router.refresh()</code>.</td></tr>
+  <tr><td>33</td><td>Lazy load a Client Component?</td><td><code>next/dynamic</code>.</td></tr>
+  <tr><td>34</td><td>Three Core Web Vitals?</td><td>LCP, INP, CLS.</td></tr>
+  <tr><td>35</td><td>Config for a small Docker image?</td><td><code>output: 'standalone'</code>.</td></tr>
+  <tr><td>36</td><td>Config for a fully static site?</td><td><code>output: 'export'</code>.</td></tr>
+  <tr><td>37</td><td>Does middleware work with static export?</td><td>No. There is no server.</td></tr>
+  <tr><td>38</td><td>File for startup monitoring code?</td><td><code>instrumentation.ts</code> with <code>register()</code>.</td></tr>
+  <tr><td>39</td><td>Default bundler in v16?</td><td>Turbopack.</td></tr>
+  <tr><td>40</td><td>HTTP method of a Server Action?</td><td>POST.</td></tr>
+</table>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>If a one-liner took more than three seconds, mark it and read the matching section again.</li>
+  <li>File conventions: <code>page</code>, <code>layout</code>, <code>template</code>, <code>loading</code>, <code>error</code>, <code>not-found</code>, <code>route</code>.</li>
+  <li>Folder conventions: <code>[param]</code>, <code>(group)</code>, <code>_private</code>, <code>@slot</code>.</li>
+  <li>Cache verbs: <code>revalidatePath</code>, <code>revalidateTag</code>, <code>cache()</code>, <code>'use cache'</code>.</li>
+  <li>Form hooks: <code>useActionState</code>, <code>useFormStatus</code>, <code>useOptimistic</code>.</li>
+</ul></div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><b>Model:</b> Server Components by default, Client Components at the leaves, Server Actions for writes, Route Handlers for outside clients.</li>
+  <li><b>Boundary:</b> client imports become client code. Pass server output as <code>children</code>. Props must be serializable.</li>
+  <li><b>Rendering:</b> static unless a request API or uncacheable data is used. Streaming with Suspense. PPR mixes both.</li>
+  <li><b>Caching:</b> request memoization, data cache, full route cache, client router cache. v15: opt in. v16: <code>'use cache'</code>.</li>
+  <li><b>Freshness:</b> time-based or on-demand by path or tag. ISR serves stale once after expiry.</li>
+  <li><b>Hydration:</b> first client render must equal server HTML. Only Client Components hydrate.</li>
+  <li><b>Auth:</b> httpOnly cookie, optimistic middleware, authoritative Data Access Layer, checks in every action and handler.</li>
+  <li><b>Security:</b> actions are public POST endpoints. Validate with zod. User id from the session only.</li>
+  <li><b>Performance:</b> less client JavaScript, cached HTML, parallel fetches, correct images and fonts.</li>
+  <li><b>Deploy:</b> managed, Node, Docker standalone, static export. Replicas need a shared cache.</li>
+  <li><b>Answer shape:</b> one sentence, mechanism, trade-off, example, stop. Concept first, then version.</li>
+</ul></div>
+
+<table>
+  <tr><th>If they ask</th><th>Start with</th><th>Then expect</th></tr>
+  <tr><td>SSR vs RSC</td><td>Technique for HTML vs component type without client code</td><td>Do RSC re-render on state change?</td></tr>
+  <tr><td>Server vs Client Component</td><td>Where it runs and what it can use</td><td>Where do you put the boundary?</td></tr>
+  <tr><td>Static vs dynamic</td><td>Built ahead and shared vs per request</td><td>What made this route dynamic?</td></tr>
+  <tr><td>ISR</td><td>Static pages refreshed in the background</td><td>Is data at most N seconds old? Multi-instance?</td></tr>
+  <tr><td>Caching</td><td>Four layers, opt in from v15</td><td>User sees stale data: which layer?</td></tr>
+  <tr><td>Hydration</td><td>Attach behaviour to server HTML</td><td>Causes of mismatch, cost, INP</td></tr>
+  <tr><td>Server Actions</td><td>Server function called by POST</td><td>Security, idempotency, vs API route</td></tr>
+  <tr><td>Middleware</td><td>Runs before routing and cache</td><td>Is it enough for auth? Why no database?</td></tr>
+  <tr><td>Streaming</td><td>Shell first, Suspense parts later, one response</td><td>Status codes, SEO, buffering proxies</td></tr>
+  <tr><td>PPR / Cache Components</td><td>Static shell with dynamic holes</td><td>What goes in the shell? <code>'use cache'</code> rules</td></tr>
+  <tr><td>Performance</td><td>Name the metric: LCP, INP, CLS, TTFB</td><td>How do you investigate, not only fix</td></tr>
+  <tr><td>Deployment</td><td>Four models and what needs a server</td><td>Self-hosted cache, Docker, CDN</td></tr>
+  <tr><td>Framework choice</td><td>Requirement first</td><td>When would you not use Next.js?</td></tr>
+</table>
+
+<p>Back to <a href="03-production.html">Part 3, Production Next.js</a> for the details behind any answer here.</p>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

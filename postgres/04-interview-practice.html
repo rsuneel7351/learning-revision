@@ -1,0 +1,2019 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SQL Practice and PostgreSQL Interview Preparation · PostgreSQL · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">PostgreSQL · Part 4</span>
+  <h1>SQL Practice and PostgreSQL Interview Preparation</h1>
+  <p class="lead">This is the drill page. It turns what you learned in Parts 1 to 3 into interview performance: ten reusable query patterns, a bank of 51 solved SQL problems with expected results, output-prediction traps, six worked schema designs, theory questions at three levels with follow-ups, production scenarios, and two practice tools.</p>
+  <div class="meta"><span>⏱ 8 sessions</span><span>Level: scratch → senior</span><span>Prereq: Parts 1 to 3</span></div>
+</header>
+
+<p><b>What you will be able to do</b></p>
+<ul>
+  <li>Recognise which of ten patterns a SQL question needs within the first minute.</li>
+  <li>Solve the classic company questions (nth highest salary, top N per group, consecutive rows, retention, funnels) without memorising answers.</li>
+  <li>Predict what tricky queries return, especially around <code>NULL</code>, joins, grouping and window frames.</li>
+  <li>Run a schema design round with a method: entities, keys, constraints, indexes, access patterns.</li>
+  <li>Answer PostgreSQL theory from basics up to MVCC, locking, vacuum, replication and the planner, including the follow-up questions.</li>
+  <li>Debug production scenarios out loud in the order an experienced engineer would.</li>
+</ul>
+
+<p>The teaching pages are <a href="01-sql-fundamentals.html">Part 1: SQL Fundamentals</a>, <a href="02-indexes-performance.html">Part 2: Indexes and Query Performance</a> and <a href="03-transactions-advanced.html">Part 3: Transactions, MVCC and Advanced PostgreSQL</a>. This page recaps only what an answer needs and links back for depth. All SQL was run on PostgreSQL 18 and also works on 16 and 17.</p>
+
+<div class="flow" data-dir="v" data-title="Map of this page">
+  <div class="step">How the rounds go<p>The four kinds of database round and how to think aloud in each.</p></div>
+  <div class="step">Ten SQL patterns<p>Reusable templates: top-N per group, gaps and islands, running totals, dedupe, pivot, hierarchies, anti-joins, date series, sessionization, percentiles.</p></div>
+  <div class="step">SQL problem bank<p>51 problems on one sample schema, each with the expected result, a full solution and the trick. Plus a quiz machine.</p></div>
+  <div class="step">Predict the result<p>Short queries whose output surprises people.</p></div>
+  <div class="step">Schema design round<p>A method and six worked designs with follow-up questions.</p></div>
+  <div class="step">Theory questions<p>Basic, intermediate and senior, each with cross-questions.</p></div>
+  <div class="step">Cross-question chains<p>Ten deep chains that follow one topic five levels down.</p></div>
+  <div class="step">Scenarios and debugging<p>Twenty production situations: what to check and what to say.</p></div>
+  <div class="step">Quick comparisons and rapid fire<p>PostgreSQL vs MySQL vs MongoDB, and 50 one-line answers.</p></div>
+  <div class="step">Mock interview and revision sheet<p>A randomizer with a timer, and the one-page cheat sheet.</p></div>
+</div>
+
+<h2>How SQL and database rounds go</h2>
+
+<div class="analogy"><p>A driving test does not check whether you know what a steering wheel is. The examiner watches how you look in the mirrors, how you handle a surprise, and whether you say what you are about to do. A database round is the same: the interviewer watches <b>how</b> you get to the query, not only the final query.</p></div>
+
+<p>Companies test database skill in four ways. One interview often mixes two of them.</p>
+
+<div class="cards">
+  <div class="card"><h4>1. Live SQL</h4><p>You get two to four tables and a question, in a shared editor, sometimes without the ability to run the query. 20 to 40 minutes, one to three problems that get harder. They check joins, grouping, window functions, <code>NULL</code> handling and whether you test your own answer.</p></div>
+  <div class="card"><h4>2. Schema design</h4><p>"Design the tables for a food delivery app." You draw entities and relationships, write <code>CREATE TABLE</code> statements, choose keys, constraints and indexes, and defend them against follow-ups about scale and concurrency.</p></div>
+  <div class="card"><h4>3. Deep-dive theory</h4><p>Questions on how the database works: indexes, transactions, isolation, MVCC, locks, replication. The first question is easy. The follow-ups go down until you say "I do not know". That depth is your level.</p></div>
+  <div class="card"><h4>4. Debugging and scenarios</h4><p>"This query became slow last week, what do you do?" They want an ordered investigation, the commands you would run, and the fix with its trade-off. Often based on a real incident from their system or your resume.</p></div>
+</div>
+
+<h3>How to think aloud in a live SQL problem</h3>
+
+<div class="flow" data-dir="v" data-title="Seven steps for any SQL question">
+  <div class="step">1. Restate and clarify<p>Say the question back in your own words. Ask about ties, <code>NULL</code>s, duplicates, date boundaries, and whether cancelled or deleted rows count. One good question shows more skill than a fast wrong answer.</p></div>
+  <div class="step">2. Name the output grain<p>"The result has one row per customer per month." The grain tells you the <code>GROUP BY</code> or the <code>PARTITION BY</code>, and it exposes misunderstandings early.</p></div>
+  <div class="step">3. Walk a tiny example<p>Take three or four sample rows and say what the answer should be for them. Now you have a test case.</p></div>
+  <div class="step">4. Name the pattern<p>"This is top-N per group" or "this is gaps and islands". The next section gives you the ten names and their templates.</p></div>
+  <div class="step">5. Build in steps with CTEs<p>Write one small CTE per idea and say what each one returns. Readable steps are easier to debug in front of someone than one nested query.</p></div>
+  <div class="step">6. Test the edges aloud<p>Empty table, one row, ties, <code>NULL</code> in the join key or the aggregated column, a group with no matches, duplicates that fan out a join.</p></div>
+  <div class="step">7. Talk about performance<p>Only after it is correct: which index helps, what happens on 100 million rows, and what you would check in <code>EXPLAIN (ANALYZE, BUFFERS)</code>.</p></div>
+</div>
+
+<div class="say"><p>"Let me restate: for each department you want the employees with the highest salary, and if two people tie you want both. So the result has one row per top earner, not one per department. I will rank employees inside each department by salary descending with rank(), because ties should share first place, and keep rank 1. A window function cannot go in WHERE, so I rank in a subquery. Edge cases: employees with no department would form their own NULL group, so I will join to departments, which drops them. Should I keep them?"</p></div>
+
+<div class="trap"><p>Silence. Many candidates go quiet for five minutes and then present a query. If it is wrong, the interviewer has nothing to give credit for. If you narrate, a wrong final query can still pass, because the interviewer heard correct reasoning and one small slip.</p></div>
+
+<h3>What interviewers score</h3>
+<table>
+  <tr><th>Signal</th><th>Weak</th><th>Strong</th></tr>
+  <tr><td>Clarifying</td><td>Starts typing at once</td><td>Asks about ties, <code>NULL</code>s and boundaries first</td></tr>
+  <tr><td>Correctness</td><td>Works on the happy path only</td><td>Handles ties, missing rows and duplicates on purpose</td></tr>
+  <tr><td>Readability</td><td>One nested query, aliases <code>a</code>, <code>b</code>, <code>c</code></td><td>Named CTEs, meaningful aliases, consistent layout</td></tr>
+  <tr><td>Testing</td><td>"I think this is right"</td><td>Walks sample rows through the query</td></tr>
+  <tr><td>Depth</td><td>Knows the syntax</td><td>Knows why: logical order of clauses, join behaviour, index use</td></tr>
+  <tr><td>Honesty</td><td>Bluffs</td><td>"I have not used that. Here is how I would reason about it."</td></tr>
+</table>
+
+<details class="qa" data-level="basic">
+  <summary>In what order does a SELECT statement run logically, and why does it matter in interviews?</summary>
+  <p>Logically: <code>FROM</code> and <code>JOIN</code>, then <code>WHERE</code>, then <code>GROUP BY</code>, then <code>HAVING</code>, then window functions, then <code>SELECT</code> expressions, then <code>DISTINCT</code>, then <code>ORDER BY</code>, then <code>LIMIT</code>. The planner may execute differently, but the result must be as if this order was followed. It explains most "why is this an error" questions: <code>WHERE</code> cannot use an aggregate, a window function or a <code>SELECT</code> alias because they do not exist yet, while <code>ORDER BY</code> can use an alias because it runs after <code>SELECT</code>.</p>
+  <details class="cross"><summary>Then how do you filter on a window function result?</summary><p>Compute it in a subquery or CTE and filter in the outer query. PostgreSQL has no <code>QUALIFY</code> clause.</p></details>
+  <details class="cross"><summary>Can you use a SELECT alias in GROUP BY in PostgreSQL?</summary><p>Yes. PostgreSQL allows output column names and positions (<code>GROUP BY 1</code>) in <code>GROUP BY</code> and <code>ORDER BY</code> as a convenience, but not in <code>WHERE</code> or <code>HAVING</code>. Other databases differ, so say that it is a PostgreSQL convenience.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>You cannot run the query in the interview. How do you check it?</summary>
+  <p>Trace it by hand. Pick three or four sample rows that include an edge case, and write the intermediate result after each step: after the join, after the filter, after grouping. Say the row counts aloud. Check the usual bug sources one by one: join fan-out, <code>NULL</code> in comparisons, ties in ordering, and groups with no rows. Finding and fixing your own bug in front of the interviewer is a positive signal.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>The interviewer says "now make it fast". What do you say?</summary>
+  <p>First, what the query needs to read: which columns are filtered, joined and sorted. Then the index that serves it, with column order: equality columns first, then the range or sort column, and extra columns with <code>INCLUDE</code> if an index-only scan is useful. Then how I would verify: <code>EXPLAIN (ANALYZE, BUFFERS)</code>, comparing estimated and actual row counts and looking for sequential scans on large tables, sorts that spill to disk and nested loops over many rows. Last, structural options: rewrite a correlated subquery as a join, pre-aggregate, paginate by key, or keep a summary table.</p>
+  <details class="cross"><summary>What if the index exists and the planner does not use it?</summary><p>Common reasons: the condition matches too many rows so a sequential scan is cheaper, the column is wrapped in a function or cast, the leading index column is not in the filter, the statistics are stale, or the data types differ. This chain is drilled in the cross-question section below.</p></details>
+</details>
+
+<div class="quiz">
+  <p>An interviewer asks for "the top 3 products per category". What is the best first thing to say?</p>
+  <ul><li>Start writing <code>SELECT * FROM products ORDER BY ... LIMIT 3</code></li><li data-correct>"Top by what measure, and if two products tie for third place, do you want both?"</li><li>"I would add an index first."</li><li>"I need a cursor for that."</li></ul>
+  <p class="why">The measure and the tie rule decide between <code>row_number</code>, <code>rank</code> and <code>dense_rank</code>. Asking shows you know the answer depends on it.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Four round types: live SQL, schema design, theory deep-dive, debugging scenarios.</li>
+  <li>Restate, name the grain, walk a tiny example, name the pattern, build with CTEs, test edges, then performance.</li>
+  <li>Always ask about ties, <code>NULL</code>s, duplicates and date boundaries.</li>
+  <li>Logical order: FROM, WHERE, GROUP BY, HAVING, windows, SELECT, DISTINCT, ORDER BY, LIMIT.</li>
+  <li>Narrate. Reasoning earns credit even when the final query has a slip.</li>
+</ul></div>
+
+<h2>SQL problem-solving patterns</h2>
+
+<div class="analogy"><p>A chess player does not calculate every game from nothing. They recognise positions they have seen before and know the plan that fits. Most SQL interview questions are one of about ten positions. Learn to recognise the position from the wording, and the plan follows.</p></div>
+
+<p>Each pattern below has the words that signal it, a template that runs on the sample schema of the next section, and its usual pitfall.</p>
+
+<table>
+  <tr><th>When the question says</th><th>Pattern</th><th>Core tool</th></tr>
+  <tr><td>"top / first / latest ... <b>per</b> customer, <b>for each</b> category"</td><td>Top-N per group</td><td><code>row_number() OVER (PARTITION BY ...)</code></td></tr>
+  <tr><td>"consecutive", "streak", "in a row", "continuous"</td><td>Gaps and islands</td><td>value minus <code>row_number()</code></td></tr>
+  <tr><td>"running", "cumulative", "balance", "so far"</td><td>Running total</td><td><code>sum() OVER (ORDER BY ...)</code></td></tr>
+  <tr><td>"duplicates", "keep one", "remove repeated"</td><td>Dedupe</td><td><code>row_number()</code> then filter or delete</td></tr>
+  <tr><td>"one column per month / status", "side by side"</td><td>Pivot</td><td><code>sum() FILTER (WHERE ...)</code></td></tr>
+  <tr><td>"manager", "parent", "reports to", "path", "all levels"</td><td>Hierarchy</td><td>Self-join, <code>WITH RECURSIVE</code></td></tr>
+  <tr><td>"never", "no", "without", "not in any"</td><td>Anti-join</td><td><code>NOT EXISTS</code></td></tr>
+  <tr><td>"every day", "including days with zero", "missing"</td><td>Date series</td><td><code>generate_series</code> + <code>LEFT JOIN</code></td></tr>
+  <tr><td>"session", "visit", "gap of more than 30 minutes"</td><td>Sessionization</td><td><code>lag()</code>, flag, running sum</td></tr>
+  <tr><td>"median", "percentile", "top 10 percent"</td><td>Percentiles</td><td><code>percentile_cont</code>, <code>ntile</code></td></tr>
+</table>
+
+<h3>1. Top-N per group</h3>
+<p>Number the rows inside each group in the wanted order, then keep the first N. Choose the numbering function by the tie rule: <code>row_number</code> (exactly N rows), <code>rank</code> (ties share a place, gaps after), <code>dense_rank</code> (ties share a place, no gaps).</p>
+<pre><code class="lang-sql">-- The 2 most recent orders of each customer
+SELECT customer_id, id, order_date, amount
+FROM (
+  SELECT o.*, row_number() OVER (PARTITION BY customer_id
+                                 ORDER BY order_date DESC, id DESC) AS rn
+  FROM orders o
+) ranked
+WHERE rn &lt;= 2;
+
+-- N = 1 only, PostgreSQL shortcut
+SELECT DISTINCT ON (customer_id) customer_id, id, order_date
+FROM orders
+ORDER BY customer_id, order_date DESC, id DESC;
+
+-- When groups are few and an index on (customer_id, order_date DESC) exists
+SELECT c.name, o.id, o.order_date
+FROM customers c
+CROSS JOIN LATERAL (
+  SELECT id, order_date FROM orders
+  WHERE customer_id = c.id
+  ORDER BY order_date DESC, id DESC
+  LIMIT 2
+) o;</code></pre>
+<p><b>Pitfall:</b> no tiebreaker in the <code>ORDER BY</code>. Without a unique last column, <code>row_number</code> picks among ties at random and results change between runs.</p>
+
+<h3>2. Gaps and islands</h3>
+<p>An <b>island</b> is a run of consecutive values. A <b>gap</b> is the space between islands. The trick: inside one island the value rises by 1 per row, and so does <code>row_number()</code>, so <code>value - row_number()</code> is the same for the whole island and different for the next one. Group by it.</p>
+<pre><code class="lang-sql">-- Login streaks per user
+SELECT user_id, min(login_date) AS streak_start, max(login_date) AS streak_end,
+       count(*) AS days
+FROM (
+  SELECT user_id, login_date,
+         login_date - (row_number() OVER (PARTITION BY user_id
+                                          ORDER BY login_date))::int AS grp
+  FROM logins
+) t
+GROUP BY user_id, grp
+ORDER BY user_id, streak_start;</code></pre>
+
+<figure class="fig">
+  <svg viewBox="0 0 680 190" width="680" role="img" aria-label="Gaps and islands: date minus row number is constant inside each streak">
+    <text class="svg-dim" x="20" y="24">login day (January)</text>
+    <text class="svg-dim" x="20" y="74">row_number</text>
+    <text class="svg-dim" x="20" y="124">day minus row_number</text>
+    <rect class="svg-ok" x="190" y="6" width="60" height="30" rx="6"/><text class="svg-txt" x="220" y="26" text-anchor="middle">1</text>
+    <rect class="svg-ok" x="260" y="6" width="60" height="30" rx="6"/><text class="svg-txt" x="290" y="26" text-anchor="middle">2</text>
+    <rect class="svg-ok" x="330" y="6" width="60" height="30" rx="6"/><text class="svg-txt" x="360" y="26" text-anchor="middle">3</text>
+    <rect class="svg-warn" x="430" y="6" width="60" height="30" rx="6"/><text class="svg-txt" x="460" y="26" text-anchor="middle">5</text>
+    <rect class="svg-warn" x="500" y="6" width="60" height="30" rx="6"/><text class="svg-txt" x="530" y="26" text-anchor="middle">6</text>
+    <rect class="svg-box" x="190" y="56" width="60" height="30" rx="6"/><text class="svg-txt" x="220" y="76" text-anchor="middle">1</text>
+    <rect class="svg-box" x="260" y="56" width="60" height="30" rx="6"/><text class="svg-txt" x="290" y="76" text-anchor="middle">2</text>
+    <rect class="svg-box" x="330" y="56" width="60" height="30" rx="6"/><text class="svg-txt" x="360" y="76" text-anchor="middle">3</text>
+    <rect class="svg-box" x="430" y="56" width="60" height="30" rx="6"/><text class="svg-txt" x="460" y="76" text-anchor="middle">4</text>
+    <rect class="svg-box" x="500" y="56" width="60" height="30" rx="6"/><text class="svg-txt" x="530" y="76" text-anchor="middle">5</text>
+    <rect class="svg-ok" x="190" y="106" width="60" height="30" rx="6"/><text class="svg-txt" x="220" y="126" text-anchor="middle">0</text>
+    <rect class="svg-ok" x="260" y="106" width="60" height="30" rx="6"/><text class="svg-txt" x="290" y="126" text-anchor="middle">0</text>
+    <rect class="svg-ok" x="330" y="106" width="60" height="30" rx="6"/><text class="svg-txt" x="360" y="126" text-anchor="middle">0</text>
+    <rect class="svg-warn" x="430" y="106" width="60" height="30" rx="6"/><text class="svg-txt" x="460" y="126" text-anchor="middle">1</text>
+    <rect class="svg-warn" x="500" y="106" width="60" height="30" rx="6"/><text class="svg-txt" x="530" y="126" text-anchor="middle">1</text>
+    <text class="svg-dim" x="290" y="168" text-anchor="middle">island A: group key 0, 3 days</text>
+    <text class="svg-dim" x="495" y="168" text-anchor="middle">island B: group key 1, 2 days</text>
+    <path class="svg-line" d="M410 0 V150"/>
+  </svg>
+  <figcaption>The day number and the row number rise together inside a streak, so their difference stays constant. A missing day shifts the difference by one and starts a new group.</figcaption>
+</figure>
+
+<p><b>Pitfall:</b> duplicates. Two rows for the same day break the "rises by 1" assumption. Deduplicate first with <code>SELECT DISTINCT</code>.</p>
+
+<h3>3. Running totals and moving windows</h3>
+<pre><code class="lang-sql">SELECT id, order_date, amount,
+       sum(amount) OVER (ORDER BY order_date, id)                         AS running_total,
+       sum(amount) OVER (PARTITION BY customer_id ORDER BY order_date, id) AS customer_total,
+       avg(amount) OVER (ORDER BY order_date, id
+                         ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)         AS moving_avg_3
+FROM orders;</code></pre>
+<p><b>Pitfall:</b> the default frame with <code>ORDER BY</code> is <code>RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</code>, which includes all rows <b>tied</b> with the current row. Add a unique tiebreaker or write <code>ROWS</code> explicitly.</p>
+
+<h3>4. Dedupe</h3>
+<pre><code class="lang-sql">-- See the duplicates: all but the first row of each email
+SELECT id, email
+FROM (
+  SELECT id, email, row_number() OVER (PARTITION BY email ORDER BY id) AS rn
+  FROM contacts
+) t
+WHERE rn &gt; 1;
+
+-- Remove them
+DELETE FROM contacts
+WHERE id IN (
+  SELECT id FROM (
+    SELECT id, row_number() OVER (PARTITION BY email ORDER BY id) AS rn
+    FROM contacts
+  ) t
+  WHERE rn &gt; 1
+);</code></pre>
+<p><b>Pitfall:</b> deciding which row is "the one to keep" (oldest, newest, most complete) is a business question. Ask. Then prevent a repeat with a unique constraint.</p>
+
+<h3>5. Pivot with conditional aggregation</h3>
+<pre><code class="lang-sql">SELECT customer_id,
+       count(*) FILTER (WHERE status = 'delivered') AS delivered,
+       count(*) FILTER (WHERE status = 'shipped')   AS shipped,
+       count(*) FILTER (WHERE status = 'cancelled') AS cancelled
+FROM orders
+GROUP BY customer_id
+ORDER BY customer_id;</code></pre>
+<p><b>Pitfall:</b> the list of columns is fixed in the query text. SQL cannot produce a variable number of columns. For unknown categories, return rows and pivot in the application, or aggregate into JSON with <code>jsonb_object_agg</code>.</p>
+
+<h3>6. Hierarchies: self-join and recursion</h3>
+<pre><code class="lang-sql">-- One level: each employee with their manager
+SELECT e.name AS employee, m.name AS manager
+FROM employees e
+LEFT JOIN employees m ON m.id = e.manager_id;
+
+-- All levels below one person
+WITH RECURSIVE team AS (
+  SELECT id, name, 0 AS depth FROM employees WHERE id = 1
+  UNION ALL
+  SELECT e.id, e.name, t.depth + 1
+  FROM employees e
+  JOIN team t ON e.manager_id = t.id
+)
+SELECT * FROM team ORDER BY depth, id;</code></pre>
+<p><b>Pitfall:</b> a cycle in the data (A reports to B, B reports to A) makes the recursion run forever. Guard with a depth limit (<code>WHERE t.depth &lt; 50</code>) or PostgreSQL's <code>CYCLE id SET is_cycle USING path</code> clause.</p>
+
+<h3>7. Anti-join</h3>
+<pre><code class="lang-sql">-- Customers with no orders
+SELECT c.* FROM customers c
+WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id);</code></pre>
+<p><b>Pitfall:</b> <code>NOT IN (subquery)</code>. If the subquery returns one <code>NULL</code>, the whole predicate is never true and you get zero rows. <code>NOT EXISTS</code> has no such problem and the planner turns it into an efficient anti-join.</p>
+
+<h3>8. Date series</h3>
+<pre><code class="lang-sql">SELECT d::date AS day, coalesce(sum(o.amount), 0) AS revenue
+FROM generate_series('2026-03-01'::date, '2026-03-07'::date, interval '1 day') AS d
+LEFT JOIN orders o ON o.order_date = d::date AND o.status &lt;&gt; 'cancelled'
+GROUP BY d
+ORDER BY d;</code></pre>
+<p><b>Pitfall:</b> putting the filter on <code>orders</code> in <code>WHERE</code> removes the empty days again. Conditions on the optional side of a left join belong in <code>ON</code>.</p>
+
+<h3>9. Sessionization</h3>
+<pre><code class="lang-sql">WITH marked AS (
+  SELECT user_id, click_time,
+         CASE WHEN click_time - lag(click_time) OVER (PARTITION BY user_id
+                                                      ORDER BY click_time)
+                   &lt;= interval '30 minutes'
+              THEN 0 ELSE 1 END AS is_new
+  FROM clicks
+)
+SELECT user_id, click_time,
+       sum(is_new) OVER (PARTITION BY user_id ORDER BY click_time) AS session_no
+FROM marked;</code></pre>
+<p>Two steps that solve many problems: <b>flag</b> the rows where something new starts, then take a <b>running sum of the flags</b> to number the groups. The same idea merges overlapping intervals and finds "status changed" segments.</p>
+
+<h3>10. Median and percentiles</h3>
+<pre><code class="lang-sql">SELECT department_id,
+       percentile_cont(0.5) WITHIN GROUP (ORDER BY salary) AS median,
+       percentile_cont(0.9) WITHIN GROUP (ORDER BY salary) AS p90
+FROM employees
+GROUP BY department_id;
+
+-- Split rows into 4 equal buckets (quartiles)
+SELECT name, salary, ntile(4) OVER (ORDER BY salary DESC) AS quartile
+FROM employees;</code></pre>
+<p><b>Pitfall:</b> <code>percentile_cont</code> interpolates and may return a value that is in no row. <code>percentile_disc</code> returns a real row value. Averages hide outliers, which is why latency is reported as p95 or p99.</p>
+
+<div class="key"><p>Two reusable ideas cover most "hard" questions. One: <b>number rows inside groups</b> (top-N, dedupe, latest row). Two: <b>turn "consecutive" into a group key</b>, either with value minus row number, or with a flag and a running sum.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between row_number, rank and dense_rank?</summary>
+  <p>All three number rows in the order of the window's <code>ORDER BY</code>. <code>row_number</code> gives every row a different number, breaking ties arbitrarily unless the ordering is unique. <code>rank</code> gives tied rows the same number and then skips: 1, 1, 3. <code>dense_rank</code> gives tied rows the same number and does not skip: 1, 1, 2. Use <code>row_number</code> for "exactly N rows" and dedupe, <code>rank</code> for competition-style ranking, <code>dense_rank</code> for "Nth highest distinct value".</p>
+  <details class="cross"><summary>Which one for "second highest salary" and why?</summary><p><code>dense_rank() = 2</code>. If two people share the top salary, <code>rank</code> gives 1, 1, 3 and there is no rank 2, and <code>row_number</code> would call the second top earner "second highest".</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Explain the gaps and islands technique to someone who has not seen it.</summary>
+  <p>The goal is to give every run of consecutive values a shared label so you can <code>GROUP BY</code> it. Order the rows and number them with <code>row_number()</code>. Inside a run, the value and the row number both go up by one each step, so their difference stays the same. When a value is skipped, the value jumps by more than one but the row number does not, so the difference changes. That difference is the label. For dates, subtract the row number as days. If the definition of "consecutive" is not "plus one" (for example "within 30 minutes"), use the other form: flag each row that starts a new run with 1, and a running sum of the flags is the label.</p>
+  <details class="cross"><summary>What breaks the subtraction form?</summary><p>Duplicate values, because then the row number advances while the value does not. Deduplicate first, or use <code>dense_rank()</code> instead of <code>row_number()</code>.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When would you use a LATERAL join?</summary>
+  <p><code>LATERAL</code> lets a subquery in <code>FROM</code> refer to columns of tables listed before it, so it runs once per outer row, like a "for each" loop. It fits top-N per group when the number of groups is small compared with the table and an index matches the inner <code>ORDER BY ... LIMIT</code>: each group does one short index scan instead of the whole table being ranked. It is also how you call a set-returning function per row. With many groups, a single pass with a window function is usually cheaper.</p>
+</details>
+
+<div class="task" data-level="easy">
+  <h4>Name the pattern</h4>
+  <p>For each request say which pattern it is: (a) "users who logged in 5 days in a row", (b) "latest price of each product", (c) "revenue per day for last month, including days with no sales", (d) "products that were never reviewed", (e) "orders by status as columns per month".</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <p>(a) Gaps and islands. (b) Top-N per group with N = 1, <code>DISTINCT ON</code> or <code>row_number() = 1</code>. (c) Date series with <code>generate_series</code> and a left join. (d) Anti-join with <code>NOT EXISTS</code>. (e) Pivot with <code>FILTER</code>, grouped by month.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>"Per group" + "top / latest" = <code>row_number() OVER (PARTITION BY ...)</code> in a subquery, or <code>DISTINCT ON</code>.</li>
+  <li>"Consecutive" = value minus <code>row_number()</code>, or flag + running sum.</li>
+  <li>"Running" = aggregate with <code>OVER (ORDER BY ...)</code> and a tiebreaker.</li>
+  <li>"Never" = <code>NOT EXISTS</code>. Avoid <code>NOT IN</code> with subqueries.</li>
+  <li>"Including zero days" = <code>generate_series</code> + <code>LEFT JOIN</code>, filter in <code>ON</code>.</li>
+  <li>"As columns" = <code>FILTER (WHERE ...)</code>.</li>
+  <li>"All levels" = <code>WITH RECURSIVE</code>, guard against cycles.</li>
+</ul></div>
+
+<h2>SQL problem bank</h2>
+
+<div class="analogy"><p>Swimming is not learned from a book about water. Cover the solution, write your own query, and only then open the answer. Twenty problems done this way are worth more than two hundred that you only read.</p></div>
+
+<p>All problems use the schema below. Create it in a scratch database so you can run your answers. Each problem shows the <b>expected result on this data</b>, so you can check yourself even without a database.</p>
+
+<h3>The sample schema</h3>
+
+<figure class="fig">
+  <svg viewBox="0 0 680 250" width="680" role="img" aria-label="Entity relationship diagram of the sample schema">
+    <rect class="svg-acc" x="20" y="20" width="150" height="56" rx="10"/>
+    <text class="svg-txt" x="95" y="44" text-anchor="middle">customers</text>
+    <text class="svg-dim" x="95" y="62" text-anchor="middle">id, name, email, city</text>
+    <rect class="svg-box" x="260" y="20" width="150" height="56" rx="10"/>
+    <text class="svg-txt" x="335" y="44" text-anchor="middle">orders</text>
+    <text class="svg-dim" x="335" y="62" text-anchor="middle">customer_id, status</text>
+    <rect class="svg-box" x="500" y="20" width="160" height="56" rx="10"/>
+    <text class="svg-txt" x="580" y="44" text-anchor="middle">order_items</text>
+    <text class="svg-dim" x="580" y="62" text-anchor="middle">order_id, product_id</text>
+    <rect class="svg-acc" x="500" y="130" width="160" height="56" rx="10"/>
+    <text class="svg-txt" x="580" y="154" text-anchor="middle">products</text>
+    <text class="svg-dim" x="580" y="172" text-anchor="middle">id, category, price</text>
+    <rect class="svg-box" x="20" y="130" width="150" height="56" rx="10"/>
+    <text class="svg-txt" x="95" y="154" text-anchor="middle">logins</text>
+    <text class="svg-dim" x="95" y="172" text-anchor="middle">user_id, login_date</text>
+    <rect class="svg-acc" x="230" y="180" width="130" height="56" rx="10"/>
+    <text class="svg-txt" x="295" y="204" text-anchor="middle">departments</text>
+    <text class="svg-dim" x="295" y="222" text-anchor="middle">id, name</text>
+    <rect class="svg-box" x="230" y="100" width="130" height="56" rx="10"/>
+    <text class="svg-txt" x="295" y="124" text-anchor="middle">employees</text>
+    <text class="svg-dim" x="295" y="142" text-anchor="middle">manager_id (self)</text>
+    <path class="svg-line" d="M170 48 H260"/>
+    <path class="svg-line" d="M410 48 H500"/>
+    <path class="svg-line" d="M580 76 V130"/>
+    <path class="svg-line" d="M95 76 V130"/>
+    <path class="svg-line" d="M295 156 V180"/>
+    <path class="svg-line" d="M360 118 H385 V140 H360"/>
+    <text class="svg-dim" x="215" y="40" text-anchor="middle">1 : n</text>
+    <text class="svg-dim" x="455" y="40" text-anchor="middle">1 : n</text>
+    <text class="svg-dim" x="610" y="108" text-anchor="middle">n : 1</text>
+    <text class="svg-dim" x="125" y="108" text-anchor="middle">1 : n</text>
+    <text class="svg-dim" x="325" y="173" text-anchor="middle">n : 1</text>
+  </svg>
+  <figcaption>The seven core tables. An order has many items, an item points to one product, an employee points to a manager in the same table.</figcaption>
+</figure>
+
+<pre><code class="lang-sql">CREATE TABLE departments (
+  id   int PRIMARY KEY,
+  name text NOT NULL UNIQUE
+);
+
+CREATE TABLE employees (
+  id            int PRIMARY KEY,
+  name          text NOT NULL,
+  salary        int NOT NULL,
+  department_id int REFERENCES departments (id),
+  manager_id    int REFERENCES employees (id),
+  hire_date     date NOT NULL
+);
+
+CREATE TABLE customers (
+  id          int PRIMARY KEY,
+  name        text NOT NULL,
+  email       text NOT NULL,
+  city        text NOT NULL,
+  signup_date date NOT NULL
+);
+
+CREATE TABLE products (
+  id       int PRIMARY KEY,
+  name     text NOT NULL,
+  category text NOT NULL,
+  price    int NOT NULL
+);
+
+CREATE TABLE orders (
+  id          int PRIMARY KEY,
+  customer_id int NOT NULL REFERENCES customers (id),
+  order_date  date NOT NULL,
+  status      text NOT NULL,          -- delivered, shipped, cancelled
+  amount      int NOT NULL            -- sum of its order_items
+);
+
+CREATE TABLE order_items (
+  order_id   int NOT NULL REFERENCES orders (id),
+  product_id int NOT NULL REFERENCES products (id),
+  quantity   int NOT NULL,
+  unit_price int NOT NULL,
+  PRIMARY KEY (order_id, product_id)
+);
+
+CREATE TABLE logins (
+  user_id    int NOT NULL REFERENCES customers (id),
+  login_date date NOT NULL,
+  PRIMARY KEY (user_id, login_date)
+);
+
+INSERT INTO departments VALUES
+  (1, 'Engineering'), (2, 'Sales'), (3, 'Marketing'), (4, 'Support');
+
+INSERT INTO employees (id, name, salary, department_id, manager_id, hire_date) VALUES
+  (1,  'Anita',  9000, 1,    NULL, '2018-01-10'),
+  (2,  'Bharat', 7000, 1,    1,    '2019-03-15'),
+  (3,  'Chitra', 7500, 1,    2,    '2020-06-01'),
+  (4,  'Dev',    5000, 1,    2,    '2021-09-20'),
+  (5,  'Esha',   6000, 2,    1,    '2019-11-05'),
+  (6,  'Farid',  6000, 2,    5,    '2022-01-17'),
+  (7,  'Gita',   4000, 2,    5,    '2023-04-03'),
+  (8,  'Hari',   4500, 3,    1,    '2020-02-11'),
+  (9,  'Isha',   4800, 3,    8,    '2022-08-29'),
+  (10, 'Jai',    3000, NULL, 8,    '2024-05-06');
+
+INSERT INTO customers VALUES
+  (1, 'Asha',   'asha@mail.test',  'Pune',   '2025-11-01'),
+  (2, 'Ravi',   'ravi@mail.test',  'Delhi',  '2025-12-01'),
+  (3, 'Meera',  'meera@mail.test', 'Pune',   '2026-02-11'),
+  (4, 'Kabir',  'kabir@mail.test', 'Mumbai', '2026-02-25'),
+  (5, 'Zoya',   'zoya@mail.test',  'Delhi',  '2026-03-09'),
+  (6, 'Nikhil', 'asha@mail.test',  'Mumbai', '2026-03-30');
+
+INSERT INTO products VALUES
+  (1, 'Laptop',     'Electronics', 60000),
+  (2, 'Phone',      'Electronics', 30000),
+  (3, 'Headphones', 'Electronics', 2000),
+  (4, 'Monitor',    'Electronics', 12000),
+  (5, 'Desk',       'Furniture',   8000),
+  (6, 'Chair',      'Furniture',   5000),
+  (7, 'Lamp',       'Furniture',   1200),
+  (8, 'Notebook',   'Stationery',  100),
+  (9, 'Pen',        'Stationery',  20),
+  (10, 'Stapler',   'Stationery',  250);
+
+INSERT INTO orders VALUES
+  (1,  1, '2025-11-10', 'delivered', 60000),
+  (2,  2, '2025-12-05', 'delivered', 32000),
+  (3,  1, '2026-01-15', 'delivered', 4500),
+  (4,  2, '2026-01-16', 'delivered', 18000),
+  (5,  3, '2026-02-12', 'delivered', 30000),
+  (6,  1, '2026-02-13', 'cancelled', 12000),
+  (7,  4, '2026-03-01', 'delivered', 1400),
+  (8,  4, '2026-03-02', 'delivered', 2400),
+  (9,  4, '2026-03-03', 'delivered', 6200),
+  (10, 3, '2026-03-20', 'delivered', 62000),
+  (11, 2, '2026-04-08', 'delivered', 24000),
+  (12, 1, '2026-04-22', 'delivered', 32000),
+  (13, 3, '2026-11-18', 'delivered', 14200),
+  (14, 2, '2026-12-02', 'shipped',   60000);
+
+INSERT INTO order_items VALUES
+  (1, 1, 1, 60000),
+  (2, 2, 1, 30000), (2, 3, 1, 2000),
+  (3, 3, 2, 2000),  (3, 8, 5, 100),
+  (4, 5, 1, 8000),  (4, 6, 2, 5000),
+  (5, 2, 1, 30000),
+  (6, 4, 1, 12000),
+  (7, 8, 10, 100),  (7, 9, 20, 20),
+  (8, 7, 2, 1200),
+  (9, 6, 1, 5000),  (9, 7, 1, 1200),
+  (10, 1, 1, 60000), (10, 3, 1, 2000),
+  (11, 4, 2, 12000),
+  (12, 2, 1, 30000), (12, 3, 1, 2000),
+  (13, 5, 1, 8000),  (13, 6, 1, 5000), (13, 7, 1, 1200),
+  (14, 1, 1, 60000);
+
+INSERT INTO logins VALUES
+  (1, '2026-01-01'), (1, '2026-01-02'), (1, '2026-01-03'), (1, '2026-01-05'),
+  (1, '2026-01-06'), (1, '2026-02-01'), (1, '2026-02-02'), (1, '2026-03-10'),
+  (2, '2026-01-01'), (2, '2026-01-02'), (2, '2026-02-10'), (2, '2026-02-11'),
+  (2, '2026-02-12'), (2, '2026-02-13'),
+  (3, '2026-01-15'), (3, '2026-03-01'),
+  (4, '2026-02-20');</code></pre>
+
+<p>Things built into this data on purpose: Chitra and Isha earn more than their managers. Esha and Farid tie for the top salary in Sales. Jai has no department and Support has no employees. Zoya and Nikhil never ordered. Asha and Nikhil share an email. Order 6 is cancelled. Kabir ordered on three days in a row. The Stapler was never sold.</p>
+
+<p>The classic puzzle questions use a few extra small tables:</p>
+
+<pre><code class="lang-sql">CREATE TABLE weather (id int PRIMARY KEY, record_date date NOT NULL, temperature int NOT NULL);
+INSERT INTO weather VALUES
+  (1, '2026-01-01', 10), (2, '2026-01-02', 25), (3, '2026-01-03', 20),
+  (4, '2026-01-04', 30), (5, '2026-01-06', 35);
+
+CREATE TABLE logs (id int PRIMARY KEY, num int NOT NULL);
+INSERT INTO logs VALUES (1, 1), (2, 1), (3, 1), (4, 2), (5, 1), (6, 2), (7, 2);
+
+CREATE TABLE scores (id int PRIMARY KEY, score numeric(3,2) NOT NULL);
+INSERT INTO scores VALUES (1, 3.50), (2, 3.65), (3, 4.00), (4, 3.85), (5, 4.00), (6, 3.65);
+
+CREATE TABLE ride_users (id int PRIMARY KEY, banned boolean NOT NULL, role text NOT NULL);
+INSERT INTO ride_users VALUES
+  (1, false, 'client'), (2, true, 'client'), (3, false, 'client'), (4, false, 'client'),
+  (10, false, 'driver'), (11, false, 'driver'), (12, false, 'driver'), (13, false, 'driver');
+
+CREATE TABLE trips (
+  id int PRIMARY KEY, client_id int NOT NULL, driver_id int NOT NULL,
+  status text NOT NULL, request_date date NOT NULL
+);
+INSERT INTO trips VALUES
+  (1, 1, 10, 'completed',           '2026-10-01'),
+  (2, 2, 11, 'cancelled_by_driver', '2026-10-01'),
+  (3, 3, 12, 'completed',           '2026-10-01'),
+  (4, 4, 13, 'cancelled_by_client', '2026-10-01'),
+  (5, 1, 10, 'completed',           '2026-10-02'),
+  (6, 2, 11, 'completed',           '2026-10-02'),
+  (7, 3, 12, 'completed',           '2026-10-02'),
+  (8, 2, 12, 'completed',           '2026-10-03'),
+  (9, 3, 10, 'completed',           '2026-10-03'),
+  (10, 4, 13, 'cancelled_by_driver', '2026-10-03');
+
+CREATE TABLE stadium (id int PRIMARY KEY, visit_date date NOT NULL, people int NOT NULL);
+INSERT INTO stadium VALUES
+  (1, '2026-01-01', 10),  (2, '2026-01-02', 109), (3, '2026-01-03', 150),
+  (4, '2026-01-04', 99),  (5, '2026-01-05', 145), (6, '2026-01-06', 1455),
+  (7, '2026-01-07', 199), (8, '2026-01-09', 188);
+
+CREATE TABLE seats (id int PRIMARY KEY, student text NOT NULL);
+INSERT INTO seats VALUES (1, 'Abbot'), (2, 'Doris'), (3, 'Emerson'), (4, 'Green'), (5, 'Jeames');
+
+CREATE TABLE tree (id int PRIMARY KEY, p_id int);
+INSERT INTO tree VALUES (1, NULL), (2, 1), (3, 1), (4, 2), (5, 2);
+
+CREATE TABLE friend_requests (sender_id int, send_to_id int, request_date date);
+INSERT INTO friend_requests VALUES
+  (1, 2, '2026-06-01'), (1, 3, '2026-06-01'), (1, 4, '2026-06-01'),
+  (2, 3, '2026-06-02'), (3, 4, '2026-06-09');
+
+CREATE TABLE request_accepted (requester_id int, accepter_id int, accept_date date);
+INSERT INTO request_accepted VALUES
+  (1, 2, '2026-06-03'), (1, 3, '2026-06-08'), (2, 3, '2026-06-08'),
+  (3, 4, '2026-06-09'), (3, 4, '2026-06-10');
+
+CREATE TABLE contacts (id int PRIMARY KEY, email text NOT NULL);
+INSERT INTO contacts VALUES
+  (1, 'john@x.test'), (2, 'bob@x.test'), (3, 'john@x.test'), (4, 'amy@x.test'), (5, 'john@x.test');
+
+CREATE TABLE tickets (id int PRIMARY KEY);
+INSERT INTO tickets VALUES (1), (2), (3), (5), (6), (9);
+
+CREATE TABLE room_bookings (id int PRIMARY KEY, room int NOT NULL, start_date date NOT NULL, end_date date NOT NULL);
+INSERT INTO room_bookings VALUES   -- end_date is the checkout day (exclusive)
+  (1, 101, '2026-12-01', '2026-12-05'), (2, 101, '2026-12-04', '2026-12-08'),
+  (3, 101, '2026-12-08', '2026-12-10'), (4, 102, '2026-12-02', '2026-12-06'),
+  (5, 102, '2026-12-03', '2026-12-04');
+
+CREATE TABLE wallet_txns (id int PRIMARY KEY, account_id int NOT NULL, txn_date date NOT NULL, amount int NOT NULL);
+INSERT INTO wallet_txns VALUES     -- positive = credit, negative = debit
+  (1, 1, '2026-05-01', 1000), (2, 1, '2026-05-03', -300), (3, 2, '2026-05-03', 500),
+  (4, 1, '2026-05-07', -200), (5, 2, '2026-05-08', -100), (6, 1, '2026-05-09', 700);
+
+CREATE TABLE shipment_events (shipment_id int NOT NULL, status text NOT NULL, event_time timestamp NOT NULL);
+INSERT INTO shipment_events VALUES
+  (1, 'created', '2026-07-01 09:00'), (1, 'picked',  '2026-07-01 15:00'), (1, 'delivered', '2026-07-03 11:00'),
+  (2, 'created', '2026-07-02 10:00'), (2, 'picked',  '2026-07-02 18:00'),
+  (3, 'created', '2026-07-04 08:30');
+
+CREATE TABLE funnel_events (user_id int NOT NULL, event text NOT NULL, event_time timestamp NOT NULL);
+INSERT INTO funnel_events VALUES
+  (1, 'view', '2026-08-01 10:00'), (1, 'add_to_cart', '2026-08-01 10:05'), (1, 'purchase', '2026-08-01 10:09'),
+  (2, 'view', '2026-08-01 11:00'), (2, 'add_to_cart', '2026-08-01 11:02'),
+  (3, 'view', '2026-08-02 09:00'),
+  (4, 'view', '2026-08-02 12:00'), (4, 'add_to_cart', '2026-08-02 12:10'), (4, 'purchase', '2026-08-02 12:30'),
+  (5, 'view', '2026-08-03 14:00'), (5, 'view', '2026-08-03 14:20');
+
+CREATE TABLE clicks (user_id int NOT NULL, click_time timestamp NOT NULL);
+INSERT INTO clicks VALUES
+  (1, '2026-09-01 10:00'), (1, '2026-09-01 10:10'), (1, '2026-09-01 10:25'),
+  (1, '2026-09-01 11:30'), (1, '2026-09-01 11:40'),
+  (2, '2026-09-01 09:00'), (2, '2026-09-01 09:45');
+
+CREATE TABLE daily_sales (sale_date date PRIMARY KEY, amount int NOT NULL);
+INSERT INTO daily_sales VALUES
+  ('2026-06-01', 100), ('2026-06-02', 200), ('2026-06-03', 150), ('2026-06-04', 300),
+  ('2026-06-05', 250), ('2026-06-06', 400), ('2026-06-07', 350), ('2026-06-08', 500),
+  ('2026-06-09', 450), ('2026-06-10', 600);</code></pre>
+
+<h3>Easy problems (1 to 17)</h3>
+
+<div class="task" data-level="easy">
+  <h4>1. Second highest salary</h4>
+  <p>Return the second highest <b>distinct</b> salary from <code>employees</code>. If there is no second salary, return <code>NULL</code>, not an empty result.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>second_highest</th></tr>
+    <tr><td>7500</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT max(salary) AS second_highest
+FROM employees
+WHERE salary &lt; (SELECT max(salary) FROM employees);
+
+-- Alternative: scalar subquery turns "no row" into NULL
+SELECT (SELECT DISTINCT salary
+        FROM employees
+        ORDER BY salary DESC
+        OFFSET 1 LIMIT 1) AS second_highest;</code></pre>
+    <p><b>The trick:</b> An aggregate without <code>GROUP BY</code> always returns one row, so <code>max</code> gives NULL when nothing is left. A bare <code>ORDER BY ... OFFSET 1 LIMIT 1</code> returns zero rows instead, so wrap it in a scalar subquery. Do not forget <code>DISTINCT</code>: two people can share the top salary.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>2. Nth highest salary</h4>
+  <p>Return the 3rd highest distinct salary. Write it so that 3 can be replaced by any N.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>third_highest</th></tr>
+    <tr><td>7000</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT DISTINCT salary AS third_highest
+FROM (
+  SELECT salary, dense_rank() OVER (ORDER BY salary DESC) AS rnk
+  FROM employees
+) ranked
+WHERE rnk = 3;</code></pre>
+    <p><b>The trick:</b> <code>dense_rank</code> gives equal salaries the same rank and leaves no gaps, so rank N is exactly the Nth distinct value. <code>row_number</code> would count duplicates separately and <code>rank</code> would skip numbers after ties.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>3. Employees earning more than their managers</h4>
+  <p>List employees whose salary is higher than the salary of their direct manager.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>employee</th><th>salary</th><th>manager</th><th>manager_salary</th></tr>
+    <tr><td>Chitra</td><td>7500</td><td>Bharat</td><td>7000</td></tr>
+    <tr><td>Isha</td><td>4800</td><td>Hari</td><td>4500</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT e.name AS employee, e.salary, m.name AS manager, m.salary AS manager_salary
+FROM employees e
+JOIN employees m ON m.id = e.manager_id
+WHERE e.salary > m.salary
+ORDER BY e.id;</code></pre>
+    <p><b>The trick:</b> Self-join: use the same table twice with two aliases, one in the role "employee" and one in the role "manager". The inner join drops the person without a manager, which is correct here.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>4. Duplicate emails</h4>
+  <p>Find every email that appears more than once in <code>customers</code>, with the number of times it appears.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>email</th><th>times</th></tr>
+    <tr><td>asha@mail.test</td><td>2</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT email, count(*) AS times
+FROM customers
+GROUP BY email
+HAVING count(*) > 1;</code></pre>
+    <p><b>The trick:</b> <code>WHERE</code> filters rows before grouping and cannot see <code>count(*)</code>. <code>HAVING</code> filters groups after aggregation.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>5. Customers who never ordered</h4>
+  <p>List customers who have no row in <code>orders</code>.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>id</th><th>name</th></tr>
+    <tr><td>5</td><td>Zoya</td></tr>
+    <tr><td>6</td><td>Nikhil</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT c.id, c.name
+FROM customers c
+WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)
+ORDER BY c.id;</code></pre>
+    <p><b>The trick:</b> Anti-join. <code>NOT EXISTS</code> is the safe form. <code>LEFT JOIN ... WHERE o.id IS NULL</code> also works. <code>NOT IN (subquery)</code> returns no rows at all if the subquery produces even one NULL.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>6. Department highest salary</h4>
+  <p>For each department, show the employee or employees with the highest salary. Ties must all be shown. Departments without employees are left out.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>department</th><th>employee</th><th>salary</th></tr>
+    <tr><td>Engineering</td><td>Anita</td><td>9000</td></tr>
+    <tr><td>Marketing</td><td>Isha</td><td>4800</td></tr>
+    <tr><td>Sales</td><td>Esha</td><td>6000</td></tr>
+    <tr><td>Sales</td><td>Farid</td><td>6000</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT department, employee, salary
+FROM (
+  SELECT d.name AS department, e.name AS employee, e.salary,
+         rank() OVER (PARTITION BY e.department_id ORDER BY e.salary DESC) AS rnk
+  FROM employees e
+  JOIN departments d ON d.id = e.department_id
+) ranked
+WHERE rnk = 1
+ORDER BY department, employee;</code></pre>
+    <p><b>The trick:</b> Top-1 per group with ties: <code>rank() ... = 1</code>. A window function cannot be used in <code>WHERE</code> of the same query level, so rank in a subquery and filter outside.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>7. Rising temperature</h4>
+  <p>From <code>weather</code>, return the ids of days whose temperature is higher than on the <b>previous calendar day</b>.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>id</th></tr>
+    <tr><td>2</td></tr>
+    <tr><td>4</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT today.id
+FROM weather today
+JOIN weather yesterday ON yesterday.record_date = today.record_date - 1
+WHERE today.temperature > yesterday.temperature
+ORDER BY today.id;</code></pre>
+    <p><b>The trick:</b> Join on the date minus one day, not on <code>id - 1</code>. Row 5 (6 January, 35 degrees) is not returned because 5 January has no row. A <code>lag()</code> solution must also check that the previous row is exactly one day earlier.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>8. Total spent per customer, including zero</h4>
+  <p>For every customer show the number of non-cancelled orders and the total amount. Customers with no such orders must appear with 0.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>name</th><th>orders</th><th>total_spent</th></tr>
+    <tr><td>Ravi</td><td>4</td><td>134000</td></tr>
+    <tr><td>Meera</td><td>3</td><td>106200</td></tr>
+    <tr><td>Asha</td><td>3</td><td>96500</td></tr>
+    <tr><td>Kabir</td><td>3</td><td>10000</td></tr>
+    <tr><td>Nikhil</td><td>0</td><td>0</td></tr>
+    <tr><td>Zoya</td><td>0</td><td>0</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT c.name,
+       count(o.id)                AS orders,
+       coalesce(sum(o.amount), 0) AS total_spent
+FROM customers c
+LEFT JOIN orders o
+       ON o.customer_id = c.id
+      AND o.status &lt;> 'cancelled'
+GROUP BY c.id, c.name
+ORDER BY total_spent DESC, c.name;</code></pre>
+    <p><b>The trick:</b> The status filter is in the <code>ON</code> clause. In <code>WHERE</code> it would remove the NULL-extended rows and turn the left join into an inner join. <code>count(o.id)</code> counts only matched rows, <code>count(*)</code> would say 1 for customers with no orders.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>9. Headcount per department, including empty ones</h4>
+  <p>Show every department with its number of employees. A department with no employees shows 0.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>department</th><th>employees</th></tr>
+    <tr><td>Engineering</td><td>4</td></tr>
+    <tr><td>Sales</td><td>3</td></tr>
+    <tr><td>Marketing</td><td>2</td></tr>
+    <tr><td>Support</td><td>0</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT d.name AS department, count(e.id) AS employees
+FROM departments d
+LEFT JOIN employees e ON e.department_id = d.id
+GROUP BY d.id, d.name
+ORDER BY employees DESC, d.name;</code></pre>
+    <p><b>The trick:</b> Start from the table whose rows must all appear (departments) and count a column from the other side. Jai has no department, so he is counted nowhere.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>10. Products never sold</h4>
+  <p>List products that do not appear in any order.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>id</th><th>name</th></tr>
+    <tr><td>10</td><td>Stapler</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT p.id, p.name
+FROM products p
+LEFT JOIN order_items oi ON oi.product_id = p.id
+WHERE oi.product_id IS NULL;</code></pre>
+    <p><b>The trick:</b> The <code>LEFT JOIN ... IS NULL</code> form of the anti-join. Test a column of the right table that can never be NULL in a real match, such as the join key.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>11. Delete duplicate emails</h4>
+  <p>In <code>contacts</code>, delete duplicate emails and keep only the row with the smallest id for each email.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>id</th><th>email</th></tr>
+    <tr><td>1</td><td>john@x.test</td></tr>
+    <tr><td>2</td><td>bob@x.test</td></tr>
+    <tr><td>4</td><td>amy@x.test</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">DELETE FROM contacts a
+USING contacts b
+WHERE a.email = b.email
+  AND a.id > b.id;</code></pre>
+    <p><b>The trick:</b> PostgreSQL's <code>DELETE ... USING</code> is a self-join inside a delete: a row is removed if another row has the same email and a smaller id. The window version, <code>DELETE ... WHERE id IN (SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY email ORDER BY id) rn FROM contacts) t WHERE rn &gt; 1)</code>, is better on large tables. Then add a unique constraint so it cannot happen again.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>12. First order of each customer</h4>
+  <p>For each customer who has ordered, return their first order (earliest date, smallest id on ties).</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>customer_id</th><th>order_id</th><th>order_date</th><th>amount</th></tr>
+    <tr><td>1</td><td>1</td><td>2025-11-10</td><td>60000</td></tr>
+    <tr><td>2</td><td>2</td><td>2025-12-05</td><td>32000</td></tr>
+    <tr><td>3</td><td>5</td><td>2026-02-12</td><td>30000</td></tr>
+    <tr><td>4</td><td>7</td><td>2026-03-01</td><td>1400</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT DISTINCT ON (customer_id)
+       customer_id, id AS order_id, order_date, amount
+FROM orders
+ORDER BY customer_id, order_date, id;</code></pre>
+    <p><b>The trick:</b> <code>DISTINCT ON (key)</code> keeps the first row of each key according to <code>ORDER BY</code>, and the <code>ORDER BY</code> must start with the same key. It is PostgreSQL only. The portable form is <code>row_number() OVER (PARTITION BY customer_id ORDER BY order_date, id) = 1</code>.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>13. Find missing ids</h4>
+  <p><code>tickets</code> should contain every id from its smallest to its largest. List the ids that are missing.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>missing_id</th></tr>
+    <tr><td>4</td></tr>
+    <tr><td>7</td></tr>
+    <tr><td>8</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT g.id AS missing_id
+FROM generate_series((SELECT min(id) FROM tickets),
+                     (SELECT max(id) FROM tickets)) AS g(id)
+LEFT JOIN tickets t ON t.id = g.id
+WHERE t.id IS NULL
+ORDER BY g.id;</code></pre>
+    <p><b>The trick:</b> You cannot select rows that do not exist, so first generate the complete set with <code>generate_series</code> and anti-join the real table against it.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>14. Cumulative revenue</h4>
+  <p>For non-cancelled orders from January to April 2026, show each order with a running total of <code>amount</code> in date order.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>id</th><th>order_date</th><th>amount</th><th>running_total</th></tr>
+    <tr><td>3</td><td>2026-01-15</td><td>4500</td><td>4500</td></tr>
+    <tr><td>4</td><td>2026-01-16</td><td>18000</td><td>22500</td></tr>
+    <tr><td>5</td><td>2026-02-12</td><td>30000</td><td>52500</td></tr>
+    <tr><td>7</td><td>2026-03-01</td><td>1400</td><td>53900</td></tr>
+    <tr><td>8</td><td>2026-03-02</td><td>2400</td><td>56300</td></tr>
+    <tr><td>9</td><td>2026-03-03</td><td>6200</td><td>62500</td></tr>
+    <tr><td>10</td><td>2026-03-20</td><td>62000</td><td>124500</td></tr>
+    <tr><td>11</td><td>2026-04-08</td><td>24000</td><td>148500</td></tr>
+    <tr><td>12</td><td>2026-04-22</td><td>32000</td><td>180500</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT id, order_date, amount,
+       sum(amount) OVER (ORDER BY order_date, id) AS running_total
+FROM orders
+WHERE status &lt;> 'cancelled'
+  AND order_date >= '2026-01-01' AND order_date &lt; '2026-05-01'
+ORDER BY order_date, id;</code></pre>
+    <p><b>The trick:</b> An aggregate with <code>OVER (ORDER BY ...)</code> becomes a running aggregate. Add the unique <code>id</code> as a tiebreaker: with ties in the ordering, the default frame gives tied rows the same total.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>15. Percent of total revenue per category</h4>
+  <p>Show revenue per product category (non-cancelled orders) and each category's share of total revenue, with one decimal.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>category</th><th>revenue</th><th>pct_of_total</th></tr>
+    <tr><td>Electronics</td><td>304000</td><td>87.7</td></tr>
+    <tr><td>Furniture</td><td>40800</td><td>11.8</td></tr>
+    <tr><td>Stationery</td><td>1900</td><td>0.5</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT p.category,
+       sum(oi.quantity * oi.unit_price) AS revenue,
+       round(100.0 * sum(oi.quantity * oi.unit_price)
+             / sum(sum(oi.quantity * oi.unit_price)) OVER (), 1) AS pct_of_total
+FROM order_items oi
+JOIN products p ON p.id = oi.product_id
+JOIN orders o   ON o.id = oi.order_id
+WHERE o.status &lt;> 'cancelled'
+GROUP BY p.category
+ORDER BY revenue DESC;</code></pre>
+    <p><b>The trick:</b> <code>sum(sum(x)) OVER ()</code>: the inner <code>sum</code> is the group aggregate, the outer one is a window function over all groups, because window functions run after <code>GROUP BY</code>. Multiply by <code>100.0</code> to avoid integer division.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>16. Employees paid above the company average</h4>
+  <p>List employees whose salary is above the average salary of all employees.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>name</th><th>salary</th></tr>
+    <tr><td>Anita</td><td>9000</td></tr>
+    <tr><td>Chitra</td><td>7500</td></tr>
+    <tr><td>Bharat</td><td>7000</td></tr>
+    <tr><td>Esha</td><td>6000</td></tr>
+    <tr><td>Farid</td><td>6000</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT name, salary
+FROM employees
+WHERE salary > (SELECT avg(salary) FROM employees)
+ORDER BY salary DESC, name;</code></pre>
+    <p><b>The trick:</b> You cannot write <code>WHERE salary &gt; avg(salary)</code>: aggregates are not allowed in <code>WHERE</code>. Compute the single value in a scalar subquery.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>17. Managers with at least two direct reports</h4>
+  <p>List managers who have two or more direct reports, with the count.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>manager</th><th>direct_reports</th></tr>
+    <tr><td>Anita</td><td>3</td></tr>
+    <tr><td>Bharat</td><td>2</td></tr>
+    <tr><td>Esha</td><td>2</td></tr>
+    <tr><td>Hari</td><td>2</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT m.name AS manager, count(*) AS direct_reports
+FROM employees e
+JOIN employees m ON m.id = e.manager_id
+GROUP BY m.id, m.name
+HAVING count(*) >= 2
+ORDER BY direct_reports DESC, m.name;</code></pre>
+    <p><b>The trick:</b> Self-join plus <code>GROUP BY</code> on the manager side. Group by <code>m.id</code>, not only by name: two managers can share a name.</p>
+  </details>
+</div>
+
+<h3>Medium problems (18 to 41)</h3>
+
+<div class="task" data-level="medium">
+  <h4>18. Rank scores</h4>
+  <p>Rank the rows of <code>scores</code> from highest to lowest. Equal scores get the same rank and the next rank has no gap.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>score</th><th>rank</th></tr>
+    <tr><td>4.00</td><td>1</td></tr>
+    <tr><td>4.00</td><td>1</td></tr>
+    <tr><td>3.85</td><td>2</td></tr>
+    <tr><td>3.65</td><td>3</td></tr>
+    <tr><td>3.65</td><td>3</td></tr>
+    <tr><td>3.50</td><td>4</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT score, dense_rank() OVER (ORDER BY score DESC) AS rank
+FROM scores
+ORDER BY score DESC;</code></pre>
+    <p><b>The trick:</b> "No gaps after ties" is the definition of <code>dense_rank</code>. With <code>rank</code> the result would be 1, 1, 3, 4, 4, 6.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>19. Consecutive numbers</h4>
+  <p>In <code>logs</code>, find all numbers that appear at least three times in a row (by id).</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>consecutive_num</th></tr>
+    <tr><td>1</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT DISTINCT num AS consecutive_num
+FROM (
+  SELECT num,
+         lag(num, 1) OVER (ORDER BY id) AS prev1,
+         lag(num, 2) OVER (ORDER BY id) AS prev2
+  FROM logs
+) t
+WHERE num = prev1 AND num = prev2;</code></pre>
+    <p><b>The trick:</b> <code>lag(col, n)</code> looks n rows back. Comparing with the two previous rows finds a run of three. Ordering by <code>id</code> in the window is safer than joining on <code>id + 1</code>, which breaks when ids have gaps.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>20. Top 3 products per category by revenue</h4>
+  <p>For each category, list the three products with the highest revenue from non-cancelled orders.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>category</th><th>name</th><th>revenue</th><th>rn</th></tr>
+    <tr><td>Electronics</td><td>Laptop</td><td>180000</td><td>1</td></tr>
+    <tr><td>Electronics</td><td>Phone</td><td>90000</td><td>2</td></tr>
+    <tr><td>Electronics</td><td>Monitor</td><td>24000</td><td>3</td></tr>
+    <tr><td>Furniture</td><td>Chair</td><td>20000</td><td>1</td></tr>
+    <tr><td>Furniture</td><td>Desk</td><td>16000</td><td>2</td></tr>
+    <tr><td>Furniture</td><td>Lamp</td><td>4800</td><td>3</td></tr>
+    <tr><td>Stationery</td><td>Notebook</td><td>1500</td><td>1</td></tr>
+    <tr><td>Stationery</td><td>Pen</td><td>400</td><td>2</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">WITH product_revenue AS (
+  SELECT p.category, p.name, sum(oi.quantity * oi.unit_price) AS revenue
+  FROM order_items oi
+  JOIN products p ON p.id = oi.product_id
+  JOIN orders o   ON o.id = oi.order_id
+  WHERE o.status &lt;> 'cancelled'
+  GROUP BY p.category, p.name
+),
+ranked AS (
+  SELECT *, row_number() OVER (PARTITION BY category
+                               ORDER BY revenue DESC, name) AS rn
+  FROM product_revenue
+)
+SELECT category, name, revenue, rn
+FROM ranked
+WHERE rn &lt;= 3
+ORDER BY category, rn;</code></pre>
+    <p><b>The trick:</b> Top-N per group in two steps: aggregate first, then number the rows inside each group and filter. Monitor is ranked on one order only, because its other order was cancelled. Stationery has only two sold products, so it has two rows.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>21. Exchange seats</h4>
+  <p>Swap the seat of every two neighbouring students in <code>seats</code> (1 with 2, 3 with 4). If the number of students is odd, the last one stays.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>id</th><th>student</th></tr>
+    <tr><td>1</td><td>Doris</td></tr>
+    <tr><td>2</td><td>Abbot</td></tr>
+    <tr><td>3</td><td>Green</td></tr>
+    <tr><td>4</td><td>Emerson</td></tr>
+    <tr><td>5</td><td>Jeames</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT CASE
+         WHEN id % 2 = 1 AND id = (SELECT max(id) FROM seats) THEN id
+         WHEN id % 2 = 1 THEN id + 1
+         ELSE id - 1
+       END AS id,
+       student
+FROM seats
+ORDER BY id;</code></pre>
+    <p><b>The trick:</b> Change the id, not the name: odd ids go up by one, even ids go down by one, and the special case (odd and last) is tested first because <code>CASE</code> stops at the first true branch.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>22. Tree node types</h4>
+  <p>Each row of <code>tree</code> is a node with its parent id. Label every node as <code>Root</code> (no parent), <code>Inner</code> (has a parent and at least one child) or <code>Leaf</code>.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>id</th><th>type</th></tr>
+    <tr><td>1</td><td>Root</td></tr>
+    <tr><td>2</td><td>Inner</td></tr>
+    <tr><td>3</td><td>Leaf</td></tr>
+    <tr><td>4</td><td>Leaf</td></tr>
+    <tr><td>5</td><td>Leaf</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT id,
+       CASE
+         WHEN p_id IS NULL THEN 'Root'
+         WHEN EXISTS (SELECT 1 FROM tree c WHERE c.p_id = t.id) THEN 'Inner'
+         ELSE 'Leaf'
+       END AS type
+FROM tree t
+ORDER BY id;</code></pre>
+    <p><b>The trick:</b> "Has a child" means "my id appears as someone's parent". Use <code>EXISTS</code>. The common wrong answer is <code>id NOT IN (SELECT p_id FROM tree)</code> for leaves: the root's NULL parent makes <code>NOT IN</code> return no rows.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>23. Friend request acceptance rate</h4>
+  <p>Acceptance rate = distinct accepted (requester, accepter) pairs divided by distinct sent (sender, receiver) pairs, rounded to 2 decimals. Return 0 if no requests were sent.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>accept_rate</th></tr>
+    <tr><td>0.80</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT round(
+         coalesce(
+           (SELECT count(*) FROM (SELECT DISTINCT requester_id, accepter_id
+                                  FROM request_accepted) a)::numeric
+           / nullif((SELECT count(*) FROM (SELECT DISTINCT sender_id, send_to_id
+                                           FROM friend_requests) r), 0),
+           0),
+         2) AS accept_rate;</code></pre>
+    <p><b>The trick:</b> Three traps in one line: duplicates (count distinct pairs), integer division (cast to <code>numeric</code>), and division by zero (<code>nullif(x, 0)</code> turns it into NULL, <code>coalesce</code> turns that into 0).</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>24. Monthly active users</h4>
+  <p>From <code>logins</code>, count distinct users who logged in at least once in each month.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>month</th><th>active_users</th></tr>
+    <tr><td>2026-01-01</td><td>3</td></tr>
+    <tr><td>2026-02-01</td><td>3</td></tr>
+    <tr><td>2026-03-01</td><td>2</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT date_trunc('month', login_date)::date AS month,
+       count(DISTINCT user_id) AS active_users
+FROM logins
+GROUP BY 1
+ORDER BY 1;</code></pre>
+    <p><b>The trick:</b> <code>date_trunc</code> maps every date to the first day of its month, which makes a clean grouping key that also sorts correctly across years. <code>count(DISTINCT ...)</code> because a user logs in many times a month.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>25. Month-over-month retention</h4>
+  <p>For each month, show active users, how many of them were also active in the <b>next</b> month, and that share as a percentage.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>month</th><th>active_users</th><th>retained_next_month</th><th>retention_pct</th></tr>
+    <tr><td>2026-01-01</td><td>3</td><td>2</td><td>66.7</td></tr>
+    <tr><td>2026-02-01</td><td>3</td><td>1</td><td>33.3</td></tr>
+    <tr><td>2026-03-01</td><td>2</td><td>0</td><td>0.0</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">WITH monthly AS (
+  SELECT DISTINCT user_id, date_trunc('month', login_date)::date AS month
+  FROM logins
+)
+SELECT cur.month,
+       count(*)                                        AS active_users,
+       count(nxt.user_id)                              AS retained_next_month,
+       round(100.0 * count(nxt.user_id) / count(*), 1) AS retention_pct
+FROM monthly cur
+LEFT JOIN monthly nxt
+       ON nxt.user_id = cur.user_id
+      AND nxt.month = (cur.month + interval '1 month')::date
+GROUP BY cur.month
+ORDER BY cur.month;</code></pre>
+    <p><b>The trick:</b> Reduce to one row per user and month, then left self-join each row to "same user, next month". <code>count(nxt.user_id)</code> counts only the matches. The last month always shows 0 because the next month has no data yet.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>26. Year-over-year revenue growth</h4>
+  <p>For each month that also has data one year earlier, show revenue, revenue of the same month last year, and the growth in percent. Ignore cancelled orders.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>month</th><th>revenue</th><th>revenue_last_year</th><th>yoy_growth_pct</th></tr>
+    <tr><td>2026-11-01</td><td>14200</td><td>60000</td><td>-76.3</td></tr>
+    <tr><td>2026-12-01</td><td>60000</td><td>32000</td><td>87.5</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">WITH monthly AS (
+  SELECT date_trunc('month', order_date)::date AS month, sum(amount) AS revenue
+  FROM orders
+  WHERE status &lt;> 'cancelled'
+  GROUP BY 1
+)
+SELECT cur.month,
+       cur.revenue,
+       prev.revenue AS revenue_last_year,
+       round(100.0 * (cur.revenue - prev.revenue) / prev.revenue, 1) AS yoy_growth_pct
+FROM monthly cur
+JOIN monthly prev ON prev.month = (cur.month - interval '1 year')::date
+ORDER BY cur.month;</code></pre>
+    <p><b>The trick:</b> Self-join the monthly totals on "month minus one year". <code>lag(revenue, 12)</code> works only if every month has a row. The join is correct even with missing months.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>27. Median salary</h4>
+  <p>Return the median salary of all employees. With an even number of rows, the median is the average of the two middle values.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>median_salary</th></tr>
+    <tr><td>5500</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY salary) AS median_salary
+FROM employees;
+
+-- Without the ordered-set aggregate
+SELECT avg(salary) AS median_salary
+FROM (
+  SELECT salary,
+         row_number() OVER (ORDER BY salary) AS rn,
+         count(*) OVER ()                    AS cnt
+  FROM employees
+) t
+WHERE rn IN ((cnt + 1) / 2, (cnt + 2) / 2);</code></pre>
+    <p><b>The trick:</b> <code>percentile_cont</code> interpolates between the two middle values. <code>percentile_disc</code> returns an actual value from the data. The manual version uses integer division: for 10 rows it picks rows 5 and 6, for 9 rows it picks row 5 twice.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>28. Pivot months to columns</h4>
+  <p>Show one row per customer with revenue for January, February, March and April 2026 as four columns (non-cancelled orders).</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>name</th><th>jan</th><th>feb</th><th>mar</th><th>apr</th></tr>
+    <tr><td>Asha</td><td>4500</td><td>0</td><td>0</td><td>32000</td></tr>
+    <tr><td>Kabir</td><td>0</td><td>0</td><td>10000</td><td>0</td></tr>
+    <tr><td>Meera</td><td>0</td><td>30000</td><td>62000</td><td>0</td></tr>
+    <tr><td>Ravi</td><td>18000</td><td>0</td><td>0</td><td>24000</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT c.name,
+       coalesce(sum(o.amount) FILTER (WHERE extract(month FROM o.order_date) = 1), 0) AS jan,
+       coalesce(sum(o.amount) FILTER (WHERE extract(month FROM o.order_date) = 2), 0) AS feb,
+       coalesce(sum(o.amount) FILTER (WHERE extract(month FROM o.order_date) = 3), 0) AS mar,
+       coalesce(sum(o.amount) FILTER (WHERE extract(month FROM o.order_date) = 4), 0) AS apr
+FROM customers c
+JOIN orders o ON o.customer_id = c.id
+WHERE o.status &lt;> 'cancelled'
+  AND o.order_date >= '2026-01-01' AND o.order_date &lt; '2026-05-01'
+GROUP BY c.id, c.name
+ORDER BY c.name;</code></pre>
+    <p><b>The trick:</b> Conditional aggregation: one aggregate per output column, each with its own filter. <code>FILTER (WHERE ...)</code> is the PostgreSQL form. <code>sum(CASE WHEN ... THEN amount ELSE 0 END)</code> is the portable form. Asha's February order was cancelled, so it is 0.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>29. Overlapping bookings</h4>
+  <p>In <code>room_bookings</code> (where <code>end_date</code> is the checkout day and is not occupied), find every pair of bookings for the same room that overlap.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>room</th><th>booking_a</th><th>booking_b</th></tr>
+    <tr><td>101</td><td>1</td><td>2</td></tr>
+    <tr><td>102</td><td>4</td><td>5</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT a.room, a.id AS booking_a, b.id AS booking_b
+FROM room_bookings a
+JOIN room_bookings b
+  ON b.room = a.room
+ AND a.id &lt; b.id
+ AND a.start_date &lt; b.end_date
+ AND b.start_date &lt; a.end_date
+ORDER BY a.room, a.id, b.id;</code></pre>
+    <p><b>The trick:</b> Two ranges overlap when each one starts before the other ends: <code>a.start &lt; b.end AND b.start &lt; a.end</code>. Strict <code>&lt;</code> because the end is exclusive, so bookings 2 and 3 (out on the 8th, in on the 8th) do not overlap. <code>a.id &lt; b.id</code> avoids self-pairs and mirrored pairs.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>30. Running balance per account</h4>
+  <p>For <code>wallet_txns</code>, show each transaction with the account balance after it.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>account_id</th><th>txn_date</th><th>amount</th><th>balance</th></tr>
+    <tr><td>1</td><td>2026-05-01</td><td>1000</td><td>1000</td></tr>
+    <tr><td>1</td><td>2026-05-03</td><td>-300</td><td>700</td></tr>
+    <tr><td>1</td><td>2026-05-07</td><td>-200</td><td>500</td></tr>
+    <tr><td>1</td><td>2026-05-09</td><td>700</td><td>1200</td></tr>
+    <tr><td>2</td><td>2026-05-03</td><td>500</td><td>500</td></tr>
+    <tr><td>2</td><td>2026-05-08</td><td>-100</td><td>400</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT account_id, txn_date, amount,
+       sum(amount) OVER (PARTITION BY account_id
+                         ORDER BY txn_date, id) AS balance
+FROM wallet_txns
+ORDER BY account_id, txn_date, id;</code></pre>
+    <p><b>The trick:</b> <code>PARTITION BY</code> restarts the running sum for each account. The <code>id</code> tiebreaker gives a defined order for two transactions on the same day.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>31. Moving 7-day average</h4>
+  <p>For <code>daily_sales</code> (one row per day), show each day with the average of that day and the six days before it.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>sale_date</th><th>amount</th><th>avg_7d</th></tr>
+    <tr><td>2026-06-01</td><td>100</td><td>100.0</td></tr>
+    <tr><td>2026-06-02</td><td>200</td><td>150.0</td></tr>
+    <tr><td>2026-06-03</td><td>150</td><td>150.0</td></tr>
+    <tr><td>2026-06-04</td><td>300</td><td>187.5</td></tr>
+    <tr><td>2026-06-05</td><td>250</td><td>200.0</td></tr>
+    <tr><td>2026-06-06</td><td>400</td><td>233.3</td></tr>
+    <tr><td>2026-06-07</td><td>350</td><td>250.0</td></tr>
+    <tr><td>2026-06-08</td><td>500</td><td>307.1</td></tr>
+    <tr><td>2026-06-09</td><td>450</td><td>342.9</td></tr>
+    <tr><td>2026-06-10</td><td>600</td><td>407.1</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT sale_date, amount,
+       round(avg(amount) OVER (ORDER BY sale_date
+                               ROWS BETWEEN 6 PRECEDING AND CURRENT ROW), 1) AS avg_7d
+FROM daily_sales
+ORDER BY sale_date;</code></pre>
+    <p><b>The trick:</b> An explicit frame. <code>ROWS BETWEEN 6 PRECEDING AND CURRENT ROW</code> means 7 rows, which equals 7 days only when no day is missing. With gaps, use <code>RANGE BETWEEN interval '6 days' PRECEDING AND CURRENT ROW</code>. The first six rows average fewer days, say so.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>32. Latest status per shipment</h4>
+  <p><code>shipment_events</code> is an append-only history. Return the current (latest) status of every shipment.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>shipment_id</th><th>status</th><th>event_time</th></tr>
+    <tr><td>1</td><td>delivered</td><td>2026-07-03 11:00:00</td></tr>
+    <tr><td>2</td><td>picked</td><td>2026-07-02 18:00:00</td></tr>
+    <tr><td>3</td><td>created</td><td>2026-07-04 08:30:00</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT DISTINCT ON (shipment_id)
+       shipment_id, status, event_time
+FROM shipment_events
+ORDER BY shipment_id, event_time DESC;</code></pre>
+    <p><b>The trick:</b> Latest row per entity is top-1 per group. <code>DISTINCT ON</code> with <code>ORDER BY entity, time DESC</code> is the shortest form, and an index on <code>(shipment_id, event_time DESC)</code> makes it fast.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>33. Org chart with level and path</h4>
+  <p>Print the whole reporting tree: every employee with their level (the top person is level 1) and the path of names from the top.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>id</th><th>name</th><th>level</th><th>path</th></tr>
+    <tr><td>1</td><td>Anita</td><td>1</td><td>Anita</td></tr>
+    <tr><td>2</td><td>Bharat</td><td>2</td><td>Anita > Bharat</td></tr>
+    <tr><td>3</td><td>Chitra</td><td>3</td><td>Anita > Bharat > Chitra</td></tr>
+    <tr><td>4</td><td>Dev</td><td>3</td><td>Anita > Bharat > Dev</td></tr>
+    <tr><td>5</td><td>Esha</td><td>2</td><td>Anita > Esha</td></tr>
+    <tr><td>6</td><td>Farid</td><td>3</td><td>Anita > Esha > Farid</td></tr>
+    <tr><td>7</td><td>Gita</td><td>3</td><td>Anita > Esha > Gita</td></tr>
+    <tr><td>8</td><td>Hari</td><td>2</td><td>Anita > Hari</td></tr>
+    <tr><td>9</td><td>Isha</td><td>3</td><td>Anita > Hari > Isha</td></tr>
+    <tr><td>10</td><td>Jai</td><td>3</td><td>Anita > Hari > Jai</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">WITH RECURSIVE org AS (
+  SELECT id, name, 1 AS level, name AS path
+  FROM employees
+  WHERE manager_id IS NULL
+
+  UNION ALL
+
+  SELECT e.id, e.name, o.level + 1, o.path || ' > ' || e.name
+  FROM employees e
+  JOIN org o ON e.manager_id = o.id
+)
+SELECT id, name, level, path
+FROM org
+ORDER BY path;</code></pre>
+    <p><b>The trick:</b> A recursive CTE has an anchor part (the root) and a recursive part that joins the table to the rows found so far. It stops when a round adds no rows. Sorting by the path prints the tree in depth-first order.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>34. All reports under each manager</h4>
+  <p>For each manager, count all direct and indirect reports and show how many levels exist below them.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>manager</th><th>total_reports</th><th>levels_below</th></tr>
+    <tr><td>Anita</td><td>9</td><td>2</td></tr>
+    <tr><td>Bharat</td><td>2</td><td>1</td></tr>
+    <tr><td>Esha</td><td>2</td><td>1</td></tr>
+    <tr><td>Hari</td><td>2</td><td>1</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">WITH RECURSIVE chain AS (
+  SELECT manager_id AS boss_id, id AS report_id, 1 AS distance
+  FROM employees
+  WHERE manager_id IS NOT NULL
+
+  UNION ALL
+
+  SELECT c.boss_id, e.id, c.distance + 1
+  FROM chain c
+  JOIN employees e ON e.manager_id = c.report_id
+)
+SELECT b.name AS manager, count(*) AS total_reports, max(distance) AS levels_below
+FROM chain c
+JOIN employees b ON b.id = c.boss_id
+GROUP BY b.id, b.name
+ORDER BY total_reports DESC, b.name;</code></pre>
+    <p><b>The trick:</b> Start with every direct (boss, report) pair, then extend each pair downwards. The result is every ancestor and descendant pair with its distance, called the transitive closure. If the data could contain a cycle, add a depth limit or the <code>CYCLE</code> clause.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>35. Customers who bought every Furniture product</h4>
+  <p>Find customers whose non-cancelled orders together contain <b>all</b> products of the category Furniture.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>name</th></tr>
+    <tr><td>Meera</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT c.name
+FROM customers c
+JOIN orders o       ON o.customer_id = c.id AND o.status &lt;> 'cancelled'
+JOIN order_items oi ON oi.order_id = o.id
+JOIN products p     ON p.id = oi.product_id
+WHERE p.category = 'Furniture'
+GROUP BY c.id, c.name
+HAVING count(DISTINCT p.id) = (SELECT count(*) FROM products
+                               WHERE category = 'Furniture');</code></pre>
+    <p><b>The trick:</b> "For all" questions (relational division): count the distinct matching items per customer and compare with the total number of items. <code>DISTINCT</code> matters because Kabir bought Lamp twice.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>36. Days between consecutive orders</h4>
+  <p>For customers 1 and 4, list their non-cancelled orders with the previous order date and the number of days since it.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>customer_id</th><th>order_id</th><th>order_date</th><th>previous_order</th><th>days_since_previous</th></tr>
+    <tr><td>1</td><td>1</td><td>2025-11-10</td><td>NULL</td><td>NULL</td></tr>
+    <tr><td>1</td><td>3</td><td>2026-01-15</td><td>2025-11-10</td><td>66</td></tr>
+    <tr><td>1</td><td>12</td><td>2026-04-22</td><td>2026-01-15</td><td>97</td></tr>
+    <tr><td>4</td><td>7</td><td>2026-03-01</td><td>NULL</td><td>NULL</td></tr>
+    <tr><td>4</td><td>8</td><td>2026-03-02</td><td>2026-03-01</td><td>1</td></tr>
+    <tr><td>4</td><td>9</td><td>2026-03-03</td><td>2026-03-02</td><td>1</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT customer_id, id AS order_id, order_date,
+       lag(order_date) OVER w              AS previous_order,
+       order_date - lag(order_date) OVER w AS days_since_previous
+FROM orders
+WHERE status &lt;> 'cancelled' AND customer_id IN (1, 4)
+WINDOW w AS (PARTITION BY customer_id ORDER BY order_date, id)
+ORDER BY customer_id, order_date;</code></pre>
+    <p><b>The trick:</b> <code>lag</code> reads the previous row of the same partition, and is NULL for the first row. Subtracting two dates gives an integer number of days. A named <code>WINDOW</code> avoids repeating the definition.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>37. Employees paid above their department average</h4>
+  <p>List employees who earn more than the average of their own department, with that average.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>name</th><th>salary</th><th>department</th><th>dept_avg</th></tr>
+    <tr><td>Anita</td><td>9000</td><td>Engineering</td><td>7125</td></tr>
+    <tr><td>Chitra</td><td>7500</td><td>Engineering</td><td>7125</td></tr>
+    <tr><td>Isha</td><td>4800</td><td>Marketing</td><td>4650</td></tr>
+    <tr><td>Esha</td><td>6000</td><td>Sales</td><td>5333</td></tr>
+    <tr><td>Farid</td><td>6000</td><td>Sales</td><td>5333</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT e.name, e.salary, d.name AS department, round(a.avg_salary) AS dept_avg
+FROM employees e
+JOIN departments d ON d.id = e.department_id
+JOIN (SELECT department_id, avg(salary) AS avg_salary
+      FROM employees
+      GROUP BY department_id) a ON a.department_id = e.department_id
+WHERE e.salary > a.avg_salary
+ORDER BY d.name, e.salary DESC;</code></pre>
+    <p><b>The trick:</b> Compare a row with an aggregate of its own group: join to a grouped subquery, or use <code>avg(salary) OVER (PARTITION BY department_id)</code> in a subquery, or a correlated subquery. All three are accepted. Say which reads the table fewer times.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>38. Orders per day including days with none</h4>
+  <p>Show the number of orders for every day from 1 to 7 March 2026, including days with zero orders.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>day</th><th>orders</th></tr>
+    <tr><td>2026-03-01</td><td>1</td></tr>
+    <tr><td>2026-03-02</td><td>1</td></tr>
+    <tr><td>2026-03-03</td><td>1</td></tr>
+    <tr><td>2026-03-04</td><td>0</td></tr>
+    <tr><td>2026-03-05</td><td>0</td></tr>
+    <tr><td>2026-03-06</td><td>0</td></tr>
+    <tr><td>2026-03-07</td><td>0</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT d::date AS day, count(o.id) AS orders
+FROM generate_series('2026-03-01'::date, '2026-03-07'::date, interval '1 day') AS d
+LEFT JOIN orders o ON o.order_date = d::date
+GROUP BY d
+ORDER BY d;</code></pre>
+    <p><b>The trick:</b> <code>GROUP BY</code> can only show groups that exist. For a continuous axis, build the calendar with <code>generate_series</code> and left join the facts to it.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>39. Products often bought together</h4>
+  <p>Find pairs of products that appear in the same order at least twice (market basket analysis).</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>product_a</th><th>product_b</th><th>orders_together</th></tr>
+    <tr><td>Chair</td><td>Lamp</td><td>2</td></tr>
+    <tr><td>Desk</td><td>Chair</td><td>2</td></tr>
+    <tr><td>Phone</td><td>Headphones</td><td>2</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT p1.name AS product_a, p2.name AS product_b, count(*) AS orders_together
+FROM order_items a
+JOIN order_items b
+  ON b.order_id = a.order_id
+ AND a.product_id &lt; b.product_id
+JOIN products p1 ON p1.id = a.product_id
+JOIN products p2 ON p2.id = b.product_id
+GROUP BY p1.name, p2.name
+HAVING count(*) >= 2
+ORDER BY orders_together DESC, product_a, product_b;</code></pre>
+    <p><b>The trick:</b> Self-join the items of the same order. <code>a.product_id &lt; b.product_id</code> keeps each pair once: no (A, A) and no (B, A) duplicate of (A, B).</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>40. New and returning customers per month</h4>
+  <p>For each month with non-cancelled orders, count customers who placed their first ever order in that month (new) and customers who had ordered in an earlier month (returning).</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>month</th><th>new_customers</th><th>returning_customers</th></tr>
+    <tr><td>2025-11-01</td><td>1</td><td>0</td></tr>
+    <tr><td>2025-12-01</td><td>1</td><td>0</td></tr>
+    <tr><td>2026-01-01</td><td>0</td><td>2</td></tr>
+    <tr><td>2026-02-01</td><td>1</td><td>0</td></tr>
+    <tr><td>2026-03-01</td><td>1</td><td>1</td></tr>
+    <tr><td>2026-04-01</td><td>0</td><td>2</td></tr>
+    <tr><td>2026-11-01</td><td>0</td><td>1</td></tr>
+    <tr><td>2026-12-01</td><td>0</td><td>1</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">WITH firsts AS (
+  SELECT customer_id, date_trunc('month', min(order_date)) AS first_month
+  FROM orders
+  WHERE status &lt;> 'cancelled'
+  GROUP BY customer_id
+)
+SELECT date_trunc('month', o.order_date)::date AS month,
+       count(DISTINCT o.customer_id)
+         FILTER (WHERE f.first_month = date_trunc('month', o.order_date)) AS new_customers,
+       count(DISTINCT o.customer_id)
+         FILTER (WHERE f.first_month &lt; date_trunc('month', o.order_date)) AS returning_customers
+FROM orders o
+JOIN firsts f USING (customer_id)
+WHERE o.status &lt;> 'cancelled'
+GROUP BY 1
+ORDER BY 1;</code></pre>
+    <p><b>The trick:</b> Compute each customer's first month once, join it back, and classify every order by comparing its month with the first month. <code>count(DISTINCT ...) FILTER</code> counts a customer once per month.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>41. Cities where every customer has ordered</h4>
+  <p>Return cities in which <b>all</b> customers have placed at least one order.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>city</th></tr>
+    <tr><td>Pune</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT c.city
+FROM customers c
+LEFT JOIN (SELECT DISTINCT customer_id FROM orders) o ON o.customer_id = c.id
+GROUP BY c.city
+HAVING bool_and(o.customer_id IS NOT NULL)
+ORDER BY c.city;</code></pre>
+    <p><b>The trick:</b> "Every member of the group satisfies X" is <code>HAVING bool_and(X)</code>, or <code>HAVING count(*) = count(o.customer_id)</code>. The equivalent double negative is "no customer in the city exists without an order".</p>
+  </details>
+</div>
+
+<h3>Hard problems (42 to 51)</h3>
+
+<div class="task" data-level="hard">
+  <h4>42. Trips and users: cancellation rate</h4>
+  <p>For each day from 1 to 3 October 2026, compute the cancellation rate of trips where <b>both</b> the client and the driver are not banned. Rate = cancelled trips (by client or driver) / total trips that day, rounded to 2 decimals.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>day</th><th>cancellation_rate</th></tr>
+    <tr><td>2026-10-01</td><td>0.33</td></tr>
+    <tr><td>2026-10-02</td><td>0.00</td></tr>
+    <tr><td>2026-10-03</td><td>0.50</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT t.request_date AS day,
+       round(avg(CASE WHEN t.status LIKE 'cancelled%' THEN 1.0 ELSE 0 END), 2)
+         AS cancellation_rate
+FROM trips t
+JOIN ride_users c ON c.id = t.client_id AND NOT c.banned
+JOIN ride_users d ON d.id = t.driver_id AND NOT d.banned
+WHERE t.request_date BETWEEN '2026-10-01' AND '2026-10-03'
+GROUP BY t.request_date
+ORDER BY day;</code></pre>
+    <p><b>The trick:</b> Join the users table twice, once per role, to remove banned people before counting. The average of a 1/0 flag is the rate, with no separate numerator and denominator. On 1 October trip 2 is excluded (banned client), which leaves 1 cancelled of 3.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>43. Human traffic of stadium</h4>
+  <p>Return the rows of <code>stadium</code> that belong to a run of three or more consecutive ids where every row has <code>people &gt;= 100</code>.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>id</th><th>visit_date</th><th>people</th></tr>
+    <tr><td>5</td><td>2026-01-05</td><td>145</td></tr>
+    <tr><td>6</td><td>2026-01-06</td><td>1455</td></tr>
+    <tr><td>7</td><td>2026-01-07</td><td>199</td></tr>
+    <tr><td>8</td><td>2026-01-09</td><td>188</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">WITH busy AS (
+  SELECT *, id - row_number() OVER (ORDER BY id) AS grp
+  FROM stadium
+  WHERE people >= 100
+),
+sized AS (
+  SELECT *, count(*) OVER (PARTITION BY grp) AS run_length
+  FROM busy
+)
+SELECT id, visit_date, people
+FROM sized
+WHERE run_length >= 3
+ORDER BY visit_date;</code></pre>
+    <p><b>The trick:</b> Gaps and islands. After filtering, consecutive ids rise by 1 and so does <code>row_number</code>, so their difference is constant inside one run and changes at each gap. Group by that difference. Ids 2 and 3 form a run of only two, so they are left out.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>44. Longest login streak per user</h4>
+  <p>For each user in <code>logins</code>, find the longest run of consecutive login days, with its first and last day.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>user_id</th><th>streak_days</th><th>streak_start</th><th>streak_end</th></tr>
+    <tr><td>1</td><td>3</td><td>2026-01-01</td><td>2026-01-03</td></tr>
+    <tr><td>2</td><td>4</td><td>2026-02-10</td><td>2026-02-13</td></tr>
+    <tr><td>3</td><td>1</td><td>2026-01-15</td><td>2026-01-15</td></tr>
+    <tr><td>4</td><td>1</td><td>2026-02-20</td><td>2026-02-20</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">WITH grouped AS (
+  SELECT user_id, login_date,
+         login_date - (row_number() OVER (PARTITION BY user_id
+                                          ORDER BY login_date))::int AS grp
+  FROM logins
+),
+streaks AS (
+  SELECT user_id, count(*) AS streak_days,
+         min(login_date) AS streak_start, max(login_date) AS streak_end
+  FROM grouped
+  GROUP BY user_id, grp
+)
+SELECT DISTINCT ON (user_id) user_id, streak_days, streak_start, streak_end
+FROM streaks
+ORDER BY user_id, streak_days DESC, streak_start;</code></pre>
+    <p><b>The trick:</b> The same island trick on dates: date minus row number is the same date for every day of one streak. Then two more steps: aggregate each island, and keep the longest island per user. If a user can log in twice a day, deduplicate the dates first.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>45. Customers with purchases on 3 consecutive days</h4>
+  <p>Find customers who placed non-cancelled orders on at least three consecutive calendar days.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>id</th><th>name</th></tr>
+    <tr><td>4</td><td>Kabir</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">WITH days AS (
+  SELECT DISTINCT customer_id, order_date
+  FROM orders
+  WHERE status &lt;> 'cancelled'
+),
+flagged AS (
+  SELECT customer_id, order_date,
+         lead(order_date, 2) OVER (PARTITION BY customer_id
+                                   ORDER BY order_date) AS third_day
+  FROM days
+)
+SELECT DISTINCT c.id, c.name
+FROM flagged f
+JOIN customers c ON c.id = f.customer_id
+WHERE f.third_day = f.order_date + 2;</code></pre>
+    <p><b>The trick:</b> After removing duplicate days, the dates of one customer are strictly increasing. If the date two rows ahead is exactly two days later, the row in between must be the day in between. The island method also works and generalises to "N or more days".</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>46. Funnel conversion</h4>
+  <p>From <code>funnel_events</code> compute how many users viewed, how many then added to cart, how many then purchased, and the conversion rate of each step. Steps must happen in order.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>viewed</th><th>added_to_cart</th><th>purchased</th><th>view_to_cart_pct</th><th>cart_to_purchase_pct</th></tr>
+    <tr><td>5</td><td>3</td><td>2</td><td>60.0</td><td>66.7</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">WITH per_user AS (
+  SELECT user_id,
+         min(event_time) FILTER (WHERE event = 'view')        AS viewed_at,
+         min(event_time) FILTER (WHERE event = 'add_to_cart') AS carted_at,
+         min(event_time) FILTER (WHERE event = 'purchase')    AS purchased_at
+  FROM funnel_events
+  GROUP BY user_id
+),
+steps AS (
+  SELECT viewed_at IS NOT NULL                               AS did_view,
+         carted_at > viewed_at                               AS did_cart,
+         carted_at > viewed_at AND purchased_at > carted_at  AS did_buy
+  FROM per_user
+)
+SELECT count(*) FILTER (WHERE did_view) AS viewed,
+       count(*) FILTER (WHERE did_cart) AS added_to_cart,
+       count(*) FILTER (WHERE did_buy)  AS purchased,
+       round(100.0 * count(*) FILTER (WHERE did_cart)
+             / nullif(count(*) FILTER (WHERE did_view), 0), 1) AS view_to_cart_pct,
+       round(100.0 * count(*) FILTER (WHERE did_buy)
+             / nullif(count(*) FILTER (WHERE did_cart), 0), 1) AS cart_to_purchase_pct
+FROM steps;</code></pre>
+    <p><b>The trick:</b> Collapse events to one row per user with the first time of each step, then count users who reached each step <b>in order</b>. A comparison with NULL is not true, so users who never reached a step drop out of the later counts automatically.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>47. Sessionization</h4>
+  <p>Group each user's rows in <code>clicks</code> into sessions. A new session starts when the gap from the previous click is more than 30 minutes. Show start, end and click count of each session.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>user_id</th><th>session_no</th><th>session_start</th><th>session_end</th><th>clicks</th></tr>
+    <tr><td>1</td><td>1</td><td>2026-09-01 10:00:00</td><td>2026-09-01 10:25:00</td><td>3</td></tr>
+    <tr><td>1</td><td>2</td><td>2026-09-01 11:30:00</td><td>2026-09-01 11:40:00</td><td>2</td></tr>
+    <tr><td>2</td><td>1</td><td>2026-09-01 09:00:00</td><td>2026-09-01 09:00:00</td><td>1</td></tr>
+    <tr><td>2</td><td>2</td><td>2026-09-01 09:45:00</td><td>2026-09-01 09:45:00</td><td>1</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">WITH marked AS (
+  SELECT user_id, click_time,
+         CASE WHEN click_time - lag(click_time) OVER (PARTITION BY user_id
+                                                      ORDER BY click_time)
+                   &lt;= interval '30 minutes'
+              THEN 0 ELSE 1 END AS is_new
+  FROM clicks
+),
+numbered AS (
+  SELECT *, sum(is_new) OVER (PARTITION BY user_id ORDER BY click_time) AS session_no
+  FROM marked
+)
+SELECT user_id, session_no,
+       min(click_time) AS session_start,
+       max(click_time) AS session_end,
+       count(*)        AS clicks
+FROM numbered
+GROUP BY user_id, session_no
+ORDER BY user_id, session_no;</code></pre>
+    <p><b>The trick:</b> Flag, then running sum. Step 1 marks each row that starts a new session with 1 (the first click has no previous row, the comparison is NULL, so it falls to <code>ELSE 1</code>). Step 2: a running sum of the flags gives every row its session number. Step 3 groups by it.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>48. Ranges of consecutive ids</h4>
+  <p>Collapse the ids in <code>tickets</code> into ranges of consecutive values with start, end and size.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>range_start</th><th>range_end</th><th>size</th></tr>
+    <tr><td>1</td><td>3</td><td>3</td></tr>
+    <tr><td>5</td><td>6</td><td>2</td></tr>
+    <tr><td>9</td><td>9</td><td>1</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT min(id) AS range_start, max(id) AS range_end, count(*) AS size
+FROM (
+  SELECT id, id - row_number() OVER (ORDER BY id) AS grp
+  FROM tickets
+) t
+GROUP BY grp
+ORDER BY range_start;</code></pre>
+    <p><b>The trick:</b> The pure islands problem. <code>id - row_number()</code> labels each island, <code>GROUP BY</code> the label and take <code>min</code> and <code>max</code>. The gaps are the spaces between one range's end and the next range's start.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>49. Department top three salaries</h4>
+  <p>For each department list employees whose salary is among the top three <b>distinct</b> salaries of that department.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>department</th><th>employee</th><th>salary</th></tr>
+    <tr><td>Engineering</td><td>Anita</td><td>9000</td></tr>
+    <tr><td>Engineering</td><td>Chitra</td><td>7500</td></tr>
+    <tr><td>Engineering</td><td>Bharat</td><td>7000</td></tr>
+    <tr><td>Marketing</td><td>Isha</td><td>4800</td></tr>
+    <tr><td>Marketing</td><td>Hari</td><td>4500</td></tr>
+    <tr><td>Sales</td><td>Esha</td><td>6000</td></tr>
+    <tr><td>Sales</td><td>Farid</td><td>6000</td></tr>
+    <tr><td>Sales</td><td>Gita</td><td>4000</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT department, employee, salary
+FROM (
+  SELECT d.name AS department, e.name AS employee, e.salary,
+         dense_rank() OVER (PARTITION BY e.department_id
+                            ORDER BY e.salary DESC) AS rnk
+  FROM employees e
+  JOIN departments d ON d.id = e.department_id
+) ranked
+WHERE rnk &lt;= 3
+ORDER BY department, salary DESC, employee;</code></pre>
+    <p><b>The trick:</b> "Top three distinct salaries" means ties share a place and do not use up the next place: <code>dense_rank</code>. Dev (4th distinct salary in Engineering) is the only employee with a department who is left out. In Sales, Esha and Farid share rank 1 and Gita is rank 2.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>50. Merge overlapping bookings into busy periods</h4>
+  <p>For each room in <code>room_bookings</code>, merge bookings that overlap or touch into continuous busy periods.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>room</th><th>busy_from</th><th>busy_until</th></tr>
+    <tr><td>101</td><td>2026-12-01</td><td>2026-12-10</td></tr>
+    <tr><td>102</td><td>2026-12-02</td><td>2026-12-06</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">WITH ordered AS (
+  SELECT room, start_date, end_date,
+         max(end_date) OVER (PARTITION BY room
+                             ORDER BY start_date, end_date
+                             ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
+           AS prev_max_end
+  FROM room_bookings
+),
+marked AS (
+  SELECT *, CASE WHEN prev_max_end IS NULL OR start_date > prev_max_end
+                 THEN 1 ELSE 0 END AS is_new
+  FROM ordered
+),
+grouped AS (
+  SELECT *, sum(is_new) OVER (PARTITION BY room
+                              ORDER BY start_date, end_date) AS grp
+  FROM marked
+)
+SELECT room, min(start_date) AS busy_from, max(end_date) AS busy_until
+FROM grouped
+GROUP BY room, grp
+ORDER BY room, busy_from;</code></pre>
+    <p><b>The trick:</b> Sort by start. A booking starts a new period only if it begins after the <b>largest end seen so far</b>, not just after the previous row's end, because an earlier long booking can cover several later ones (room 102). Then flag and running sum, as in sessionization.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>51. Products that make up 80% of revenue</h4>
+  <p>List products in descending revenue order until their cumulative revenue first reaches 80% of the total (non-cancelled orders). Show each product's cumulative share.</p>
+  <p><b>Expected result</b></p>
+  <table>
+    <tr><th>name</th><th>revenue</th><th>cumulative_pct</th></tr>
+    <tr><td>Laptop</td><td>180000</td><td>51.9</td></tr>
+    <tr><td>Phone</td><td>90000</td><td>77.9</td></tr>
+    <tr><td>Monitor</td><td>24000</td><td>84.8</td></tr>
+  </table>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">WITH rev AS (
+  SELECT p.name, sum(oi.quantity * oi.unit_price) AS revenue
+  FROM order_items oi
+  JOIN products p ON p.id = oi.product_id
+  JOIN orders o   ON o.id = oi.order_id
+  WHERE o.status &lt;> 'cancelled'
+  GROUP BY p.name
+),
+cum AS (
+  SELECT name, revenue,
+         sum(revenue) OVER (ORDER BY revenue DESC, name) AS running,
+         sum(revenue) OVER ()                            AS total
+  FROM rev
+)
+SELECT name, revenue, round(100.0 * running / total, 1) AS cumulative_pct
+FROM cum
+WHERE running - revenue &lt; 0.8 * total
+ORDER BY revenue DESC, name;</code></pre>
+    <p><b>The trick:</b> Running total divided by grand total gives the cumulative share. The filter <code>running - revenue &lt; 0.8 * total</code> keeps a row if the total <b>before</b> it was still under 80%, so the product that crosses the line is included.</p>
+  </details>
+</div>
+
+<h3>SQL quiz machine</h3>
+
+<p>The machine picks a problem from the bank above. Write your query on paper or in your database first. Use the hint only if you are stuck, then compare with the answer and score yourself honestly.</p>
+
+<div class="lab" id="lab-sqlquiz">
+  <div class="viz-head"><span>SQL quiz machine</span><span class="sp"></span><button class="btn pri" data-next>New problem</button></div>
+  <div class="lab-body">
+    <div class="lab-row">
+      <label>Level <select data-level>
+        <option value="all">All levels</option>
+        <option value="easy">Easy</option>
+        <option value="medium">Medium</option>
+        <option value="hard">Hard</option>
+      </select></label>
+      <span class="pill" data-score>Score 0 of 0</span>
+      <span class="pill" data-seen>Seen 0</span>
+    </div>
+    <div class="lab-out" data-q>Press "New problem" to start.</div>
+    <div class="lab-row">
+      <button class="btn" data-hint>Show hint</button>
+      <button class="btn" data-ans>Show answer</button>
+      <button class="btn" data-ok>I got it</button>
+      <button class="btn" data-miss>I missed it</button>
+      <button class="btn" data-open>Open in the bank</button>
+    </div>
+    <div class="lab-out" data-a></div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-sqlquiz');
+  if (!root) return;
+  const HINTS = [{"n":1,"hint":"Largest salary that is smaller than the largest salary. Think about what is returned when the table has one row."},{"n":2,"hint":"Which ranking function gives ties the same number without gaps?"},{"n":3,"hint":"Join the table to itself: employee row to manager row."},{"n":4,"hint":"Group by the column, then filter the groups, not the rows."},{"n":5,"hint":"Anti-join. Which of the three ways to write it breaks when the subquery returns a NULL?"},{"n":6,"hint":"Rank inside each department, keep rank 1. Why can you not put the window function in WHERE?"},{"n":7,"hint":"Previous day, not previous row. What if a date is missing?"},{"n":8,"hint":"LEFT JOIN. Where does the condition on the right table go: ON or WHERE?"},{"n":11,"hint":"Delete a row if a \"better\" row with the same email exists. PostgreSQL has DELETE ... USING."},{"n":12,"hint":"First row per group. PostgreSQL has a short syntax for this, and there is a portable window version."},{"n":13,"hint":"Generate the full list of expected values, then anti-join."},{"n":14,"hint":"Aggregate + OVER (ORDER BY ...). What happens to the running total on rows with equal dates?"},{"n":15,"hint":"A window function over the grouped rows: sum(sum(x)) OVER ()."},{"n":18,"hint":"Three ranking functions exist. Which one has no gaps?"},{"n":19,"hint":"Compare each row with the previous two rows."},{"n":20,"hint":"Aggregate in one CTE, number rows per category in the next, filter outside."},{"n":21,"hint":"Do not move names. Compute a new id for each row with CASE."},{"n":22,"hint":"A node has children if its id appears in the parent column. Beware NOT IN with the NULL parent."},{"n":23,"hint":"Distinct pairs, numeric division, and protect against zero requests."},{"n":25,"hint":"One row per (user, month). Self-join to the same user one month later."},{"n":26,"hint":"Aggregate per month, then join each month to the same month one year earlier."},{"n":27,"hint":"PostgreSQL has an ordered-set aggregate for percentiles. Can you also do it with row_number and count?"},{"n":28,"hint":"One aggregate per output column, each one counting only its own month."},{"n":29,"hint":"Two ranges overlap when each starts before the other ends."},{"n":31,"hint":"A window frame: current row and the six before it. ROWS or RANGE?"},{"n":32,"hint":"Top-1 per group ordered by time descending."},{"n":33,"hint":"WITH RECURSIVE: anchor = people with no manager, recursive step = their reports."},{"n":35,"hint":"Count distinct Furniture products per customer and compare with the number of Furniture products."},{"n":38,"hint":"Build the list of days first, then LEFT JOIN orders to it."},{"n":39,"hint":"Self-join order_items on the same order. How do you avoid counting (A, B) and (B, A) twice?"},{"n":42,"hint":"Join the users table twice. The average of a 1/0 flag is a rate."},{"n":43,"hint":"Gaps and islands: id minus row_number is constant inside a run of consecutive ids."},{"n":44,"hint":"date - row_number() is constant within a streak. Then aggregate islands, then top-1 per user."},{"n":45,"hint":"Deduplicate days, then look two rows ahead with lead(). What must that date be?"},{"n":46,"hint":"One row per user with the first timestamp of each step, then conditional counts."},{"n":47,"hint":"Mark session starts with 1 using lag(), then a running sum of the marks is the session number."},{"n":49,"hint":"Top three distinct values per group: which ranking function?"},{"n":50,"hint":"Compare each start with the maximum end of all earlier rows, not only the previous row."}];
+  const $ = s => root.querySelector(s);
+  const qBox = $('[data-q]'), aBox = $('[data-a]'), scoreEl = $('[data-score]'), seenEl = $('[data-seen]'), levelSel = $('[data-level]');
+  let pool = null, queue = [], current = null, got = 0, tried = 0, seen = 0, scored = false;
+  // Read the question and the solution of each hinted problem from the task blocks on this page.
+  function build() {
+    const byNo = {};
+    HINTS.forEach(h => { byNo[h.n] = h.hint; });
+    const list = [];
+    document.querySelectorAll('main.doc .task').forEach(task => {
+      const h4 = task.querySelector('h4');
+      const m = h4 && /^(\d+)\.\s+(.*)$/.exec(h4.textContent.trim());
+      if (!m || !byNo[m[1]]) return;
+      const q = task.querySelector('p');
+      const code = task.querySelector('.sol code');
+      if (!q || !code) return;
+      list.push({ n: Number(m[1]), title: m[2], level: task.dataset.level || 'easy',
+                  question: q.textContent.trim(), hint: byNo[m[1]], answer: code.textContent, el: task });
+    });
+    return list;
+  }
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function refill() {
+    const lv = levelSel.value;
+    queue = shuffle(pool.filter(p => lv === 'all' || p.level === lv));
+  }
+  function showScore() {
+    scoreEl.textContent = 'Score ' + got + ' of ' + tried;
+    seenEl.textContent = 'Seen ' + seen;
+  }
+  function next() {
+    if (!pool) pool = build();
+    if (!pool.length) { qBox.textContent = 'No problems found on this page.'; return; }
+    if (!queue.length) refill();
+    if (!queue.length) { qBox.textContent = 'No problems at this level.'; return; }
+    current = queue.pop(); scored = false; seen++;
+    qBox.textContent = '#' + current.n + '  [' + current.level + ']  ' + current.title + '\n\n' + current.question +
+      '\n\nTables: see "The sample schema" above. Write your query before asking for help.';
+    aBox.textContent = '';
+    showScore();
+  }
+  function need() { if (!current) { qBox.textContent = 'Press "New problem" first.'; return false; } return true; }
+  $('[data-next]').onclick = next;
+  $('[data-hint]').onclick = () => { if (need()) aBox.textContent = 'Hint: ' + current.hint; };
+  $('[data-ans]').onclick = () => { if (need()) aBox.textContent = current.answer; };
+  function score(ok) {
+    if (!need()) return;
+    if (scored) { aBox.textContent = 'Already scored. Press "New problem".'; return; }
+    scored = true; tried++; if (ok) got++;
+    showScore();
+    aBox.textContent = (ok ? 'Good. ' : 'Noted. Redo this one tomorrow without looking. ') +
+      'Open it in the bank to read the trick, or take a new problem.';
+  }
+  $('[data-ok]').onclick = () => score(true);
+  $('[data-miss]').onclick = () => score(false);
+  $('[data-open]').onclick = () => {
+    if (!need()) return;
+    const sol = current.el.querySelector('details.sol');
+    if (sol) sol.open = true;
+    if (current.el.scrollIntoView) current.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  levelSel.onchange = () => { queue = []; };
+})();
+</script>
+
+<details class="qa" data-level="basic">
+  <summary>Why is NOT EXISTS preferred over NOT IN for "rows with no match"?</summary>
+  <p>Both express an anti-join, but they treat <code>NULL</code> differently. <code>x NOT IN (list)</code> means "x is different from every element". If one element is <code>NULL</code>, the comparison with it is unknown, so the whole predicate can never be true and the query returns no rows. <code>NOT EXISTS</code> only asks whether the subquery returns a row, so <code>NULL</code>s do not matter. The planner also recognises <code>NOT EXISTS</code> as an anti-join and can use a hash or merge strategy, while <code>NOT IN</code> with a nullable column often cannot be optimised that way.</p>
+  <details class="cross"><summary>When is NOT IN safe?</summary><p>With a list of constants that contains no <code>NULL</code>, or when the subquery column is declared <code>NOT NULL</code>. The left side matters too: a <code>NULL</code> on the left is never returned by either form.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>You solved "top 3 per category" with a window function. How does it perform on 200 million rows, and what are the alternatives?</summary>
+  <p>The window version must read every qualifying row, sort or hash them by partition, number them, and then throw most away. That is fine for an analytics query, too slow for a page load. Alternatives: if the number of categories is small and there is an index on <code>(category, revenue DESC)</code>, a <code>LATERAL</code> subquery with <code>LIMIT 3</code> per category does one short index scan per category. If the measure is an aggregate that is expensive to compute, keep a summary table or materialized view refreshed on a schedule and read the top 3 from it.</p>
+  <details class="cross"><summary>How would you prove which is faster?</summary><p>Run both with <code>EXPLAIN (ANALYZE, BUFFERS)</code> on production-sized data and compare execution time and buffers read. The plan shows whether the window version sorts on disk and whether the lateral version really uses the index.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Second or Nth highest: <code>dense_rank</code>, or <code>max</code> below <code>max</code>. Return NULL when it does not exist.</li>
+  <li>Group winners with ties: <code>rank() = 1</code> in a subquery.</li>
+  <li>Previous row: <code>lag</code>. Previous day: join on date minus one.</li>
+  <li>Keep unmatched rows: <code>LEFT JOIN</code>, condition in <code>ON</code>, <code>count(column)</code>.</li>
+  <li>Rates: <code>avg</code> of a 1/0 flag, or numeric division with <code>nullif</code> for zero.</li>
+  <li>Retention and year-over-year: aggregate to months, self-join on month plus or minus an interval.</li>
+  <li>Funnels: one row per user with the first time of each step, then conditional counts.</li>
+  <li>Merging intervals: compare each start with the maximum end so far, flag, running sum.</li>
+</ul></div>
+

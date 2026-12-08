@@ -1,0 +1,1770 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design Case Studies · System Design · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">System Design · Part 5</span>
+  <h1>Design Case Studies</h1>
+  <p class="lead">The capstone of the System Design track. You get one repeatable framework, then 21 systems designed step by step with numbers, APIs, data models, diagrams, deep dives and the follow-up questions interviewers ask, including three AI-product designs and three frontend designs.</p>
+  <div class="meta"><span>⏱ 8 sessions</span><span>Level: scratch → senior</span><span>Prereq: Parts 1 to 4</span></div>
+</header>
+
+<h2>What you will be able to do</h2>
+<ul>
+  <li>Run a 45-minute system design interview with a fixed structure and know what to say in each minute.</li>
+  <li>Turn vague prompts ("design Twitter") into clear requirements, numbers, an API and a data model.</li>
+  <li>Pick components from a small set of building blocks and justify each choice.</li>
+  <li>Explain the hardest part of each classic system: fan-out, double booking, overselling, presence, geo search, quorum, ledgers.</li>
+  <li>Design AI products: a streaming chat application, RAG search and an agent platform.</li>
+  <li>Handle frontend system design prompts: infinite feed, autocomplete, real-time dashboard.</li>
+  <li>Answer cross-questions about bottlenecks, failures and trade-offs without freezing.</li>
+</ul>
+<p>This page applies ideas taught earlier. When a concept appears, it is recapped in one line and linked: scaling, caching, replication, sharding and CAP in <a href="01-foundations.html">Part 1</a>; REST, pagination and idempotency keys in <a href="02-api-design.html">Part 2</a>; authentication in <a href="03-auth-security.html">Part 3</a>; queues, Kafka, sagas and the outbox in <a href="04-messaging-microservices.html">Part 4</a>.</p>
+
+<div class="flow" data-title="Map of this page" data-dir="v">
+  <div class="step">Framework<p>The eight-step interview flow with a minute-by-minute plan, a building-blocks cheat table and common mistakes.</p></div>
+  <div class="step">Core web systems<p>URL shortener, pastebin and file sharing, rate limiter, notification system.</p></div>
+  <div class="step">Social and real-time<p>News feed, chat, typeahead, image sharing, collaborative editor.</p></div>
+  <div class="step">Commerce and money<p>E-commerce, ticket booking, ride sharing, payments and wallet.</p></div>
+  <div class="step">Infrastructure<p>Video streaming, web crawler, job scheduler, key-value store, metrics and logging pipeline.</p></div>
+  <div class="step">AI products<p>ChatGPT-like chat, RAG document search, AI agent platform.</p></div>
+  <div class="step">Frontend designs<p>Infinite-scroll feed, autocomplete component, real-time dashboard.</p></div>
+  <div class="step">Practice<p>Question bank, estimation drills, database quizzes, bottleneck hunts, a mock round script and the revision sheet.</p></div>
+</div>
+
+<h2>The interview framework</h2>
+<div class="analogy"><p>An architect does not start by choosing bricks. They ask who will live in the house, how many people, and the budget. Then they sketch rooms, then decide materials, then check where the roof might leak. A system design interview follows the same order. Jumping to "we will use Kafka" in the first minute is choosing bricks first.</p></div>
+<p>A <b>system design interview</b> is an open conversation of about 45 minutes in which you design a large system on a whiteboard. There is no single correct answer. The interviewer scores how you think: do you clarify, use numbers, make reasoned choices, find weak points and communicate clearly. A fixed structure stops you from getting lost. The framework was introduced in <a href="01-foundations.html">Part 1</a>. Here it is as a timed script.</p>
+
+<div class="flow" data-title="The eight steps (45 minutes)" data-dir="v">
+  <div class="step">1. Requirements (0 to 5 min)<p>Ask what the system must do (functional) and how well (non-functional: scale, latency, availability, consistency). State what is out of scope. Say: "Let me confirm the scope before I design."</p></div>
+  <div class="step">2. Estimation (5 to 8 min)<p>Users, requests per second, read to write ratio, storage per year, bandwidth. Round hard. Say: "These numbers tell me this is read heavy, so I will optimise reads."</p></div>
+  <div class="step">3. API (8 to 12 min)<p>The 3 to 6 main endpoints with inputs and outputs. Say: "This is the contract; the rest of the design must serve it."</p></div>
+  <div class="step">4. Data model (12 to 17 min)<p>Main entities, key fields, primary keys, access patterns, and the database type with a reason.</p></div>
+  <div class="step">5. High-level design (17 to 27 min)<p>Draw clients, load balancer, services, databases, caches, queues. Walk through one write and one read from start to end.</p></div>
+  <div class="step">6. Deep dives (27 to 40 min)<p>Pick the two or three hardest parts, or follow the interviewer. This is where senior signals come from.</p></div>
+  <div class="step">7. Bottlenecks (40 to 43 min)<p>Single points of failure, hot keys, what breaks at 10 times the load, monitoring.</p></div>
+  <div class="step">8. Trade-offs and wrap-up (43 to 45 min)<p>Summarise the design in three sentences, name what you chose and what you gave up, and what you would do with more time.</p></div>
+</div>
+
+<h3>What to ask in step 1</h3>
+<table>
+  <tr><th>Topic</th><th>Questions</th></tr>
+  <tr><td>Functional</td><td>Who are the users? What are the 3 core actions? What is explicitly out of scope?</td></tr>
+  <tr><td>Scale</td><td>Daily active users? Reads versus writes? Peak versus average? Growth?</td></tr>
+  <tr><td>Latency</td><td>What must feel instant? What may take seconds or minutes?</td></tr>
+  <tr><td>Consistency</td><td>Where is stale data acceptable (a like count) and where not (a balance, a seat)?</td></tr>
+  <tr><td>Availability and durability</td><td>Is downtime or data loss worse? Can we ever lose a write?</td></tr>
+  <tr><td>Other</td><td>Single region or global? Mobile, web or both? Security or compliance needs?</td></tr>
+</table>
+
+<h3>Numbers to memorise for step 2</h3>
+<table>
+  <tr><th>Fact</th><th>Value to use</th></tr>
+  <tr><td>Seconds in a day</td><td>86,400, round to 100,000 (10<sup>5</sup>)</td></tr>
+  <tr><td>1 million requests per day</td><td>About 12 per second</td></tr>
+  <tr><td>100 million requests per day</td><td>About 1,200 per second</td></tr>
+  <tr><td>Peak traffic</td><td>2 to 5 times the average</td></tr>
+  <tr><td>1 KB × 1 million</td><td>1 GB</td></tr>
+  <tr><td>1 KB × 1 billion</td><td>1 TB</td></tr>
+  <tr><td>1 MB × 1 million</td><td>1 TB</td></tr>
+  <tr><td>One good database server</td><td>Thousands of simple queries per second; tens of thousands with caching and replicas</td></tr>
+  <tr><td>One Redis node</td><td>About 100,000 simple operations per second</td></tr>
+  <tr><td>Memory read / SSD read / same-region network / cross-continent</td><td>About 100 ns / 100 µs / 0.5 to 1 ms / 100 to 150 ms</td></tr>
+</table>
+<div class="say"><p>"Before I draw anything I want to confirm scope. I will cover creating and reading posts and the home feed, and leave out ads and search unless you want them. I assume 100 million daily users, reads about 100 times writes, feed latency under 200 milliseconds, and eventual consistency is fine for the feed. Is that right?"</p></div>
+<div class="trap"><p>Interviewers often say "design X" and nothing else, to see whether you start drawing. Starting to draw is the wrong move. Spend the first minutes asking and stating assumptions out loud. If they say "you decide", decide quickly, say the number and move on.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What are functional and non-functional requirements? Give examples for a chat app.</summary>
+  <p>Functional requirements are what the system does: send a message, see delivery status, create a group. Non-functional requirements are how well it does it: messages delivered in under 500 ms, 99.99% availability, messages never lost, support for 50 million concurrent connections, end-to-end encryption. Non-functional requirements drive the architecture. Two systems with the same features but different scale or consistency needs have very different designs.</p>
+  <details class="cross"><summary>Which non-functional requirement changes a design the most?</summary><p>Usually the consistency requirement and the read to write ratio. Strong consistency forces a single source of truth and limits caching and geographic spread. A very read-heavy system is built around caches, replicas and precomputed views. A very write-heavy system is built around partitioning, queues and append-only storage.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>The interviewer gives no numbers. How do you estimate scale?</summary>
+  <p>I state assumptions and derive from them. Start with daily active users, then actions per user per day, which gives requests per day; divide by about 100,000 for requests per second and multiply by a peak factor of 3. For storage: items per day times size per item times retention. I round to one significant figure and say what the number means for the design, for example "40 writes per second fits one database primary; 4,000 reads per second needs a cache". The goal is the order of magnitude and its consequence.</p>
+  <details class="cross"><summary>Your estimate says one server is enough. Do you still draw a distributed design?</summary><p>I say so honestly: "At this scale a single primary with a replica and a cache is enough." Then I add what is needed for availability (at least two app servers, a replica for failover) and explain how the design would evolve at 10 or 100 times the load. Designing a huge system for a small load shows poor judgement.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Order: requirements, estimation, API, data model, high-level design, deep dives, bottlenecks, trade-offs.</li>
+  <li>First 5 minutes: ask and state assumptions. Do not draw.</li>
+  <li>Divide per-day numbers by 100,000 to get per-second. Peak is about 3 times average.</li>
+  <li>Every number must lead to a decision.</li>
+  <li>Spend the most time on deep dives. End with trade-offs.</li>
+</ul></div>
+
+<h2>Reusable building blocks and common mistakes</h2>
+<p>Almost every design is assembled from the same small set of parts. Learn to map a need to a part and to say the reason in one sentence.</p>
+<table>
+  <tr><th>Need</th><th>Component</th><th>Why</th></tr>
+  <tr><td>Spread traffic, survive a server failure</td><td>Load balancer + stateless app servers</td><td>Any server can serve any request</td></tr>
+  <tr><td>Relations, transactions, strong consistency</td><td>Relational database (PostgreSQL, MySQL)</td><td>ACID, joins, constraints</td></tr>
+  <tr><td>Simple lookups by key at huge scale</td><td>Key-value or wide-column store (DynamoDB, Cassandra)</td><td>Horizontal scaling, predictable latency</td></tr>
+  <tr><td>Flexible nested documents</td><td>Document store (MongoDB)</td><td>Schema flexibility, document-shaped reads</td></tr>
+  <tr><td>Fast repeated reads</td><td>Cache (Redis, Memcached)</td><td>Memory is far faster than disk queries</td></tr>
+  <tr><td>Large files: images, video, backups</td><td>Object storage (S3 style) + CDN</td><td>Cheap, durable, served from the edge</td></tr>
+  <tr><td>Full-text search, typo tolerance</td><td>Search engine (Elasticsearch, OpenSearch)</td><td>Inverted index</td></tr>
+  <tr><td>Similarity search over meaning</td><td>Vector database or vector index</td><td>Nearest-neighbour search on embeddings</td></tr>
+  <tr><td>Slow or unreliable work</td><td>Queue + workers</td><td>Decouple, retry, absorb spikes</td></tr>
+  <tr><td>Many consumers of the same events, replay</td><td>Log (Kafka)</td><td>Durable ordered stream</td></tr>
+  <tr><td>Server pushes to client</td><td>WebSocket (two-way) or Server-Sent Events (one-way)</td><td>No polling delay</td></tr>
+  <tr><td>Limit abuse</td><td>Rate limiter at the gateway</td><td>Protect capacity fairly</td></tr>
+  <tr><td>Unique ids across many servers</td><td>Snowflake-style id generator or UUID</td><td>No central counter bottleneck</td></tr>
+  <tr><td>"Nearby" queries</td><td>Geospatial index (geohash, quadtree, H3)</td><td>Turns 2D distance into key prefix lookups</td></tr>
+  <tr><td>Counting or membership at huge scale, approximately</td><td>HyperLogLog, Bloom filter, Count-Min sketch</td><td>Tiny memory for a small error</td></tr>
+  <tr><td>Only one actor at a time</td><td>Database row lock, conditional update, or distributed lock with fencing</td><td>Prevent races</td></tr>
+  <tr><td>Agreement on leader or config</td><td>Consensus store (etcd, ZooKeeper)</td><td>Majority-based correctness</td></tr>
+  <tr><td>Analytics over history</td><td>Data warehouse or columnar store (ClickHouse, BigQuery)</td><td>Fast aggregates over many rows</td></tr>
+  <tr><td>Metrics over time</td><td>Time-series database</td><td>Compression and time-window queries</td></tr>
+</table>
+
+<h3>Common mistakes</h3>
+<ol class="steps">
+  <li><b>Designing before clarifying.</b> You solve a different problem from the one the interviewer has in mind.</li>
+  <li><b>No numbers.</b> Without scale you cannot justify a cache, a shard or a queue.</li>
+  <li><b>Naming technologies without reasons.</b> "Kafka" is not an answer. "A log, because three consumers need the same events and replay" is.</li>
+  <li><b>Over-engineering.</b> Microservices, sharding and multi-region for 1,000 users.</li>
+  <li><b>Ignoring the data model.</b> Most hard problems (hot keys, double booking, fan-out) live in the data.</li>
+  <li><b>Only the happy path.</b> No word about what happens when a node, a queue or a third party fails.</li>
+  <li><b>A single point of failure</b> left in the drawing: one database, one cache node, one scheduler.</li>
+  <li><b>Silence.</b> Thinking without speaking. The interviewer can only score what they hear.</li>
+  <li><b>Defending instead of adapting.</b> When the interviewer pushes on a weakness, acknowledge it and improve the design.</li>
+  <li><b>Running out of time</b> on the easy parts and never reaching the hard part.</li>
+</ol>
+<div class="key"><p>Every choice should be said as <b>"I choose X because of requirement Y, and I accept cost Z"</b>. That one sentence pattern is most of what "senior" sounds like.</p></div>
+
+<details class="qa" data-level="mid">
+  <summary>SQL or NoSQL: how do you decide in an interview?</summary>
+  <p>I decide from access patterns and consistency needs. I choose a relational database when the data has relations, needs multi-row transactions or constraints, or the queries are varied and not fully known: orders, payments, bookings, users. I choose a key-value or wide-column store when access is by a known key, the volume or write rate is beyond one node, and I can accept limited queries and usually eventual consistency: messages, feeds, time-series events, sessions. Many designs use both: PostgreSQL for the transactional core and a NoSQL store or cache for the high-volume part.</p>
+  <details class="cross"><summary>Can PostgreSQL not just be sharded for the high-volume part too?</summary><p>Yes, and many companies do. It costs application-level routing or an extension, cross-shard queries and transactions become hard, and rebalancing is operational work. A store built for partitioning does this natively. The honest answer is that both work; I pick by team experience and by whether I need the relational features on that data.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Transactions and relations → relational. Key lookups at huge scale → key-value or wide-column.</li>
+  <li>Files → object storage + CDN. Text search → search engine. Meaning search → vector index.</li>
+  <li>Slow work → queue. Many consumers and replay → log.</li>
+  <li>Push to client → WebSocket or SSE. Nearby → geo index.</li>
+  <li>Say "X because Y, accepting Z" for every choice.</li>
+  <li>Avoid: no clarification, no numbers, buzzwords, over-engineering, happy path only.</li>
+</ul></div>
+
+<h2>Case 1: URL shortener</h2>
+<p>A URL shortener turns a long web address into a short one such as <code>sho.rt/aB3xY9k</code> and redirects visitors of the short link to the original. It is the classic first design question because it is small but touches ids, caching, read-heavy scaling and storage estimation.</p>
+
+<h3>URL shortener: requirements</h3>
+<ul>
+  <li><b>Functional:</b> create a short link for a long URL; redirect a short link; optional custom alias; optional expiry; basic click counts.</li>
+  <li><b>Non-functional:</b> redirects are very fast (under 50 ms at the server) and highly available; links are never lost; short codes are not guessable in sequence; read heavy.</li>
+  <li><b>Out of scope:</b> user accounts and billing, a full analytics dashboard, link previews.</li>
+</ul>
+
+<h3>URL shortener: estimation</h3>
+<table>
+  <tr><th>Item</th><th>Calculation</th><th>Result</th></tr>
+  <tr><td>New links</td><td>100 million per month ÷ (30 × 86,400 s)</td><td>About 40 writes/s</td></tr>
+  <tr><td>Redirects</td><td>100 reads per write</td><td>About 4,000 reads/s, peak about 12,000</td></tr>
+  <tr><td>Links in 5 years</td><td>100 M × 12 × 5</td><td>6 billion</td></tr>
+  <tr><td>Storage</td><td>6 billion × 500 bytes</td><td>3 TB</td></tr>
+  <tr><td>Code length</td><td>62<sup>7</sup> ≈ 3.5 trillion codes</td><td>7 characters of [0-9a-zA-Z] are enough</td></tr>
+  <tr><td>Cache</td><td>20% of daily read URLs × 500 bytes</td><td>Tens of GB: fits in a few Redis nodes</td></tr>
+</table>
+
+<h3>URL shortener: API design</h3>
+<table>
+  <tr><th>Method and path</th><th>Body or params</th><th>Response</th></tr>
+  <tr><td><code>POST /api/v1/links</code></td><td><code>{ longUrl, customAlias?, expiresAt? }</code></td><td><code>201 { code, shortUrl, expiresAt }</code>; <code>409</code> if alias taken</td></tr>
+  <tr><td><code>GET /{code}</code></td><td>none</td><td><code>302</code> with <code>Location: longUrl</code>; <code>404</code>; <code>410</code> if expired</td></tr>
+  <tr><td><code>GET /api/v1/links/{code}/stats</code></td><td>none</td><td><code>200 { clicks, lastClickedAt }</code></td></tr>
+  <tr><td><code>DELETE /api/v1/links/{code}</code></td><td>auth required</td><td><code>204</code></td></tr>
+</table>
+
+<h3>URL shortener: data model</h3>
+<pre><code class="lang-sql">CREATE TABLE links (
+  code        varchar(10) PRIMARY KEY,    -- 'aB3xY9k'
+  long_url    text        NOT NULL,
+  owner_id    bigint,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  expires_at  timestamptz
+);</code></pre>
+<p><b>Database choice:</b> the only hot query is "get by code". There are no joins and no multi-row transactions. A key-value store (DynamoDB, Cassandra) scales this naturally and is the textbook answer. A relational database sharded by <code>code</code> is equally valid at 3 TB. Click counts are not stored in this row; they flow through a stream to an analytics store.</p>
+
+<h3>URL shortener: high-level design</h3>
+<figure class="fig">
+  <svg viewBox="0 0 690 230" width="690" role="img" aria-label="URL shortener architecture">
+    <rect class="svg-box" x="14" y="80" width="90" height="40" rx="8"/><text class="svg-txt" x="59" y="105" text-anchor="middle">Client</text>
+    <path class="svg-flow" d="M104 100 H140"/>
+    <rect class="svg-box" x="140" y="80" width="100" height="40" rx="8"/><text class="svg-txt" x="190" y="105" text-anchor="middle">LB / gateway</text>
+    <path class="svg-flow" d="M240 92 L290 50"/><path class="svg-flow" d="M240 108 L290 150"/>
+    <rect class="svg-acc" x="290" y="30" width="120" height="40" rx="8"/><text class="svg-txt" x="350" y="55" text-anchor="middle">Write service</text>
+    <rect class="svg-acc" x="290" y="130" width="120" height="40" rx="8"/><text class="svg-txt" x="350" y="155" text-anchor="middle">Redirect service</text>
+    <path class="svg-flow" d="M410 50 H460"/>
+    <rect class="svg-box" x="460" y="14" width="110" height="34" rx="8"/><text class="svg-txt" x="515" y="36" text-anchor="middle">ID generator</text>
+    <path class="svg-line" d="M410 60 L460 82"/>
+    <rect class="svg-ok" x="460" y="66" width="110" height="40" rx="8"/><text class="svg-txt" x="515" y="91" text-anchor="middle">Links DB</text>
+    <path class="svg-flow" d="M410 142 H460"/>
+    <rect class="svg-warn" x="460" y="124" width="110" height="36" rx="8"/><text class="svg-txt" x="515" y="147" text-anchor="middle">Redis cache</text>
+    <path class="svg-line" d="M515 124 V106"/><text class="svg-dim" x="522" y="119">miss</text>
+    <path class="svg-flow" d="M350 170 V196 H460"/>
+    <rect class="svg-box" x="460" y="178" width="110" height="36" rx="8"/><text class="svg-txt" x="515" y="201" text-anchor="middle">Kafka: clicks</text>
+    <path class="svg-flow" d="M570 196 H596"/>
+    <rect class="svg-box" x="596" y="178" width="84" height="36" rx="8"/><text class="svg-txt" x="638" y="201" text-anchor="middle">Analytics</text>
+  </svg>
+  <figcaption>Writes and redirects are separate paths. Redirects are served from cache; clicks are recorded asynchronously.</figcaption>
+</figure>
+<div class="seq" data-actors="Browser|Redirect service|Redis|Links DB|Kafka" data-title="Redirect flow">
+  <div class="msg" data-from="0" data-to="1">GET /aB3xY9k</div>
+  <div class="msg" data-from="1" data-to="2">GET link:aB3xY9k</div>
+  <div class="msg ret" data-from="2" data-to="1">miss</div>
+  <div class="msg" data-from="1" data-to="3">SELECT long_url WHERE code = ...</div>
+  <div class="msg ret" data-from="3" data-to="1">long_url</div>
+  <div class="msg" data-from="1" data-to="2">SET link:aB3xY9k (TTL 24h)</div>
+  <div class="msg" data-from="1" data-to="4">click event (async, fire and continue)</div>
+  <div class="msg ret" data-from="1" data-to="0">302 Location: long_url</div>
+</div>
+
+<h3>URL shortener: deep dives</h3>
+<p><b>1. Generating the code.</b> Three options:</p>
+<table>
+  <tr><th>Approach</th><th>How</th><th>Good</th><th>Bad</th></tr>
+  <tr><td>Hash the URL</td><td>Take the first 7 base62 characters of a hash of the long URL</td><td>Stateless; same URL gives same code</td><td>Collisions need a check-and-retry loop; same URL for two users shares a link</td></tr>
+  <tr><td>Random code</td><td>Generate 7 random characters, insert, retry on unique-key conflict</td><td>Not guessable, simple</td><td>One extra failed insert on rare collisions</td></tr>
+  <tr><td>Counter + base62</td><td>Unique number from a counter, encoded in base62</td><td>No collisions at all</td><td>Sequential codes are guessable; the counter must be distributed</td></tr>
+</table>
+<p>A good production answer: each write server takes a <b>range</b> of ids (for example 1 million at a time) from a small coordinator, so there is no per-request central call; the id is then scrambled with a reversible mixing function before base62 encoding so that codes do not look sequential.</p>
+<pre><code class="lang-js">const ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+function toBase62(num) {            // num: a non-negative BigInt
+  if (num === 0n) return '0';
+  let out = '';
+  while (num &gt; 0n) {
+    out = ALPHABET[Number(num % 62n)] + out;
+    num /= 62n;
+  }
+  return out;
+}
+
+console.log(toBase62(125n));              // '21'      (2*62 + 1)
+console.log(toBase62(3521614606207n));    // 'ZZZZZZZ' (62^7 - 1, the last 7-char code)</code></pre>
+<p><b>2. 301 or 302?</b> <code>301 Moved Permanently</code> lets browsers cache the redirect, so later clicks never reach your server: less load, but no click analytics and no way to change or expire the link. <code>302 Found</code> (or 307) is not cached by default, so every click reaches you. Choose 302 when analytics or expiry matter, which is the usual product need.</p>
+<p><b>3. Caching.</b> Reads follow a power law: a small share of links gets most clicks. Cache-aside with Redis and a TTL handles it. Also cache "not found" briefly (negative caching) so that scanning random codes does not hit the database each time. A CDN or edge function can serve the hottest redirects without reaching the origin.</p>
+
+<h3>URL shortener: bottlenecks, failure handling and scaling</h3>
+<ul>
+  <li><b>Database:</b> partition by <code>code</code>; replicate each partition. Reads can go to replicas because links are immutable.</li>
+  <li><b>Cache failure:</b> the service still works from the database; protect the database with a concurrency limit while the cache warms.</li>
+  <li><b>ID generator failure:</b> servers continue with their current range; run several coordinators with separate id spaces.</li>
+  <li><b>Hot link:</b> a viral link is one cache key; it is served from memory and the CDN.</li>
+  <li><b>Kafka down:</b> redirects must still work; buffer click events locally and drop them if the buffer is full. Losing some analytics is acceptable.</li>
+  <li><b>Abuse:</b> rate limit creation per user or IP; check URLs against malware lists; expired links are deleted lazily on read and by a background sweep.</li>
+</ul>
+
+<h3>URL shortener: trade-offs and alternatives</h3>
+<ul>
+  <li>Counter-based ids give zero collisions but need coordination; random ids need none but need a uniqueness check.</li>
+  <li>302 gives analytics and control at the cost of load; 301 is the opposite.</li>
+  <li>Key-value store gives easy scale but no ad hoc queries; SQL gives flexibility but manual sharding later.</li>
+  <li>A longer code (8 characters) costs nothing and gives 62 times more space; choose it if growth is uncertain.</li>
+</ul>
+
+<h3>URL shortener: follow-up questions</h3>
+<details class="qa" data-level="basic">
+  <summary>How long should the short code be and why?</summary>
+  <p>With 62 characters, 6 positions give about 57 billion codes and 7 give about 3.5 trillion. For 6 billion links in five years, 7 characters leave plenty of room, which also keeps random-code collisions rare. I size the code from the expected number of links times a safety factor, not from what looks nice.</p>
+  <details class="cross"><summary>With random codes, how likely is a collision when the table holds 6 billion links?</summary><p>Each new random 7-character code collides with probability about 6 billion ÷ 3.5 trillion, roughly 0.17%. So about 1 in 600 inserts needs one retry. That is cheap. The insert uses the primary key constraint to detect it, never a separate read before the write, which would be a race.</p></details>
+</details>
+<details class="qa" data-level="mid">
+  <summary>Two users shorten the same long URL. Do they get the same code?</summary>
+  <p>I would give them different codes. Per-user links allow separate analytics, expiry and deletion, and avoid leaking that someone else shortened the same URL. Deduplication saves little storage at 500 bytes per row. If the product wants deduplication for anonymous links, I add a secondary index on a hash of the long URL and return the existing code.</p>
+  <details class="cross"><summary>How do custom aliases interact with generated codes?</summary><p>They share one namespace, so a custom alias could equal a future generated code. Either generated codes have a fixed length and custom aliases must have a different length or a reserved prefix, or both simply rely on the unique key and the generator retries on conflict. Aliases are also validated against reserved words such as <code>api</code> and <code>admin</code>.</p></details>
+</details>
+<details class="qa" data-level="senior">
+  <summary>How would you serve redirects globally with low latency?</summary>
+  <p>Links are immutable and tiny, which makes this easy. I replicate the link data to several regions (a globally replicated key-value store, or regional read replicas with a regional cache) and route users to the nearest region with DNS or anycast. Writes go to a home region and replicate asynchronously. Better still, push hot links to the CDN edge: an edge function looks up the code in an edge key-value store and redirects without touching the origin. The trade-off is a short delay before a new link works everywhere and slower propagation of deletes.</p>
+  <details class="cross"><summary>A user creates a link and clicks it one second later from another region, and gets 404. How do you fix that?</summary><p>That is replication lag. Options: on a regional miss, fall back to the home region before answering 404; do not negative-cache for codes that could be newer than the replication delay; or encode the home region in the code so that a miss is routed there. The first is the simplest.</p></details>
+</details>
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Read heavy (100:1). About 40 writes/s, 4,000 reads/s, 3 TB in 5 years.</li>
+  <li>7 base62 characters = 3.5 trillion codes.</li>
+  <li>Code: range-allocated counter + scramble + base62, or random with unique-key retry.</li>
+  <li>302 for analytics and control; 301 for less load.</li>
+  <li>Key-value store by code, Redis cache-aside, negative caching, CDN for hot links.</li>
+  <li>Clicks go to Kafka asynchronously; redirects never depend on analytics.</li>
+</ul></div>
+
+<h2>Case 2: Pastebin and file sharing</h2>
+<p>A pastebin lets a user paste text and get a link to share it. A file-sharing service (like a simple Dropbox or WeTransfer) does the same for files. Both are "URL shortener plus content": the new problem is where the bytes live and how they move.</p>
+
+<h3>Pastebin: requirements</h3>
+<ul>
+  <li><b>Functional:</b> create a paste (text up to 10 MB) or upload a file (up to 5 GB); get a share link; public, unlisted or private visibility; optional expiry; download.</li>
+  <li><b>Non-functional:</b> content is durable; downloads are fast worldwide; uploads of large files can resume after a network drop; read heavy.</li>
+  <li><b>Out of scope:</b> folder sync between devices, real-time co-editing, full-text search of contents.</li>
+</ul>
+
+<h3>Pastebin: estimation</h3>
+<table>
+  <tr><th>Item</th><th>Calculation</th><th>Result</th></tr>
+  <tr><td>New pastes</td><td>1 million per day ÷ 100,000</td><td>About 10 writes/s</td></tr>
+  <tr><td>Reads</td><td>10 reads per write</td><td>About 100 reads/s</td></tr>
+  <tr><td>Paste storage</td><td>1 M × 10 KB average per day</td><td>10 GB/day, about 3.6 TB/year</td></tr>
+  <tr><td>File uploads</td><td>100,000 files/day × 20 MB average</td><td>2 TB/day, about 730 TB/year</td></tr>
+  <tr><td>Metadata</td><td>1.1 M rows/day × 300 bytes</td><td>About 120 GB/year</td></tr>
+</table>
+<p>The numbers show the split: metadata is small and fits a normal database; content is huge and belongs in object storage.</p>
+
+<h3>Pastebin: API design</h3>
+<table>
+  <tr><th>Method and path</th><th>Purpose</th><th>Response</th></tr>
+  <tr><td><code>POST /api/v1/pastes</code></td><td>Create a small paste; body has <code>content</code>, <code>visibility</code>, <code>expiresIn</code></td><td><code>201 { id, url }</code></td></tr>
+  <tr><td><code>GET /api/v1/pastes/{id}</code></td><td>Metadata and content (or a content URL)</td><td><code>200</code>, <code>404</code>, <code>410</code></td></tr>
+  <tr><td><code>POST /api/v1/files</code></td><td>Start an upload: <code>{ name, size, sha256 }</code></td><td><code>201 { fileId, uploadId, partUrls[] }</code></td></tr>
+  <tr><td><code>POST /api/v1/files/{id}/complete</code></td><td>Finish a multipart upload with the part checksums</td><td><code>200 { url }</code></td></tr>
+  <tr><td><code>GET /api/v1/files/{id}/download</code></td><td>Authorise and redirect</td><td><code>302</code> to a short-lived signed URL</td></tr>
+</table>
+
+<h3>Pastebin: data model</h3>
+<pre><code class="lang-sql">CREATE TABLE items (
+  id           varchar(12) PRIMARY KEY,        -- random, unguessable share id
+  owner_id     bigint,
+  kind         text NOT NULL,                  -- 'paste' | 'file'
+  name         text,
+  size_bytes   bigint NOT NULL,
+  content_hash char(64),                       -- sha256 of the content
+  storage_key  text NOT NULL,                  -- object storage path
+  visibility   text NOT NULL DEFAULT 'unlisted',
+  status       text NOT NULL DEFAULT 'UPLOADING', -- UPLOADING | READY | DELETED
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  expires_at   timestamptz
+);
+CREATE INDEX items_expiry ON items (expires_at) WHERE expires_at IS NOT NULL;
+CREATE INDEX items_owner ON items (owner_id, created_at DESC);</code></pre>
+<p><b>Database choice:</b> PostgreSQL for metadata, because of ownership, permissions and listing queries, and a volume of about 100 GB per year. <b>Object storage</b> for content: it is cheap per GB, replicates data across devices and zones for very high durability, and serves large objects directly. Very small pastes could be stored inline in the row; using object storage for everything keeps one code path.</p>
+
+<h3>Pastebin: high-level design</h3>
+<figure class="fig">
+  <svg viewBox="0 0 690 220" width="690" role="img" aria-label="File sharing architecture with direct upload to object storage">
+    <rect class="svg-box" x="14" y="80" width="90" height="40" rx="8"/><text class="svg-txt" x="59" y="105" text-anchor="middle">Client</text>
+    <path class="svg-flow" d="M104 92 H170"/><text class="svg-dim" x="110" y="84">1 metadata</text>
+    <rect class="svg-acc" x="170" y="60" width="120" height="44" rx="8"/><text class="svg-txt" x="230" y="87" text-anchor="middle">API service</text>
+    <path class="svg-flow" d="M290 82 H350"/>
+    <rect class="svg-ok" x="350" y="60" width="120" height="44" rx="8"/><text class="svg-txt" x="410" y="87" text-anchor="middle">Metadata DB</text>
+    <path class="svg-flow" d="M59 120 V176 H350"/><text class="svg-dim" x="110" y="168">2 bytes via signed URLs</text>
+    <rect class="svg-warn" x="350" y="154" width="120" height="44" rx="8"/><text class="svg-txt" x="410" y="181" text-anchor="middle">Object storage</text>
+    <path class="svg-flow" d="M470 176 H540"/>
+    <rect class="svg-box" x="540" y="154" width="130" height="44" rx="8"/><text class="svg-txt" x="605" y="174" text-anchor="middle">Queue + workers</text><text class="svg-dim" x="605" y="190" text-anchor="middle">scan, expire, delete</text>
+    <path class="svg-line" d="M605 154 V104 H470"/>
+    <rect class="svg-box" x="540" y="14" width="130" height="40" rx="8"/><text class="svg-txt" x="605" y="39" text-anchor="middle">CDN</text>
+    <path class="svg-line" d="M410 154 V130 H520 V34 H540"/>
+    <text class="svg-dim" x="170" y="34">3 downloads come from the CDN</text>
+  </svg>
+  <figcaption>The API handles only metadata and permissions. File bytes go directly between the client and object storage.</figcaption>
+</figure>
+<div class="seq" data-actors="Client|API|Metadata DB|Object storage" data-title="Large file upload">
+  <div class="msg" data-from="0" data-to="1">POST /files { name, size, sha256 }</div>
+  <div class="msg" data-from="1" data-to="2">INSERT item status=UPLOADING</div>
+  <div class="msg" data-from="1" data-to="3">create multipart upload</div>
+  <div class="msg ret" data-from="1" data-to="0">fileId + signed URL per part</div>
+  <div class="msg" data-from="0" data-to="3">PUT part 1..N in parallel, retry failed</div>
+  <div class="msg" data-from="0" data-to="1">POST /files/{id}/complete</div>
+  <div class="msg" data-from="1" data-to="3">complete multipart, verify size</div>
+  <div class="msg" data-from="1" data-to="2">UPDATE status=READY</div>
+</div>
+
+<h3>Pastebin: deep dives</h3>
+<p><b>1. Direct, resumable uploads.</b> A <b>pre-signed URL</b> is a URL to object storage that contains a signature and an expiry, created by your server, that allows exactly one operation without giving the client any credentials. For big files the client uses a <b>multipart upload</b>: the file is cut into parts (for example 8 MB each), each part is uploaded with its own signed URL, parts go in parallel, and a failed part is retried alone. After a network drop the client asks which parts are already stored and sends only the missing ones.</p>
+<p><b>2. Deduplication.</b> The client computes a SHA-256 hash of the file. If the server already stores an object with that hash, it can skip the upload and point the new item at the same stored object, with a reference count. This saves a lot of storage for popular files. Chunk-level deduplication (hash each chunk and store each unique chunk once) saves more when files are edited, which is how sync products work.</p>
+<p><b>3. Expiry and deletion.</b> Reads check <code>expires_at</code> and answer 410 Gone if it has passed, so expiry is exact for users. Real deletion is lazy: a scheduled job finds expired rows using the partial index, marks them DELETED and deletes the object if no other item references it. Object storage lifecycle rules can also expire objects by prefix or tag.</p>
+
+<h3>Pastebin: bottlenecks, failure handling and scaling</h3>
+<ul>
+  <li><b>Bandwidth:</b> the main cost. The CDN serves public content; signed URLs with short expiry serve private content.</li>
+  <li><b>Abandoned uploads:</b> rows stuck in UPLOADING are cleaned after 24 hours, and incomplete multipart uploads are aborted by a lifecycle rule, or they are billed forever.</li>
+  <li><b>Hot item:</b> a viral public paste is cached at the CDN; the metadata lookup is cached in Redis.</li>
+  <li><b>Malware and abuse:</b> an asynchronous scan job after upload; the item becomes READY only after the scan for public files; rate limits and size quotas per user.</li>
+  <li><b>Metadata DB:</b> one primary with replicas is enough for years; shard by item id later.</li>
+</ul>
+
+<h3>Pastebin: trade-offs and alternatives</h3>
+<ul>
+  <li>Uploading through the API is simpler to validate but wastes server capacity; direct upload scales but needs signed URLs and a completion step.</li>
+  <li>Trusting a client-provided hash for deduplication is unsafe (a user could claim a hash to get access to someone else's file); require proof by uploading, or verify the hash server-side.</li>
+  <li>Unguessable ids protect unlisted items only weakly; private items need real authorisation on every download.</li>
+</ul>
+
+<h3>Pastebin: follow-up questions</h3>
+<details class="qa" data-level="basic">
+  <summary>Why not store file contents in the database?</summary>
+  <p>Databases are built for many small rows with indexes and transactions. Large binary values make backups, replication and the buffer cache slow and expensive, and every download would pass through database connections. Object storage is designed for large immutable objects: cheap storage, high durability, range requests, direct HTTP access and CDN integration. So the database holds metadata and a pointer; object storage holds the bytes.</p>
+  <details class="cross"><summary>The database row says READY but the object is missing. How could that happen and how do you prevent it?</summary><p>Two systems were written without a shared transaction: the status was updated before the upload truly completed, or a cleanup deleted an object still referenced. Prevention: mark READY only after object storage confirms the completed upload (checking size and checksum); delete objects only after the row is marked deleted and no references remain; run a reconciliation job that compares rows and objects.</p></details>
+</details>
+<details class="qa" data-level="mid">
+  <summary>How does a private file download stay secure if the bytes come from object storage or a CDN?</summary>
+  <p>The client first calls the API, which authenticates the user and checks permission for that file. If allowed, the API returns a redirect to a pre-signed URL that is valid for a short time, for example 60 seconds, for that one object. The storage service verifies the signature and expiry itself. Anyone with the URL can use it until it expires, so the lifetime is short and the URL is never logged or cached publicly.</p>
+  <details class="cross"><summary>The user's access is revoked. Can they still download?</summary><p>Only with a signed URL issued before the revocation, and only until it expires, which is why the lifetime is seconds to minutes. New requests fail at the API permission check. For stricter needs, CDN signed cookies or tokens with very short lifetimes plus key rotation can invalidate access faster.</p></details>
+</details>
+<details class="qa" data-level="senior">
+  <summary>How would you add chunk-level deduplication and what does it cost?</summary>
+  <p>Split each file into chunks, hash each chunk, and store a chunk only if its hash is new. A file becomes an ordered list of chunk hashes (a manifest). Editing a file re-uploads only changed chunks. With content-defined chunking, where boundaries are chosen from the data itself by a rolling hash, inserting bytes at the start does not shift every later chunk. Costs: a chunk index with one entry per chunk, reference counting and garbage collection of unreferenced chunks, more requests per download, and weaker isolation between users unless chunks are encrypted in a way that still allows deduplication.</p>
+  <details class="cross"><summary>Why is garbage collection of chunks dangerous?</summary><p>A race: a new upload decides "chunk X already exists, I will reference it" at the same moment the collector decides "chunk X has zero references, delete it". The file then points to a deleted chunk. Fixes: delete in two phases with a grace period (mark, wait, re-check references, then delete), or take the reference inside the same transaction that the collector checks.</p></details>
+</details>
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Metadata in a database, bytes in object storage, downloads through a CDN.</li>
+  <li>Pre-signed URLs: the client talks to storage directly, the API stays small.</li>
+  <li>Multipart upload makes large uploads parallel and resumable.</li>
+  <li>Dedup by content hash with reference counts; verify hashes server-side.</li>
+  <li>Expiry is checked on read; deletion is lazy by a background job.</li>
+  <li>Clean abandoned uploads; scan content asynchronously.</li>
+</ul></div>
+
+<h2>Case 3: Rate limiter as a service</h2>
+<p>A <b>rate limiter</b> restricts how many requests a client can make in a period, for example 100 requests per minute per API key. Algorithms were introduced in <a href="01-foundations.html">Part 1</a> and implemented in <a href="../redis/02-patterns-interview.html">Redis Patterns</a>. Here the task is to design it as a shared service used by many gateway servers.</p>
+
+<h3>Rate limiter: requirements</h3>
+<ul>
+  <li><b>Functional:</b> allow or reject a request based on rules (per user, API key, IP, endpoint, plan); rules are configurable without deploys; rejected requests get HTTP 429 with retry information; several limits can apply to one request.</li>
+  <li><b>Non-functional:</b> adds under 5 ms; works across many gateway instances and gives one shared count; highly available; if the limiter is down, traffic is not blocked; small inaccuracy is acceptable.</li>
+  <li><b>Out of scope:</b> DDoS protection at the network level, billing by usage.</li>
+</ul>
+
+<h3>Rate limiter: estimation</h3>
+<table>
+  <tr><th>Item</th><th>Calculation</th><th>Result</th></tr>
+  <tr><td>Checks</td><td>Every API request</td><td>200,000 checks/s at peak</td></tr>
+  <tr><td>Active counters</td><td>20 million active keys × 2 rules</td><td>40 million counters</td></tr>
+  <tr><td>Memory</td><td>40 M × about 100 bytes</td><td>About 4 GB: one Redis shard holds it, a few shards for throughput</td></tr>
+  <tr><td>Redis load</td><td>One script call per check</td><td>200,000 ops/s: 3 to 4 shards with headroom</td></tr>
+</table>
+
+<h3>Rate limiter: API design</h3>
+<table>
+  <tr><th>Interface</th><th>Input</th><th>Output</th></tr>
+  <tr><td>Library or sidecar call <code>check()</code></td><td><code>{ key: "apikey:abc", rule: "search", cost: 1 }</code></td><td><code>{ allowed, limit, remaining, retryAfterMs }</code></td></tr>
+  <tr><td><code>PUT /admin/v1/rules/{name}</code></td><td><code>{ match, limit, windowSec, burst, algorithm }</code></td><td><code>200</code></td></tr>
+  <tr><td><code>GET /admin/v1/rules</code></td><td>none</td><td>List of rules</td></tr>
+  <tr><td>Response to the end client when rejected</td><td></td><td><code>429 Too Many Requests</code> with <code>Retry-After</code> and <code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code>, <code>RateLimit-Reset</code> headers</td></tr>
+</table>
+
+<h3>Rate limiter: data model</h3>
+<pre><code class="lang-json">{
+  "name": "search",
+  "match": { "path": "/api/v1/search", "method": "GET" },
+  "keyBy": ["apiKey"],
+  "algorithm": "token_bucket",
+  "ratePerSec": 10,
+  "burst": 20,
+  "overrides": { "plan:enterprise": { "ratePerSec": 100, "burst": 200 } }
+}</code></pre>
+<p><b>Storage choice:</b> rules are small and rarely change: keep them in a relational database or config store, and cache them in memory on every gateway with a refresh every few seconds. Counters change on every request and need atomic updates and expiry: <b>Redis</b>, with keys like <code>rl:search:apikey:abc</code> that expire automatically when idle.</p>
+
+<h3>Rate limiter: high-level design</h3>
+<figure class="fig">
+  <svg viewBox="0 0 690 210" width="690" role="img" aria-label="Distributed rate limiter architecture">
+    <rect class="svg-box" x="14" y="76" width="80" height="40" rx="8"/><text class="svg-txt" x="54" y="101" text-anchor="middle">Clients</text>
+    <path class="svg-flow" d="M94 96 H130"/>
+    <rect class="svg-box" x="130" y="76" width="80" height="40" rx="8"/><text class="svg-txt" x="170" y="101" text-anchor="middle">LB</text>
+    <path class="svg-flow" d="M210 88 L250 50"/><path class="svg-flow" d="M210 104 L250 140"/>
+    <rect class="svg-acc" x="250" y="26" width="150" height="48" rx="8"/><text class="svg-txt" x="325" y="46" text-anchor="middle">Gateway 1</text><text class="svg-dim" x="325" y="64" text-anchor="middle">limiter lib + rule cache</text>
+    <rect class="svg-acc" x="250" y="120" width="150" height="48" rx="8"/><text class="svg-txt" x="325" y="140" text-anchor="middle">Gateway N</text><text class="svg-dim" x="325" y="158" text-anchor="middle">limiter lib + rule cache</text>
+    <path class="svg-flow" d="M400 50 L450 86"/><path class="svg-flow" d="M400 144 L450 106"/>
+    <rect class="svg-warn" x="450" y="72" width="110" height="48" rx="8"/><text class="svg-txt" x="505" y="92" text-anchor="middle">Redis cluster</text><text class="svg-dim" x="505" y="110" text-anchor="middle">counters (Lua)</text>
+    <path class="svg-flow" d="M400 40 H590"/><text class="svg-dim" x="470" y="32">allowed</text>
+    <rect class="svg-ok" x="590" y="20" width="86" height="40" rx="8"/><text class="svg-txt" x="633" y="45" text-anchor="middle">Services</text>
+    <rect class="svg-box" x="450" y="160" width="110" height="36" rx="8"/><text class="svg-txt" x="505" y="183" text-anchor="middle">Rules DB</text>
+    <path class="svg-line" d="M450 178 H325 V168"/><text class="svg-dim" x="340" y="194">refresh every few s</text>
+  </svg>
+  <figcaption>Every gateway checks a shared counter in Redis with one atomic script call. Rules are cached locally.</figcaption>
+</figure>
+<div class="seq" data-actors="Client|Gateway|Redis|Service" data-title="A request passing the limiter">
+  <div class="msg" data-from="0" data-to="1">GET /api/v1/search (API key abc)</div>
+  <div class="msg" data-from="1">match rule from local cache</div>
+  <div class="msg" data-from="1" data-to="2">EVALSHA token_bucket rl:search:abc</div>
+  <div class="msg ret" data-from="2" data-to="1">allowed=1 remaining=7</div>
+  <div class="msg" data-from="1" data-to="3">forward request</div>
+  <div class="msg ret" data-from="3" data-to="1">200</div>
+  <div class="msg ret" data-from="1" data-to="0">200 + RateLimit headers</div>
+</div>
+
+<h3>Rate limiter: deep dives</h3>
+<p><b>1. Choosing the algorithm.</b></p>
+<table>
+  <tr><th>Algorithm</th><th>Idea</th><th>Good</th><th>Bad</th></tr>
+  <tr><td>Fixed window counter</td><td>Count per calendar window (per minute)</td><td>One counter, very cheap</td><td>Up to double the limit across a window boundary</td></tr>
+  <tr><td>Sliding window log</td><td>Store a timestamp per request, count the last N seconds</td><td>Exact</td><td>Memory grows with request count</td></tr>
+  <tr><td>Sliding window counter</td><td>Weighted sum of the current and previous window counts</td><td>Near exact, two counters</td><td>Assumes even spread in the previous window</td></tr>
+  <tr><td>Token bucket</td><td>Tokens refill at a steady rate up to a capacity; each request spends one</td><td>Allows controlled bursts; two numbers per key</td><td>Two parameters to tune</td></tr>
+  <tr><td>Leaky bucket</td><td>Requests queue and leave at a constant rate</td><td>Smooth output</td><td>Bursts wait or drop; adds delay</td></tr>
+</table>
+<p>Token bucket is the usual default for APIs because real clients are bursty.</p>
+<p><b>2. Atomicity across gateways.</b> "Read counter, check, write counter" as separate commands is a race: two gateways both read 99, both allow, and the limit of 100 is passed. The check must be one atomic operation. In Redis that is a Lua script, which runs without interleaving with other commands.</p>
+<pre><code class="lang-text">-- token_bucket.lua   KEYS[1]=bucket key   ARGV: capacity, ratePerSec, nowMs, cost
+local capacity = tonumber(ARGV[1])
+local rate     = tonumber(ARGV[2])
+local now      = tonumber(ARGV[3])
+local cost     = tonumber(ARGV[4])
+local data   = redis.call('HMGET', KEYS[1], 'tokens', 'ts')
+local tokens = tonumber(data[1]) or capacity
+local ts     = tonumber(data[2]) or now
+tokens = math.min(capacity, tokens + math.max(0, now - ts) / 1000 * rate)
+local allowed = 0
+if tokens >= cost then
+  tokens = tokens - cost
+  allowed = 1
+end
+redis.call('HSET', KEYS[1], 'tokens', tostring(tokens), 'ts', tostring(now))
+redis.call('PEXPIRE', KEYS[1], math.ceil(capacity / rate * 1000) * 2)
+return { allowed, math.floor(tokens) }</code></pre>
+<pre><code class="lang-js">// Node.js with ioredis. Fail open: a limiter outage must not take the API down.
+async function check(redis, script, key, { capacity, ratePerSec, cost = 1 }) {
+  try {
+    const [allowed, remaining] = await redis.eval(
+      script, 1, key, capacity, ratePerSec, Date.now(), cost
+    );
+    return { allowed: allowed === 1, remaining };
+  } catch (err) {
+    metrics.increment('ratelimiter.error');
+    return { allowed: true, remaining: -1 };     // fail open
+  }
+}</code></pre>
+<p><b>3. Reducing latency and Redis load.</b> One network round trip per request is about 1 ms inside a region. To go lower, a gateway can take tokens in <b>batches</b>: it asks Redis for 50 tokens for a key, serves the next 50 requests from local memory, and returns for more. This cuts Redis calls by 50 times and adds a small over-allowance when gateways hold unused tokens. Another option is a fully local approximate limit of <code>limit ÷ number of gateways</code> per instance, which needs no Redis but is wrong when traffic is unevenly balanced.</p>
+
+<h3>Rate limiter: bottlenecks, failure handling and scaling</h3>
+<ul>
+  <li><b>Redis down:</b> fail open (allow) for general APIs, with a coarse local in-memory limit as a fallback. Fail closed only for sensitive endpoints such as login or OTP.</li>
+  <li><b>Hot key:</b> one huge tenant hits one Redis shard; local token batching absorbs it.</li>
+  <li><b>Scaling:</b> Redis Cluster shards by key; each counter lives on one shard, so a script that touches one key works unchanged.</li>
+  <li><b>Clock:</b> pass the time from one source or use Redis <code>TIME</code>, because gateway clocks differ.</li>
+  <li><b>Multi-region:</b> keep counters per region with a share of the global limit; exact global limits need cross-region calls that are too slow.</li>
+  <li><b>Monitoring:</b> rejected-request rate per rule, limiter latency, error rate, top limited keys.</li>
+</ul>
+
+<h3>Rate limiter: trade-offs and alternatives</h3>
+<ul>
+  <li>Accuracy versus latency: exact shared counts need a round trip per request; batching is faster and slightly loose.</li>
+  <li>Fail open protects availability; fail closed protects the backend. Decide per rule.</li>
+  <li>A central limiter service is easy to manage; a library in each gateway avoids one more hop.</li>
+  <li>Limiting at the edge (CDN or WAF) stops abuse earlier but knows less about users and plans.</li>
+</ul>
+
+<h3>Rate limiter: follow-up questions</h3>
+<details class="qa" data-level="mid">
+  <summary>Why is a fixed window counter inaccurate, with an example?</summary>
+  <p>The limit is 100 per minute. A client sends 100 requests at 10:00:59 and 100 more at 10:01:00. Each calendar window sees only 100, so all 200 pass, within two seconds. At a window boundary the real rate can be double the limit. A sliding window counter fixes most of this by weighting the previous window's count by how much of it still overlaps the last 60 seconds; a token bucket avoids the problem by design.</p>
+  <details class="cross"><summary>Compute the sliding window counter estimate: limit 100/min, previous window had 80, current window has 30, and we are 15 seconds into the current window.</summary><p>The previous window overlaps the last 60 seconds by 45 seconds, which is 75%. Estimate = 30 + 80 × 0.75 = 90. That is under 100, so the request is allowed.</p></details>
+</details>
+<details class="qa" data-level="mid">
+  <summary>Should the rate limiter fail open or fail closed when its store is down?</summary>
+  <p>For normal API traffic, fail open: the limiter is a protection layer, and an outage of the protection should not become an outage of the product. To avoid being unprotected, each gateway falls back to a simple local limit and the backends have their own load shedding. For endpoints where the limit is a security control, such as login attempts, OTP sends or password reset, fail closed or use a strict local limit, because unlimited attempts would allow brute force.</p>
+  <details class="cross"><summary>How do you make sure the limiter itself does not become the bottleneck?</summary><p>Keep the check to one fast Redis script call with a short timeout (a few milliseconds), reuse connections, shard Redis, batch tokens locally for hot keys, and measure limiter latency as its own metric. If the call exceeds the timeout, treat it as an error and apply the fail policy.</p></details>
+</details>
+<details class="qa" data-level="senior">
+  <summary>How do you rate limit by user across several regions?</summary>
+  <p>A strictly global counter needs a cross-region round trip on every request, about 100 ms, which is unacceptable. Options: give each region a share of the limit based on recent traffic and rebalance the shares periodically; or count locally and replicate counts asynchronously between regions, accepting that a user can exceed the limit briefly; or route each user to a home region so their counter lives in one place. I pick per-region shares for simplicity unless the limit is a hard commercial quota, where I use home-region routing.</p>
+  <details class="cross"><summary>What information should a 429 response include?</summary><p>The <code>Retry-After</code> header with the seconds to wait, the limit and remaining count headers so that well-behaved clients can pace themselves, and a body with a machine-readable error code. Good clients then back off; without it they retry immediately and add load.</p></details>
+</details>
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Rules in a config store cached on gateways; counters in Redis with expiry.</li>
+  <li>Token bucket by default: steady rate plus bursts.</li>
+  <li>Check and update must be atomic: one Lua script.</li>
+  <li>Fixed window allows 2 times the limit at the boundary; sliding window counter fixes it.</li>
+  <li>Fail open for normal APIs, closed for security endpoints.</li>
+  <li>Batch tokens locally to cut latency. Per-region shares for multi-region.</li>
+  <li>Return 429 with <code>Retry-After</code>.</li>
+</ul></div>
+
+<h2>Case 4: Notification system</h2>
+<p>A notification system sends messages to users through several channels: mobile push, email, SMS and an in-app inbox. Other services ask it to notify a user; it decides how and when, and talks to external providers.</p>
+
+<h3>Notification system: requirements</h3>
+<ul>
+  <li><b>Functional:</b> send by push, email, SMS and in-app; templates with variables; user preferences per type and channel; quiet hours; scheduled and bulk campaigns; delivery status.</li>
+  <li><b>Non-functional:</b> no lost notifications (at-least-once); no visible duplicates; transactional messages (OTP) within seconds, bulk within minutes; one failing provider must not block others; respect provider rate limits.</li>
+  <li><b>Out of scope:</b> writing the campaign content, building the email editor.</li>
+</ul>
+
+<h3>Notification system: estimation</h3>
+<table>
+  <tr><th>Item</th><th>Calculation</th><th>Result</th></tr>
+  <tr><td>Volume</td><td>10 M daily users × 5 notifications</td><td>50 M/day, about 600/s average</td></tr>
+  <tr><td>Peak</td><td>A campaign to all users in 10 minutes</td><td>10 M ÷ 600 s ≈ 17,000/s</td></tr>
+  <tr><td>Log storage</td><td>50 M × 1 KB × 90 days</td><td>About 4.5 TB</td></tr>
+  <tr><td>Device tokens</td><td>10 M users × 2 devices × 200 bytes</td><td>4 GB</td></tr>
+</table>
+<p>The peak is about 30 times the average, so a queue between acceptance and sending is required.</p>
+
+<h3>Notification system: API design</h3>
+<table>
+  <tr><th>Method and path</th><th>Body</th><th>Response</th></tr>
+  <tr><td><code>POST /v1/notifications</code></td><td><code>{ userId, type, templateId, data, idempotencyKey, priority }</code></td><td><code>202 { notificationId }</code></td></tr>
+  <tr><td><code>POST /v1/campaigns</code></td><td><code>{ segmentId, templateId, sendAt }</code></td><td><code>202 { campaignId }</code></td></tr>
+  <tr><td><code>GET /v1/users/{id}/notifications?cursor=</code></td><td>none</td><td>In-app inbox page</td></tr>
+  <tr><td><code>PUT /v1/users/{id}/preferences</code></td><td><code>{ type, channel, enabled, quietHours }</code></td><td><code>200</code></td></tr>
+  <tr><td><code>POST /v1/devices</code></td><td><code>{ userId, platform, pushToken }</code></td><td><code>201</code></td></tr>
+  <tr><td><code>POST /v1/providers/{name}/webhook</code></td><td>Delivery, bounce and complaint reports</td><td><code>200</code></td></tr>
+</table>
+
+<h3>Notification system: data model</h3>
+<pre><code class="lang-sql">CREATE TABLE preferences (
+  user_id bigint, type text, channel text, enabled boolean NOT NULL DEFAULT true,
+  PRIMARY KEY (user_id, type, channel)
+);
+CREATE TABLE devices (
+  user_id bigint, push_token text, platform text, last_seen timestamptz,
+  PRIMARY KEY (user_id, push_token)
+);
+CREATE TABLE deliveries (                 -- one row per notification per channel
+  notification_id uuid, channel text,
+  user_id bigint NOT NULL, status text NOT NULL,  -- QUEUED|SENT|DELIVERED|FAILED|SKIPPED
+  provider text, provider_msg_id text, attempts int DEFAULT 0,
+  created_at timestamptz DEFAULT now(), updated_at timestamptz,
+  PRIMARY KEY (notification_id, channel)
+);
+CREATE UNIQUE INDEX dedup ON deliveries (user_id, channel, notification_id);</code></pre>
+<p><b>Database choice:</b> preferences, devices and templates are small relational data: PostgreSQL, cached in Redis. The delivery log is write heavy, append mostly and read by user or by id: a wide-column store (Cassandra, DynamoDB) partitioned by user with a time-to-live suits it, or partitioned PostgreSQL tables at this scale. The primary key on <code>(notification_id, channel)</code> is the deduplication guard.</p>
+
+<h3>Notification system: high-level design</h3>
+<figure class="fig">
+  <svg viewBox="0 0 690 240" width="690" role="img" aria-label="Notification system architecture">
+    <rect class="svg-box" x="14" y="90" width="90" height="40" rx="8"/><text class="svg-txt" x="59" y="115" text-anchor="middle">Services</text>
+    <path class="svg-flow" d="M104 110 H130"/>
+    <rect class="svg-acc" x="130" y="84" width="110" height="52" rx="8"/><text class="svg-txt" x="185" y="106" text-anchor="middle">Notification API</text><text class="svg-dim" x="185" y="124" text-anchor="middle">validate, idempotency</text>
+    <path class="svg-flow" d="M240 110 H266"/>
+    <rect class="svg-box" x="266" y="90" width="80" height="40" rx="8"/><text class="svg-txt" x="306" y="115" text-anchor="middle">Kafka</text>
+    <path class="svg-flow" d="M346 110 H372"/>
+    <rect class="svg-acc" x="372" y="84" width="110" height="52" rx="8"/><text class="svg-txt" x="427" y="106" text-anchor="middle">Router</text><text class="svg-dim" x="427" y="124" text-anchor="middle">prefs, template</text>
+    <path class="svg-flow" d="M482 98 L520 40"/><path class="svg-flow" d="M482 110 H520"/><path class="svg-flow" d="M482 122 L520 182"/>
+    <rect class="svg-box" x="520" y="20" width="70" height="36" rx="6"/><text class="svg-txt" x="555" y="43" text-anchor="middle">push Q</text>
+    <rect class="svg-box" x="520" y="92" width="70" height="36" rx="6"/><text class="svg-txt" x="555" y="115" text-anchor="middle">email Q</text>
+    <rect class="svg-box" x="520" y="164" width="70" height="36" rx="6"/><text class="svg-txt" x="555" y="187" text-anchor="middle">SMS Q</text>
+    <path class="svg-flow" d="M590 38 H610"/><path class="svg-flow" d="M590 110 H610"/><path class="svg-flow" d="M590 182 H610"/>
+    <rect class="svg-ok" x="610" y="20" width="70" height="36" rx="6"/><text class="svg-txt" x="645" y="43" text-anchor="middle">APNs/FCM</text>
+    <rect class="svg-ok" x="610" y="92" width="70" height="36" rx="6"/><text class="svg-txt" x="645" y="115" text-anchor="middle">Email API</text>
+    <rect class="svg-ok" x="610" y="164" width="70" height="36" rx="6"/><text class="svg-txt" x="645" y="187" text-anchor="middle">SMS API</text>
+    <rect class="svg-warn" x="372" y="180" width="110" height="40" rx="8"/><text class="svg-txt" x="427" y="205" text-anchor="middle">Prefs DB + cache</text>
+    <path class="svg-line" d="M427 136 V180"/>
+    <rect class="svg-warn" x="130" y="180" width="110" height="40" rx="8"/><text class="svg-txt" x="185" y="205" text-anchor="middle">Delivery log</text>
+    <path class="svg-line" d="M240 200 H372"/>
+    <text class="svg-dim" x="520" y="228">workers per channel, rate limited</text>
+  </svg>
+  <figcaption>Accept fast, route by preferences, then send through isolated per-channel queues and workers.</figcaption>
+</figure>
+<div class="seq" data-actors="Order service|Notif API|Router|Push worker|FCM/APNs" data-title="Sending one push notification">
+  <div class="msg" data-from="0" data-to="1">POST /v1/notifications (order shipped)</div>
+  <div class="msg ret" data-from="1" data-to="0">202 accepted</div>
+  <div class="msg" data-from="1" data-to="2">event via Kafka</div>
+  <div class="msg" data-from="2">check prefs, quiet hours, render template</div>
+  <div class="msg" data-from="2" data-to="3">job on push queue (dedup row inserted)</div>
+  <div class="msg" data-from="3" data-to="4">send to each device token</div>
+  <div class="msg ret" data-from="4" data-to="3">ok, or token invalid</div>
+  <div class="msg" data-from="3">update status, delete invalid tokens</div>
+</div>
+
+<h3>Notification system: deep dives</h3>
+<p><b>1. No duplicates with at-least-once processing.</b> The caller sends an <code>idempotencyKey</code> (for example <code>order-981-shipped</code>), so a retried API call returns the same notification id. Before a worker calls a provider it inserts the delivery row keyed by <code>(notification_id, channel)</code>; a conflict means another attempt already handled it. A crash between the provider call and the status update can still send twice; that small window is accepted for push and email, and for SMS the provider's own idempotency key is used when available.</p>
+<p><b>2. Priorities and rate limits.</b> An OTP must not wait behind 10 million marketing emails. Use separate queues and worker pools per priority class as well as per channel. Each provider has a send rate limit, so each worker pool has a token-bucket limiter, and bulk gets only a share of it. Per-user caps ("at most 3 marketing pushes per day") are counters in Redis checked by the router.</p>
+<p><b>3. Provider failures and feedback.</b> Temporary errors (timeouts, 429, 5xx) are retried with exponential backoff and jitter; after the last attempt the job goes to a dead letter queue. A circuit breaker per provider switches to a secondary provider when the primary is failing. Permanent errors are handled as data: an "unregistered token" response deletes the device token; email bounces and spam complaints arriving by webhook mark the address as suppressed so you stop sending to it, which protects sender reputation.</p>
+
+<h3>Notification system: bottlenecks, failure handling and scaling</h3>
+<ul>
+  <li><b>Campaign spikes:</b> the campaign service pages through the user segment and enqueues in batches; queues absorb the burst; workers autoscale on queue age.</li>
+  <li><b>Router lookups:</b> preferences and device tokens are cached; the router is stateless and scales horizontally.</li>
+  <li><b>Slow provider:</b> isolated to its channel queue; timeouts and breaker prevent worker starvation.</li>
+  <li><b>Kafka or queue outage:</b> the API writes requests through an outbox so that accepted notifications are not lost.</li>
+  <li><b>Time zones:</b> scheduled sends are stored in UTC with the user's zone; quiet hours delay the job instead of dropping it.</li>
+  <li><b>Monitoring:</b> time from accept to send per priority, failure rate per provider, DLQ size, bounce and complaint rates.</li>
+</ul>
+
+<h3>Notification system: trade-offs and alternatives</h3>
+<ul>
+  <li>At-least-once with dedup may rarely send twice; at-most-once never duplicates but can lose an OTP. Choose per type.</li>
+  <li>Rendering templates in the router keeps workers simple; rendering in the worker allows per-channel formatting later.</li>
+  <li>One queue per channel and priority adds operational pieces but gives isolation.</li>
+  <li>Digests (one summary instead of 20 pushes) improve user experience but delay delivery.</li>
+</ul>
+
+<h3>Notification system: follow-up questions</h3>
+<details class="qa" data-level="basic">
+  <summary>How does mobile push notification delivery work?</summary>
+  <p>The app registers with the platform's push service, Apple Push Notification service (APNs) for iOS or Firebase Cloud Messaging (FCM) for Android, and receives a device token. The app sends the token to your backend, which stores it per user. To notify, your server sends the message and the token to APNs or FCM, and that service delivers it to the device over a connection the operating system keeps open. You never connect to the phone directly. Delivery is best effort: the device may be offline, and the platform may drop or collapse messages.</p>
+  <details class="cross"><summary>The provider says the token is invalid. What do you do?</summary><p>Delete or deactivate that token. It means the app was uninstalled or the token was rotated. Continuing to send to dead tokens wastes quota and can harm your sender standing. The app re-registers a fresh token on next launch.</p></details>
+</details>
+<details class="qa" data-level="mid">
+  <summary>How do you make sure a user does not get the same notification twice?</summary>
+  <p>Three levels. At the API, an idempotency key from the caller maps repeated requests to one notification. In the pipeline, a unique key on notification id plus channel is inserted before sending, so a redelivered job is skipped. On the client, push payloads carry the notification id as a collapse key, so the device replaces a duplicate instead of showing two. The remaining risk is a crash exactly between the provider accepting the message and our status update, which I accept and measure.</p>
+  <details class="cross"><summary>Two different services both send "your order shipped" for the same order. Does your design stop that?</summary><p>Only if they use the same idempotency key. Deduplication works on identity, not on meaning. The fix is ownership: one service is the source of that event and derives the key from the business id and event type. The notification system can also offer a per-user, per-type dedup window as a safety net.</p></details>
+</details>
+<details class="qa" data-level="senior">
+  <summary>Marketing wants to send 50 million emails in one hour. What changes?</summary>
+  <p>That is about 14,000 per second, so it is a capacity plan across the pipeline. Segment expansion runs as a paged batch job that enqueues in chunks, with a campaign-level rate. Bulk has its own queue and workers so transactional mail is unaffected. The email provider's limits and my sender reputation are the true bottleneck: I spread sending across sending domains or IP pools that are warmed up, and throttle by recipient domain because mailbox providers limit senders. I check suppression lists and preferences at send time, not at enqueue time. I watch bounce and complaint rates and pause automatically above a threshold.</p>
+  <details class="cross"><summary>The campaign is cancelled 10 minutes after it starts. How do you stop it?</summary><p>Workers check a campaign status flag (cached, refreshed every few seconds) before each send and skip jobs of a cancelled campaign. The expansion job checks the same flag before enqueuing each batch. Purging the queue is not enough because it may be shared with other campaigns.</p></details>
+</details>
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Accept with 202, route by preferences, send through per-channel and per-priority queues.</li>
+  <li>Peak is about 30 times average: the queue is essential.</li>
+  <li>Dedup: caller idempotency key, unique delivery row, client collapse key.</li>
+  <li>Retries with backoff, DLQ, breaker and failover per provider.</li>
+  <li>Process provider feedback: delete dead tokens, suppress bounced addresses.</li>
+  <li>Isolate OTP from marketing. Rate limit per provider and per user.</li>
+</ul></div>
+
+<h2>Case 5: News feed and timeline</h2>
+<p>A news feed (home timeline) shows a user the recent posts of the people they follow, as on Twitter/X, Instagram or LinkedIn. The core problem is that one post must appear in many feeds, and feeds are read far more often than posts are written.</p>
+
+<h3>News feed: requirements</h3>
+<ul>
+  <li><b>Functional:</b> create a post (text, optional media); follow and unfollow; home feed with newest first (ranking optional); infinite scroll.</li>
+  <li><b>Non-functional:</b> feed loads in under 200 ms; a new post reaches followers within a few seconds; eventual consistency is fine; highly available; very read heavy.</li>
+  <li><b>Out of scope:</b> search, ads, direct messages, recommendation of people.</li>
+</ul>
+
+<h3>News feed: estimation</h3>
+<table>
+  <tr><th>Item</th><th>Calculation</th><th>Result</th></tr>
+  <tr><td>Feed reads</td><td>200 M daily users × 5 feed opens</td><td>1 billion/day ≈ 12,000/s, peak about 35,000/s</td></tr>
+  <tr><td>Posts</td><td>20 million/day</td><td>About 230/s</td></tr>
+  <tr><td>Fan-out writes</td><td>20 M posts × 200 average followers</td><td>4 billion/day ≈ 46,000/s</td></tr>
+  <tr><td>Post storage</td><td>20 M × 1 KB (text and metadata)</td><td>20 GB/day, 7 TB/year (media separate)</td></tr>
+  <tr><td>Timeline cache</td><td>200 M users × 500 post ids × 8 bytes</td><td>800 GB: a Redis cluster</td></tr>
+</table>
+
+<h3>News feed: API design</h3>
+<table>
+  <tr><th>Method and path</th><th>Body or params</th><th>Response</th></tr>
+  <tr><td><code>POST /v1/posts</code></td><td><code>{ text, mediaIds[] }</code></td><td><code>201 { postId }</code></td></tr>
+  <tr><td><code>GET /v1/feed?cursor=&amp;limit=20</code></td><td>Cursor is the last seen post id</td><td><code>200 { items[], nextCursor }</code></td></tr>
+  <tr><td><code>PUT /v1/users/{id}/follow</code></td><td>none</td><td><code>204</code> (idempotent)</td></tr>
+  <tr><td><code>DELETE /v1/users/{id}/follow</code></td><td>none</td><td><code>204</code></td></tr>
+  <tr><td><code>GET /v1/users/{id}/posts?cursor=</code></td><td>none</td><td>The user's own timeline</td></tr>
+</table>
+
+<h3>News feed: data model</h3>
+<pre><code class="lang-sql">-- posts: partitioned by author; post_id is a time-sortable Snowflake id
+CREATE TABLE posts (
+  author_id bigint, post_id bigint, text text, media jsonb, created_at timestamptz,
+  PRIMARY KEY (author_id, post_id)
+);
+-- the follow graph, stored in both directions
+CREATE TABLE following (follower_id bigint, followee_id bigint, PRIMARY KEY (follower_id, followee_id));
+CREATE TABLE followers (followee_id bigint, follower_id bigint, PRIMARY KEY (followee_id, follower_id));</code></pre>
+<pre><code class="lang-text">Timeline cache (Redis sorted set per user):
+  key    feed:{userId}
+  member postId      score postId (time sortable)
+  ZADD feed:42 1907364512 1907364512     then  ZREMRANGEBYRANK feed:42 0 -501   (keep 500)
+  ZREVRANGEBYSCORE feed:42 (cursor -inf LIMIT 0 20                               (read a page)</code></pre>
+<p><b>Database choice:</b> posts and the follow graph are huge and accessed by key ("posts of author X", "followers of X"): a wide-column store (Cassandra) or a sharded relational database. A <b>Snowflake id</b> is a 64-bit id made of a timestamp, a machine id and a sequence number, so ids are unique without coordination and sort by time. The feed itself is a cache of post ids in Redis; post bodies are fetched by id from a post cache.</p>
+
+<h3>News feed: high-level design</h3>
+<figure class="fig">
+  <svg viewBox="0 0 690 240" width="690" role="img" aria-label="News feed architecture with fan-out workers and timeline cache">
+    <rect class="svg-box" x="14" y="96" width="80" height="40" rx="8"/><text class="svg-txt" x="54" y="121" text-anchor="middle">Client</text>
+    <path class="svg-flow" d="M94 108 L140 50"/><path class="svg-flow" d="M94 124 L140 182"/>
+    <rect class="svg-acc" x="140" y="26" width="110" height="44" rx="8"/><text class="svg-txt" x="195" y="53" text-anchor="middle">Post service</text>
+    <rect class="svg-acc" x="140" y="162" width="110" height="44" rx="8"/><text class="svg-txt" x="195" y="189" text-anchor="middle">Feed service</text>
+    <path class="svg-flow" d="M250 40 H300"/>
+    <rect class="svg-ok" x="300" y="14" width="100" height="36" rx="8"/><text class="svg-txt" x="350" y="37" text-anchor="middle">Posts DB</text>
+    <path class="svg-flow" d="M250 60 L300 84"/>
+    <rect class="svg-box" x="300" y="70" width="100" height="36" rx="8"/><text class="svg-txt" x="350" y="93" text-anchor="middle">Kafka: posts</text>
+    <path class="svg-flow" d="M400 88 H440"/>
+    <rect class="svg-acc" x="440" y="66" width="120" height="44" rx="8"/><text class="svg-txt" x="500" y="86" text-anchor="middle">Fan-out workers</text><text class="svg-dim" x="500" y="102" text-anchor="middle">skip celebrities</text>
+    <path class="svg-line" d="M560 80 H590"/>
+    <rect class="svg-ok" x="590" y="62" width="90" height="36" rx="8"/><text class="svg-txt" x="635" y="85" text-anchor="middle">Follow graph</text>
+    <path class="svg-flow" d="M500 110 V164"/>
+    <rect class="svg-warn" x="440" y="164" width="120" height="44" rx="8"/><text class="svg-txt" x="500" y="184" text-anchor="middle">Timeline cache</text><text class="svg-dim" x="500" y="200" text-anchor="middle">Redis sorted sets</text>
+    <path class="svg-flow" d="M250 184 H440"/>
+    <path class="svg-line" d="M195 162 V130 H330 V106"/>
+    <rect class="svg-warn" x="290" y="196" width="110" height="36" rx="8"/><text class="svg-txt" x="345" y="219" text-anchor="middle">Post cache</text>
+    <path class="svg-line" d="M250 200 H290"/>
+    <rect class="svg-box" x="590" y="14" width="90" height="36" rx="8"/><text class="svg-txt" x="635" y="37" text-anchor="middle">Media + CDN</text>
+  </svg>
+  <figcaption>Posting triggers asynchronous fan-out into followers' cached timelines. Reading a feed is a cache lookup plus hydration of post bodies.</figcaption>
+</figure>
+<div class="seq" data-actors="Author|Post service|Kafka|Fan-out worker|Timeline cache" data-title="Publishing a post (fan-out on write)">
+  <div class="msg" data-from="0" data-to="1">POST /v1/posts</div>
+  <div class="msg" data-from="1">store post, outbox event</div>
+  <div class="msg ret" data-from="1" data-to="0">201 postId</div>
+  <div class="msg" data-from="1" data-to="2">post.created</div>
+  <div class="msg" data-from="2" data-to="3">consume</div>
+  <div class="msg" data-from="3">page through followers (1,000 per batch)</div>
+  <div class="msg" data-from="3" data-to="4">ZADD feed:{follower} postId (pipelined)</div>
+</div>
+
+<h3>News feed: deep dives</h3>
+<p><b>1. Fan-out on write versus fan-out on read.</b></p>
+<table>
+  <tr><th></th><th>Fan-out on write (push)</th><th>Fan-out on read (pull)</th></tr>
+  <tr><td>When work happens</td><td>At post time: insert the post id into every follower's timeline</td><td>At read time: fetch recent posts of everyone the reader follows and merge</td></tr>
+  <tr><td>Write cost per post</td><td>One write per follower</td><td>One write</td></tr>
+  <tr><td>Read cost per feed</td><td>One cache read</td><td>One query per followed account, then a merge</td></tr>
+  <tr><td>Good when</td><td>Reads far exceed writes; follower counts are moderate</td><td>Authors have huge follower counts; readers are rarely active</td></tr>
+  <tr><td>Bad when</td><td>A celebrity posts (millions of writes); wasted work for inactive followers</td><td>Every feed open is slow and expensive</td></tr>
+</table>
+<p><b>2. The celebrity problem and the hybrid model.</b> An account with 50 million followers would cause 50 million cache writes per post and a long delay. The standard solution is a <b>hybrid</b>: accounts under a follower threshold (for example 100,000) use fan-out on write. Accounts above it are not fanned out. At read time the feed service takes the precomputed timeline and merges in recent posts from the few celebrities the reader follows, which are cached per author. Also skip fan-out to users who have not been active for weeks, and rebuild their feed on demand when they return.</p>
+
+<div class="lab" id="lab-fanout">
+  <div class="viz-head"><span>Feed fan-out simulator</span><span class="sp"></span><button class="btn pri" data-run>Compare</button></div>
+  <div class="lab-body">
+    <div class="lab-row">
+      <label>Followers per author <input type="number" data-f value="200" min="1" style="width:110px"></label>
+      <label>Accounts a reader follows <input type="number" data-g value="200" min="1" style="width:90px"></label>
+    </div>
+    <div class="lab-row">
+      <label>Posts per day (millions) <input type="number" data-p value="20" min="0" step="1" style="width:90px"></label>
+      <label>Feed reads per day (millions) <input type="number" data-r value="1000" min="0" step="10" style="width:100px"></label>
+    </div>
+    <div class="lab-row">
+      <button class="btn" data-preset="normal">Preset: normal user</button>
+      <button class="btn" data-preset="celeb">Preset: celebrity (50 M followers)</button>
+      <button class="btn" data-preset="writey">Preset: many posts, few reads</button>
+    </div>
+    <div data-bars></div>
+    <div class="lab-out">Press Compare.</div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-fanout');
+  if (!root) return;
+  const $ = s => root.querySelector(s);
+  const bars = $('[data-bars]'), out = $('.lab-out');
+  const fmt = n => n >= 1e12 ? (n / 1e12).toFixed(1) + ' trillion' : n >= 1e9 ? (n / 1e9).toFixed(1) + ' billion' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' million' : n >= 1e3 ? (n / 1e3).toFixed(1) + ' thousand' : String(Math.round(n));
+  function num(sel, min) { const v = Number($(sel).value); return isFinite(v) && v >= min ? v : min; }
+  function bar(label, value, max, color) {
+    const pct = max > 0 ? Math.max(1, Math.round(value / max * 100)) : 1;
+    return '<div style="margin:6px 0"><div style="font-size:12.5px">' + label + ': <b>' + fmt(value) + '</b></div>' +
+      '<div style="height:14px;border-radius:7px;background:var(--line);overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(' + color + ');border-radius:7px"></div></div></div>';
+  }
+  function run() {
+    const f = num('[data-f]', 1), g = num('[data-g]', 1), p = num('[data-p]', 0) * 1e6, r = num('[data-r]', 0) * 1e6;
+    const pushWrites = p * f, pushReads = r * 1, pullWrites = p * 1, pullReads = r * g;
+    const pushTotal = pushWrites + pushReads, pullTotal = pullWrites + pullReads;
+    const max = Math.max(pushWrites, pushReads, pullWrites, pullReads, 1);
+    bars.innerHTML =
+      '<p style="margin:8px 0 2px"><b>Fan-out on write</b> (writes per post = ' + fmt(f) + ', lookups per feed read = 1)</p>' +
+      bar('timeline writes per day', pushWrites, max, '--accent') + bar('lookups for feed reads per day', pushReads, max, '--ok') +
+      '<p style="margin:12px 0 2px"><b>Fan-out on read</b> (writes per post = 1, lookups per feed read = ' + fmt(g) + ')</p>' +
+      bar('post writes per day', pullWrites, max, '--accent') + bar('lookups for feed reads per day', pullReads, max, '--ok');
+    const winner = pushTotal < pullTotal ? 'fan-out on WRITE' : pushTotal > pullTotal ? 'fan-out on READ' : 'neither (equal)';
+    out.textContent =
+      'total operations per day\n  on write: ' + fmt(pushTotal) + '\n  on read : ' + fmt(pullTotal) + '\ncheaper: ' + winner +
+      '\none post by this author costs ' + fmt(f) + ' timeline writes with fan-out on write' +
+      (f >= 1e6 ? '\n→ too many for one post: treat this author as a celebrity and merge at read time (hybrid)' : '') +
+      '\nfeed latency: on write = 1 cache read; on read = ' + fmt(g) + ' lookups merged per request';
+  }
+  const presets = { normal: [200, 200, 20, 1000], celeb: [50000000, 200, 0.00001, 1000], writey: [200, 200, 500, 50] };
+  root.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+    const v = presets[b.getAttribute('data-preset')];
+    if (!v) return;
+    $('[data-f]').value = v[0]; $('[data-g]').value = v[1]; $('[data-p]').value = v[2]; $('[data-r]').value = v[3];
+    run();
+  }));
+  $('[data-run]').addEventListener('click', run);
+  run();
+})();
+</script>
+<p>Read the lab like this. With the normal preset, fan-out on write does 4 billion small writes a day but each of the 1 billion feed reads is a single lookup; fan-out on read would need 200 billion lookups. With the celebrity preset, one post costs 50 million writes: that is the case to pull at read time. With many posts and few reads, precomputing timelines nobody opens is wasted work.</p>
+<p><b>3. Pagination and ranking.</b> Use cursor pagination with the last seen post id, not page numbers, because new posts keep arriving at the top and offsets would shift (see <a href="02-api-design.html">Part 2</a>). For a ranked feed, the timeline cache provides a few hundred candidate ids; a ranking service scores them with features such as recency, author affinity and engagement, and returns the top results. Candidate generation stays cheap and ranking is applied to a small set.</p>
+
+<h3>News feed: bottlenecks, failure handling and scaling</h3>
+<ul>
+  <li><b>Fan-out lag:</b> workers scale on Kafka consumer lag; follower lists are processed in batches with pipelined Redis writes.</li>
+  <li><b>Timeline cache loss:</b> it is a cache; rebuild a user's feed on demand with the pull method, then store it.</li>
+  <li><b>Hot posts:</b> post bodies and counters are cached; like counts are updated asynchronously and may lag.</li>
+  <li><b>Follow or unfollow:</b> on follow, backfill a few recent posts of the new followee; on unfollow, filter at read time and clean lazily.</li>
+  <li><b>Deleted posts:</b> hydration skips ids that no longer exist, so no fan-out is needed for deletes.</li>
+  <li><b>Redis memory:</b> cap timelines at a few hundred ids; older pages fall back to the pull path.</li>
+</ul>
+
+<h3>News feed: trade-offs and alternatives</h3>
+<ul>
+  <li>Push gives fast reads and slow, expensive writes; pull is the reverse; the hybrid adds complexity for the best of both.</li>
+  <li>Storing only ids in timelines saves memory and keeps edits simple, at the cost of a second lookup (hydration).</li>
+  <li>Chronological feeds are simple and predictable; ranked feeds raise engagement but need a ranking system and are harder to debug.</li>
+</ul>
+
+<h3>News feed: follow-up questions</h3>
+<details class="qa" data-level="mid">
+  <summary>Explain fan-out on write and fan-out on read, and when you use each.</summary>
+  <p>Fan-out on write copies a new post's id into each follower's precomputed timeline when the post is created, so reading a feed is one cache read. Fan-out on read stores the post once and builds the feed at request time by merging recent posts from all followed accounts. Since feeds are read far more often than posts are written, I use fan-out on write for normal accounts. For accounts with very many followers the write cost explodes, so I skip fan-out for them and merge their posts at read time. I also avoid fan-out to inactive users.</p>
+  <details class="cross"><summary>How do you decide the celebrity threshold?</summary><p>From the fan-out budget: if workers can do W timeline writes per second and I want a post delivered within T seconds, an author can have about W × T followers on the push path per post, shared with everyone else posting at that time. In practice it is a tunable number, tens or hundreds of thousands, adjusted by watching fan-out lag. It can also depend on how often the account posts.</p></details>
+  <details class="cross"><summary>A user follows 3,000 celebrities. What happens to their read?</summary><p>The merge step now needs recent posts from 3,000 authors, which is the slow pull path again. Mitigations: cache each celebrity's recent posts so each lookup is a memory read; fetch in parallel with a time budget; limit the merge to the celebrities the user interacts with most; or precompute for this unusual user asynchronously.</p></details>
+</details>
+<details class="qa" data-level="mid">
+  <summary>The author posts and immediately opens their own feed, but fan-out has not finished. Do they see their post?</summary>
+  <p>They should. The author's own timeline is written synchronously, or the client inserts the new post at the top from the API response. This is read-your-writes for the one user who will certainly notice. Followers may see the post a few seconds later, which is acceptable under the stated requirements.</p>
+  <details class="cross"><summary>How do you measure whether followers really get posts "within a few seconds"?</summary><p>Record the post creation time in the event and measure, in the fan-out worker, the delay when each batch is written; export percentiles. Also track Kafka consumer lag converted to seconds. Alert on the p99 delay, not the average, because celebrity-sized fan-outs hide in the tail.</p></details>
+</details>
+<details class="qa" data-level="senior">
+  <summary>The timeline Redis cluster loses a shard. What is the user impact and recovery plan?</summary>
+  <p>Users whose timelines were on that shard have an empty cache. The feed service treats a missing timeline as a cache miss and builds the feed with the pull path from the posts store, limited to recent posts, then writes it back. That is slower, so many simultaneous rebuilds must be controlled: limit concurrent rebuilds, serve a smaller first page, and let replicas take over the shard if configured. Since posts and the follow graph are the sources of truth, no data is lost. I would also keep Redis replicas per shard so that a single node failure causes a failover instead of mass rebuilds.</p>
+  <details class="cross"><summary>Why not persist timelines in a database instead of only in a cache?</summary><p>It can be done, and some systems keep timelines in a wide-column store for durability. The cost is 46,000 extra durable writes per second and large storage for data that can be recomputed. Whether that is worth it depends on how expensive rebuilds are compared with durable writes.</p></details>
+</details>
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Read heavy: 12,000 feed reads/s against 230 posts/s, but 46,000 fan-out writes/s.</li>
+  <li>Fan-out on write: precomputed timeline of post ids per user in Redis.</li>
+  <li>Celebrities and inactive users: no fan-out; merge or rebuild at read time (hybrid).</li>
+  <li>Snowflake ids sort by time; cursor pagination by last seen id.</li>
+  <li>Timelines store ids only; hydrate from a post cache.</li>
+  <li>The timeline is a cache: it can be rebuilt from posts and the follow graph.</li>
+</ul></div>
+
+<h2>Case 6: Chat system</h2>
+<p>A chat system such as WhatsApp or Slack delivers messages between users in real time, in one-to-one and group conversations, and keeps history. The new elements are long-lived connections, routing between servers, ordering and offline delivery.</p>
+
+<h3>Chat system: requirements</h3>
+<ul>
+  <li><b>Functional:</b> one-to-one and group chat (up to 500 members); sent, delivered and read receipts; online presence and last seen; offline users receive messages when they return and a push notification; history on several devices; images and files.</li>
+  <li><b>Non-functional:</b> delivery under 500 ms when both are online; no message lost; messages in a chat appear in the same order for everyone; tens of millions of concurrent connections.</li>
+  <li><b>Out of scope:</b> voice and video calls, full end-to-end encryption protocol details, message search.</li>
+</ul>
+
+<h3>Chat system: estimation</h3>
+<table>
+  <tr><th>Item</th><th>Calculation</th><th>Result</th></tr>
+  <tr><td>Messages</td><td>50 M daily users × 40 messages</td><td>2 billion/day ≈ 23,000/s, peak about 70,000/s</td></tr>
+  <tr><td>Storage</td><td>2 billion × 200 bytes</td><td>400 GB/day, about 146 TB/year</td></tr>
+  <tr><td>Concurrent connections</td><td>About 20% of daily users at once</td><td>10 million</td></tr>
+  <tr><td>Gateway servers</td><td>10 M ÷ 100,000 connections per server</td><td>About 100 servers (plus headroom)</td></tr>
+  <tr><td>Presence heartbeats</td><td>10 M connections ÷ 30 s</td><td>About 330,000/s: must be very cheap</td></tr>
+</table>
+
+<h3>Chat system: API design</h3>
+<p>Real-time traffic uses a <b>WebSocket</b>: one long-lived, two-way connection between the client and a gateway server, so the server can push messages at any time. Everything else uses REST.</p>
+<table>
+  <tr><th>Channel</th><th>Message</th><th>Meaning</th></tr>
+  <tr><td>WS client → server</td><td><code>{ t:"send", clientMsgId, chatId, body }</code></td><td>Send a message</td></tr>
+  <tr><td>WS server → client</td><td><code>{ t:"ack", clientMsgId, msgId, seq }</code></td><td>Stored; shows one tick</td></tr>
+  <tr><td>WS server → client</td><td><code>{ t:"msg", chatId, msgId, seq, from, body, ts }</code></td><td>Incoming message</td></tr>
+  <tr><td>WS both ways</td><td><code>{ t:"receipt", chatId, upToSeq, kind:"delivered"|"read" }</code></td><td>Receipts</td></tr>
+  <tr><td>WS both ways</td><td><code>{ t:"ping" }</code> / <code>{ t:"presence", userId, state }</code></td><td>Heartbeat and presence</td></tr>
+  <tr><td><code>GET /v1/chats/{id}/messages?afterSeq=&amp;limit=</code></td><td></td><td>History and catch-up sync</td></tr>
+  <tr><td><code>POST /v1/chats</code></td><td><code>{ memberIds[], name? }</code></td><td>Create a chat or group</td></tr>
+  <tr><td><code>POST /v1/media</code></td><td></td><td>Signed upload URL (as in Case 2)</td></tr>
+</table>
+
+<h3>Chat system: data model</h3>
+<pre><code class="lang-sql">-- Wide-column style (Cassandra CQL shown as SQL-like)
+CREATE TABLE messages (
+  chat_id  bigint,
+  bucket   int,            -- e.g. month number, keeps partitions bounded
+  seq      bigint,         -- per-chat increasing sequence
+  msg_id   bigint,         -- Snowflake id
+  sender_id bigint, body text, media text, created_at timestamp,
+  PRIMARY KEY ((chat_id, bucket), seq)
+) WITH CLUSTERING ORDER BY (seq DESC);
+
+CREATE TABLE chat_members (chat_id bigint, user_id bigint, joined_at timestamp,
+  last_read_seq bigint, PRIMARY KEY (chat_id, user_id));
+CREATE TABLE user_chats (user_id bigint, chat_id bigint, last_msg_at timestamp,
+  PRIMARY KEY (user_id, chat_id));</code></pre>
+<pre><code class="lang-text">Redis:
+  conn:{userId}            -> set of "gatewayId:connectionId"   (session registry, TTL)
+  presence:{userId}        -> "online" with TTL 60 s, refreshed by heartbeats
+  seq:{chatId}             -> INCR gives the next per-chat sequence number</code></pre>
+<p><b>Database choice:</b> messages are written at a very high rate, never updated, and read by "latest messages of chat X". A wide-column store partitioned by chat id fits: writes are appends, and one partition holds a chat's messages sorted by sequence. Chat and membership metadata can be relational. The session registry and presence are short-lived and hot: Redis.</p>
+
+<h3>Chat system: high-level design</h3>
+<figure class="fig">
+  <svg viewBox="0 0 690 250" width="690" role="img" aria-label="Chat system architecture with WebSocket gateways">
+    <rect class="svg-box" x="14" y="40" width="80" height="36" rx="8"/><text class="svg-txt" x="54" y="63" text-anchor="middle">Alice</text>
+    <rect class="svg-box" x="14" y="170" width="80" height="36" rx="8"/><text class="svg-txt" x="54" y="193" text-anchor="middle">Bob</text>
+    <path class="svg-flow" d="M94 58 H140"/><path class="svg-flow" d="M250 188 H94"/>
+    <rect class="svg-acc" x="140" y="36" width="110" height="44" rx="8"/><text class="svg-txt" x="195" y="56" text-anchor="middle">WS gateway 1</text><text class="svg-dim" x="195" y="72" text-anchor="middle">holds sockets</text>
+    <rect class="svg-acc" x="140" y="166" width="110" height="44" rx="8"/><text class="svg-txt" x="195" y="186" text-anchor="middle">WS gateway 2</text><text class="svg-dim" x="195" y="202" text-anchor="middle">holds sockets</text>
+    <path class="svg-flow" d="M250 58 H300"/>
+    <rect class="svg-acc" x="300" y="36" width="120" height="44" rx="8"/><text class="svg-txt" x="360" y="56" text-anchor="middle">Chat service</text><text class="svg-dim" x="360" y="72" text-anchor="middle">seq, persist, route</text>
+    <path class="svg-flow" d="M420 48 H470"/>
+    <rect class="svg-ok" x="470" y="20" width="110" height="36" rx="8"/><text class="svg-txt" x="525" y="43" text-anchor="middle">Messages DB</text>
+    <path class="svg-line" d="M420 68 L470 92"/>
+    <rect class="svg-warn" x="470" y="76" width="110" height="44" rx="8"/><text class="svg-txt" x="525" y="96" text-anchor="middle">Redis</text><text class="svg-dim" x="525" y="112" text-anchor="middle">sessions, presence</text>
+    <path class="svg-flow" d="M360 80 V124 H300"/>
+    <rect class="svg-box" x="190" y="106" width="110" height="36" rx="8"/><text class="svg-txt" x="245" y="129" text-anchor="middle">Message bus</text>
+    <path class="svg-flow" d="M215 142 V166"/>
+    <path class="svg-flow" d="M360 124 H470 V170"/>
+    <rect class="svg-box" x="420" y="170" width="120" height="40" rx="8"/><text class="svg-txt" x="480" y="195" text-anchor="middle">Push service</text>
+    <text class="svg-dim" x="552" y="186">if offline:</text><text class="svg-dim" x="552" y="202">APNs / FCM</text>
+    <rect class="svg-box" x="600" y="20" width="80" height="36" rx="8"/><text class="svg-txt" x="640" y="43" text-anchor="middle">Media/CDN</text>
+  </svg>
+  <figcaption>Gateways only hold connections. The chat service assigns order, stores the message, then routes it to the recipient's gateway or to push.</figcaption>
+</figure>
+<div class="seq" data-actors="Alice|Gateway 1|Chat service|Gateway 2|Bob" data-title="One-to-one message, both online">
+  <div class="msg" data-from="0" data-to="1">send (clientMsgId c1)</div>
+  <div class="msg" data-from="1" data-to="2">forward</div>
+  <div class="msg" data-from="2">dedup c1, seq=57, store in DB</div>
+  <div class="msg ret" data-from="2" data-to="0">ack c1 → seq 57 (one tick)</div>
+  <div class="msg" data-from="2" data-to="3">lookup Bob's gateway, publish</div>
+  <div class="msg" data-from="3" data-to="4">msg seq 57</div>
+  <div class="msg ret" data-from="4" data-to="2">receipt delivered up to 57</div>
+  <div class="msg ret" data-from="2" data-to="0">receipt (two ticks)</div>
+</div>
+
+<h3>Chat system: deep dives</h3>
+<p><b>1. Routing between gateways.</b> Alice and Bob are connected to different gateway servers. When a client connects, its gateway writes <code>conn:{userId}</code> to the session registry. To deliver, the chat service reads the registry and sends the message to the right gateway, by a direct RPC or by publishing to a channel that gateway subscribes to (one channel per gateway, for example on Redis Pub/Sub or Kafka). If the push to the socket fails or no connection exists, the message is already stored, so the user gets it on the next sync and a push notification is sent. <b>Store first, then deliver</b>: the real-time path is an optimisation over the durable path.</p>
+<p><b>2. Ordering, deduplication and sync.</b> Client clocks cannot order messages. The chat service assigns each message a <b>per-chat sequence number</b> (an atomic counter per chat). Clients display by <code>seq</code>. The client generates <code>clientMsgId</code>; if its ack is lost and it resends, the server finds the id and returns the same <code>seq</code> instead of storing a duplicate. Each device remembers the highest <code>seq</code> it has per chat; after reconnecting it calls <code>GET messages?afterSeq=</code> to fill gaps. If a pushed message arrives with a gap (seq 60 after 57), the client fetches the missing ones.</p>
+<p><b>3. Presence and receipts.</b> Each connection sends a heartbeat every 30 seconds; the gateway refreshes <code>presence:{userId}</code> with a 60 second TTL. If heartbeats stop, the key expires and the user is offline, with no explicit "disconnect" needed. Presence changes are not broadcast to everyone: a client subscribes only to the presence of users on its screen, and for large groups presence is fetched on demand. Receipts are stored as one number per member (<code>last_delivered_seq</code>, <code>last_read_seq</code>), not one row per message.</p>
+<p><b>4. Group messages.</b> A group message is stored once in the chat's partition. Delivery fans out to online members by looking up each member's gateway. For 500 members that is 500 small pushes, done by workers through a queue. Offline members get nothing pushed over the socket; they sync by <code>afterSeq</code> later.</p>
+
+<h3>Chat system: bottlenecks, failure handling and scaling</h3>
+<ul>
+  <li><b>Gateway crash:</b> its clients reconnect to another gateway through the load balancer (with jittered backoff to avoid a reconnect storm) and sync by sequence. Registry entries of the dead gateway expire by TTL.</li>
+  <li><b>Sticky connections:</b> a WebSocket stays on one server, so deploys must drain connections gradually.</li>
+  <li><b>Hot group:</b> a very active group's sequence counter and partition are hot; buckets keep partitions bounded and fan-out is asynchronous.</li>
+  <li><b>Sequence counter store down:</b> fall back to ordering by Snowflake id within the chat, or block sends briefly; never accept messages without an order.</li>
+  <li><b>Storage growth:</b> 146 TB a year; move old buckets to cheaper storage; media lives in object storage.</li>
+  <li><b>Multi-device:</b> the registry holds a set of connections per user; a message is delivered to all of them, including the sender's other devices.</li>
+</ul>
+
+<h3>Chat system: trade-offs and alternatives</h3>
+<ul>
+  <li>WebSocket gives two-way real time; long polling works everywhere but is heavier; Server-Sent Events are one-way only.</li>
+  <li>Server-side history (Slack style) allows search and multi-device sync; device-only storage with end-to-end encryption (WhatsApp style) protects privacy but makes sync and search harder.</li>
+  <li>Per-chat ordering is cheap; a global order across chats is unnecessary and expensive.</li>
+  <li>Exact presence for everyone is very costly; approximate, subscribed presence is enough.</li>
+</ul>
+
+<h3>Chat system: follow-up questions</h3>
+<details class="qa" data-level="basic">
+  <summary>Why WebSockets instead of normal HTTP requests for chat?</summary>
+  <p>With plain HTTP the server cannot start a message to the client; the client would have to poll repeatedly, which is slow or wasteful. A WebSocket starts as an HTTP request and upgrades to a persistent two-way connection, so the server pushes a message the moment it arrives and the client sends without a new handshake each time. The costs are stateful servers holding millions of open connections, sticky load balancing and reconnect handling.</p>
+  <details class="cross"><summary>How does the load balancer handle WebSockets?</summary><p>It must support the upgrade and keep the TCP connection pinned to one gateway for its whole life, with long idle timeouts. Balancing is by number of connections, not requests. Heartbeats keep the connection alive through proxies and detect dead peers.</p></details>
+</details>
+<details class="qa" data-level="mid">
+  <summary>How do you guarantee a message is not lost if the recipient's connection drops at the moment of delivery?</summary>
+  <p>The message is written to durable storage and acknowledged to the sender before any delivery attempt. Delivery over the socket is then best effort. The recipient's client acknowledges by sending a delivered receipt with the highest sequence it has. If the connection dropped, no receipt arrives; when the client reconnects it asks for all messages after its last sequence and gets the missing one. A push notification is also sent when no active connection exists. So correctness depends on storage plus sync, not on the socket.</p>
+  <details class="cross"><summary>The sender's ack was lost and the app resends. How do you avoid a duplicate message?</summary><p>The client attaches the same <code>clientMsgId</code> to the retry. The chat service keeps a unique key on (sender, clientMsgId) and returns the original sequence number instead of inserting again. This is an idempotency key for chat.</p></details>
+  <details class="cross"><summary>Why assign the sequence number on the server instead of using the client's timestamp?</summary><p>Client clocks are wrong, different and can be changed by the user, so timestamps would give different orders on different devices or let a message appear in the past. One counter per chat on the server gives a single agreed order, and gaps in the sequence let clients detect missing messages.</p></details>
+</details>
+<details class="qa" data-level="senior">
+  <summary>How would you design presence for 50 million users without melting the system?</summary>
+  <p>Presence is high-volume, low-value data, so I design it to be approximate and lazy. State is a key with a TTL refreshed by heartbeats, which costs one cheap write per connection per interval, and I can lengthen the interval or refresh only on change of gateway. I do not broadcast changes to all contacts. A client subscribes to presence for the small set of users currently visible and receives updates only for them, through its gateway. Changes are debounced so a flapping connection does not generate a stream of events. For large groups I show a count or fetch on demand. Losing a presence update is acceptable, so at-most-once Pub/Sub is fine.</p>
+  <details class="cross"><summary>A user with 5,000 contacts comes online. How many messages does that generate?</summary><p>With naive fan-out, 5,000. With subscription-based presence, only as many as there are contacts currently viewing a screen that shows this user, usually a handful. The cost follows interest, not the size of the contact list.</p></details>
+</details>
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>WebSocket gateways hold connections; a session registry maps user → gateway.</li>
+  <li>Store first, ack the sender, then deliver. Offline users sync and get a push.</li>
+  <li>Per-chat sequence numbers give order and gap detection; <code>clientMsgId</code> gives dedup.</li>
+  <li>Messages in a wide-column store partitioned by chat and time bucket.</li>
+  <li>Presence = TTL key refreshed by heartbeats, delivered only to subscribers.</li>
+  <li>Receipts are one "up to seq" number per member.</li>
+  <li>Gateway failure: reconnect with jitter and sync by sequence.</li>
+</ul></div>
+
+<h2>Case 7: Typeahead and search autocomplete</h2>
+<p>Typeahead (autocomplete) suggests complete queries while the user types: typing "sys" shows "system design", "system design interview". It must answer on every keystroke, so latency is the main constraint.</p>
+
+<h3>Typeahead: requirements</h3>
+<ul>
+  <li><b>Functional:</b> return the top 8 suggestions for a prefix, ranked by popularity; suggestions update as search trends change; offensive terms are filtered.</li>
+  <li><b>Non-functional:</b> under 100 ms end to end, ideally under 50 ms at the server; highly available; suggestions may be hours old; very read heavy.</li>
+  <li><b>Out of scope:</b> the search results themselves, spelling correction, deep personalisation.</li>
+</ul>
+
+<h3>Typeahead: estimation</h3>
+<table>
+  <tr><th>Item</th><th>Calculation</th><th>Result</th></tr>
+  <tr><td>Requests</td><td>10 M users × 10 searches × 4 requests per search (after debounce)</td><td>400 M/day ≈ 4,600/s, peak about 15,000/s</td></tr>
+  <tr><td>Distinct queries kept</td><td>Top 100 million queries × 30 bytes</td><td>3 GB raw</td></tr>
+  <tr><td>Prefix index</td><td>Several prefixes per query, each with a top-8 list</td><td>Tens of GB: fits in memory on a few machines</td></tr>
+  <tr><td>Search log</td><td>100 M searches/day × 100 bytes</td><td>10 GB/day into the aggregation pipeline</td></tr>
+</table>
+
+<h3>Typeahead: API design</h3>
+<table>
+  <tr><th>Method and path</th><th>Params</th><th>Response</th></tr>
+  <tr><td><code>GET /v1/suggest</code></td><td><code>q=sys&amp;limit=8&amp;lang=en</code></td><td><code>200 { q, suggestions: [{ text, score }] }</code> with <code>Cache-Control: public, max-age=300</code></td></tr>
+  <tr><td><code>POST /v1/search-events</code> (internal)</td><td><code>{ query, userId, ts }</code></td><td><code>202</code>; feeds the popularity pipeline</td></tr>
+</table>
+
+<h3>Typeahead: data model</h3>
+<p>The natural structure is a <b>trie</b> (prefix tree): each node is one character, and the path from the root spells a prefix. A naive trie must explore the whole subtree under a prefix to find the most popular completions, which is too slow. The fix is to <b>precompute the top K completions at every node</b>, so a lookup is: walk down the prefix, return the stored list.</p>
+<ul class="tree">
+  <li><b>root</b>
+    <ul>
+      <li><span>s</span> <i>top: system design, spotify, sql</i>
+        <ul>
+          <li><span>sy</span> <i>top: system design, sync</i>
+            <ul><li><b>sys</b> <i>top: system design, system design interview, sysctl</i></li></ul>
+          </li>
+          <li><span>sq</span> <i>top: sql, sql joins, square root</i></li>
+        </ul>
+      </li>
+    </ul>
+  </li>
+</ul>
+<pre><code class="lang-js">class TrieNode {
+  constructor() { this.children = new Map(); this.top = []; }  // top: [{ text, score }]
+}
+
+class Autocomplete {
+  constructor(k = 8) { this.root = new TrieNode(); this.k = k; }
+
+  // Build time: insert each query with its score; update top-k on the whole path.
+  insert(text, score) {
+    let node = this.root;
+    for (const ch of text.toLowerCase()) {
+      if (!node.children.has(ch)) node.children.set(ch, new TrieNode());
+      node = node.children.get(ch);
+      node.top = node.top.filter((t) =&gt; t.text !== text);
+      node.top.push({ text, score });
+      node.top.sort((a, b) =&gt; b.score - a.score);
+      if (node.top.length &gt; this.k) node.top.length = this.k;
+    }
+  }
+
+  // Query time: O(length of prefix), no subtree search.
+  suggest(prefix) {
+    let node = this.root;
+    for (const ch of prefix.toLowerCase()) {
+      node = node.children.get(ch);
+      if (!node) return [];
+    }
+    return node.top.map((t) =&gt; t.text);
+  }
+}
+
+const ac = new Autocomplete(3);
+ac.insert('system design', 900); ac.insert('sql joins', 400);
+ac.insert('system design interview', 700); ac.insert('sysctl', 50); ac.insert('sync', 300);
+console.log(ac.suggest('sy'));  // ['system design', 'system design interview', 'sync']</code></pre>
+<p><b>Storage choice:</b> the serving structure is read-only between builds, so it can be an in-memory trie loaded on each suggestion server, or simply a key-value map from prefix to its top list (<code>"sys" → [...]</code>) in Redis or an embedded store. The key-value form is easier to shard and update. The source data (query counts) lives in the analytics store produced by the pipeline.</p>
+
+<h3>Typeahead: high-level design</h3>
+<figure class="fig">
+  <svg viewBox="0 0 690 220" width="690" role="img" aria-label="Typeahead serving path and offline build pipeline">
+    <text class="svg-dim" x="14" y="18">Serving path (online, milliseconds)</text>
+    <rect class="svg-box" x="14" y="30" width="90" height="40" rx="8"/><text class="svg-txt" x="59" y="55" text-anchor="middle">Browser</text>
+    <path class="svg-flow" d="M104 50 H140"/>
+    <rect class="svg-box" x="140" y="30" width="90" height="40" rx="8"/><text class="svg-txt" x="185" y="55" text-anchor="middle">CDN cache</text>
+    <path class="svg-flow" d="M230 50 H266"/>
+    <rect class="svg-acc" x="266" y="30" width="130" height="40" rx="8"/><text class="svg-txt" x="331" y="55" text-anchor="middle">Suggest service</text>
+    <path class="svg-flow" d="M396 50 H432"/>
+    <rect class="svg-warn" x="432" y="30" width="150" height="40" rx="8"/><text class="svg-txt" x="507" y="55" text-anchor="middle">Prefix index (memory)</text>
+    <text class="svg-dim" x="14" y="118">Build path (offline, hourly or daily)</text>
+    <rect class="svg-box" x="14" y="130" width="110" height="40" rx="8"/><text class="svg-txt" x="69" y="155" text-anchor="middle">Search service</text>
+    <path class="svg-flow" d="M124 150 H150"/>
+    <rect class="svg-box" x="150" y="130" width="100" height="40" rx="8"/><text class="svg-txt" x="200" y="155" text-anchor="middle">Kafka: queries</text>
+    <path class="svg-flow" d="M250 150 H276"/>
+    <rect class="svg-acc" x="276" y="130" width="120" height="40" rx="8"/><text class="svg-txt" x="336" y="150" text-anchor="middle">Aggregator</text><text class="svg-dim" x="336" y="164" text-anchor="middle">count, decay, filter</text>
+    <path class="svg-flow" d="M396 150 H422"/>
+    <rect class="svg-acc" x="422" y="130" width="110" height="40" rx="8"/><text class="svg-txt" x="477" y="155" text-anchor="middle">Index builder</text>
+    <path class="svg-flow" d="M532 150 H560 V70"/>
+    <text class="svg-dim" x="568" y="110">publish new</text><text class="svg-dim" x="568" y="126">index version</text>
+  </svg>
+  <figcaption>Queries are answered from a precomputed in-memory index. A separate pipeline rebuilds the index from search logs.</figcaption>
+</figure>
+<div class="seq" data-actors="Browser|CDN|Suggest service|Prefix index" data-title="Keystroke to suggestions">
+  <div class="msg" data-from="0">user types "sys", debounce 150 ms</div>
+  <div class="msg" data-from="0" data-to="1">GET /v1/suggest?q=sys</div>
+  <div class="msg" data-from="1" data-to="2">cache miss: forward</div>
+  <div class="msg" data-from="2" data-to="3">lookup "sys"</div>
+  <div class="msg ret" data-from="3" data-to="2">top 8 list</div>
+  <div class="msg ret" data-from="2" data-to="1">200, max-age=300</div>
+  <div class="msg ret" data-from="1" data-to="0">suggestions (next user: CDN hit)</div>
+</div>
+
+<h3>Typeahead: deep dives</h3>
+<p><b>1. Keeping the index fresh.</b> Updating the trie on every search would mean thousands of writes per second on a read-optimised structure. Instead searches are logged to Kafka, an aggregation job counts queries per time window, applies <b>time decay</b> (recent searches weigh more, so old trends fade), removes blocked terms and rare queries, and a builder produces a new index version. Servers load the new version and switch atomically. For trending topics, a small real-time layer with counts from the last minutes can be merged with the main index at query time.</p>
+<p><b>2. Caching at every level.</b> Suggestions for a prefix are the same for everyone (without personalisation), and short prefixes are extremely popular, so cache aggressively: the browser caches by URL and keeps results of earlier prefixes in memory; the CDN caches responses for minutes; the service keeps its index in memory. A large share of requests never reaches the origin.</p>
+<p><b>3. Client behaviour.</b> The frontend is half of the design: <b>debounce</b> input (wait about 150 ms of no typing before sending), cancel or ignore responses to older requests so a slow response for "sy" does not overwrite the result for "sys", do not query for one character if results are useless, and reuse cached results when the user deletes characters. The component design is detailed in the frontend section below.</p>
+<p><b>4. Scaling the index.</b> If the index outgrows one machine, shard by prefix range (for example by first character or by a hash of the first two characters), with replicas of each shard. Because prefix popularity is uneven ("s" is larger than "x"), shards are sized by data volume, not alphabetically.</p>
+
+<h3>Typeahead: bottlenecks, failure handling and scaling</h3>
+<ul>
+  <li><b>Suggest service down:</b> the search box still works without suggestions; the client hides the dropdown. This is a non-critical feature and should fail silently.</li>
+  <li><b>Bad index build:</b> validate each build (size, sample queries) before publishing; keep the previous version to roll back.</li>
+  <li><b>Long tail prefixes:</b> prefixes not in the index return nothing; optionally fall back to the search engine's prefix query with a strict timeout.</li>
+  <li><b>Abuse:</b> bots can push a phrase into suggestions; count distinct users per query, not raw searches, and filter terms.</li>
+  <li><b>Pipeline lag:</b> suggestions get stale but stay available; monitor index age.</li>
+</ul>
+
+<h3>Typeahead: trade-offs and alternatives</h3>
+<ul>
+  <li>Precomputed top K per prefix makes reads O(prefix length) at the cost of memory and slow updates.</li>
+  <li>A search engine's completion feature (for example an Elasticsearch completion suggester or edge n-gram index) is quicker to build and supports fuzzy matching, with higher latency than a dedicated in-memory structure.</li>
+  <li>Personalised suggestions improve relevance but destroy shared caching; a common compromise merges a few personal recent searches on the client.</li>
+</ul>
+
+<h3>Typeahead: follow-up questions</h3>
+<details class="qa" data-level="mid">
+  <summary>Why store the top K suggestions at each trie node?</summary>
+  <p>Without it, answering a prefix means visiting every completion under that node and sorting by score, which for a short prefix like "s" is millions of entries. Storing the top K at each node makes the query cost proportional only to the prefix length. The cost is memory, because popular queries are repeated in the lists of all their prefixes, and expensive updates, because one score change may alter the lists on a whole path. Since the index is rebuilt offline, the update cost is acceptable.</p>
+  <details class="cross"><summary>How much does this duplication cost in memory?</summary><p>Each stored query appears in the list of at most one node per character of its length, and only if it is in the top K there. Storing references (ids) to the query strings instead of copies keeps each list entry to a few bytes. Limiting the maximum prefix length that is indexed (for example 20 characters) bounds it further.</p></details>
+</details>
+<details class="qa" data-level="mid">
+  <summary>A big event happens and everyone searches a new term. How fast does it appear in suggestions?</summary>
+  <p>With only a daily batch build, not until tomorrow, which is too slow for trends. I add a streaming layer: a stream job counts queries in sliding windows of a few minutes and writes fast-rising terms to a small "trending" index. The suggest service merges trending entries with the main index when ranking. The main index gives stable long-term popularity and the trending layer gives freshness, with the decay making old spikes disappear.</p>
+  <details class="cross"><summary>How do you stop the trending layer from being manipulated?</summary><p>Count distinct users or sessions instead of raw requests, require a minimum number of distinct users, rate limit per user and IP, apply the blocklist, and hold new terms for human or automated review in sensitive categories.</p></details>
+</details>
+<details class="qa" data-level="senior">
+  <summary>The p99 latency of suggestions is 400 ms although the service responds in 5 ms. Where do you look?</summary>
+  <p>The time is outside the service. I check the network path: distance to the nearest edge location, TLS and connection setup on the first request (keep connections alive, use HTTP/2 or HTTP/3), DNS time, and the CDN hit ratio, since a low ratio means most requests travel to the origin region. Then the client: is debounce delaying requests, are requests queued behind other calls, is the main thread blocked while rendering the dropdown? I would use real-user monitoring split by region and by cache hit or miss to find which part dominates.</p>
+  <details class="cross"><summary>Why can the CDN hit ratio be low for this API?</summary><p>Cache keys that vary without need: a user-specific header in <code>Vary</code>, cookies sent with the request, tracking parameters or a session id in the URL, different letter case or trailing spaces in <code>q</code>. Normalising the query and removing personal headers from the cache key raises the ratio.</p></details>
+</details>
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Trie or prefix → top K map, fully precomputed, served from memory.</li>
+  <li>Reads are O(prefix length). Updates happen offline from search logs.</li>
+  <li>Pipeline: Kafka → aggregate with time decay and filtering → build → atomic swap.</li>
+  <li>Cache in browser, CDN and service. Normalise the query for cache keys.</li>
+  <li>Client: debounce, cancel stale requests, reuse cached prefixes.</li>
+  <li>Trending layer from a stream job for freshness. Fail silently if down.</li>
+</ul></div>
+
+<h2>Case 8: E-commerce system</h2>
+<p>An online shop: customers browse a catalog, add items to a cart, check out and pay. The catalog is a read-scaling problem. Checkout is a correctness problem: never sell stock you do not have and never charge twice.</p>
+
+<h3>E-commerce: requirements</h3>
+<ul>
+  <li><b>Functional:</b> product catalog with search and filters; product page with price and stock; cart; checkout; payment through a payment provider; order history and status.</li>
+  <li><b>Non-functional:</b> browsing is fast and always available, slightly stale data is fine; checkout is strongly consistent for inventory and payment; survives flash-sale spikes; orders are never lost.</li>
+  <li><b>Out of scope:</b> recommendations, seller onboarding, warehouse management, returns.</li>
+</ul>
+
+<h3>E-commerce: estimation</h3>
+<table>
+  <tr><th>Item</th><th>Calculation</th><th>Result</th></tr>
+  <tr><td>Browsing</td><td>10 M daily users × 100 page views</td><td>1 billion/day ≈ 12,000/s</td></tr>
+  <tr><td>Orders</td><td>500,000/day</td><td>About 6/s average</td></tr>
+  <tr><td>Flash sale peak</td><td>1 M users press "buy" within a minute</td><td>About 17,000 checkout attempts/s for a few thousand items</td></tr>
+  <tr><td>Catalog</td><td>50 M products × 2 KB</td><td>100 GB (images in object storage)</td></tr>
+  <tr><td>Orders storage</td><td>500,000 × 2 KB × 365</td><td>About 365 GB/year</td></tr>
+</table>
+<p>Two very different workloads: 12,000 reads per second that tolerate staleness, and a small number of writes that must be exactly right, with rare extreme bursts.</p>
+
+<h3>E-commerce: API design</h3>
+<table>
+  <tr><th>Method and path</th><th>Notes</th><th>Response</th></tr>
+  <tr><td><code>GET /v1/products?q=&amp;category=&amp;cursor=</code></td><td>Search and filter</td><td><code>200 { items[], nextCursor }</code></td></tr>
+  <tr><td><code>GET /v1/products/{id}</code></td><td>Cached</td><td><code>200 { product, price, inStock }</code></td></tr>
+  <tr><td><code>PUT /v1/cart/items/{sku}</code></td><td><code>{ qty }</code>, idempotent set</td><td><code>200 { cart }</code></td></tr>
+  <tr><td><code>POST /v1/checkout</code></td><td>Header <code>Idempotency-Key</code>; body has address and payment method</td><td><code>201 { orderId, status: "PENDING_PAYMENT", paymentUrl }</code>; <code>409</code> out of stock</td></tr>
+  <tr><td><code>POST /v1/payments/webhook</code></td><td>Signed callback from the payment provider</td><td><code>200</code></td></tr>
+  <tr><td><code>GET /v1/orders/{id}</code></td><td></td><td><code>200 { order, status }</code></td></tr>
+</table>
+
+<h3>E-commerce: data model</h3>
+<pre><code class="lang-sql">CREATE TABLE inventory (
+  sku       text PRIMARY KEY,
+  available int NOT NULL CHECK (available &gt;= 0),
+  reserved  int NOT NULL DEFAULT 0 CHECK (reserved &gt;= 0)
+);
+CREATE TABLE orders (
+  id          bigint PRIMARY KEY,
+  user_id     bigint NOT NULL,
+  status      text   NOT NULL,   -- PENDING_PAYMENT | PAID | CANCELLED | SHIPPED
+  total_cents bigint NOT NULL,
+  idem_key    text   NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, idem_key)
+);
+CREATE TABLE order_items (
+  order_id bigint REFERENCES orders(id), sku text, qty int,
+  unit_price_cents bigint,          -- price snapshot at order time
+  PRIMARY KEY (order_id, sku)
+);
+CREATE TABLE payments (
+  id bigint PRIMARY KEY, order_id bigint UNIQUE REFERENCES orders(id),
+  provider_ref text UNIQUE, status text NOT NULL, amount_cents bigint NOT NULL
+);</code></pre>
+<p><b>Database choice:</b> orders, inventory and payments need transactions and constraints: PostgreSQL (or MySQL). The catalog is read heavy with varied attributes per category: a document store or PostgreSQL with JSON columns as the source of truth, plus a <b>search index</b> (Elasticsearch or OpenSearch) for text search and filters, updated from change events. Carts are per-user and short-lived: Redis with persistence, or a database table for logged-in users. Money is stored as integer minor units (cents), never floating point.</p>
+
+<h3>E-commerce: high-level design</h3>
+<figure class="fig">
+  <svg viewBox="0 0 690 250" width="690" role="img" aria-label="E-commerce architecture with separate browse and checkout paths">
+    <rect class="svg-box" x="14" y="100" width="80" height="40" rx="8"/><text class="svg-txt" x="54" y="125" text-anchor="middle">Client</text>
+    <path class="svg-flow" d="M94 120 H120"/>
+    <rect class="svg-box" x="120" y="100" width="90" height="40" rx="8"/><text class="svg-txt" x="165" y="120" text-anchor="middle">CDN +</text><text class="svg-dim" x="165" y="134" text-anchor="middle">API gateway</text>
+    <path class="svg-flow" d="M210 110 L250 44"/><path class="svg-flow" d="M210 120 H250"/><path class="svg-flow" d="M210 130 L250 196"/>
+    <rect class="svg-acc" x="250" y="24" width="110" height="40" rx="8"/><text class="svg-txt" x="305" y="49" text-anchor="middle">Catalog</text>
+    <rect class="svg-acc" x="250" y="100" width="110" height="40" rx="8"/><text class="svg-txt" x="305" y="125" text-anchor="middle">Cart</text>
+    <rect class="svg-acc" x="250" y="176" width="110" height="40" rx="8"/><text class="svg-txt" x="305" y="201" text-anchor="middle">Order / checkout</text>
+    <path class="svg-flow" d="M360 36 H400"/><path class="svg-flow" d="M360 52 L400 76"/>
+    <rect class="svg-warn" x="400" y="14" width="120" height="34" rx="8"/><text class="svg-txt" x="460" y="36" text-anchor="middle">Cache + search</text>
+    <rect class="svg-ok" x="400" y="60" width="120" height="34" rx="8"/><text class="svg-txt" x="460" y="82" text-anchor="middle">Catalog DB</text>
+    <path class="svg-flow" d="M360 120 H400"/>
+    <rect class="svg-warn" x="400" y="104" width="120" height="34" rx="8"/><text class="svg-txt" x="460" y="126" text-anchor="middle">Redis carts</text>
+    <path class="svg-flow" d="M360 188 H400"/>
+    <rect class="svg-acc" x="400" y="152" width="120" height="34" rx="8"/><text class="svg-txt" x="460" y="174" text-anchor="middle">Inventory</text>
+    <rect class="svg-acc" x="400" y="196" width="120" height="34" rx="8"/><text class="svg-txt" x="460" y="218" text-anchor="middle">Payment</text>
+    <path class="svg-flow" d="M360 206 H400"/>
+    <path class="svg-line" d="M520 169 H550"/><path class="svg-line" d="M520 213 H550 V169"/>
+    <rect class="svg-ok" x="550" y="150" width="126" height="38" rx="8"/><text class="svg-txt" x="613" y="174" text-anchor="middle">Orders DB (SQL)</text>
+    <path class="svg-flow" d="M520 222 H580"/>
+    <rect class="svg-box" x="580" y="204" width="96" height="34" rx="8"/><text class="svg-txt" x="628" y="226" text-anchor="middle">Pay provider</text>
+    <rect class="svg-box" x="550" y="60" width="126" height="34" rx="8"/><text class="svg-txt" x="613" y="82" text-anchor="middle">Kafka: order events</text>
+    <path class="svg-line" d="M613 150 V94"/>
+  </svg>
+  <figcaption>Browsing is served from cache and search. Checkout goes through inventory, orders and payment with strong consistency.</figcaption>
+</figure>
+<div class="seq" data-actors="Client|Order service|Inventory|Pay provider|Kafka" data-title="Checkout">
+  <div class="msg" data-from="0" data-to="1">POST /checkout (Idempotency-Key k1)</div>
+  <div class="msg" data-from="1" data-to="2">reserve items (conditional update)</div>
+  <div class="msg ret" data-from="2" data-to="1">reserved, expires in 15 min</div>
+  <div class="msg" data-from="1">INSERT order PENDING_PAYMENT + outbox</div>
+  <div class="msg" data-from="1" data-to="3">create payment (key order-981)</div>
+  <div class="msg ret" data-from="1" data-to="0">201 orderId + payment page URL</div>
+  <div class="msg" data-from="3" data-to="1">webhook: payment succeeded</div>
+  <div class="msg" data-from="1">order PAID; inventory commit</div>
+  <div class="msg" data-from="1" data-to="4">order.paid → shipping, email</div>
+</div>
+
+<h3>E-commerce: deep dives</h3>
+<p><b>1. Inventory without overselling.</b> The wrong way is "read stock, check in application code, write new stock": two buyers both read 1 and both succeed. The right way is one atomic conditional statement, which the database executes with a row lock:</p>
+<pre><code class="lang-sql">-- Reserve at checkout. If 0 rows are updated, there is not enough stock.
+UPDATE inventory
+SET available = available - $1, reserved = reserved + $1
+WHERE sku = $2 AND available &gt;= $1;
+
+-- Payment succeeded: the reserved units are sold.
+UPDATE inventory SET reserved = reserved - $1 WHERE sku = $2;
+
+-- Payment failed or the reservation expired: give the units back.
+UPDATE inventory SET available = available + $1, reserved = reserved - $1 WHERE sku = $2;</code></pre>
+<p>Stock is <b>reserved</b> when checkout starts and held for a limited time, for example 15 minutes. A scheduled job releases reservations of orders that are still unpaid after the limit. Each reservation is recorded per order (a reservations table with a unique key on order and SKU), so releasing is idempotent. For an order with several items, reserve all in one transaction in a fixed SKU order to avoid deadlocks; if one fails, roll back all.</p>
+<p><b>2. Payment with idempotency.</b> The client sends an <code>Idempotency-Key</code> with checkout; the unique constraint on <code>(user_id, idem_key)</code> turns a double click or a network retry into the same order. The call to the payment provider carries its own idempotency key derived from the order id, so a retried call cannot charge twice. The final result comes by a <b>webhook</b> from the provider, which is signed (verify the signature), can arrive more than once (dedup by <code>provider_ref</code>) and can arrive late or before your own request returns. A timeout from the provider means "unknown": the order stays PENDING_PAYMENT and is resolved by the webhook or by querying the provider. The whole flow is a saga (<a href="04-messaging-microservices.html">Part 4</a>).</p>
+<p><b>3. Flash sales.</b> 17,000 attempts per second for 5,000 units would all hit one inventory row. Techniques: a virtual waiting room that admits users at a controlled rate; a fast pre-check in Redis, where an atomic <code>DECR</code> on a stock counter rejects most requests in memory before they touch the database; only requests that get a unit go on a queue to the real order pipeline; product pages are fully cached at the CDN with the "buy" state fetched separately. Most users get a fast "sold out" instead of a timeout.</p>
+
+<h3>E-commerce: bottlenecks, failure handling and scaling</h3>
+<ul>
+  <li><b>Catalog reads:</b> CDN for pages and images, Redis for product documents, read replicas, search cluster. Price and stock shown on the page may be seconds old; the checkout re-validates both.</li>
+  <li><b>Hot SKU row:</b> row lock contention during a sale; the Redis pre-check and queue reduce writes to the number of real units.</li>
+  <li><b>Payment provider down:</b> circuit breaker; keep orders pending and retry; offer another payment method.</li>
+  <li><b>Lost webhook:</b> a reconciliation job queries the provider for orders pending longer than a few minutes.</li>
+  <li><b>Orders DB growth:</b> partition by time; shard by user id when one primary is not enough.</li>
+  <li><b>Search index lag:</b> updated from change events; stale results are filtered by the product page's own data.</li>
+</ul>
+
+<h3>E-commerce: trade-offs and alternatives</h3>
+<ul>
+  <li>Reserve stock at "add to cart" (fewer checkout failures, but carts hoard stock) or at checkout (fairer, the common choice) or only at payment (best utilisation, more failed payments needing refunds).</li>
+  <li>Strict no-oversell costs throughput; some businesses allow a small oversell and resolve it by cancelling with an apology.</li>
+  <li>Monolith with one database gives simple transactions; separate inventory, order and payment services scale teams but need sagas.</li>
+</ul>
+
+<h3>E-commerce: follow-up questions</h3>
+<details class="qa" data-level="mid">
+  <summary>Two customers try to buy the last unit at the same moment. Walk through what happens.</summary>
+  <p>Both checkouts run <code>UPDATE inventory SET available = available - 1 ... WHERE sku = X AND available &gt;= 1</code>. The database locks the row for the first statement; the second waits. The first commits with <code>available = 0</code>. The second then re-evaluates the condition against the committed row, finds <code>available &gt;= 1</code> false and updates zero rows. The application sees zero rows affected and returns "out of stock". No application-level lock is needed, because the check and the change are one statement.</p>
+  <details class="cross"><summary>Why does "SELECT stock, then UPDATE stock = stock - 1" fail even inside a transaction?</summary><p>At the default isolation level (read committed) both transactions can read 1 before either writes. Each then subtracts and both commit, leaving −1 or, if they write an absolute value, 0 with two units sold. To make read-then-write safe you need <code>SELECT ... FOR UPDATE</code> to lock the row at read time, or serializable isolation with retries, or the single conditional update. See <a href="../postgres/03-transactions-advanced.html">PostgreSQL: Transactions</a>.</p></details>
+  <details class="cross"><summary>What does the CHECK (available &gt;= 0) constraint add?</summary><p>A last line of defence. If any code path forgets the condition, the database rejects the update instead of storing negative stock. Constraints protect invariants against bugs in every service that writes.</p></details>
+</details>
+<details class="qa" data-level="mid">
+  <summary>The user pays successfully but your server crashes before marking the order paid. What happens?</summary>
+  <p>The order stays PENDING_PAYMENT in the database, and the money is captured at the provider. Recovery comes from two independent paths: the provider's webhook, which it retries until we answer 200, and our reconciliation job, which asks the provider about every order pending longer than a few minutes. Either one marks the order PAID exactly once, protected by the status condition <code>WHERE status = 'PENDING_PAYMENT'</code>. The reservation timeout must be longer than this recovery window, or the paid order's stock could be released; if that happens the order is refunded automatically.</p>
+  <details class="cross"><summary>The webhook arrives twice. How is the second one handled?</summary><p>The handler is idempotent: it looks up the payment by <code>provider_ref</code>, and the update "set PAID where status is PENDING_PAYMENT" changes zero rows the second time. It still returns 200 so the provider stops retrying.</p></details>
+</details>
+<details class="qa" data-level="senior">
+  <summary>How would you design for a flash sale of 5,000 units with a million users?</summary>
+  <p>Assume most requests must be rejected cheaply. The product page is static at the CDN. A waiting room issues tokens at the rate the backend can handle. The buy endpoint first does an atomic decrement of a Redis counter initialised to 5,000; when it goes below zero the request is rejected in under a millisecond. Winners are placed on a queue; order workers create orders and reserve in the database at a steady rate, where the conditional update remains the final authority. Each user is limited to one purchase by a unique key. Unpaid reservations expire and return units to both the database and the counter. I load-test the whole path beforehand, pre-scale, and disable non-essential features during the event.</p>
+  <details class="cross"><summary>Redis says a unit is available but the database reservation fails. Which one is right?</summary><p>The database. Redis is an admission filter that may be slightly wrong (after a failover or a bug). If the database rejects, the user is told the item is sold out and the counters are corrected. I never confirm an order from the Redis counter alone.</p></details>
+</details>
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Split the design: cached, eventually consistent browsing; strongly consistent checkout.</li>
+  <li>No oversell: one conditional <code>UPDATE ... WHERE available &gt;= qty</code>, plus a CHECK constraint.</li>
+  <li>Reserve at checkout with a time limit; release unpaid reservations by a job.</li>
+  <li>Idempotency keys on checkout and on the provider call; unique constraints enforce them.</li>
+  <li>Webhooks are signed, repeated and late: handle idempotently; reconcile pending orders.</li>
+  <li>Flash sale: waiting room, Redis pre-decrement, queue, database as final authority.</li>
+  <li>Money in integer minor units. Snapshot prices into order items.</li>
+</ul></div>
+
+<h2>Case 9: Ticket and hotel booking</h2>
+<p>A booking system sells a limited set of specific things: seat 12A for one show, room 304 for one night. Unlike a shop with 500 identical units, each item is unique, and users choose it on a map and need time to pay. The heart of the problem is holding a seat temporarily and never selling it twice.</p>
+
+<h3>Booking: requirements</h3>
+<ul>
+  <li><b>Functional:</b> list events and show a seat map with availability; select seats; hold them for 10 minutes while the user pays; confirm the booking on payment; release on timeout or cancel.</li>
+  <li><b>Non-functional:</b> a seat is never booked by two users (strong consistency); the seat map may be a second stale; survives a huge spike when a popular sale opens; fair access.</li>
+  <li><b>Out of scope:</b> dynamic pricing, resale, seat recommendations.</li>
+</ul>
+
+<h3>Booking: estimation</h3>
+<table>
+  <tr><th>Item</th><th>Calculation</th><th>Result</th></tr>
+  <tr><td>Normal load</td><td>2 M bookings/day</td><td>About 25 bookings/s</td></tr>
+  <tr><td>Hot sale</td><td>1 M users for a 50,000-seat stadium at 10:00</td><td>Hundreds of thousands of requests/s in the first seconds</td></tr>
+  <tr><td>Seat map reads</td><td>Each waiting user refreshes</td><td>50,000+/s: must come from cache</td></tr>
+  <tr><td>Data</td><td>10,000 events × 20,000 seats × 200 bytes</td><td>40 GB: small. The problem is contention, not size.</td></tr>
+</table>
+
+<h3>Booking: API design</h3>
+<table>
+  <tr><th>Method and path</th><th>Body</th><th>Response</th></tr>
+  <tr><td><code>GET /v1/events/{id}/seats</code></td><td></td><td><code>200 { seats: [{ id, status, price }] }</code> (cached about 1 s)</td></tr>
+  <tr><td><code>POST /v1/events/{id}/holds</code></td><td><code>{ seatIds[] }</code></td><td><code>201 { holdId, expiresAt }</code>; <code>409</code> if any seat is taken</td></tr>
+  <tr><td><code>DELETE /v1/holds/{holdId}</code></td><td></td><td><code>204</code></td></tr>
+  <tr><td><code>POST /v1/bookings</code></td><td><code>{ holdId, paymentMethod }</code> + <code>Idempotency-Key</code></td><td><code>201 { bookingId, status }</code>; <code>410</code> if the hold expired</td></tr>
+  <tr><td><code>GET /v1/bookings/{id}</code></td><td></td><td><code>200 { booking, tickets[] }</code></td></tr>
+</table>
+
+<h3>Booking: data model</h3>
+<pre><code class="lang-sql">CREATE TABLE seats (
+  event_id        bigint,
+  seat_id         text,
+  status          text NOT NULL DEFAULT 'AVAILABLE',  -- AVAILABLE | HELD | BOOKED
+  hold_id         uuid,
+  hold_expires_at timestamptz,
+  booking_id      bigint,
+  version         int NOT NULL DEFAULT 0,
+  PRIMARY KEY (event_id, seat_id)
+);
+CREATE TABLE bookings (
+  id bigint PRIMARY KEY, user_id bigint NOT NULL, event_id bigint NOT NULL,
+  hold_id uuid UNIQUE NOT NULL, status text NOT NULL,   -- PENDING | CONFIRMED | CANCELLED
+  amount_cents bigint NOT NULL, created_at timestamptz DEFAULT now()
+);</code></pre>
+<p><b>Database choice:</b> a relational database. The data is small, and the requirement is a transaction with row-level locking and constraints. The primary key <code>(event_id, seat_id)</code> guarantees one row per seat, so "one seat, one owner" is a property of a single row. For hotels the equivalent row is <code>(room_id, night)</code>: a stay of three nights must take three rows, or use a range type with an exclusion constraint so that overlapping date ranges for one room are rejected by the database.</p>
+
+<h3>Booking: high-level design</h3>
+<figure class="fig">
+  <svg viewBox="0 0 690 220" width="690" role="img" aria-label="Ticket booking architecture with waiting room and hold expiry">
+    <rect class="svg-box" x="14" y="80" width="80" height="40" rx="8"/><text class="svg-txt" x="54" y="105" text-anchor="middle">Users</text>
+    <path class="svg-flow" d="M94 100 H120"/>
+    <rect class="svg-warn" x="120" y="74" width="110" height="52" rx="8"/><text class="svg-txt" x="175" y="96" text-anchor="middle">Waiting room</text><text class="svg-dim" x="175" y="114" text-anchor="middle">admit N per second</text>
+    <path class="svg-flow" d="M230 100 H256"/>
+    <rect class="svg-box" x="256" y="80" width="90" height="40" rx="8"/><text class="svg-txt" x="301" y="105" text-anchor="middle">API gateway</text>
+    <path class="svg-flow" d="M346 90 L386 46"/><path class="svg-flow" d="M346 110 L386 154"/>
+    <rect class="svg-acc" x="386" y="24" width="120" height="44" rx="8"/><text class="svg-txt" x="446" y="44" text-anchor="middle">Seat map service</text><text class="svg-dim" x="446" y="60" text-anchor="middle">cache 1 s</text>
+    <rect class="svg-acc" x="386" y="134" width="120" height="44" rx="8"/><text class="svg-txt" x="446" y="154" text-anchor="middle">Booking service</text><text class="svg-dim" x="446" y="170" text-anchor="middle">hold, confirm</text>
+    <path class="svg-flow" d="M506 156 H546"/>
+    <rect class="svg-ok" x="546" y="134" width="130" height="44" rx="8"/><text class="svg-txt" x="611" y="154" text-anchor="middle">Seats DB (SQL)</text><text class="svg-dim" x="611" y="170" text-anchor="middle">source of truth</text>
+    <path class="svg-line" d="M506 46 H611 V134"/>
+    <rect class="svg-box" x="386" y="190" width="120" height="26" rx="6"/><text class="svg-dim" x="446" y="208" text-anchor="middle">Payment provider</text>
+    <path class="svg-line" d="M446 178 V190"/>
+    <rect class="svg-box" x="546" y="190" width="130" height="26" rx="6"/><text class="svg-dim" x="611" y="208" text-anchor="middle">Hold expiry job</text>
+    <path class="svg-line" d="M611 178 V190"/>
+  </svg>
+  <figcaption>A waiting room limits how many users reach the booking service. The seats table is the only authority on who owns a seat.</figcaption>
+</figure>
+<div class="seq" data-actors="User|Booking service|Seats DB|Pay provider" data-title="Hold, pay, confirm">
+  <div class="msg" data-from="0" data-to="1">POST /holds { 12A, 12B }</div>
+  <div class="msg" data-from="1" data-to="2">UPDATE seats SET HELD WHERE free (2 rows?)</div>
+  <div class="msg ret" data-from="2" data-to="1">2 rows updated</div>
+  <div class="msg ret" data-from="1" data-to="0">201 holdId, expires in 10 min</div>
+  <div class="msg" data-from="0" data-to="1">POST /bookings { holdId } + key</div>
+  <div class="msg" data-from="1" data-to="3">charge (idempotency key = holdId)</div>
+  <div class="msg ret" data-from="3" data-to="1">succeeded</div>
+  <div class="msg" data-from="1" data-to="2">UPDATE seats SET BOOKED WHERE hold_id</div>
+  <div class="msg ret" data-from="1" data-to="0">201 booking CONFIRMED</div>
+</div>
+
+<h3>Booking: deep dives</h3>
+<p><b>1. Three ways to stop double booking.</b></p>
+<table>
+  <tr><th>Approach</th><th>How</th><th>Notes</th></tr>
+  <tr><td>Pessimistic lock</td><td><code>SELECT ... FOR UPDATE</code> on the seat rows, check, update, commit</td><td>Correct; holds a lock during the transaction; keep it short and never wait for payment inside it</td></tr>
+  <tr><td>Optimistic version</td><td>Read the row with its <code>version</code>; update <code>WHERE version = $read</code>; zero rows means someone else won</td><td>No waiting; the loser retries or is told "taken"; good when conflicts are rare</td></tr>
+  <tr><td>Atomic conditional update</td><td>One <code>UPDATE ... WHERE status = 'AVAILABLE'</code> and check the row count</td><td>Simplest; the check and the write are one statement</td></tr>
+</table>
+<pre><code class="lang-js">// Hold several seats atomically: all or nothing. Expired holds count as free.
+async function holdSeats(pool, eventId, seatIds, holdId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const res = await client.query(
+      `UPDATE seats
+          SET status = 'HELD', hold_id = $1,
+              hold_expires_at = now() + interval '10 minutes', version = version + 1
+        WHERE event_id = $2 AND seat_id = ANY($3)
+          AND (status = 'AVAILABLE'
+               OR (status = 'HELD' AND hold_expires_at &lt; now()))`,
+      [holdId, eventId, seatIds]
+    );
+    if (res.rowCount !== seatIds.length) {      // at least one seat was not free
+      await client.query('ROLLBACK');
+      return { ok: false };
+    }
+    await client.query('COMMIT');
+    return { ok: true, holdId };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// Confirm after payment: only if this hold still owns the seats and has not expired.
+// UPDATE seats SET status = 'BOOKED', booking_id = $1
+//  WHERE hold_id = $2 AND status = 'HELD' AND hold_expires_at &gt;= now();</code></pre>
+<p><b>2. The hold with a time limit.</b> Payment takes minutes, and a database lock must not be held that long. So the hold is <b>data</b>, not a lock: a status and an expiry time on the row. Expiry is enforced in two ways. Lazily: the conditional update treats a HELD row whose time has passed as free, so correctness never depends on a cleanup job. Actively: a job resets expired holds so the seat map looks right. A hold can also live in Redis (<code>SET hold:{event}:{seat} {holdId} NX EX 600</code>), which is fast for the hot path, with the database still confirming the final booking.</p>
+
+<div class="lab" id="lab-seat">
+  <div class="viz-head"><span>Seat booking race simulator</span><span class="sp"></span><button class="btn pri" data-next>Next step</button><button class="btn" data-all>Run all</button><button class="btn" data-reset>Reset</button></div>
+  <div class="lab-body">
+    <p>Users A and B both click seat 12A at the same moment. Choose a strategy and step through the interleaving.</p>
+    <div class="lab-row">
+      <label>Strategy <select data-mode>
+        <option value="none">No lock (read, then write)</option>
+        <option value="opt">Optimistic version check</option>
+        <option value="hold">Hold with TTL (SET NX EX)</option>
+      </select></label>
+      <label><input type="checkbox" data-abandon> A abandons payment (hold strategy)</label>
+    </div>
+    <div class="lanes">
+      <div class="lane"><b>User A</b><span data-a></span></div>
+      <div class="lane"><b>Seat 12A (database)</b><span data-seat></span></div>
+      <div class="lane"><b>User B</b><span data-b></span></div>
+    </div>
+    <div class="lab-out">Press Next step.</div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-seat');
+  if (!root) return;
+  const $ = s => root.querySelector(s);
+  const out = $('.lab-out'), modeSel = $('[data-mode]'), abandon = $('[data-abandon]');
+  let steps, idx, st, log;
+  function plan() {
+    const m = modeSel.value;
+    if (m === 'none') return [
+      ['A reads seat 12A → AVAILABLE', s => { s.a = 'sees AVAILABLE'; }],
+      ['B reads seat 12A → AVAILABLE (A has not written yet)', s => { s.b = 'sees AVAILABLE'; }],
+      ['A writes status=BOOKED owner=A, gets "confirmed"', s => { s.seat = 'BOOKED by A'; s.a = 'CONFIRMED'; }],
+      ['B writes status=BOOKED owner=B, gets "confirmed" (overwrites A)', s => { s.seat = 'BOOKED by B'; s.b = 'CONFIRMED'; }],
+      ['RESULT: DOUBLE BOOKING. Two confirmed tickets, one seat. A lost update.', s => { s.bad = true; }]
+    ];
+    if (m === 'opt') return [
+      ['A reads seat 12A → AVAILABLE, version 1', s => { s.a = 'read v1'; }],
+      ['B reads seat 12A → AVAILABLE, version 1', s => { s.b = 'read v1'; }],
+      ['A: UPDATE ... SET BOOKED, version=2 WHERE version=1 → 1 row updated', s => { s.seat = 'BOOKED by A (v2)'; s.a = 'CONFIRMED'; }],
+      ['B: UPDATE ... WHERE version=1 → 0 rows (version is now 2)', s => { s.b = 'REJECTED: seat taken'; }],
+      ['RESULT: correct. One winner. B is told immediately to pick another seat.', s => { s.good = true; }]
+    ];
+    const base = [
+      ['A: SET hold:12A A NX EX 600 → OK (A holds the seat for 10 min)', s => { s.seat = 'HELD by A (TTL 600 s)'; s.a = 'holding, paying…'; }],
+      ['B: SET hold:12A B NX EX 600 → nil (key exists)', s => { s.b = 'told: seat is being held'; }]
+    ];
+    if (abandon.checked) return base.concat([
+      ['A closes the tab. Nothing is released explicitly.', s => { s.a = 'abandoned'; }],
+      ['10 minutes pass: the hold key expires by TTL', s => { s.seat = 'AVAILABLE again'; }],
+      ['B retries: SET hold:12A B NX EX 600 → OK', s => { s.seat = 'HELD by B (TTL 600 s)'; s.b = 'holding, paying…'; }],
+      ['B pays. Booking confirmed in the database (hold still valid).', s => { s.seat = 'BOOKED by B'; s.b = 'CONFIRMED'; }],
+      ['RESULT: correct. The seat was not lost when A walked away.', s => { s.good = true; }]
+    ]);
+    return base.concat([
+      ['A pays within the time limit', s => { s.a = 'paid'; }],
+      ['DB: UPDATE seat SET BOOKED WHERE hold owner = A and not expired → 1 row', s => { s.seat = 'BOOKED by A'; s.a = 'CONFIRMED'; }],
+      ['RESULT: correct. One winner, and B never waited on a database lock.', s => { s.good = true; }]
+    ]);
+  }
+  function render() {
+    const pill = (t, cls) => '<span class="pill' + (cls ? ' hot' : '') + '">' + t + '</span>';
+    $('[data-a]').innerHTML = pill(st.a, st.a === 'CONFIRMED');
+    $('[data-b]').innerHTML = pill(st.b, st.b === 'CONFIRMED');
+    $('[data-seat]').innerHTML = pill(st.seat, st.bad);
+    out.textContent = log.length ? log.join('\n') : 'Press Next step.';
+  }
+  function reset() {
+    steps = plan(); idx = 0; log = [];
+    st = { a: 'idle', b: 'idle', seat: 'AVAILABLE', bad: false, good: false };
+    render();
+  }
+  function next() {
+    if (idx >= steps.length) return false;
+    const s = steps[idx++];
+    s[1](st);
+    log.push(idx + '. ' + s[0]);
+    return true;
+  }
+  $('[data-next]').addEventListener('click', () => { next(); render(); });
+  $('[data-all]').addEventListener('click', () => { let n = 0; while (next() && n++ < 20) { /* run to end */ } render(); });
+  $('[data-reset]').addEventListener('click', reset);
+  modeSel.addEventListener('change', reset);
+  abandon.addEventListener('change', reset);
+  reset();
+})();
+</script>
+<p><b>3. The sale-opening spike.</b> No database handles a million users arriving in the same second. A <b>virtual waiting room</b> puts users in a queue page (served statically from the CDN), gives each a position, and admits a fixed number per second to the real site with a signed token. The seat map is served from a cache refreshed about once a second, so most users see a slightly stale map; the hold request is the real check, and losing a race gives a clear "that seat was just taken" message.</p>
+
+<h3>Booking: bottlenecks, failure handling and scaling</h3>
+<ul>
+  <li><b>Contention on popular seats:</b> conditional updates fail fast instead of queueing on locks; offer "best available" allocation to spread demand.</li>
+  <li><b>Payment succeeded after the hold expired:</b> the confirm update affects zero rows; refund automatically and tell the user. Reduce the chance by rejecting payment attempts that start in the last seconds of a hold.</li>
+  <li><b>Service crash between payment and confirm:</b> the provider webhook and a reconciliation job complete or refund the booking; the idempotency key prevents a second charge.</li>
+  <li><b>Expiry job down:</b> correctness still holds because expired holds are treated as free by the conditional update.</li>
+  <li><b>Scaling:</b> partition the seats table by event id; each event is independent, so events spread across shards naturally.</li>
+</ul>
+
+<h3>Booking: trade-offs and alternatives</h3>
+<ul>
+  <li>A short hold (5 minutes) recycles seats faster but pressures users; a long hold lets bots and undecided users block inventory.</li>
+  <li>Holds in Redis are fast but need care on failover; holds in the database are simpler and strictly consistent.</li>
+  <li>Airlines and hotels sometimes overbook deliberately; seat-specific events cannot.</li>
+  <li>General-admission tickets (no specific seat) are a counter problem like Case 8, which is much easier to scale.</li>
+</ul>
+
+<h3>Booking: follow-up questions</h3>
+<details class="qa" data-level="mid">
+  <summary>What is the difference between optimistic and pessimistic locking, and which would you use for seat booking?</summary>
+  <p>Pessimistic locking takes a lock before working (<code>SELECT ... FOR UPDATE</code>), so others wait; it suits high-conflict cases with short transactions. Optimistic locking takes no lock: it reads a version, and the write succeeds only if the version is unchanged; conflicts cause a retry or an error. For seat holds I use an atomic conditional update, which behaves like optimistic locking without a separate read: users competing for one seat get an immediate "taken" instead of waiting in a lock queue, which is the right experience. I use <code>FOR UPDATE</code> only inside short transactions that must read several rows consistently.</p>
+  <details class="cross"><summary>Why must you never hold a database lock while the user pays?</summary><p>Payment takes seconds to minutes and depends on a human and an external provider. A transaction open that long holds a connection and locks, blocks other queries on those rows, bloats the database and, if the process dies, leaves the outcome unclear. The hold must be a stored state with an expiry, and each step a short transaction.</p></details>
+</details>
+<details class="qa" data-level="mid">
+  <summary>A user holds seats and never pays. How do the seats return to sale?</summary>
+  <p>Each hold has an expiry time. The system does not rely on anyone releasing it. The conditional update that creates a hold accepts rows that are AVAILABLE or HELD with a past expiry, so an expired hold is immediately bookable by the next user. A background job also resets expired rows every few seconds so that the cached seat map shows them as free. With Redis holds, the key's TTL does the same.</p>
+  <details class="cross"><summary>The app server clocks differ by a few seconds. Does that break expiry?</summary><p>It could if servers compared times with their own clocks. I use the database's <code>now()</code> in both the hold and the confirm statements, so a single clock decides. I also show the user a slightly shorter countdown than the real expiry as a safety margin.</p></details>
+</details>
+<details class="qa" data-level="senior">
+  <summary>How do you prevent double booking for hotel rooms, where a booking is a date range?</summary>
+  <p>Two models. Inventory rows per room per night: booking three nights inserts or updates three rows with a unique key on (room, night) in one transaction; any conflict fails the whole booking. Or a range model: one booking row with a date range and a database exclusion constraint that forbids overlapping ranges for the same room, which PostgreSQL supports with range types and a GiST index. Both push the invariant into the database. Most hotel sites sell room <b>types</b>, not specific rooms, so the common model is a count per (hotel, room type, night) decremented with a conditional update for each night of the stay.</p>
+  <details class="cross"><summary>Why is "check for overlapping bookings with a SELECT, then INSERT" wrong?</summary><p>Two transactions can both run the SELECT, both see no overlap, and both insert. Row locks do not help because there is no existing row to lock for a range that is free. This is a phantom problem. It needs a constraint (unique or exclusion), serializable isolation, or locking a parent row such as the room row with <code>FOR UPDATE</code>.</p></details>
+</details>
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>One row per seat (or per room-night): the invariant lives in one row or one constraint.</li>
+  <li>Hold = status + expiry on the row, not a database lock. Never lock while the user pays.</li>
+  <li>Atomic conditional update and row-count check; multi-seat holds are all or nothing.</li>
+  <li>Expired holds count as free in the update itself; a job only tidies up.</li>
+  <li>Confirm only if the hold still owns the seat; otherwise refund.</li>
+  <li>Use the database clock. Idempotency key on payment.</li>
+  <li>Spike: waiting room plus cached seat map.</li>
+</ul></div>
+
+<h2>Case 10: Ride sharing</h2>
+<p>A ride-sharing service such as Uber or Ola connects a rider who needs a trip with a nearby driver. The special parts are a stream of location updates, a "who is near this point" query, and matching one rider to one driver.</p>
+
+<h3>Ride sharing: requirements</h3>
+<ul>
+  <li><b>Functional:</b> drivers go online and send their location; a rider requests a ride with pickup and drop-off; the system finds nearby available drivers and offers the ride; one driver accepts; both see each other's live position; trip states from requested to completed; fare.</li>
+  <li><b>Non-functional:</b> a match within a few seconds; location data may be a few seconds old; one driver is never assigned to two rides; the system keeps working per city if another region fails.</li>
+  <li><b>Out of scope:</b> payments detail, maps and routing engine internals, pooling, surge pricing detail.</li>
+</ul>
+
+<h3>Ride sharing: estimation</h3>
+<table>
+  <tr><th>Item</th><th>Calculation</th><th>Result</th></tr>
+  <tr><td>Location updates</td><td>1 M online drivers ÷ one update per 4 s</td><td>250,000 writes/s</td></tr>
+  <tr><td>Ride requests</td><td>10 M rides/day</td><td>About 120/s, peak about 500/s</td></tr>
+  <tr><td>Live location memory</td><td>1 M drivers × 100 bytes</td><td>100 MB: trivially fits in memory</td></tr>
+  <tr><td>Location history</td><td>250,000/s × 50 bytes × 86,400</td><td>About 1 TB/day if all kept; sample and compress</td></tr>
+</table>
+<p>The numbers say: the live location index is tiny but extremely write heavy, so it belongs in memory, not in a disk database. Trips are few and valuable: a transactional database.</p>
+
+<h3>Ride sharing: API design</h3>
+<table>
+  <tr><th>Interface</th><th>Body</th><th>Response</th></tr>
+  <tr><td>Driver WS: <code>location</code></td><td><code>{ lat, lng, heading, ts }</code> every 4 s</td><td>none</td></tr>
+  <tr><td><code>POST /v1/rides</code></td><td><code>{ pickup, dropoff, vehicleType }</code> + <code>Idempotency-Key</code></td><td><code>201 { rideId, status: "MATCHING", estimate }</code></td></tr>
+  <tr><td>Driver WS: <code>offer</code> (server → driver)</td><td><code>{ rideId, pickup, expiresInSec: 15 }</code></td><td></td></tr>
+  <tr><td><code>POST /v1/rides/{id}/accept</code></td><td>driver auth</td><td><code>200</code>; <code>409</code> if already taken or expired</td></tr>
+  <tr><td><code>POST /v1/rides/{id}/events</code></td><td><code>{ type: "ARRIVED" | "STARTED" | "COMPLETED" }</code></td><td><code>200</code></td></tr>
+  <tr><td>Rider WS: <code>ride_update</code></td><td>status, driver position, ETA</td><td></td></tr>
+</table>
+
+<h3>Ride sharing: data model</h3>
+<pre><code class="lang-text">Redis, one set of keys per city:
+  GEOADD drivers:blr:available 77.5946 12.9716 driver:881     (longitude first)
+  GEOSEARCH drivers:blr:available FROMLONLAT 77.59 12.97 BYRADIUS 3 km ASC COUNT 10
+  ZADD drivers:blr:lastseen &lt;unixTime&gt; driver:881                (to remove silent drivers)
+  SET driver:881:lock ride:5512 NX EX 20                         (one offer at a time)</code></pre>
+<pre><code class="lang-sql">CREATE TABLE rides (
+  id bigint PRIMARY KEY, rider_id bigint NOT NULL, driver_id bigint,
+  status text NOT NULL,   -- MATCHING|ACCEPTED|ARRIVED|IN_TRIP|COMPLETED|CANCELLED
+  pickup point NOT NULL, dropoff point NOT NULL,
+  fare_cents bigint, city text NOT NULL,
+  requested_at timestamptz DEFAULT now(), version int NOT NULL DEFAULT 0
+);
+-- A driver can have at most one active ride:
+CREATE UNIQUE INDEX one_active_ride ON rides (driver_id)
+  WHERE status IN ('ACCEPTED', 'ARRIVED', 'IN_TRIP');</code></pre>
+<p><b>Storage choice:</b> live driver positions go into an in-memory <b>geospatial index</b> (Redis GEO, or a custom in-memory grid) sharded by city, because they change every few seconds and losing them is harmless: the next update restores them. Rides go into a relational database sharded by city or region, because the state machine needs transactions. Location history flows through Kafka to cheap storage for trip receipts, disputes and analytics.</p>
+
+<h3>Ride sharing: high-level design</h3>
+<figure class="fig">
+  <svg viewBox="0 0 690 240" width="690" role="img" aria-label="Ride sharing architecture">
+    <rect class="svg-box" x="14" y="30" width="80" height="40" rx="8"/><text class="svg-txt" x="54" y="55" text-anchor="middle">Driver app</text>
+    <rect class="svg-box" x="14" y="170" width="80" height="40" rx="8"/><text class="svg-txt" x="54" y="195" text-anchor="middle">Rider app</text>
+    <path class="svg-flow" d="M94 50 H130"/><path class="svg-flow" d="M94 190 H130"/>
+    <rect class="svg-acc" x="130" y="26" width="110" height="48" rx="8"/><text class="svg-txt" x="185" y="46" text-anchor="middle">WS gateway</text><text class="svg-dim" x="185" y="64" text-anchor="middle">locations, offers</text>
+    <rect class="svg-box" x="130" y="170" width="110" height="40" rx="8"/><text class="svg-txt" x="185" y="195" text-anchor="middle">API gateway</text>
+    <path class="svg-flow" d="M240 50 H280"/>
+    <rect class="svg-acc" x="280" y="26" width="120" height="48" rx="8"/><text class="svg-txt" x="340" y="46" text-anchor="middle">Location service</text><text class="svg-dim" x="340" y="64" text-anchor="middle">250k updates/s</text>
+    <path class="svg-flow" d="M400 50 H440"/>
+    <rect class="svg-warn" x="440" y="26" width="120" height="48" rx="8"/><text class="svg-txt" x="500" y="46" text-anchor="middle">Geo index</text><text class="svg-dim" x="500" y="64" text-anchor="middle">Redis GEO per city</text>
+    <path class="svg-flow" d="M400 62 L440 100 H590"/>
+    <rect class="svg-box" x="590" y="82" width="90" height="36" rx="8"/><text class="svg-txt" x="635" y="105" text-anchor="middle">Kafka: trail</text>
+    <path class="svg-flow" d="M240 190 H280"/>
+    <rect class="svg-acc" x="280" y="166" width="120" height="48" rx="8"/><text class="svg-txt" x="340" y="186" text-anchor="middle">Ride service</text><text class="svg-dim" x="340" y="204" text-anchor="middle">state machine</text>
+    <path class="svg-flow" d="M400 190 H440"/>
+    <rect class="svg-ok" x="440" y="170" width="120" height="40" rx="8"/><text class="svg-txt" x="500" y="195" text-anchor="middle">Rides DB (SQL)</text>
+    <path class="svg-flow" d="M340 166 V130"/>
+    <rect class="svg-acc" x="280" y="96" width="120" height="34" rx="8"/><text class="svg-txt" x="340" y="118" text-anchor="middle">Matching service</text>
+    <path class="svg-flow" d="M400 106 L470 74"/>
+    <path class="svg-line" d="M280 113 H185 V74"/><text class="svg-dim" x="192" y="100">offer</text>
+  </svg>
+  <figcaption>Location updates flow into an in-memory geo index. Matching queries the index and offers the ride to one driver at a time.</figcaption>
+</figure>
+<div class="seq" data-actors="Rider|Ride service|Matching|Geo index|Driver" data-title="Requesting and matching a ride">
+  <div class="msg" data-from="0" data-to="1">POST /v1/rides</div>
+  <div class="msg" data-from="1">INSERT ride MATCHING</div>
+  <div class="msg" data-from="1" data-to="2">find a driver</div>
+  <div class="msg" data-from="2" data-to="3">GEOSEARCH 3 km, 10 nearest</div>
+  <div class="msg ret" data-from="3" data-to="2">candidates sorted by distance</div>
+  <div class="msg" data-from="2" data-to="4">lock driver, send offer (15 s)</div>
+  <div class="msg" data-from="4" data-to="1">POST /rides/{id}/accept</div>
+  <div class="msg" data-from="1">UPDATE ride ACCEPTED WHERE MATCHING</div>
+  <div class="msg ret" data-from="1" data-to="0">driver assigned + live position</div>
+</div>
+
+<h3>Ride sharing: deep dives</h3>
+<p><b>1. The geospatial index.</b> A normal index sorts by one value. Location has two (latitude and longitude), and "within 3 km" cannot use a B-tree on either one efficiently. Geo indexes map two dimensions into one sortable key:</p>
+<table>
+  <tr><th>Technique</th><th>Idea</th><th>Notes</th></tr>
+  <tr><td><b>Geohash</b></td><td>Divide the world into a grid and repeat; each cell gets a string, and nearby points share a prefix (<code>tdr1w</code>)</td><td>Simple prefix lookups; must also search the 8 neighbouring cells because a nearby point can be just across a cell border</td></tr>
+  <tr><td><b>Quadtree</b></td><td>A tree that splits a square into four when it holds too many points</td><td>Adapts to density: small cells in the city centre, large in the countryside</td></tr>
+  <tr><td><b>Hexagonal grid (H3)</b></td><td>Hexagon cells at several resolutions</td><td>All neighbours are at equal distance, which suits radius searches and supply/demand maps</td></tr>
+</table>
+<p>Redis GEO stores each member's position as a geohash-based score in a sorted set and implements the radius search for you. A driver's entry is removed when they go offline, when they accept a ride, or when their last update is older than about 30 seconds.</p>
+<p><b>2. Matching without double dispatch.</b> Straight-line distance is only a filter: the matcher takes the nearest candidates and ranks them by estimated arrival time from a routing service, since a driver 500 m away across a river may be 10 minutes away. It then offers the ride to the best driver with a 15 second timer. Two guards stop a driver from being offered or assigned two rides: a short lock per driver (<code>SET driver:{id}:lock NX EX 20</code>) while an offer is open, and the database's partial unique index that allows only one active ride per driver. Accepting is a conditional update <code>WHERE id = $1 AND status = 'MATCHING'</code>, so a late accept after the offer moved on gets a 409. If the driver declines or the timer ends, the next candidate is offered.</p>
+<p><b>3. Ingesting 250,000 location updates per second.</b> Drivers hold a WebSocket to a gateway and send small messages. The location service keeps only the latest position per driver in the geo index (an overwrite, not an append), sharded by city so each shard handles a few thousand updates per second. Writing every point to a database is avoided; updates are published in batches to Kafka, and a consumer stores a sampled trail per trip. The rider's app gets the driver position pushed over its own WebSocket, only for its own ride.</p>
+
+<h3>Ride sharing: bottlenecks, failure handling and scaling</h3>
+<ul>
+  <li><b>Geo index node lost:</b> positions are rebuilt within seconds from the next updates; a replica takes over meanwhile.</li>
+  <li><b>Dense areas:</b> a city centre shard is hot; shard by smaller regions or cells and query neighbouring shards near borders.</li>
+  <li><b>No driver found:</b> widen the radius step by step, then tell the rider; do not search forever.</li>
+  <li><b>App loses network mid-trip:</b> the trip state is on the server; the driver app buffers location points and sends them on reconnect; fare uses the stored trail.</li>
+  <li><b>Regional isolation:</b> each city or region runs its own stack; a failure in one does not stop others.</li>
+  <li><b>Ride service crash during matching:</b> rides stuck in MATCHING beyond a timeout are picked up by a sweeper and retried or cancelled.</li>
+</ul>
+
+<h3>Ride sharing: trade-offs and alternatives</h3>
+<ul>
+  <li>Offering to one driver at a time is fair and simple but slower; broadcasting to several is faster but wastes drivers' attention and needs a tie-break.</li>
+  <li>Matching instantly gives low wait; batching requests for a few seconds allows a better global assignment.</li>
+  <li>More frequent location updates improve accuracy and cost battery, data and server load.</li>
+  <li>PostGIS in PostgreSQL gives rich geo queries but cannot absorb this write rate for live positions; it suits static data such as service areas.</li>
+</ul>
+
+<h3>Ride sharing: follow-up questions</h3>
+<details class="qa" data-level="mid">
+  <summary>How do you find drivers near a rider efficiently?</summary>
+  <p>I keep online, available drivers in an in-memory geospatial index. The map is divided into cells (geohash or H3). Each driver update places the driver in the cell for their position. A nearby search computes the rider's cell and its neighbours, collects the drivers in those cells, and filters by exact distance. This turns a two-dimensional search into a few key lookups. Redis GEO does this with sorted sets. The index is sharded by city, and stale entries are removed if no update arrives for about 30 seconds.</p>
+  <details class="cross"><summary>Why must you search neighbouring cells and not just the rider's cell?</summary><p>A cell boundary can pass right next to the rider. A driver 50 metres away may be in the adjacent cell, with a different geohash prefix, while a driver at the far corner of the same cell is 2 km away. Searching the cell plus its 8 neighbours (or all cells covering the radius) guarantees nothing close is missed.</p></details>
+  <details class="cross"><summary>Why not store live locations in the main database with a geo index?</summary><p>At 250,000 updates per second every update would rewrite an indexed row on disk and generate replication traffic, for data that is useless 10 seconds later. In-memory storage handles the rate easily, and durability is not needed for the latest position. The database stores what must last: trips and their final trails.</p></details>
+</details>
+<details class="qa" data-level="mid">
+  <summary>How do you make sure one driver is not assigned to two rides?</summary>
+  <p>In layers. The matcher takes a short lock on the driver before sending an offer, so two matchers do not offer two rides to the same driver at once. The driver is removed from the available index when they accept. The final authority is the database: accepting is a conditional update of the ride from MATCHING to ACCEPTED, and a partial unique index allows at most one active ride per driver, so even if the earlier layers fail, the second assignment is rejected.</p>
+  <details class="cross"><summary>Two drivers tap accept for the same ride at the same time. What happens?</summary><p>Both requests run <code>UPDATE rides SET driver_id = ..., status = 'ACCEPTED' WHERE id = ... AND status = 'MATCHING'</code>. The row lock orders them; the first changes one row, the second changes none and receives 409. With one-at-a-time offers this is rare, but the update makes it safe in any case.</p></details>
+</details>
+<details class="qa" data-level="senior">
+  <summary>How would you compute surge pricing in near real time?</summary>
+  <p>Surge needs demand and supply per small area over the last few minutes. Ride requests and driver availability events go to Kafka, keyed by H3 cell. A stream job keeps windowed counts per cell (open requests, available drivers) and computes a ratio, smooths it across neighbouring cells and over time to avoid jumping prices, and writes a multiplier per cell to a fast store. The pricing service reads the multiplier when it builds an estimate, and the quoted price is stored on the ride so that later changes do not affect it. The trade-offs are window length (reaction speed against stability) and cell size (precision against noise).</p>
+  <details class="cross"><summary>Why must the quoted price be stored with the ride?</summary><p>The multiplier changes every minute. If the fare were recomputed at the end with the current multiplier, the rider would pay something different from what they accepted. Storing the quote, with the inputs used, makes the price stable, auditable and safe against a later bug or change in the pricing job.</p></details>
+</details>
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Live locations: in-memory geo index per city, overwrite latest, expire stale. Not a disk database.</li>
+  <li>Geo indexing: geohash, quadtree or H3 turn 2D proximity into key lookups; search neighbouring cells.</li>
+  <li>Matching: nearest candidates → rank by ETA → offer to one driver with a timeout.</li>
+  <li>No double dispatch: driver lock + conditional update + one-active-ride unique index.</li>
+  <li>Rides in SQL as a state machine; location trail through Kafka to cheap storage.</li>
+  <li>Isolate by city or region.</li>
+</ul></div>

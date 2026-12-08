@@ -1,0 +1,2602 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fundamentals and Routing · Next.js · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">Next.js · Part 1</span>
+  <h1>Next.js Fundamentals and Routing</h1>
+  <p class="lead">Learn what Next.js adds on top of React, how the App Router turns folders into pages, and where the line between Server Components and Client Components sits. After this page you can design the route tree of a real product and defend every choice in an interview.</p>
+  <div class="meta"><span>⏱ 4 sessions</span><span>Level: scratch → senior</span><span>Prereq: React fundamentals and hooks</span></div>
+</header>
+
+<h3>What you will be able to do</h3>
+<ul>
+  <li>Explain CSR, SSR, SSG and ISR in plain words and draw the request flow of each.</li>
+  <li>Read any <code>app/</code> folder and say which URL renders which file, with which params.</li>
+  <li>Decide for any component whether it must be a Server Component or a Client Component, and why.</li>
+  <li>Build layouts, loading states, error boundaries, API endpoints and SEO metadata the App Router way.</li>
+  <li>Answer questions about legacy Pages Router code and map each old API to its new form.</li>
+</ul>
+
+<div class="note"><p><b>Versions.</b> This page teaches the App Router as it works in the Next.js 15 and 16 era. Where behaviour changed between versions, the text says so. In an interview, if you are not sure which version the team runs, say: "It depends on the version, here is the model", then explain the model. That answer is stronger than a wrong fact.</p></div>
+
+<div class="flow" data-title="Map of this page">
+  <div class="step">Why Next.js<p>What plain React leaves unsolved, and the four rendering strategies: CSR, SSR, SSG, ISR.</p></div>
+  <div class="step">Files and routes<p>Project structure, special files, and every routing convention of the App Router.</p></div>
+  <div class="step">Server and client<p>Layouts, Server Components, Client Components and the <code>"use client"</code> boundary.</p></div>
+  <div class="step">User experience<p>Navigation, loading UI, streaming and error handling.</p></div>
+  <div class="step">Platform features<p>Route Handlers, metadata, fonts, images, scripts, environment variables.</p></div>
+  <div class="step">Legacy and drills<p>Pages Router essentials, question bank, practice set, revision sheet.</p></div>
+</div>
+
+<h2>What Next.js is and what it solves</h2>
+
+<div class="analogy"><p>React is an engine. It is very good at one job: turning state into UI. But an engine is not a car. You still need wheels (routing), a fuel system (data fetching), a body (bundling and build), and a way to get it on the road (deployment). Next.js is the whole car, built around the React engine.</p></div>
+
+<p><b>Next.js</b> is a <b>framework</b> for React. A <i>library</i> gives you functions that you call. A <i>framework</i> gives you a structure and calls your code. React is a library for building user interfaces. Next.js adds everything else a real website needs, and it runs code on both the server and the browser.</p>
+
+<p>A plain React app (for example one created with Vite) is a <b>single-page application</b>, or SPA. The server sends an almost empty HTML file and one JavaScript bundle. The browser downloads the JavaScript, runs it, and only then does the user see content. That design leaves several problems for you to solve:</p>
+
+<table>
+<tr><th>Problem</th><th>Plain React (SPA)</th><th>What Next.js gives you</th></tr>
+<tr><td>Routing</td><td>You add a library and write a route table by hand</td><td>File-based routing: a folder is a URL segment</td></tr>
+<tr><td>Rendering</td><td>Only in the browser. First HTML is empty, so first paint is slow and search engines see little</td><td>HTML is rendered on the server, at build time or per request, and can be streamed</td></tr>
+<tr><td>Data fetching</td><td><code>useEffect</code> plus a loading spinner, after JavaScript loads</td><td>Fetch on the server inside the component with <code>async</code> / <code>await</code>, close to the database</td></tr>
+<tr><td>Bundling</td><td>You configure code splitting yourself</td><td>Automatic code splitting per route, a built-in bundler (Turbopack is the default in v16), minification</td></tr>
+<tr><td>Images and fonts</td><td>Plain <code>&lt;img&gt;</code> tags, manual resizing, layout shift</td><td><code>next/image</code> and <code>next/font</code> optimise size, format and loading</td></tr>
+<tr><td>Backend endpoints</td><td>A separate server project</td><td>Route Handlers and Server Actions live in the same project</td></tr>
+<tr><td>Caching</td><td>Do it yourself</td><td>Several built-in cache layers (see <a href="02-rendering-data.html">Part 2</a>)</td></tr>
+<tr><td>Deployment</td><td>Static files on any host</td><td>A Node.js server, a Docker image, a static export, or a platform adapter</td></tr>
+</table>
+
+<div class="stack3d" data-title="Where Next.js sits">
+  <div class="layer"><b>Your app code</b><span>Pages, layouts, components, Route Handlers, Server Actions. You write this.</span></div>
+  <div class="layer"><b>Next.js framework</b><span>Router, rendering pipeline, caching, image and font optimisation, bundler integration.</span></div>
+  <div class="layer"><b>React</b><span>Components, hooks, Server Components, Suspense. Next.js uses React to render on both sides.</span></div>
+  <div class="layer"><b>Runtime</b><span>Node.js on the server (or a smaller Edge runtime), and the browser on the client.</span></div>
+</div>
+
+<h3>Two routers in one framework</h3>
+<p>Next.js has two routing systems. You must know both names.</p>
+<ul>
+  <li><b>App Router</b>: the <code>app/</code> folder. It is the current, recommended router. It is built on React Server Components. This page teaches it first.</li>
+  <li><b>Pages Router</b>: the <code>pages/</code> folder. It is the older router. Many companies still run it, so interviewers ask about it. It is covered at the end of this page.</li>
+</ul>
+<p>Both can live in the same project while a team migrates.</p>
+
+<div class="key"><p>Next.js is React plus a server. The framework decides where each piece of your code runs (server or browser) and when (build time or request time). Almost every Next.js interview question is a question about <b>where</b> and <b>when</b>.</p></div>
+
+<div class="say"><p>"Next.js is a full-stack React framework. React only handles the view. Next.js adds file-based routing, server rendering, data fetching on the server, caching, image and font optimisation and API endpoints. The main benefit is that the first HTML already has content, which helps performance and SEO, and that I can fetch data on the server next to the database instead of in a <code>useEffect</code>."</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is Next.js and why would you use it instead of plain React?</summary>
+  <p><b>What:</b> Next.js is a React framework that adds routing, server rendering, data fetching, caching and build tooling. <b>How:</b> it runs your React components on a server to produce HTML, sends that HTML to the browser, and then React takes over in the browser. Folders in <code>app/</code> become URLs. <b>Trade-off:</b> you now run and pay for a server, and you must learn the server and client split and the cache rules. For an internal dashboard behind a login, where SEO and first paint do not matter, a plain SPA can be simpler.</p>
+  <details class="cross">
+    <summary>Your app is behind a login. Is there still any reason to pick Next.js?</summary>
+    <p>Yes, but the reasons change. SEO no longer matters. What remains: server-side data fetching removes loading waterfalls, secrets stay on the server, bundles are smaller because Server Components send no JavaScript, and the team gets routing and conventions for free. If the team already has a separate API and the app is very interactive (an editor, a canvas tool), an SPA is still a fair choice.</p>
+  </details>
+  <details class="cross">
+    <summary>What does Next.js cost you compared to an SPA?</summary>
+    <p>Operational cost: a server process must run, scale and be monitored. Mental cost: two environments, serialisation rules between them, hydration errors, and cache layers that can serve stale data if you do not understand them. Lock-in risk: some features work best on certain hosts.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Is Next.js a frontend framework or a backend framework?</summary>
+  <p>It is a full-stack framework. The same project contains UI that runs in the browser, UI that runs only on the server (Server Components), and HTTP endpoints (Route Handlers and Server Actions). It is not a replacement for a large backend with queues, workers and many services. A common setup is Next.js as the web layer that talks to a database directly for simple apps, or to separate backend services for large systems. This pattern is often called a BFF, which means "backend for frontend".</p>
+  <details class="cross">
+    <summary>When would you keep a separate backend even if Next.js can talk to the database?</summary>
+    <p>When more than one client needs the same API (mobile apps, partners), when there is heavy background work (queues, cron jobs, long tasks), when another team owns the data, or when the backend is written in another language. Then Next.js calls that API from Server Components.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between a library and a framework, using React and Next.js as the example?</summary>
+  <p>With a library, your code is in control and calls the library. With a framework, the framework is in control and calls your code. This is called inversion of control. In React you decide where to call <code>createRoot().render()</code>. In Next.js you never write that. You export a component from <code>app/page.js</code> and Next.js decides when to render it, on which machine, and whether to cache the result.</p>
+</details>
+
+<div class="predict">
+  <p>You open "View page source" (the raw HTML from the server, not the DevTools element tree) on two sites that show the same product list. Site A is a Vite React SPA. Site B is a Next.js page that fetches products in a Server Component. What do you see in each?</p>
+  <pre><code class="lang-html">&lt;!-- Site A --&gt;
+&lt;div id="root"&gt;&lt;/div&gt;
+&lt;script type="module" src="/assets/index-abc123.js"&gt;&lt;/script&gt;</code></pre>
+  <details><summary>Show answer and why</summary><p>Site A shows an empty <code>div</code> and a script tag. The product names are not in the HTML, because they are fetched and rendered by JavaScript in the browser. Site B shows the full product list as HTML, plus script tags and some inline data used for hydration. This is the simplest way to prove to an interviewer whether a page is server rendered: view source and search for the content.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>React is a UI library. Next.js is a full-stack framework built on it.</li>
+  <li>Next.js adds: file routing, server rendering, server data fetching, caching, bundling, image and font optimisation, endpoints.</li>
+  <li>Two routers: App Router (<code>app/</code>, current) and Pages Router (<code>pages/</code>, legacy but common).</li>
+  <li>Main wins: content in first HTML (SEO, speed), less client JavaScript, secrets stay on the server.</li>
+  <li>Main costs: a server to run, two environments to reason about, cache rules to learn.</li>
+</ul></div>
+
+<h2>CSR, SSR, SSG and ISR in plain words</h2>
+
+<div class="analogy"><p>Think of a restaurant. <b>CSR</b>: the waiter brings raw ingredients and a recipe, and you cook at your table. <b>SSR</b>: the kitchen cooks your dish when you order. <b>SSG</b>: the kitchen cooked everything this morning and the dish is waiting on a shelf. <b>ISR</b>: the dish is on the shelf, and when it gets old the kitchen cooks a new one in the background while the next guest still gets the shelf dish.</p></div>
+
+<p>"Rendering" here means turning React components and data into HTML. The four words describe <b>where</b> that happens and <b>when</b>.</p>
+
+<h3>CSR: client-side rendering</h3>
+<p>The server sends an empty HTML shell and JavaScript. The browser runs the JavaScript, fetches data and builds the page. The user sees nothing useful until the JavaScript has loaded and run.</p>
+<div class="seq" data-actors="Browser|Static host|API" data-title="CSR: render in the browser">
+  <div class="msg" data-from="0" data-to="1">GET /products</div>
+  <div class="msg ret" data-from="1" data-to="0">empty HTML + link to JS bundle</div>
+  <div class="msg" data-from="0" data-to="1">GET bundle.js</div>
+  <div class="msg ret" data-from="1" data-to="0">JavaScript</div>
+  <div class="msg" data-from="0">run React, show spinner</div>
+  <div class="msg" data-from="0" data-to="2">fetch /api/products</div>
+  <div class="msg ret" data-from="2" data-to="0">JSON</div>
+  <div class="msg" data-from="0">render list, user sees content</div>
+</div>
+
+<h3>SSR: server-side rendering</h3>
+<p>For every request, the server fetches data, renders HTML and sends it. The user sees content as soon as the HTML arrives. Then JavaScript loads and <b>hydrates</b> the page. Hydration means React attaches event handlers and state to HTML that already exists, so that buttons start to work.</p>
+<div class="seq" data-actors="Browser|Next.js server|Database" data-title="SSR: render per request">
+  <div class="msg" data-from="0" data-to="1">GET /products</div>
+  <div class="msg" data-from="1" data-to="2">query products</div>
+  <div class="msg ret" data-from="2" data-to="1">rows</div>
+  <div class="msg" data-from="1">render HTML for this request</div>
+  <div class="msg ret" data-from="1" data-to="0">full HTML, user sees content</div>
+  <div class="msg" data-from="0" data-to="1">GET JS chunks</div>
+  <div class="msg" data-from="0">hydrate: page becomes interactive</div>
+</div>
+
+<h3>SSG: static site generation</h3>
+<p>HTML is rendered once, at <b>build time</b> (when you run <code>next build</code>). Every user gets the same file. A CDN can serve it. A CDN, or content delivery network, is a set of servers around the world that keep copies of files close to users. This is the fastest option, but the content is as old as the last build.</p>
+<div class="seq" data-actors="Build machine|Database|CDN|Browser" data-title="SSG: render at build time">
+  <div class="msg" data-from="0" data-to="1">query products (during next build)</div>
+  <div class="msg ret" data-from="1" data-to="0">rows</div>
+  <div class="msg" data-from="0" data-to="2">upload products.html</div>
+  <div class="msg" data-from="3" data-to="2">GET /products (later, any user)</div>
+  <div class="msg ret" data-from="2" data-to="3">ready HTML, no server work</div>
+  <div class="msg" data-from="3">hydrate</div>
+</div>
+
+<h3>ISR: incremental static regeneration</h3>
+<p>ISR is SSG with a refresh rule. You say "this page may be up to 60 seconds old". The page is served from cache. When a request arrives after the 60 seconds, that user still gets the old page at once, and the server rebuilds the page in the background. The next user gets the new page. This pattern is called <b>stale-while-revalidate</b>: serve the stale copy while you fetch a fresh one. Part 2 covers it in depth.</p>
+<div class="seq" data-actors="User A|User B|Next.js cache|Database" data-title="ISR: static page that refreshes itself">
+  <div class="msg" data-from="0" data-to="2">GET /products (page is 70 s old, limit 60 s)</div>
+  <div class="msg ret" data-from="2" data-to="0">old HTML at once (stale)</div>
+  <div class="msg" data-from="2" data-to="3">background: query and re-render</div>
+  <div class="msg ret" data-from="3" data-to="2">rows, new HTML stored</div>
+  <div class="msg" data-from="1" data-to="2">GET /products (a moment later)</div>
+  <div class="msg ret" data-from="2" data-to="1">new HTML (fresh)</div>
+</div>
+
+<table>
+<tr><th>Aspect</th><th>CSR</th><th>SSR</th><th>SSG</th><th>ISR</th></tr>
+<tr><td>HTML is built</td><td>In the browser</td><td>On the server, per request</td><td>At build time</td><td>At build, then again in the background</td></tr>
+<tr><td>First content</td><td>Slow (after JS and data)</td><td>Fast, but waits for the server</td><td>Fastest</td><td>Fastest</td></tr>
+<tr><td>Data freshness</td><td>Live</td><td>Live</td><td>As old as the build</td><td>At most N seconds old, plus one stale hit</td></tr>
+<tr><td>Per-user content</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><td>Server cost</td><td>None for rendering</td><td>Every request</td><td>None at runtime</td><td>Rare re-renders</td></tr>
+<tr><td>Good for</td><td>Dashboards, editors</td><td>Cart, account, search results</td><td>Docs, marketing pages</td><td>Product pages, blogs, listings</td></tr>
+</table>
+
+<h3>How these words map to the App Router</h3>
+<p>The four letters come from the Pages Router time. The App Router uses different words for the same ideas, and it decides <b>per route</b> (and with newer features, per part of a page) instead of per app:</p>
+<ul>
+  <li><b>Static rendering</b> = SSG. The route is prerendered at build time. With a revalidation rule it becomes ISR.</li>
+  <li><b>Dynamic rendering</b> = SSR. The route is rendered for each request.</li>
+  <li><b>Client Components</b> are still rendered to HTML on the server first, then hydrated. So "client component" does not mean CSR. True CSR only happens for code that you run in effects or load with server rendering switched off.</li>
+  <li><b>Streaming</b> sends the HTML in pieces as each piece becomes ready.</li>
+</ul>
+
+<div class="trap"><p><b>Trap:</b> "A Client Component renders only in the browser." Wrong. A Client Component is prerendered to HTML on the server for the first load and then hydrated in the browser. The name means "this component also ships its JavaScript to the client", not "this component skips the server".</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between SSR and SSG?</summary>
+  <p><b>What:</b> both produce HTML on the server side. SSR does it for every request. SSG does it once at build time. <b>How:</b> with SSR the server runs your data fetching and rendering when the request arrives, so it can use cookies and show per-user data. With SSG the output is a file that a CDN can serve. <b>Trade-off:</b> SSR gives fresh and personal content but costs server time on every hit, and a slow database makes the page slow. SSG is very fast and cheap but cannot be personal and gets stale.</p>
+  <details class="cross">
+    <summary>Your SSR page has a slow query of 2 seconds. What does the user see, and what can you do?</summary>
+    <p>Without streaming, the user sees a blank tab for 2 seconds because the server cannot send HTML until rendering is done. Options: wrap the slow part in <code>Suspense</code> so the shell streams at once and the slow part arrives later; cache the query result; move that part to static with revalidation; or fix the query. Streaming is the Next.js-specific answer the interviewer usually wants.</p>
+  </details>
+  <details class="cross">
+    <summary>Can a page be partly static and partly dynamic?</summary>
+    <p>Yes, that is the idea of Partial Prerendering: a static shell is served at once and dynamic holes are streamed into it in the same response. How you switch it on changed between versions, so describe the model and check the version. Part 2 explains it.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is ISR and which problem does it solve?</summary>
+  <p>ISR lets a static page update after the build without rebuilding the whole site. You set a time window, or you call a revalidation function when data changes. Within the window all users get the cached page. After the window, the next request still gets the cached page, and a new version is rendered in the background. It solves the SSG problem "ten thousand product pages and one price changed". The trade-off is that at least one user sees stale data after each window, so it does not fit data that must be exact, such as account balances or stock at checkout.</p>
+  <details class="cross">
+    <summary>What happens if the background regeneration fails?</summary>
+    <p>The old page stays in the cache and keeps being served. The next request after the window triggers another attempt. So an outage of the data source shows as stale content, not as an error page. That is a strength, but it also hides failures, so you should log and alert on regeneration errors.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Is CSR bad for SEO?</summary>
+  <p>It is weaker, not impossible. Large search engines can run JavaScript, but rendering is delayed and limited, and many other crawlers (social media link previews, some AI crawlers) read only the first HTML. CSR also hurts performance metrics such as Largest Contentful Paint, which is a ranking signal. For public pages where search traffic matters, render on the server. For pages behind a login, SEO is not a factor at all.</p>
+  <details class="cross">
+    <summary>How would you prove that a page's content is visible to crawlers?</summary>
+    <p>Fetch the raw HTML with <code>curl</code> or "View page source" and search for the content and the meta tags. If it is there, any crawler can see it. Do not use the DevTools Elements panel for this, because it shows the DOM after JavaScript has run.</p>
+  </details>
+</details>
+
+<div class="task" data-level="easy">
+  <h4>Pick the rendering strategy</h4>
+  <p>For each page choose CSR, SSR, SSG or ISR and give one reason: (1) company "About us" page, (2) product page of a shop with 50,000 products and prices that change a few times a day, (3) shopping cart, (4) a drawing canvas tool behind a login, (5) news home page updated every minute.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <table>
+    <tr><th>Page</th><th>Choice</th><th>Reason</th></tr>
+    <tr><td>About us</td><td>SSG</td><td>Same for everyone, changes only with a deploy.</td></tr>
+    <tr><td>Product page</td><td>ISR</td><td>Too many pages to rebuild on each change. Use a time window plus on-demand revalidation when a price changes.</td></tr>
+    <tr><td>Cart</td><td>SSR (dynamic)</td><td>Per-user data read from a cookie or session. Must be fresh.</td></tr>
+    <tr><td>Canvas tool</td><td>CSR for the canvas</td><td>Fully interactive, no SEO, depends on browser APIs. The page shell can still be server rendered.</td></tr>
+    <tr><td>News home</td><td>ISR with a short window</td><td>Same for all users, one minute of staleness is fine, protects the database from traffic spikes.</td></tr>
+    </table>
+    <p>The follow-up is usually "what if the product page also shows a personal recommendation?". Answer: keep the page static and load the personal part separately, as a streamed dynamic section or a client-side fetch.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>CSR: browser renders. SSR: server renders per request. SSG: rendered at build. ISR: static plus background refresh.</li>
+  <li>Hydration: React attaches handlers and state to server HTML.</li>
+  <li>App Router words: static rendering (SSG/ISR), dynamic rendering (SSR), streaming.</li>
+  <li>Client Components are prerendered on the server, then hydrated. They are not CSR-only.</li>
+  <li>ISR serves stale once after the window, then fresh. A failed regeneration keeps the old page.</li>
+  <li>Prove server rendering with "View page source" or <code>curl</code>.</li>
+</ul></div>
+
+<h2>Project structure and special files</h2>
+
+<div class="analogy"><p>An office building has rules. A door with a name plate is a room people can enter. A storage cupboard has no name plate, so visitors never walk in. In the App Router, a folder is a corridor, and only a file called <code>page</code> or <code>route</code> puts a name plate on the door. Every other file in the folder is private storage.</p></div>
+
+<p>In the App Router, folders define the URL and <b>special file names</b> define what happens at that URL. A file is "special" only because of its name. The extension can be <code>.js</code>, <code>.jsx</code>, <code>.ts</code> or <code>.tsx</code>.</p>
+
+<ul class="tree">
+  <li><b>my-app/</b>
+    <ul>
+      <li><b>app/</b> <i>App Router root</i>
+        <ul>
+          <li><span>layout.tsx</span> <i>root layout, required, has html and body</i></li>
+          <li><span>page.tsx</span> <i>the / page</i></li>
+          <li><span>loading.tsx</span> <i>fallback UI while the page loads</i></li>
+          <li><span>error.tsx</span> <i>error boundary for this segment</i></li>
+          <li><span>not-found.tsx</span> <i>UI for 404</i></li>
+          <li><span>global-error.tsx</span> <i>catches errors in the root layout</i></li>
+          <li><span>template.tsx</span> <i>like layout, but remounts on navigation</i></li>
+          <li><span>globals.css</span></li>
+          <li><b>dashboard/</b>
+            <ul>
+              <li><span>layout.tsx</span> <i>nested layout</i></li>
+              <li><span>page.tsx</span> <i>/dashboard</i></li>
+              <li><span>@analytics/page.tsx</span> <i>parallel route slot</i></li>
+              <li><span>@analytics/default.tsx</span> <i>fallback for the slot</i></li>
+            </ul>
+          </li>
+          <li><b>api/health/</b>
+            <ul><li><span>route.ts</span> <i>HTTP endpoint, no UI</i></li></ul>
+          </li>
+          <li><span>sitemap.ts, robots.ts, opengraph-image.tsx</span> <i>metadata files</i></li>
+        </ul>
+      </li>
+      <li><span>public/</span> <i>static files served from /</i></li>
+      <li><span>proxy.ts (middleware.ts before v16)</span> <i>runs before a request is matched</i></li>
+      <li><span>next.config.ts</span> <i>framework configuration</i></li>
+      <li><span>.env.local</span> <i>secrets for local development</i></li>
+      <li><span>package.json, tsconfig.json</span></li>
+    </ul>
+  </li>
+</ul>
+
+<table>
+<tr><th>File</th><th>Purpose</th><th>Notes you get asked about</th></tr>
+<tr><td><code>page</code></td><td>The UI of a route. Makes the route public.</td><td>Receives <code>params</code> and <code>searchParams</code>. Server Component by default.</td></tr>
+<tr><td><code>layout</code></td><td>Shared UI that wraps child segments.</td><td>Keeps its state across navigation. Receives <code>children</code> and <code>params</code>, not <code>searchParams</code>.</td></tr>
+<tr><td><code>template</code></td><td>Like a layout, but a new instance mounts on each navigation.</td><td>State resets and effects run again.</td></tr>
+<tr><td><code>loading</code></td><td>Fallback shown while the page is loading.</td><td>Next.js wraps the page in a <code>Suspense</code> boundary with this as fallback.</td></tr>
+<tr><td><code>error</code></td><td>Error boundary for the segment.</td><td>Must be a Client Component. Does not catch errors of the layout in the same folder.</td></tr>
+<tr><td><code>global-error</code></td><td>Error boundary for the root layout.</td><td>Must render its own <code>&lt;html&gt;</code> and <code>&lt;body&gt;</code>.</td></tr>
+<tr><td><code>not-found</code></td><td>UI when <code>notFound()</code> is called or no route matches.</td><td>The root one handles all unmatched URLs.</td></tr>
+<tr><td><code>route</code></td><td>An HTTP endpoint (Route Handler).</td><td>Cannot sit in the same folder as a <code>page</code>.</td></tr>
+<tr><td><code>default</code></td><td>Fallback for a parallel route slot.</td><td>Used when the slot has no match for the current URL on a full page load.</td></tr>
+<tr><td><code>proxy</code> / <code>middleware</code></td><td>Code that runs before routing: redirects, rewrites, header checks.</td><td>One file per project, at the root or in <code>src/</code>. Renamed from <code>middleware</code> to <code>proxy</code> in v16.</td></tr>
+</table>
+
+<h3>How the special files nest</h3>
+<p>For one route segment, Next.js builds this component tree from the files. Knowing the order explains most "why did my error boundary not catch this" questions.</p>
+<pre><code class="lang-jsx">&lt;Layout&gt;
+  &lt;Template&gt;
+    &lt;ErrorBoundary fallback={&lt;Error /&gt;}&gt;
+      &lt;Suspense fallback={&lt;Loading /&gt;}&gt;
+        &lt;ErrorBoundary fallback={&lt;NotFound /&gt;}&gt;
+          &lt;Page /&gt;
+        &lt;/ErrorBoundary&gt;
+      &lt;/Suspense&gt;
+    &lt;/ErrorBoundary&gt;
+  &lt;/Template&gt;
+&lt;/Layout&gt;</code></pre>
+<p>The layout is <b>outside</b> the error boundary of its own folder. So an error thrown in <code>dashboard/layout.tsx</code> is caught by the <code>error.tsx</code> of the parent folder, not by <code>dashboard/error.tsx</code>.</p>
+
+<h3>Colocation</h3>
+<p><b>Colocation</b> means keeping related files in the same folder. Inside <code>app/</code> you can put components, tests and styles next to your pages. They are never reachable by URL, because only <code>page</code> and <code>route</code> files create public routes.</p>
+
+<h3>Other top-level items</h3>
+<ul>
+  <li><code>public/</code>: files served as they are. <code>public/logo.png</code> is available at <code>/logo.png</code>.</li>
+  <li><code>next.config.ts</code> (or <code>.js</code>, <code>.mjs</code>): redirects, rewrites, headers, allowed image hosts, feature flags.</li>
+  <li><code>src/</code>: optional. You may move <code>app/</code> into <code>src/app/</code> to separate code from config files. Then the proxy or middleware file also goes in <code>src/</code>.</li>
+  <li><code>instrumentation.ts</code>: code that runs once when the server starts, used to set up monitoring.</li>
+</ul>
+
+<h3>The proxy (middleware) file</h3>
+<p>This file exports one function that runs <b>before</b> Next.js matches the request to a route. Use it for cheap checks that apply to many routes: redirect users with no session cookie, rewrite paths for A/B tests, set headers. Do not do heavy work or database queries in it, because it runs on every matched request.</p>
+<pre><code class="lang-ts">// proxy.ts  (in Next.js 15 and earlier: middleware.ts, export function middleware)
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+
+export function proxy(request: NextRequest) {
+  const hasSession = request.cookies.has('session');
+  if (!hasSession) {
+    const url = new URL('/login', request.url);
+    url.searchParams.set('from', request.nextUrl.pathname);
+    return NextResponse.redirect(url);
+  }
+  return NextResponse.next();
+}
+
+export const config = { matcher: ['/dashboard/:path*', '/settings/:path*'] };</code></pre>
+
+<div class="warn"><p>A cookie check in the proxy file is a fast first filter, not your security. It only proves that a cookie exists. Verify the session again where the data is read: in the Server Component, Route Handler or Server Action. Authorisation must sit next to the data.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What makes a folder inside <code>app/</code> reachable as a URL?</summary>
+  <p>A <code>page</code> file (for UI) or a <code>route</code> file (for an API endpoint) inside it. A folder without one of these is only a path segment that passes through, or a place to store components. This is why colocation is safe: <code>app/dashboard/Chart.tsx</code> never becomes <code>/dashboard/Chart</code>.</p>
+  <details class="cross">
+    <summary>Can a folder have both <code>page.tsx</code> and <code>route.ts</code>?</summary>
+    <p>No. Both would answer a GET request for the same URL, so Next.js reports a conflict. Put the endpoint in another segment, for example <code>app/api/...</code>.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>In which order do layout, template, error, loading and page nest, and why does it matter?</summary>
+  <p>From outside to inside: layout, template, error boundary, Suspense with loading, not-found boundary, page. It matters for two facts. First, <code>error.tsx</code> cannot catch an error thrown by the <code>layout.tsx</code> in the same folder, because the layout is outside it. Second, <code>loading.tsx</code> is shown inside the layout, so the layout (nav bar, sidebar) appears at once and only the page area shows the fallback.</p>
+  <details class="cross">
+    <summary>So how do you catch an error thrown in the root layout?</summary>
+    <p>With <code>app/global-error.tsx</code>. It replaces the whole root layout when it is shown, so it must include its own <code>&lt;html&gt;</code> and <code>&lt;body&gt;</code> tags. Keep it very simple, with no dependency on providers that may be the thing that failed.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the middleware (proxy) file and when should you not use it?</summary>
+  <p><b>What:</b> one function that runs before routing for the paths in its <code>matcher</code>. <b>How:</b> it receives the request and returns a response: continue, redirect, rewrite (serve another path without changing the URL) or respond directly. In v16 the file is named <code>proxy</code> to make clear that it is a network-level step. <b>When not:</b> not for data fetching, not for the only auth check, and not for slow work, because it adds latency to every matched request.</p>
+  <details class="cross">
+    <summary>What is the difference between a redirect and a rewrite?</summary>
+    <p>A redirect tells the browser to go to a new URL, so the address bar changes and a second request is made. A rewrite serves the content of another path for the same request, and the address bar stays the same. Use rewrites for A/B tests, proxying to another service or multi-tenant routing by host name.</p>
+  </details>
+</details>
+
+<div class="predict">
+  <p>Which URLs does this tree serve?</p>
+  <pre><code class="lang-text">app/
+  layout.tsx
+  page.tsx
+  about/
+    team.tsx
+  blog/
+    page.tsx
+    PostCard.tsx
+  api/
+    ping/
+      route.ts</code></pre>
+  <details><summary>Show answer and why</summary><p><code>/</code> (root page), <code>/blog</code> (page) and <code>/api/ping</code> (route handler). <code>/about</code> returns 404 because the folder has no <code>page</code>. <code>team.tsx</code> and <code>PostCard.tsx</code> are ordinary files that are never routed.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Folders are URL segments. Only <code>page</code> and <code>route</code> make a segment public.</li>
+  <li>Nesting order: layout, template, error, loading (Suspense), not-found, page.</li>
+  <li><code>error</code> does not catch its sibling layout. <code>global-error</code> covers the root layout.</li>
+  <li><code>public/</code> serves static files from <code>/</code>. <code>next.config</code> holds framework settings.</li>
+  <li>One proxy or middleware file runs before routing. Named <code>proxy</code> from v16, <code>middleware</code> before.</li>
+  <li>The proxy file is a filter, not the only auth check.</li>
+</ul></div>
+
+<h2>File-based routing in the App Router</h2>
+
+<div class="analogy"><p>A postal address is read from big to small: country, city, street, house. A URL path is read the same way, one segment at a time, and each folder in <code>app/</code> answers for one segment. Some folders have a fixed name ("blog"). Some are a blank form field ("any post id here").</p></div>
+
+<p>A <b>route segment</b> is one part of the URL path between slashes. <code>/blog/hello-world</code> has two segments: <code>blog</code> and <code>hello-world</code>. Each folder in <code>app/</code> maps to one segment. Special folder names add more power.</p>
+
+<table>
+<tr><th>Convention</th><th>Example folder</th><th>Matches</th><th><code>params</code> value</th></tr>
+<tr><td>Static segment</td><td><code>app/blog/</code></td><td><code>/blog</code></td><td>none</td></tr>
+<tr><td>Dynamic segment</td><td><code>app/blog/[slug]/</code></td><td><code>/blog/hello</code></td><td><code>{ slug: 'hello' }</code></td></tr>
+<tr><td>Catch-all</td><td><code>app/shop/[...filters]/</code></td><td><code>/shop/a</code>, <code>/shop/a/b</code>. Not <code>/shop</code></td><td><code>{ filters: ['a', 'b'] }</code></td></tr>
+<tr><td>Optional catch-all</td><td><code>app/docs/[[...path]]/</code></td><td><code>/docs</code>, <code>/docs/a</code>, <code>/docs/a/b</code></td><td><code>{ path: undefined }</code> or <code>{ path: ['a', 'b'] }</code></td></tr>
+<tr><td>Route group</td><td><code>app/(marketing)/pricing/</code></td><td><code>/pricing</code></td><td>The group name is not in the URL</td></tr>
+<tr><td>Private folder</td><td><code>app/_components/</code></td><td>Nothing. The folder and its children are never routed</td><td>none</td></tr>
+<tr><td>Parallel route (slot)</td><td><code>app/dashboard/@team/</code></td><td>Rendered next to <code>children</code> in the same layout</td><td>The slot name is not in the URL</td></tr>
+<tr><td>Intercepting route</td><td><code>app/feed/(..)photo/[id]/</code></td><td><code>/photo/1</code>, but only on client navigation from the feed</td><td><code>{ id: '1' }</code></td></tr>
+</table>
+
+<h3>Dynamic segments and reading params</h3>
+<p>Square brackets mean "this segment is a variable". The page receives the value in the <code>params</code> prop. Since Next.js 15, <code>params</code> and <code>searchParams</code> are <b>Promises</b>, so you must <code>await</code> them. In version 14 and earlier they were plain objects. The change lets Next.js start rendering parts of the page that do not need the request before the request data is ready.</p>
+<pre><code class="lang-tsx">// app/blog/[slug]/page.tsx  ->  /blog/hello-world?ref=home
+type Props = {
+  params: Promise&lt;{ slug: string }&gt;;
+  searchParams: Promise&lt;{ [key: string]: string | string[] | undefined }&gt;;
+};
+
+export default async function PostPage({ params, searchParams }: Props) {
+  const { slug } = await params;          // 'hello-world'
+  const { ref } = await searchParams;     // 'home'
+  return &lt;h1&gt;Post: {slug} (from {ref ?? 'direct'})&lt;/h1&gt;;
+}</code></pre>
+<p>Values in <code>params</code> are always strings (or arrays of strings for catch-all). Convert and validate them yourself: <code>Number(id)</code>, then check for <code>NaN</code>.</p>
+
+<h3>Which route wins when several match</h3>
+<p>The more specific route wins: a static segment beats a dynamic one, a dynamic one beats a catch-all, and a catch-all beats an optional catch-all. So with <code>app/blog/new/page.tsx</code> and <code>app/blog/[slug]/page.tsx</code>, the URL <code>/blog/new</code> renders the static file.</p>
+
+<div class="lab" id="lab-routes">
+  <div class="viz-head"><span>Route matcher: which file renders this URL?</span><span class="sp"></span><button class="btn pri" data-run>Match</button></div>
+  <div class="lab-body">
+    <div class="lab-row">
+      <input type="text" data-url value="/blog/hello-world" size="34" aria-label="URL path">
+      <button class="btn" data-ex="/">/</button>
+      <button class="btn" data-ex="/pricing">/pricing</button>
+      <button class="btn" data-ex="/blog/new">/blog/new</button>
+      <button class="btn" data-ex="/blog/my-post">/blog/my-post</button>
+      <button class="btn" data-ex="/docs">/docs</button>
+      <button class="btn" data-ex="/docs/api/auth">/docs/api/auth</button>
+      <button class="btn" data-ex="/shop">/shop</button>
+      <button class="btn" data-ex="/shop/shoes/red">/shop/shoes/red</button>
+      <button class="btn" data-ex="/dashboard/settings">/dashboard/settings</button>
+      <button class="btn" data-ex="/api/users/42">/api/users/42</button>
+      <button class="btn" data-ex="/_components/Button">/_components/Button</button>
+    </div>
+    <div class="lanes">
+      <div class="lane" data-tree><b>Sample app/ tree</b></div>
+      <div class="lane"><b>Result</b><div class="lab-out" data-out>Type a path and press Match.</div></div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-routes');
+  if (!root) return;
+  const routes = [
+    { file: 'app/page.tsx', segs: [] },
+    { file: 'app/(marketing)/pricing/page.tsx', segs: ['pricing'], note: 'The (marketing) route group is not part of the URL.' },
+    { file: 'app/(marketing)/about/page.tsx', segs: ['about'], note: 'The (marketing) route group is not part of the URL.' },
+    { file: 'app/blog/page.tsx', segs: ['blog'] },
+    { file: 'app/blog/new/page.tsx', segs: ['blog', 'new'], note: 'Static segment "new" beats the dynamic [slug].' },
+    { file: 'app/blog/[slug]/page.tsx', segs: ['blog', '[slug]'] },
+    { file: 'app/docs/[[...path]]/page.tsx', segs: ['docs', '[[...path]]'], note: 'Optional catch-all: also matches with zero extra segments.' },
+    { file: 'app/shop/[...filters]/page.tsx', segs: ['shop', '[...filters]'], note: 'Catch-all: needs at least one segment after /shop.' },
+    { file: 'app/dashboard/page.tsx', segs: ['dashboard'], layouts: ['app/dashboard/layout.tsx'] },
+    { file: 'app/dashboard/settings/page.tsx', segs: ['dashboard', 'settings'], layouts: ['app/dashboard/layout.tsx'] },
+    { file: 'app/api/users/[id]/route.ts', segs: ['api', 'users', '[id]'], handler: true }
+  ];
+  const extra = ['app/layout.tsx', 'app/not-found.tsx', 'app/(marketing)/layout.tsx', 'app/dashboard/layout.tsx', 'app/_components/Button.tsx'];
+  const groupLayouts = { 'app/(marketing)/pricing/page.tsx': 'app/(marketing)/layout.tsx', 'app/(marketing)/about/page.tsx': 'app/(marketing)/layout.tsx' };
+  const treeEl = root.querySelector('[data-tree]');
+  const out = root.querySelector('[data-out]');
+  const input = root.querySelector('[data-url]');
+  const pills = {};
+  routes.map(r => r.file).concat(extra).sort().forEach(f => {
+    const s = document.createElement('span');
+    s.className = 'pill';
+    s.textContent = f;
+    s.style.display = 'block';
+    treeEl.appendChild(s);
+    pills[f] = s;
+  });
+  function kind(seg) {
+    if (/^\[\[\.\.\..+\]\]$/.test(seg)) return 0;   // optional catch-all
+    if (/^\[\.\.\..+\]$/.test(seg)) return 1;       // catch-all
+    if (/^\[.+\]$/.test(seg)) return 2;             // dynamic
+    return 3;                                        // static
+  }
+  function tryMatch(route, parts) {
+    const params = {}, score = [];
+    let i = 0;
+    for (const seg of route.segs) {
+      const k = kind(seg);
+      if (k === 3) {
+        if (parts[i] !== seg) return null;
+        score.push(3); i++;
+      } else if (k === 2) {
+        if (i >= parts.length) return null;
+        params[seg.slice(1, -1)] = parts[i];
+        score.push(2); i++;
+      } else if (k === 1) {
+        if (i >= parts.length) return null;
+        params[seg.slice(4, -1)] = parts.slice(i);
+        score.push(1); i = parts.length;
+      } else {
+        params[seg.slice(5, -2)] = i < parts.length ? parts.slice(i) : undefined;
+        score.push(0); i = parts.length;
+      }
+    }
+    if (i !== parts.length) return null;
+    return { route, params, score };
+  }
+  function better(a, b) {
+    const n = Math.max(a.score.length, b.score.length);
+    for (let i = 0; i < n; i++) {
+      const x = a.score[i] === undefined ? -1 : a.score[i];
+      const y = b.score[i] === undefined ? -1 : b.score[i];
+      if (x !== y) return x > y;
+    }
+    return false;
+  }
+  function show(v) {
+    return JSON.stringify(v, (k, val) => val === undefined ? '__undef__' : val).replace(/"__undef__"/g, 'undefined');
+  }
+  function run() {
+    Object.values(pills).forEach(p => p.classList.remove('hot'));
+    let raw = (input.value || '/').trim();
+    if (raw[0] !== '/') raw = '/' + raw;
+    const pathOnly = raw.split('#')[0].split('?')[0];
+    const query = raw.includes('?') ? raw.split('#')[0].split('?')[1] : '';
+    const parts = pathOnly.split('/').filter(Boolean).map(p => { try { return decodeURIComponent(p); } catch (e) { return p; } });
+    const lines = ['URL path: ' + pathOnly];
+    if (parts.some(p => p[0] === '_' ) && parts[0] === '_components') {
+      lines.push('', 'No match. _components is a private folder: it and its children are never routed.');
+    }
+    let best = null;
+    routes.forEach(r => { const m = tryMatch(r, parts); if (m && (!best || better(m, best))) best = m; });
+    if (!best) {
+      pills['app/not-found.tsx'].classList.add('hot');
+      pills['app/layout.tsx'].classList.add('hot');
+      lines.push('', 'No route matches.', 'Renders: app/not-found.tsx inside app/layout.tsx', 'HTTP status: 404');
+      if (parts[0] === 'shop' && parts.length === 1) lines.push('', 'Why: [...filters] is a catch-all. It needs one or more segments.', 'Use [[...filters]] if /shop must match too.');
+      out.textContent = lines.join('\n');
+      return;
+    }
+    const r = best.route;
+    pills[r.file].classList.add('hot');
+    lines.push('', (r.handler ? 'Route Handler: ' : 'Page:    ') + r.file);
+    if (!r.handler) {
+      const layouts = ['app/layout.tsx'];
+      if (groupLayouts[r.file]) layouts.push(groupLayouts[r.file]);
+      (r.layouts || []).forEach(l => layouts.push(l));
+      layouts.forEach(l => pills[l] && pills[l].classList.add('hot'));
+      lines.push('Layouts: ' + layouts.join('  >  '));
+    } else {
+      lines.push('Layouts: none. Route Handlers return a Response, not UI.');
+    }
+    lines.push('params:  ' + show(best.params) + '   (await it in v15+)');
+    if (query) {
+      const sp = {};
+      query.split('&').filter(Boolean).forEach(kv => { const [k, v = ''] = kv.split('='); sp[k] = v; });
+      lines.push('searchParams: ' + JSON.stringify(sp) + (r.handler ? '   (read from request.nextUrl.searchParams)' : ''));
+    }
+    if (r.note) lines.push('', 'Note: ' + r.note);
+    out.textContent = lines.join('\n');
+  }
+  root.querySelector('[data-run]').addEventListener('click', run);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+  root.querySelectorAll('[data-ex]').forEach(b => b.addEventListener('click', () => { input.value = b.getAttribute('data-ex'); run(); }));
+  run();
+})();
+</script>
+
+<h3>Route groups</h3>
+<p>A folder name in round brackets, such as <code>(marketing)</code>, groups routes <b>without adding a URL segment</b>. Use it to give a set of routes their own layout, or just to organise files.</p>
+<pre><code class="lang-text">app/
+  (marketing)/
+    layout.tsx        public header and footer
+    page.tsx          /
+    pricing/page.tsx  /pricing
+  (app)/
+    layout.tsx        sidebar, requires login
+    dashboard/page.tsx  /dashboard</code></pre>
+<p>Two groups must not resolve to the same URL. <code>(a)/about/page.tsx</code> and <code>(b)/about/page.tsx</code> both mean <code>/about</code>, which is an error.</p>
+
+<h3>Private folders</h3>
+<p>A folder that starts with an underscore, such as <code>_components</code> or <code>_lib</code>, is opted out of routing together with everything inside it. It is a clear signal to the team: "this is not a route".</p>
+
+<h3>Parallel routes</h3>
+<p>A <b>parallel route</b> lets one layout render several pages at the same time, each in its own <b>slot</b>. A slot is a folder whose name starts with <code>@</code>. The layout receives each slot as a prop next to <code>children</code>. Each slot can have its own <code>loading</code> and <code>error</code> file, so one slow or broken panel does not block the others.</p>
+<pre><code class="lang-tsx">// app/dashboard/layout.tsx
+// Folders: app/dashboard/@team/page.tsx, app/dashboard/@revenue/page.tsx
+export default function DashboardLayout({
+  children, team, revenue,
+}: {
+  children: React.ReactNode;
+  team: React.ReactNode;
+  revenue: React.ReactNode;
+}) {
+  return (
+    &lt;div className="grid"&gt;
+      &lt;main&gt;{children}&lt;/main&gt;
+      &lt;aside&gt;{team}&lt;/aside&gt;
+      &lt;aside&gt;{revenue}&lt;/aside&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+<p>Slots are not URL segments: <code>@team/members/page.tsx</code> is the URL <code>/dashboard/members</code>. On a client navigation, a slot that has no match for the new URL keeps showing what it showed before. On a full page load, Next.js cannot know the previous state, so it renders the slot's <code>default</code> file. If there is none, the result is a 404. Newer versions require an explicit <code>default</code> file for every slot at build time, so always add one. <code>children</code> is itself an implicit slot.</p>
+
+<h3>Intercepting routes</h3>
+<p>An <b>intercepting route</b> shows a different UI for a URL when the user reaches it by client navigation from inside your app. The classic use is a photo feed: clicking a photo opens it in a modal over the feed and the URL changes to <code>/photo/1</code>. If the user reloads or shares that URL, the full photo page renders instead.</p>
+<table>
+<tr><th>Prefix</th><th>Intercepts a route that is</th></tr>
+<tr><td><code>(.)</code></td><td>on the same level</td></tr>
+<tr><td><code>(..)</code></td><td>one level above</td></tr>
+<tr><td><code>(..)(..)</code></td><td>two levels above</td></tr>
+<tr><td><code>(...)</code></td><td>at the root <code>app</code> folder</td></tr>
+</table>
+<p>The levels count <b>route segments</b>, not folders. Route groups and <code>@slot</code> folders do not count as a level.</p>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between <code>[slug]</code>, <code>[...slug]</code> and <code>[[...slug]]</code>?</summary>
+  <p><code>[slug]</code> matches exactly one segment and gives a string. <code>[...slug]</code> is a catch-all: it matches one or more segments and gives an array of strings. <code>[[...slug]]</code> is an optional catch-all: it also matches zero segments, and then the param is <code>undefined</code>. Use catch-all for paths with unknown depth such as documentation or category trees. The trade-off is that you lose per-segment folders, so layouts and loading states cannot differ by depth, and you must parse and validate the array yourself.</p>
+  <details class="cross">
+    <summary>You have <code>app/docs/[[...path]]/page.tsx</code> and <code>app/docs/page.tsx</code>. What happens?</summary>
+    <p>Both match <code>/docs</code> with the same specificity, so Next.js reports an error at build or dev time. Remove one of them: either make the catch-all non-optional or delete the plain page.</p>
+  </details>
+  <details class="cross">
+    <summary>How do you make the dynamic value type-safe?</summary>
+    <p><code>params</code> values are always strings at runtime. Type the prop as a Promise of an object with string fields, then parse the value with a schema library or manual checks, and call <code>notFound()</code> when it is invalid. TypeScript types alone do not validate a URL that a user typed.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What are route groups and give two real uses?</summary>
+  <p>A route group is a folder in round brackets that organises routes without changing the URL. Use one: different layouts for different areas, for example a marketing layout and an app layout, both at the top URL level. Use two: several root layouts, by putting a <code>layout.tsx</code> with <code>&lt;html&gt;</code> in each group and none at <code>app/</code>. The cost of several root layouts is that navigating between them is a full page load, because the whole document changes.</p>
+  <details class="cross">
+    <summary>How would you apply a layout to only some pages in a folder?</summary>
+    <p>Move those pages into a route group inside the folder and put the layout in the group. Pages outside the group do not get it. The URLs do not change.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What problem do parallel routes solve that plain components do not?</summary>
+  <p><b>What:</b> slots that render several route trees in one layout. <b>How:</b> each <code>@slot</code> folder is matched against the URL on its own and passed to the layout as a prop. <b>Why not just import three components:</b> a slot is a route, so it gets its own <code>loading</code>, <code>error</code> and sub-navigation, it streams independently, and the layout can choose slots by condition (for example show <code>@admin</code> or <code>@user</code> by role). They are also the base for modals with intercepting routes. <b>Trade-off:</b> the mental model is harder, and you must supply <code>default</code> files or hard reloads give 404.</p>
+  <details class="cross">
+    <summary>A user reloads the page and the slot shows a 404. Why?</summary>
+    <p>On a client navigation Next.js keeps the slot's previous content when the new URL has no match in that slot. On a hard load there is no previous content, so it needs <code>default.tsx</code>. Without it, the slot is unmatched and Next.js renders not-found. Add a <code>default.tsx</code> that returns <code>null</code> or a sensible fallback.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you build a modal that has its own URL and survives a refresh as a full page?</summary>
+  <p>Combine a parallel route with an intercepting route. A <code>@modal</code> slot in the layout renders the modal. Inside the slot, an intercepting folder such as <code>(.)photo/[id]</code> catches client navigation to <code>/photo/1</code> and renders the photo inside a dialog. The normal route <code>app/photo/[id]/page.tsx</code> renders the full page on a hard load. Closing the modal calls <code>router.back()</code>. The task below shows the full code.</p>
+  <details class="cross">
+    <summary>Why is <code>router.back()</code> used to close it instead of setting state?</summary>
+    <p>Because the modal is open due to the URL, not due to component state. Going back changes the URL to the feed, the slot no longer matches the photo route, and the modal goes away. The browser back button then also works correctly.</p>
+  </details>
+</details>
+
+<div class="task" data-level="easy">
+  <h4>Build the route structure of a blog</h4>
+  <p>Requirements: <code>/blog</code> lists posts. <code>/blog/[slug]</code> shows one post. <code>/blog/category/[...path]</code> shows nested categories such as <code>/blog/category/web/react</code>. Unknown slugs show a 404 page. The post page and the list share a blog header. Components must live next to the routes without becoming routes.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-text">app/
+  blog/
+    layout.tsx                 blog header, shared
+    page.tsx                   /blog
+    not-found.tsx              404 UI for blog routes
+    _components/PostCard.tsx   private folder, never routed
+    [slug]/
+      page.tsx                 /blog/hello
+    category/
+      [...path]/
+        page.tsx               /blog/category/web/react</code></pre>
+    <pre><code class="lang-tsx">// app/blog/[slug]/page.tsx
+import { notFound } from 'next/navigation';
+import { getPost } from '@/lib/posts';
+
+export default async function PostPage({
+  params,
+}: {
+  params: Promise&lt;{ slug: string }&gt;;
+}) {
+  const { slug } = await params;
+  const post = await getPost(slug);
+  if (!post) notFound();               // renders app/blog/not-found.tsx
+  return (
+    &lt;article&gt;
+      &lt;h1&gt;{post.title}&lt;/h1&gt;
+      &lt;div&gt;{post.body}&lt;/div&gt;
+    &lt;/article&gt;
+  );
+}</code></pre>
+    <pre><code class="lang-tsx">// app/blog/category/[...path]/page.tsx
+export default async function CategoryPage({
+  params,
+}: {
+  params: Promise&lt;{ path: string[] }&gt;;
+}) {
+  const { path } = await params;       // ['web', 'react']
+  return &lt;h1&gt;Category: {path.join(' / ')}&lt;/h1&gt;;
+}</code></pre>
+    <p>Why <code>/blog/category/x</code> does not hit <code>[slug]</code>: the static segment <code>category</code> is more specific than <code>[slug]</code>. But <code>/blog/category</code> alone has no page in the <code>category</code> folder, and <code>[slug]</code> matches it with <code>slug = 'category'</code>. An interviewer may ask that. Fix it by reserving the word in <code>getPost</code> or by adding <code>category/page.tsx</code>.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>Photo modal with intercepting routes</h4>
+  <p>Requirements: <code>/</code> shows a photo grid. Clicking a photo opens a modal and changes the URL to <code>/photo/[id]</code>. Reloading that URL shows a full photo page. The back button closes the modal.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-text">app/
+  layout.tsx
+  page.tsx                     photo grid
+  default.tsx                  fallback for the children slot
+  photo/[id]/page.tsx          full page (hard load, shared link)
+  @modal/
+    default.tsx                returns null: no modal by default
+    (.)photo/[id]/page.tsx     intercepted: modal version</code></pre>
+    <pre><code class="lang-tsx">// app/layout.tsx
+export default function RootLayout({
+  children, modal,
+}: {
+  children: React.ReactNode;
+  modal: React.ReactNode;
+}) {
+  return (
+    &lt;html lang="en"&gt;
+      &lt;body&gt;
+        {children}
+        {modal}
+      &lt;/body&gt;
+    &lt;/html&gt;
+  );
+}
+
+// app/@modal/default.tsx
+export default function Default() {
+  return null;
+}</code></pre>
+    <pre><code class="lang-tsx">// app/@modal/(.)photo/[id]/page.tsx
+import Modal from './modal';
+
+export default async function PhotoModal({
+  params,
+}: {
+  params: Promise&lt;{ id: string }&gt;;
+}) {
+  const { id } = await params;
+  return (
+    &lt;Modal&gt;
+      &lt;img src={`/photos/${id}.jpg`} alt={`Photo ${id}`} width={600} height={400} /&gt;
+    &lt;/Modal&gt;
+  );
+}</code></pre>
+    <pre><code class="lang-tsx">// app/@modal/(.)photo/[id]/modal.tsx
+'use client';
+import { useRouter } from 'next/navigation';
+
+export default function Modal({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  return (
+    &lt;div className="backdrop" onClick={() =&gt; router.back()}&gt;
+      &lt;div role="dialog" aria-modal="true" onClick={(e) =&gt; e.stopPropagation()}&gt;
+        {children}
+        &lt;button onClick={() =&gt; router.back()}&gt;Close&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+    <p>Why <code>(.)</code>: the <code>@modal</code> slot is not a route segment, so from the slot's point of view <code>photo</code> is on the same level as the root. The grid links with <code>&lt;Link href="/photo/1"&gt;</code>. On client navigation the intercepted file renders into the <code>modal</code> slot while <code>children</code> keeps showing the grid. On a hard load nothing is intercepted: <code>children</code> is <code>photo/[id]/page.tsx</code> and the slot renders <code>default.tsx</code>, which is <code>null</code>.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>[id]</code> one segment, <code>[...id]</code> one or more, <code>[[...id]]</code> zero or more.</li>
+  <li><code>params</code> and <code>searchParams</code> are Promises since v15: <code>await</code> them. Values are strings.</li>
+  <li>Priority: static, then dynamic, then catch-all, then optional catch-all.</li>
+  <li><code>(group)</code> organises without a URL segment. <code>_private</code> is never routed.</li>
+  <li><code>@slot</code> is a parallel route passed to the layout as a prop. Always add <code>default</code>.</li>
+  <li><code>(.)</code>, <code>(..)</code>, <code>(...)</code> intercept on client navigation only. Hard load shows the real route.</li>
+</ul></div>
+
+<h2>Layouts and templates</h2>
+
+<div class="analogy"><p>A picture frame stays on the wall while you change the photo inside it. A layout is the frame: the nav bar and sidebar stay in place, keep their state, and only the page inside changes. A template is a frame that you take down and hang again each time you change the photo.</p></div>
+
+<p>A <b>layout</b> is UI shared by several routes. It receives a <code>children</code> prop, which is the page or the next nested layout. Layouts nest by folder: the root layout wraps everything, a layout in <code>dashboard/</code> wraps every route under <code>/dashboard</code>.</p>
+
+<pre><code class="lang-tsx">// app/layout.tsx  (root layout, required)
+import './globals.css';
+
+export const metadata = { title: 'Acme', description: 'Acme store' };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    &lt;html lang="en"&gt;
+      &lt;body&gt;
+        &lt;header&gt;Acme&lt;/header&gt;
+        {children}
+      &lt;/body&gt;
+    &lt;/html&gt;
+  );
+}</code></pre>
+
+<h3>Root layout rules</h3>
+<ul>
+  <li>It is required and must contain the <code>&lt;html&gt;</code> and <code>&lt;body&gt;</code> tags.</li>
+  <li>Do not add <code>&lt;head&gt;</code> tags like <code>&lt;title&gt;</code> by hand. Use the Metadata API.</li>
+  <li>It is a Server Component by default. Keep it that way and put providers in a separate Client Component.</li>
+  <li>With route groups you can have several root layouts. Moving between them causes a full page load.</li>
+</ul>
+
+<h3>Persistence across navigation</h3>
+<p>When the user navigates from <code>/dashboard/a</code> to <code>/dashboard/b</code>, the dashboard layout is <b>not rendered again</b> on the server and is <b>not remounted</b> in the browser. Only the segments that changed are fetched and swapped. This is called <b>partial rendering</b>. The result: state inside the layout (an open menu, a search input, scroll position of a sidebar) survives navigation.</p>
+<p>Three consequences that interviewers like:</p>
+<ol class="steps">
+  <li><b>No searchParams in layouts.</b> A layout does not re-render when the query string changes, so it does not receive <code>searchParams</code>. Read them in the page, or in a Client Component with <code>useSearchParams</code>.</li>
+  <li><b>No pathname in server layouts.</b> A server layout cannot know the current path of a later client navigation. For "active link" styling, use a small Client Component with <code>usePathname</code>.</li>
+  <li><b>Auth checks in layouts are not enough.</b> Because the layout does not re-run on each navigation, a check there does not run for every page. Check in the page or in the data access function.</li>
+</ol>
+
+<h3>Templates</h3>
+<p>A <code>template</code> file has the same shape as a layout, but Next.js gives it a new key on each navigation. So it <b>remounts</b>: state resets, effects run again, DOM nodes are recreated. Use it when you want that on purpose: an enter animation per page, a page-view effect that must fire on each navigation, or a form that must reset.</p>
+
+<table>
+<tr><th>Aspect</th><th>layout</th><th>template</th></tr>
+<tr><td>On navigation between children</td><td>Stays mounted</td><td>Remounts</td></tr>
+<tr><td>State inside it</td><td>Kept</td><td>Reset</td></tr>
+<tr><td><code>useEffect</code> inside a client child</td><td>Does not re-run</td><td>Runs again</td></tr>
+<tr><td>Default choice</td><td>Yes</td><td>Only when you need the reset</td></tr>
+</table>
+
+<div class="trap"><p><b>Trap:</b> "I check the user's session in the dashboard layout, so all dashboard pages are protected." The layout is not re-rendered on client navigation between its children, and pages and Server Actions can be requested directly. Put the check in a shared function that every page and every data read calls, and treat the layout check as a convenience for the UI only.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is a layout and how is it different from a page?</summary>
+  <p>A layout is shared UI that wraps child routes and stays mounted while the user moves between them. A page is the unique UI of one URL and is a leaf of the route tree. A layout receives <code>children</code>. A page receives <code>params</code> and <code>searchParams</code>. A folder needs a page to be routable. It does not need a layout.</p>
+  <details class="cross">
+    <summary>Why can a layout not read <code>searchParams</code>?</summary>
+    <p>Because layouts are not re-rendered on navigation. If a layout read the query string, its output would be stale after the next navigation that changes only the query. The framework prevents the bug by not passing the prop. Use a Client Component with <code>useSearchParams</code> or read them in the page.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When would you use <code>template.tsx</code> instead of <code>layout.tsx</code>?</summary>
+  <p>When each navigation must start fresh: CSS or library enter animations, logging a page view in an effect, resetting a feedback form, or a Suspense fallback that should show on every navigation. The cost is lost state and more DOM work on each navigation, so the default stays <code>layout</code>.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you pass data from a layout to its pages?</summary>
+  <p>You cannot pass props from a layout to <code>children</code>, because Next.js creates the children. The pattern is to fetch the same data in both places and let caching remove the duplicate work: wrap the data function in React <code>cache</code> so that within one request it runs once. For client state, put a context provider (a Client Component) in the layout and read the context in client children.</p>
+  <details class="cross">
+    <summary>Does fetching in both layout and page not double the database load?</summary>
+    <p>Not if the function is memoised per request. React <code>cache</code> returns the same promise for the same arguments during one server render, so the query runs once. Part 2 explains request memoisation in detail.</p>
+  </details>
+</details>
+
+<div class="task" data-level="medium">
+  <h4>Dashboard with nested layouts and parallel routes</h4>
+  <p>Requirements: every <code>/dashboard/*</code> page shares a sidebar. The dashboard home shows two independent panels, "Team" and "Revenue". Each panel has its own loading state. A broken Revenue panel must not break the page. <code>/dashboard/settings</code> shows only the settings page inside the sidebar layout.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-text">app/dashboard/
+  layout.tsx
+  page.tsx                 /dashboard main area
+  settings/page.tsx        /dashboard/settings
+  @team/
+    page.tsx
+    loading.tsx
+    default.tsx
+  @revenue/
+    page.tsx
+    loading.tsx
+    error.tsx
+    default.tsx</code></pre>
+    <pre><code class="lang-tsx">// app/dashboard/layout.tsx
+import Sidebar from './_components/Sidebar';
+
+export default function DashboardLayout({
+  children, team, revenue,
+}: {
+  children: React.ReactNode;
+  team: React.ReactNode;
+  revenue: React.ReactNode;
+}) {
+  return (
+    &lt;div className="dash"&gt;
+      &lt;Sidebar /&gt;
+      &lt;main&gt;{children}&lt;/main&gt;
+      &lt;section className="panels"&gt;
+        {team}
+        {revenue}
+      &lt;/section&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+    <pre><code class="lang-tsx">// app/dashboard/@revenue/page.tsx
+import { getRevenue } from '@/lib/data';
+
+export default async function RevenuePanel() {
+  const revenue = await getRevenue();   // slow query
+  return &lt;p&gt;Revenue this month: {revenue.total}&lt;/p&gt;;
+}
+
+// app/dashboard/@revenue/loading.tsx
+export default function Loading() {
+  return &lt;p&gt;Loading revenue...&lt;/p&gt;;
+}
+
+// app/dashboard/@revenue/default.tsx  and  app/dashboard/@team/default.tsx
+export default function Default() {
+  return null;
+}</code></pre>
+    <pre><code class="lang-tsx">// app/dashboard/@revenue/error.tsx
+'use client';
+
+export default function RevenueError({
+  error, reset,
+}: {
+  error: Error &amp; { digest?: string };
+  reset: () =&gt; void;
+}) {
+  return (
+    &lt;div role="alert"&gt;
+      &lt;p&gt;Revenue is not available.&lt;/p&gt;
+      &lt;button onClick={() =&gt; reset()}&gt;Try again&lt;/button&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+    <p>How it meets the requirements: the layout gives the sidebar to all child routes. Each slot is its own Suspense and error scope, so the panels stream in independently and the error stays inside Revenue. On <code>/dashboard/settings</code> the slots have no <code>settings</code> match: after a client navigation they keep their content, and after a hard load they render <code>default.tsx</code>, which returns <code>null</code>, so only settings shows. If the panels should hide on settings after client navigation too, add <code>@team/settings/page.tsx</code> that returns <code>null</code>.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Layouts wrap children, nest by folder and stay mounted across navigation.</li>
+  <li>Root layout is required and holds <code>&lt;html&gt;</code> and <code>&lt;body&gt;</code>.</li>
+  <li>Layouts get <code>children</code> and <code>params</code>, never <code>searchParams</code>.</li>
+  <li>Templates remount on every navigation: state resets, effects re-run.</li>
+  <li>Layout auth checks do not run on each navigation. Check next to the data.</li>
+  <li>Share data between layout and page by calling the same request-memoised function.</li>
+</ul></div>
+
+<h2>Server Components vs Client Components</h2>
+
+<div class="analogy"><p>A restaurant has a kitchen and a dining room. The kitchen has the knives, the stock room and the secret recipes. Guests never enter it. The dining room is where guests touch things: they open the menu, call the waiter, add salt. A Server Component is kitchen work: it prepares the dish and stays in the kitchen. A Client Component is what is placed on the table for the guest to interact with. Only finished plates cross the door, never the recipe book.</p></div>
+
+<p>In the App Router every component is a <b>Server Component</b> by default. A Server Component runs <b>only on the server</b>. Its code is never sent to the browser. It can be <code>async</code>, read the database, use secrets and import heavy libraries at no cost to the bundle. What it cannot do is anything interactive: no state, no effects, no event handlers, no browser APIs.</p>
+
+<p>A <b>Client Component</b> is a component in a file that starts with the directive <code>"use client"</code>, or a component imported by such a file. It is the React you already know: hooks, events, browser APIs. Its JavaScript is sent to the browser. On first load it is also rendered to HTML on the server, then hydrated.</p>
+
+<table>
+<tr><th>You need to</th><th>Server Component</th><th>Client Component</th></tr>
+<tr><td>Fetch data with <code>async</code> / <code>await</code> in the component</td><td>Yes</td><td>No (use a library, <code>use()</code>, or receive props)</td></tr>
+<tr><td>Read the database or the file system</td><td>Yes</td><td>No</td></tr>
+<tr><td>Use API keys and other secrets</td><td>Yes</td><td>No, they would leak</td></tr>
+<tr><td>Keep a large dependency out of the bundle</td><td>Yes</td><td>No</td></tr>
+<tr><td><code>useState</code>, <code>useReducer</code>, <code>useEffect</code>, <code>useRef</code></td><td>No</td><td>Yes</td></tr>
+<tr><td><code>onClick</code>, <code>onChange</code> and other handlers</td><td>No</td><td>Yes</td></tr>
+<tr><td><code>window</code>, <code>localStorage</code>, geolocation</td><td>No</td><td>Yes, inside effects or handlers</td></tr>
+<tr><td>Create or read React context</td><td>No</td><td>Yes</td></tr>
+<tr><td>Navigation hooks such as <code>useRouter</code></td><td>No</td><td>Yes</td></tr>
+</table>
+
+<h3>The "use client" boundary</h3>
+<p><code>"use client"</code> does not mark one component. It marks a <b>boundary</b> in the module graph. The file with the directive, and every module it imports, become part of the client bundle. So you write the directive only in the files that are entry points from server code into client code. Files below the boundary do not need it.</p>
+
+<figure class="fig">
+  <svg viewBox="0 0 660 300" width="660" role="img" aria-label="Component tree showing server components, the use client boundary and a server component passed as children">
+    <rect class="svg-box" x="250" y="8" width="160" height="36" rx="8"/>
+    <text class="svg-txt" x="330" y="31" text-anchor="middle">RootLayout (server)</text>
+    <path class="svg-line" d="M330 44 V70"/>
+    <rect class="svg-box" x="250" y="70" width="160" height="36" rx="8"/>
+    <text class="svg-txt" x="330" y="93" text-anchor="middle">ProductPage (server)</text>
+    <path class="svg-line" d="M330 106 L95 140"/>
+    <path class="svg-line" d="M330 106 L285 140"/>
+    <path class="svg-line" d="M330 106 L515 140"/>
+    <rect class="svg-box" x="20" y="140" width="150" height="36" rx="8"/>
+    <text class="svg-txt" x="95" y="163" text-anchor="middle">ProductInfo (server)</text>
+    <rect class="svg-acc" x="200" y="140" width="170" height="36" rx="8"/>
+    <text class="svg-txt" x="285" y="163" text-anchor="middle">AddToCart "use client"</text>
+    <rect class="svg-acc" x="430" y="140" width="170" height="36" rx="8"/>
+    <text class="svg-txt" x="515" y="163" text-anchor="middle">Carousel "use client"</text>
+    <path class="svg-line" d="M285 176 V212"/>
+    <rect class="svg-acc" x="200" y="212" width="170" height="36" rx="8"/>
+    <text class="svg-txt" x="285" y="235" text-anchor="middle">QtyPicker (client by import)</text>
+    <path class="svg-flow" d="M515 176 V212"/>
+    <rect class="svg-ok" x="430" y="212" width="170" height="36" rx="8"/>
+    <text class="svg-txt" x="515" y="235" text-anchor="middle">Slides (server, as children)</text>
+    <path class="svg-line" d="M185 126 H615 V262 H185 Z" fill="none" stroke-dasharray="6 5"/>
+    <text class="svg-dim" x="20" y="284">Dashed box: code that ships to the browser, except Slides, which is rendered on the server and passed through.</text>
+  </svg>
+  <figcaption>The boundary follows imports, not the render tree. A Server Component passed as <code>children</code> stays a Server Component.</figcaption>
+</figure>
+
+<h3>Composition: server inside client</h3>
+<p>A Client Component <b>cannot import</b> a Server Component. An import pulls the module into the client bundle, which would turn it into client code (and fail if it uses the database). But a Client Component <b>can receive</b> a Server Component as a prop, most often <code>children</code>. The server renders the child first and passes the finished result through.</p>
+<pre><code class="lang-tsx">// app/product/[id]/page.tsx  (Server Component)
+import Carousel from './Carousel';     // client
+import Slides from './Slides';         // server, reads the database
+
+export default async function ProductPage({
+  params,
+}: {
+  params: Promise&lt;{ id: string }&gt;;
+}) {
+  const { id } = await params;
+  return (
+    &lt;Carousel&gt;
+      &lt;Slides productId={id} /&gt;
+    &lt;/Carousel&gt;
+  );
+}</code></pre>
+<pre><code class="lang-tsx">// app/product/[id]/Carousel.tsx
+'use client';
+import { useState } from 'react';
+
+export default function Carousel({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(true);
+  return (
+    &lt;div&gt;
+      &lt;button onClick={() =&gt; setOpen(!open)}&gt;Toggle&lt;/button&gt;
+      {open &amp;&amp; children}
+    &lt;/div&gt;
+  );
+}</code></pre>
+<p>The same pattern is how context providers work at the root: the provider is a Client Component, the layout stays a Server Component, and the pages passed as <code>children</code> are still rendered on the server.</p>
+<pre><code class="lang-tsx">// app/providers.tsx
+'use client';
+import { createContext, useState } from 'react';
+
+export const ThemeContext = createContext({ theme: 'light', toggle: () =&gt; {} });
+
+export default function Providers({ children }: { children: React.ReactNode }) {
+  const [theme, setTheme] = useState('light');
+  const toggle = () =&gt; setTheme((t) =&gt; (t === 'light' ? 'dark' : 'light'));
+  return (
+    &lt;ThemeContext.Provider value={{ theme, toggle }}&gt;
+      {children}
+    &lt;/ThemeContext.Provider&gt;
+  );
+}
+
+// app/layout.tsx stays a Server Component:
+//   &lt;body&gt;&lt;Providers&gt;{children}&lt;/Providers&gt;&lt;/body&gt;</code></pre>
+
+<h3>Props must be serialisable</h3>
+<p>Props that go from a Server Component to a Client Component travel over the network, so React must be able to <b>serialise</b> them (turn them into text and back). Allowed: strings, numbers, booleans, <code>null</code>, <code>undefined</code>, arrays, plain objects, <code>Date</code>, <code>Map</code>, <code>Set</code>, Promises, JSX, and Server Functions. Not allowed: ordinary functions, class instances and anything with methods.</p>
+<pre><code class="lang-tsx">// Server Component
+&lt;LikeButton count={post.likes} /&gt;                 // ok: number
+&lt;LikeButton onLike={() =&gt; console.log('hi')} /&gt;   // error: function is not serialisable
+&lt;LikeButton post={ormModelInstance} /&gt;            // error or data leak: class instance</code></pre>
+<p>Also remember: everything you pass as a prop to a Client Component is visible to the user in the page source. Pass only the fields the UI needs, never a whole database row with a password hash.</p>
+
+<h3>Protect server code from the client bundle</h3>
+<p>If a Client Component imports a module that reads <code>process.env.DB_PASSWORD</code>, the build may succeed and the secret is simply <code>undefined</code> in the browser, or worse, server logic leaks into the bundle. Add <code>import 'server-only'</code> at the top of modules that must never reach the browser. The build then fails with a clear error if a client file imports them.</p>
+
+<h3>Common mistakes</h3>
+<ul>
+  <li><b>"use client" at the top of a page or layout.</b> The whole subtree by import becomes client code. Push the directive down to the smallest interactive leaf.</li>
+  <li><b>Hooks in a Server Component.</b> The error message says the hook only works in a Client Component. Move that part to a client file.</li>
+  <li><b>A third-party component that uses hooks but has no directive.</b> Wrap it: create your own file with <code>"use client"</code> that re-exports it.</li>
+  <li><b>Reading <code>window</code> during render in a Client Component.</b> It is prerendered on the server, where <code>window</code> does not exist. Read it in <code>useEffect</code> or an event handler.</li>
+  <li><b>Passing a function prop from server to client.</b> Pass data, or pass a Server Function.</li>
+</ul>
+
+<div class="lab" id="lab-boundary">
+  <div class="viz-head"><span>Server or client? Boundary checker</span><span class="sp"></span><button class="btn" data-reset>Clear</button></div>
+  <div class="lab-body">
+    <p>Tick everything your component needs. The checker says which component type fits and why.</p>
+    <div class="lab-row" data-opts></div>
+    <div class="lab-out" data-out>Nothing selected.</div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-boundary');
+  if (!root) return;
+  const feats = [
+    { id: 'db', side: 's', label: 'Database query', why: 'DB drivers and credentials exist only on the server.' },
+    { id: 'secret', side: 's', label: 'API key or other secret', why: 'Anything in client code is public. Secrets must stay on the server.' },
+    { id: 'await', side: 's', label: 'async/await data in the component', why: 'Only Server Components can be async functions that await data during render.' },
+    { id: 'fs', side: 's', label: 'Read a file (fs)', why: 'The file system is a Node.js API. It does not exist in the browser.' },
+    { id: 'big', side: 's', label: 'Heavy library (markdown, syntax highlight)', why: 'Used on the server, its code never enters the browser bundle.' },
+    { id: 'state', side: 'c', label: 'useState / useReducer', why: 'State lives in the browser between renders. The server renders once and forgets.' },
+    { id: 'effect', side: 'c', label: 'useEffect', why: 'Effects run after the component mounts in the browser.' },
+    { id: 'click', side: 'c', label: 'onClick / onChange', why: 'Event handlers are functions that must exist in the browser.' },
+    { id: 'browser', side: 'c', label: 'window / localStorage', why: 'Browser APIs do not exist on the server. Use them in effects or handlers.' },
+    { id: 'ctx', side: 'c', label: 'React context (useContext)', why: 'Context is not available in Server Components.' },
+    { id: 'router', side: 'c', label: 'useRouter / usePathname', why: 'Navigation hooks read live browser state.' }
+  ];
+  const box = root.querySelector('[data-opts]');
+  const out = root.querySelector('[data-out]');
+  const picked = new Set();
+  feats.forEach(f => {
+    const b = document.createElement('button');
+    b.className = 'pill';
+    b.type = 'button';
+    b.textContent = f.label;
+    b.addEventListener('click', () => {
+      if (picked.has(f.id)) { picked.delete(f.id); b.classList.remove('hot'); }
+      else { picked.add(f.id); b.classList.add('hot'); }
+      render();
+    });
+    f.el = b;
+    box.appendChild(b);
+  });
+  function render() {
+    const sel = feats.filter(f => picked.has(f.id));
+    if (!sel.length) { out.textContent = 'Nothing selected.\nVerdict: Server Component (the default). No JavaScript is sent for it.'; return; }
+    const s = sel.filter(f => f.side === 's'), c = sel.filter(f => f.side === 'c');
+    const lines = [];
+    if (s.length && !c.length) {
+      lines.push('Verdict: SERVER COMPONENT (no directive needed)');
+    } else if (c.length && !s.length) {
+      lines.push('Verdict: CLIENT COMPONENT (add "use client" at the top of the file)');
+      lines.push('Keep it small: a leaf such as a button, not the whole page.');
+    } else {
+      lines.push('Verdict: SPLIT IT INTO TWO COMPONENTS');
+      lines.push('1. A Server Component parent does: ' + s.map(f => f.label).join(', ') + '.');
+      lines.push('2. It passes plain serialisable props (or children) to a small');
+      lines.push('   Client Component that does: ' + c.map(f => f.label).join(', ') + '.');
+      lines.push('One component cannot do both: the server parts must not ship to the');
+      lines.push('browser, and the interactive parts cannot run on the server.');
+    }
+    lines.push('', 'Why:');
+    sel.forEach(f => lines.push('  [' + (f.side === 's' ? 'server' : 'client') + '] ' + f.label + ': ' + f.why));
+    if (picked.has('secret') && c.length) lines.push('', 'Warning: never pass the secret itself as a prop. Props are visible in page source.');
+    if (picked.has('browser')) lines.push('', 'Note: a Client Component is still prerendered on the server.\nTouch window only inside useEffect or handlers, never during render.');
+    out.textContent = lines.join('\n');
+  }
+  root.querySelector('[data-reset]').addEventListener('click', () => {
+    picked.clear();
+    feats.forEach(f => f.el.classList.remove('hot'));
+    render();
+  });
+  render();
+})();
+</script>
+
+<div class="key"><p>Default to Server Components. Add <code>"use client"</code> only at the leaves that need state, effects, events or browser APIs. Fetch on the server, pass plain data down, and pass server-rendered UI through client components as <code>children</code>.</p></div>
+
+<div class="say"><p>"In the App Router components are Server Components by default. They run only on the server, can be async, can read the database directly and send no JavaScript to the browser. When I need state, effects or event handlers I put <code>"use client"</code> at the top of that file, which makes it and its imports part of the client bundle. I keep those client parts as small leaves. Props across the boundary must be serialisable, and if a client component needs to wrap server content I pass it as <code>children</code>."</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is a Server Component and what are its benefits?</summary>
+  <p><b>What:</b> a React component that runs only on the server. <b>How:</b> the server runs it and produces a description of the UI, called the RSC payload, plus HTML for the first load. The component's code and its imports are not in the browser bundle. <b>Benefits:</b> direct access to data and secrets, less JavaScript for the user, no client-side loading waterfalls. <b>Limits:</b> no state, effects, handlers or browser APIs, and it only re-runs when the server is asked again (navigation or refresh), not on user interaction.</p>
+  <details class="cross">
+    <summary>Is a Server Component the same thing as SSR?</summary>
+    <p>No. SSR is about producing HTML on the server for the first load, and it applies to Client Components too. Server Components are about where the component code runs and whether it ships to the browser. A Client Component is server rendered then hydrated. A Server Component is rendered on the server and never hydrated, because there is nothing to hydrate.</p>
+  </details>
+  <details class="cross">
+    <summary>How does a Server Component update after the first render?</summary>
+    <p>It does not re-render in the browser. The client asks the server for a new RSC payload: on navigation, on <code>router.refresh()</code>, or after a Server Action that revalidates data. React then merges the new payload into the page while keeping client state in place.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What exactly does <code>"use client"</code> do?</summary>
+  <p>It declares a boundary between server and client module graphs. The file becomes an entry point of the client bundle, and so does everything it imports. When a Server Component renders a component from that file, the server does not inline its code. It puts a reference to the client module and the serialised props into the RSC payload. The browser loads that module and renders it there. You only need the directive at entry points, not in every client file.</p>
+  <details class="cross">
+    <summary>If a file has no directive, is it a Server Component?</summary>
+    <p>Not always. A component has no fixed type by itself. If a file without a directive is imported by a client file, it runs as client code. If it is imported by a server file, it runs as a Server Component. If it is imported by both, it exists in both worlds. That is why shared utilities must be safe for both, and server-only modules should import <code>server-only</code>.</p>
+  </details>
+  <details class="cross">
+    <summary>Does adding <code>"use client"</code> to the root layout make the whole app client rendered?</summary>
+    <p>It makes the layout and everything it <b>imports</b> client code. Pages passed in as <code>children</code> are not imported by the layout, so they can remain Server Components. But it is still a bad idea: the layout then cannot export metadata or fetch data on the server, and it is easy to drag large parts of the app into the bundle by import.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Can a Client Component render a Server Component?</summary>
+  <p>Not by importing it, but yes by receiving it as a prop such as <code>children</code>. The parent Server Component renders both: it creates the client element and puts the already server-rendered child inside. The Client Component only decides where to place that slot. The limit: the client component cannot pass new props to the server child or re-render it with different data, because the child was rendered on the server before the client code ran.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you stop sensitive data from leaking through the server and client boundary?</summary>
+  <p>Three layers. First, a data access layer: functions that read the database, check authorisation, and return small plain objects with only the fields the UI needs. Second, mark those modules with <code>import 'server-only'</code> so a client import fails the build. Third, review every prop passed to a Client Component as public output, because it is embedded in the HTML. Environment variables without the <code>NEXT_PUBLIC_</code> prefix are not exposed to client code, which protects against the simplest mistake.</p>
+  <details class="cross">
+    <summary>How would you audit an existing page for leaked data?</summary>
+    <p>Load the page, view the source and search the inline RSC payload for field names such as <code>email</code>, <code>password</code>, <code>token</code>. Also check the network tab for the RSC requests made on navigation. Anything in there was passed as a prop to a client component.</p>
+  </details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// app/page.tsx
+import { useState } from 'react';
+
+export default function Page() {
+  const [n, setN] = useState(0);
+  return &lt;button onClick={() =&gt; setN(n + 1)}&gt;{n}&lt;/button&gt;;
+}</code></pre>
+  <details><summary>Show output and why</summary><p>It fails. The file has no <code>"use client"</code> directive, so <code>Page</code> is a Server Component, and <code>useState</code> is not available there. Next.js reports that you are importing a hook that only works in a Client Component. Fix: move the button into <code>Counter.tsx</code> with <code>"use client"</code> at the top and render <code>&lt;Counter /&gt;</code> from the page. Do not put the directive on the page unless the whole page really is interactive.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Server Components are the default: server only, can be async, no JS shipped, no state or events.</li>
+  <li><code>"use client"</code> marks a module boundary. The file and its imports go to the browser.</li>
+  <li>Client Components are prerendered on the server, then hydrated.</li>
+  <li>Client cannot import server, but can receive it as <code>children</code>.</li>
+  <li>Props across the boundary must be serialisable and are public.</li>
+  <li><code>import 'server-only'</code> makes a client import of server code fail the build.</li>
+  <li>Push the boundary down to the smallest interactive leaf.</li>
+</ul></div>
+
+<h2>Navigation</h2>
+
+<div class="analogy"><p>In a building with a lift, moving between floors does not mean you leave the building and enter again through the main door. A <b>soft navigation</b> is the lift: you stay inside the app and only the changed part of the screen is replaced. A <b>hard navigation</b> is leaving and coming back in: the browser loads a whole new document and all state is lost.</p></div>
+
+<h3>The Link component</h3>
+<p><code>&lt;Link&gt;</code> from <code>next/link</code> renders a normal <code>&lt;a&gt;</code> tag and adds client-side navigation and prefetching. Use it for every internal link. A plain <code>&lt;a href&gt;</code> to an internal page works, but it causes a hard navigation.</p>
+<pre><code class="lang-tsx">import Link from 'next/link';
+
+export default function Nav() {
+  return (
+    &lt;nav&gt;
+      &lt;Link href="/blog"&gt;Blog&lt;/Link&gt;
+      &lt;Link href={`/blog/${'hello-world'}`}&gt;A post&lt;/Link&gt;
+      &lt;Link href="/dashboard" prefetch={false}&gt;Dashboard&lt;/Link&gt;
+      &lt;Link href="/login" replace&gt;Log in&lt;/Link&gt;
+    &lt;/nav&gt;
+  );
+}</code></pre>
+
+<h3>Prefetching</h3>
+<p><b>Prefetching</b> means loading the data for a route before the user clicks, so the navigation feels instant. In production, Next.js prefetches a link when it enters the viewport (the visible part of the page). By default a static route is prefetched fully. For a dynamic route only the part down to the nearest <code>loading</code> boundary is prefetched, so the user sees the loading UI at once and the rest streams in. <code>prefetch={false}</code> switches it off for that link. Prefetching does not run in development mode.</p>
+
+<h3>Hooks and functions</h3>
+<table>
+<tr><th>API</th><th>Where</th><th>What it does</th></tr>
+<tr><td><code>useRouter()</code></td><td>Client</td><td><code>push</code>, <code>replace</code>, <code>back</code>, <code>forward</code>, <code>refresh</code>, <code>prefetch</code>. Import from <code>next/navigation</code>.</td></tr>
+<tr><td><code>usePathname()</code></td><td>Client</td><td>Current path, for example <code>/blog/hello</code>.</td></tr>
+<tr><td><code>useSearchParams()</code></td><td>Client</td><td>Read-only query string. Needs a <code>Suspense</code> boundary on static routes.</td></tr>
+<tr><td><code>useParams()</code></td><td>Client</td><td>Dynamic params of the current route.</td></tr>
+<tr><td><code>redirect(url)</code></td><td>Server Components, Route Handlers, Server Actions</td><td>Sends the user to another URL. Works by throwing.</td></tr>
+<tr><td><code>permanentRedirect(url)</code></td><td>Same</td><td>Permanent redirect (status 308).</td></tr>
+<tr><td><code>notFound()</code></td><td>Server</td><td>Renders the nearest <code>not-found</code> file. Works by throwing.</td></tr>
+</table>
+
+<pre><code class="lang-tsx">'use client';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+
+export default function SortSelect() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  function onChange(e: React.ChangeEvent&lt;HTMLSelectElement&gt;) {
+    const next = new URLSearchParams(searchParams.toString());
+    next.set('sort', e.target.value);
+    router.push(`${pathname}?${next.toString()}`);
+  }
+
+  return (
+    &lt;select defaultValue={searchParams.get('sort') ?? 'new'} onChange={onChange}&gt;
+      &lt;option value="new"&gt;Newest&lt;/option&gt;
+      &lt;option value="price"&gt;Price&lt;/option&gt;
+    &lt;/select&gt;
+  );
+}</code></pre>
+
+<div class="warn"><p>Import <code>useRouter</code> from <code>next/navigation</code> in the App Router. The import from <code>next/router</code> is the Pages Router version and throws in <code>app/</code>. This is one of the most common errors in migrated code. Also, <code>redirect()</code> and <code>notFound()</code> work by throwing a special error, so do not call them inside a <code>try</code> block that catches everything. Call them after the <code>try</code> / <code>catch</code>.</p></div>
+
+<h3>What happens on a soft navigation</h3>
+<div class="flow" data-title="Click on a Link">
+  <div class="step">Prefetch<p>When the link became visible, Next.js already fetched the RSC payload of the target (fully or down to its loading boundary) and stored it in the client router cache.</p></div>
+  <div class="step">Click<p>The click is intercepted. The browser does not load a new document. The URL is updated with the History API.</p></div>
+  <div class="step">Find changed segments<p>The router compares the current and the target route. Shared layouts are kept as they are.</p></div>
+  <div class="step">Show cache or loading<p>If the payload is in the router cache it is used at once. If not, the <code>loading</code> UI is shown while the server renders.</p></div>
+  <div class="step">Merge payload<p>React merges the new RSC payload into the tree. Client state in kept layouts survives. Scroll moves to the new content.</p></div>
+</div>
+
+<h3>The client router cache</h3>
+<p>The <b>router cache</b> is an in-memory store in the browser that holds RSC payloads of visited and prefetched route segments. It makes back and forward navigation instant and lets shared layouts be reused. It lives for the session of that tab and is cleared by a full reload.</p>
+<p>The exact reuse times changed between versions, so learn the model, not numbers. In version 14, visited pages were reused from this cache for a short time, which surprised people with stale pages. Since version 15, page segments are not reused by default on a new navigation (the server is asked again), while layouts, loading states and back or forward navigation still use the cache. To force fresh data, call <code>router.refresh()</code> on the client, or <code>revalidatePath</code> / <code>revalidateTag</code> in a Server Action, which also invalidates this cache.</p>
+
+<details class="qa" data-level="basic">
+  <summary>Why use <code>&lt;Link&gt;</code> instead of an <code>&lt;a&gt;</code> tag?</summary>
+  <p><code>Link</code> does a client-side navigation: no full page reload, shared layouts stay mounted with their state, only the changed segments are fetched, and the target is prefetched in advance. A plain anchor reloads the document, downloads and runs all JavaScript again, and loses client state. Use a plain anchor for external sites and for links that must cause a full reload.</p>
+  <details class="cross">
+    <summary>A page has 500 links in a table. Is default prefetching a problem?</summary>
+    <p>It can be. Each visible link triggers a request, which costs server work and bandwidth, and may be billed. Set <code>prefetch={false}</code> on such links, or prefetch on hover by calling <code>router.prefetch</code> yourself. Measure first: for static routes the prefetch is a cheap cached response.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between soft and hard navigation?</summary>
+  <p>A soft navigation is handled by the Next.js router in the browser: it fetches an RSC payload, swaps only the changed segments and keeps React state in shared layouts. A hard navigation is a full document load by the browser: everything is torn down and rebuilt. Hard navigation happens with a plain anchor, <code>window.location</code>, a reload, or when moving between different root layouts.</p>
+  <details class="cross">
+    <summary>How can you tell which one happened?</summary>
+    <p>In the network tab, a hard navigation shows a request of type "document". A soft navigation shows a fetch request for the RSC payload (it carries an <code>RSC</code> request header) and no document request. You can also put a counter in the layout state: if it resets, the navigation was hard.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How does <code>redirect()</code> work and where can you call it?</summary>
+  <p><code>redirect</code> throws a special error that Next.js catches and turns into a redirect response. You can call it in Server Components, Route Handlers and Server Actions. In a Server Component it produces a temporary redirect (307). After a Server Action it produces a 303 so that the browser follows with a GET. Because it throws, code after it does not run, and a broad <code>try</code> / <code>catch</code> around it will swallow it. In Client Component event handlers, use <code>router.push</code> instead.</p>
+  <details class="cross">
+    <summary>What if the page has already started streaming when <code>redirect()</code> is called?</summary>
+    <p>The HTTP status line was already sent as 200, so it cannot become 307. Next.js then sends a small piece of HTML (a meta refresh tag) that makes the browser go to the new URL. It works for users, but crawlers see a 200. If the status code matters, do the check before any Suspense boundary can flush, or in the proxy file.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>A static page that uses <code>useSearchParams</code> fails the production build. Why, and what is the fix?</summary>
+  <p>Search params are only known at request time. During static prerendering there is no request, so a component that reads them cannot be rendered to HTML. Without a boundary, the whole page would have to fall back to client-side rendering, so Next.js stops the build and asks for a <code>Suspense</code> boundary. Fix: wrap the component that calls <code>useSearchParams</code> in <code>&lt;Suspense&gt;</code>. The rest of the page stays static and that small part renders on the client. If the server needs the value, read the <code>searchParams</code> prop in the page instead, which makes the route dynamic.</p>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-tsx">import { redirect } from 'next/navigation';
+import { getUser } from '@/lib/auth';
+
+export default async function Page() {
+  try {
+    const user = await getUser();
+    if (!user) redirect('/login');
+    return &lt;p&gt;Hello {user.name}&lt;/p&gt;;
+  } catch (err) {
+    return &lt;p&gt;Something went wrong&lt;/p&gt;;
+  }
+}</code></pre>
+  <details><summary>Show output and why</summary><p>A logged-out user sees "Something went wrong" and is not redirected. <code>redirect()</code> throws, and the <code>catch</code> block catches that throw. Fix: keep only the risky call in the <code>try</code>, and call <code>redirect</code> after it: get the user inside <code>try</code>, then <code>if (!user) redirect('/login')</code> outside.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>Link</code> = client navigation plus prefetch. Plain anchor = full reload.</li>
+  <li>Prefetch runs in production for links in the viewport. Static: full. Dynamic: down to <code>loading</code>.</li>
+  <li>Client hooks come from <code>next/navigation</code>: <code>useRouter</code>, <code>usePathname</code>, <code>useSearchParams</code>, <code>useParams</code>.</li>
+  <li><code>redirect</code> and <code>notFound</code> throw. Do not wrap them in <code>try</code> / <code>catch</code>.</li>
+  <li>Soft navigation keeps layout state. Hard navigation resets everything.</li>
+  <li>Router cache: in-memory, per tab. Defaults changed in v15: pages are fetched again, layouts and back/forward reuse the cache.</li>
+  <li><code>useSearchParams</code> on a static route needs a <code>Suspense</code> boundary.</li>
+</ul></div>
+
+<h2>Loading UI and streaming</h2>
+
+<div class="analogy"><p>A waiter who brings bread and water at once, then the starter, then the main dish, gives a better evening than one who makes you wait an hour and brings everything together. Streaming is serving the page in courses.</p></div>
+
+<p>Without streaming, the server must finish <b>all</b> data fetching before it can send any HTML. One slow query delays the whole page. <b>Streaming</b> means the server sends the HTML in chunks over one HTTP response: first the parts that are ready, then each slow part when its data arrives. React's <code>Suspense</code> component marks where the page may be split.</p>
+
+<h3>loading.js</h3>
+<p>A <code>loading</code> file in a route folder is the simplest way. Next.js wraps the page of that segment in a <code>Suspense</code> boundary and uses your file as the fallback. The layout renders at once, the fallback shows in the page area, and the real page replaces it when ready.</p>
+<pre><code class="lang-tsx">// app/dashboard/loading.tsx
+export default function Loading() {
+  return &lt;p aria-busy="true"&gt;Loading dashboard...&lt;/p&gt;;
+}</code></pre>
+
+<h3>Suspense for finer control</h3>
+<p><code>loading</code> covers the whole page. To stream parts of a page separately, wrap each slow component in its own <code>Suspense</code>. Each boundary resolves on its own.</p>
+<pre><code class="lang-tsx">// app/dashboard/page.tsx
+import { Suspense } from 'react';
+import { getOrders, getStats } from '@/lib/data';
+
+async function Stats() {
+  const stats = await getStats();           // 300 ms
+  return &lt;p&gt;Visitors today: {stats.visitors}&lt;/p&gt;;
+}
+
+async function Orders() {
+  const orders = await getOrders();         // 2 s
+  return (
+    &lt;ul&gt;
+      {orders.map((o) =&gt; &lt;li key={o.id}&gt;{o.title}&lt;/li&gt;)}
+    &lt;/ul&gt;
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    &lt;&gt;
+      &lt;h1&gt;Dashboard&lt;/h1&gt;
+      &lt;Suspense fallback={&lt;p&gt;Loading stats...&lt;/p&gt;}&gt;
+        &lt;Stats /&gt;
+      &lt;/Suspense&gt;
+      &lt;Suspense fallback={&lt;p&gt;Loading orders...&lt;/p&gt;}&gt;
+        &lt;Orders /&gt;
+      &lt;/Suspense&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+
+<div class="flow" data-title="How a streamed page arrives">
+  <div class="step">Request<p>The browser asks for <code>/dashboard</code>. The server starts rendering the tree.</p></div>
+  <div class="step">Shell flushed<p>Layout, heading and the two fallbacks are sent immediately. The user sees structure within milliseconds. The response stays open.</p></div>
+  <div class="step">Stats ready<p>After 300 ms the server sends the Stats HTML and a tiny inline script that swaps it into the place of its fallback.</p></div>
+  <div class="step">Orders ready<p>After 2 s the Orders HTML arrives the same way. The response ends.</p></div>
+  <div class="step">Selective hydration<p>React hydrates each part as its code and HTML arrive. The user can already use the parts that are ready.</p></div>
+</div>
+
+<h3>Things to know</h3>
+<ul>
+  <li>Streaming needs the data fetching to happen <b>inside</b> the component that is wrapped in <code>Suspense</code>. If the page itself awaits the slow data at the top, nothing can be sent until it is done.</li>
+  <li>The HTTP status is sent with the first chunk. After that it cannot change. A <code>notFound()</code> or <code>redirect()</code> that runs later inside a boundary cannot change the status code any more.</li>
+  <li>Give fallbacks the same size as the final content (a skeleton) to avoid layout shift.</li>
+  <li>Some proxies and hosts buffer responses, which hides streaming. If a streamed page arrives all at once in production, check the proxy configuration.</li>
+</ul>
+
+<details class="qa" data-level="basic">
+  <summary>What does <code>loading.js</code> do?</summary>
+  <p>It defines an instant fallback UI for a route segment. Next.js wraps the segment's page in a <code>Suspense</code> boundary with this file as the fallback. On first load the layout and fallback are streamed first. On client navigation the fallback is shown immediately while the server renders the new page, so the app feels responsive. It does not cover the layout in the same folder, because the layout is outside that boundary.</p>
+  <details class="cross">
+    <summary>When is <code>loading.js</code> not enough?</summary>
+    <p>When a page has several parts with different speeds. One fallback for the whole page hides the fast parts until the slowest is ready. Use separate <code>Suspense</code> boundaries around each slow component so each part appears as soon as it can.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How does streaming improve performance metrics?</summary>
+  <p>It improves Time To First Byte and First Contentful Paint, because the shell is sent before the data is ready. It also allows the browser to start downloading CSS and JavaScript earlier. It does not make the slow query faster: the total time until the last part is the same. And if the most important content (the Largest Contentful Paint element) is in the slow part, that metric does not improve. So you still fix slow queries and cache results.</p>
+  <details class="cross">
+    <summary>Is streamed content visible to search engines?</summary>
+    <p>Yes. The content arrives as HTML in the same response. A crawler that reads the full response receives it. It is different from client-side fetching, where the content only exists after JavaScript runs.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>You added <code>Suspense</code> but the page still waits for the slowest query before showing anything. What is wrong?</summary>
+  <p>Usual causes: the <code>await</code> is in the page component above the boundary, so the boundary has nothing to suspend on; or a parent layout awaits slow data; or an infrastructure layer buffers the response (a reverse proxy with buffering, or compression that waits for the full body). Investigate by moving the fetch into the child component, then test with <code>curl -N</code> to see chunks arrive over time, first against the Node server directly and then through the proxy.</p>
+</details>
+
+<div class="task" data-level="easy">
+  <h4>Make the header appear before the slow list</h4>
+  <p>This page shows nothing for 3 seconds. Change it so that the heading shows immediately and the list streams in. Do not change <code>getReports</code>.</p>
+  <pre><code class="lang-tsx">export default async function ReportsPage() {
+  const reports = await getReports();    // takes 3 s
+  return (
+    &lt;&gt;
+      &lt;h1&gt;Reports&lt;/h1&gt;
+      &lt;ul&gt;{reports.map((r) =&gt; &lt;li key={r.id}&gt;{r.name}&lt;/li&gt;)}&lt;/ul&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-tsx">import { Suspense } from 'react';
+import { getReports } from '@/lib/data';
+
+async function ReportList() {
+  const reports = await getReports();
+  return &lt;ul&gt;{reports.map((r) =&gt; &lt;li key={r.id}&gt;{r.name}&lt;/li&gt;)}&lt;/ul&gt;;
+}
+
+export default function ReportsPage() {
+  return (
+    &lt;&gt;
+      &lt;h1&gt;Reports&lt;/h1&gt;
+      &lt;Suspense fallback={&lt;p&gt;Loading reports...&lt;/p&gt;}&gt;
+        &lt;ReportList /&gt;
+      &lt;/Suspense&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+    <p>The <code>await</code> moved from the page into a child. The page is now synchronous, so the heading and the fallback are sent at once. Adding only a <code>loading.tsx</code> would also show something early, but it would replace the heading too, because the whole page would still be suspended.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Streaming sends HTML in chunks over one response. <code>Suspense</code> marks the split points.</li>
+  <li><code>loading.js</code> = automatic <code>Suspense</code> around the page of that segment.</li>
+  <li>The <code>await</code> must be inside the suspended child, not above the boundary.</li>
+  <li>Status code is fixed once the first chunk is sent.</li>
+  <li>Streaming improves first paint, not total time. Streamed HTML is still SEO friendly.</li>
+  <li>If streaming does not show in production, suspect proxy buffering.</li>
+</ul></div>
+
+<h2>Error handling</h2>
+
+<div class="analogy"><p>A building has fuse boxes on every floor. When one appliance fails, the fuse on that floor trips and the other floors keep their lights. An <code>error</code> file is the fuse of one route segment. <code>global-error</code> is the main switch at the entrance.</p></div>
+
+<p>Split errors into two kinds, because they are handled differently.</p>
+<table>
+<tr><th>Kind</th><th>Examples</th><th>How to handle</th></tr>
+<tr><td><b>Expected errors</b></td><td>Form validation failed, wrong password, item out of stock, record not found</td><td>Do not throw. Return a value that the UI shows (an error message from a Server Action), or call <code>notFound()</code>.</td></tr>
+<tr><td><b>Unexpected errors</b></td><td>Database down, bug, third-party API timeout</td><td>Let it throw. The nearest <code>error</code> boundary shows a fallback and you log it.</td></tr>
+</table>
+
+<h3>error.js</h3>
+<p>An <code>error</code> file wraps its segment in a React <b>error boundary</b>. An error boundary is a component that catches errors thrown while its children render and shows fallback UI instead of crashing the whole page. The file must be a Client Component, because error boundaries are a client feature and the retry button needs an event handler.</p>
+<pre><code class="lang-tsx">// app/dashboard/error.tsx
+'use client';
+import { useEffect } from 'react';
+
+export default function DashboardError({
+  error, reset,
+}: {
+  error: Error &amp; { digest?: string };
+  reset: () =&gt; void;
+}) {
+  useEffect(() =&gt; {
+    console.error(error);          // send to your error reporting service here
+  }, [error]);
+
+  return (
+    &lt;div role="alert"&gt;
+      &lt;h2&gt;Something went wrong&lt;/h2&gt;
+      &lt;button onClick={() =&gt; reset()}&gt;Try again&lt;/button&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+<p><code>reset()</code> asks React to render the boundary's content again. If the problem was temporary, the page recovers without a reload.</p>
+
+<div class="flow" data-title="Where a thrown error is caught">
+  <div class="step">Throw in page<p>A Server Component in <code>app/dashboard/orders/page.tsx</code> throws while rendering.</p></div>
+  <div class="step">Nearest error file<p>React looks upward for the closest boundary: <code>orders/error.tsx</code>. If it exists, it renders in place of the page. Layouts above stay visible.</p></div>
+  <div class="step">Bubble up<p>If there is none, the error goes to <code>dashboard/error.tsx</code>, then to <code>app/error.tsx</code>.</p></div>
+  <div class="step">global-error<p>If the root layout itself throws, only <code>app/global-error.tsx</code> can catch it. It replaces the whole document.</p></div>
+</div>
+
+<h3>Rules that are asked in interviews</h3>
+<ul>
+  <li><code>error</code> does not catch errors thrown by the <code>layout</code> or <code>template</code> in the <b>same</b> folder. The parent's <code>error</code> file does.</li>
+  <li><code>global-error</code> must define its own <code>&lt;html&gt;</code> and <code>&lt;body&gt;</code>.</li>
+  <li>In production, the message of an error thrown on the server is <b>not</b> sent to the browser, to avoid leaking secrets. The client gets a generic message and a <code>digest</code>, a hash that you can match with the full error in the server logs.</li>
+  <li>Error boundaries catch errors during rendering. They do not catch errors inside event handlers or in asynchronous code that runs after render. Handle those with <code>try</code> / <code>catch</code> and state.</li>
+</ul>
+
+<h3>not-found</h3>
+<pre><code class="lang-tsx">// app/blog/[slug]/page.tsx
+import { notFound } from 'next/navigation';
+
+export default async function Page({ params }: { params: Promise&lt;{ slug: string }&gt; }) {
+  const { slug } = await params;
+  const post = await getPost(slug);
+  if (!post) notFound();
+  return &lt;h1&gt;{post.title}&lt;/h1&gt;;
+}
+
+// app/blog/[slug]/not-found.tsx
+import Link from 'next/link';
+
+export default function NotFound() {
+  return (
+    &lt;div&gt;
+      &lt;h2&gt;Post not found&lt;/h2&gt;
+      &lt;Link href="/blog"&gt;Back to the blog&lt;/Link&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+<p><code>notFound()</code> renders the nearest <code>not-found</code> file and sets status 404 (when called before streaming starts). The root <code>app/not-found.tsx</code> also handles every URL that matches no route.</p>
+
+<details class="qa" data-level="basic">
+  <summary>How do you handle errors in the App Router?</summary>
+  <p>Expected errors are returned as values and shown in the UI. Unexpected errors are thrown and caught by the nearest <code>error</code> file, which is a client-side error boundary for that route segment with a <code>reset</code> function. Missing data uses <code>notFound()</code> and a <code>not-found</code> file. Errors in the root layout are caught by <code>global-error</code>. The trade-off of boundaries is granularity: one boundary at the root replaces the whole page, so place boundaries where a partial failure should stay local.</p>
+  <details class="cross">
+    <summary>Why must <code>error.js</code> be a Client Component?</summary>
+    <p>React error boundaries are implemented with class component lifecycle methods that run in the browser, and the boundary must be able to recover after hydration, for example with a retry button. Next.js generates that boundary and renders your component as its fallback, so your file must be usable on the client.</p>
+  </details>
+  <details class="cross">
+    <summary>The user sees "An error occurred in the Server Components render" with no details. How do you debug it?</summary>
+    <p>That is the production behaviour: server error messages are hidden from the client. Take the <code>digest</code> value from the error object and search the server logs for it. The full message and stack are logged there. In development the real message is shown.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>An error thrown in <code>app/dashboard/layout.tsx</code> is not caught by <code>app/dashboard/error.tsx</code>. Why?</summary>
+  <p>Because of the nesting order. The error boundary created from <code>error.tsx</code> is rendered <b>inside</b> the layout of the same folder. A boundary can only catch errors from its children. The layout is its parent. The error goes up to <code>app/error.tsx</code>, and for the root layout to <code>app/global-error.tsx</code>.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What is the difference between expected and unexpected errors, and why not throw for both?</summary>
+  <p>An expected error is part of normal use, such as invalid input. The user can fix it, so the UI should stay in place and show a message next to the field. If you throw, the error boundary replaces the whole segment, the form state is lost, and in production the message is hidden anyway. An unexpected error means the code cannot continue. Throwing is right there: it stops rendering, shows a fallback and gets logged. So Server Actions return <code>{ error: '...' }</code> for validation and throw only for real failures.</p>
+  <details class="cross">
+    <summary>How do you report errors that happen on the server to a monitoring tool?</summary>
+    <p>Client-side: log in the <code>useEffect</code> of the <code>error</code> file. Server-side: use the <code>onRequestError</code> hook exported from <code>instrumentation.ts</code>, which Next.js calls for errors during rendering, Route Handlers and Server Actions, and send the error with its digest to your tool.</p>
+  </details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-tsx">'use client';
+export default function DeleteButton() {
+  function onClick() {
+    throw new Error('delete failed');
+  }
+  return &lt;button onClick={onClick}&gt;Delete&lt;/button&gt;;
+}
+// The same folder has error.tsx. What does the user see after a click?</code></pre>
+  <details><summary>Show output and why</summary><p>Nothing changes on screen. The error appears in the console, and <code>error.tsx</code> is <b>not</b> shown. Error boundaries catch errors thrown during rendering, not inside event handlers. To show a message, catch the error in the handler and store it in state.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Expected errors: return values. Unexpected errors: throw to the boundary.</li>
+  <li><code>error.js</code> is a Client Component with <code>error</code> and <code>reset</code> props.</li>
+  <li>Errors bubble to the nearest parent boundary. A sibling layout is outside its own folder's boundary.</li>
+  <li><code>global-error</code> catches root layout errors and needs its own <code>html</code> and <code>body</code>.</li>
+  <li>Production hides server error messages. Use the <code>digest</code> to find them in logs.</li>
+  <li>Boundaries do not catch event handler errors.</li>
+</ul></div>
+
+<h2>Route Handlers</h2>
+
+<div class="analogy"><p>A page is the shop floor where customers look at things. A Route Handler is the service window at the back: machines, mobile apps and other companies come to it, hand over a form, and get a slip of data back. No decoration, only request and response.</p></div>
+
+<p>A <b>Route Handler</b> is a function in a <code>route</code> file that handles HTTP requests and returns a response. It is how you build API endpoints in the App Router. It uses the standard web <code>Request</code> and <code>Response</code> objects. Next.js adds <code>NextRequest</code> and <code>NextResponse</code>, which extend them with helpers for cookies and URLs.</p>
+
+<pre><code class="lang-ts">// app/api/products/route.ts
+import { NextRequest, NextResponse } from 'next/server';
+import { db } from '@/lib/db';
+
+export async function GET(request: NextRequest) {
+  const q = request.nextUrl.searchParams.get('q') ?? '';
+  const products = await db.product.findMany({ where: { name: { contains: q } } });
+  return NextResponse.json(products);
+}
+
+export async function POST(request: NextRequest) {
+  const body = await request.json();
+  const created = await db.product.create({ data: body });   // validate first, see the task
+  return NextResponse.json(created, { status: 201 });
+}</code></pre>
+
+<p>You export one function per HTTP method: <code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code>, <code>HEAD</code>, <code>OPTIONS</code>. A request with a method you did not export gets a 405 response. Dynamic segments work as in pages. The second argument carries <code>params</code>, a Promise since version 15.</p>
+<pre><code class="lang-ts">// app/api/products/[id]/route.ts
+import { NextResponse } from 'next/server';
+
+export async function GET(
+  request: Request,
+  { params }: { params: Promise&lt;{ id: string }&gt; },
+) {
+  const { id } = await params;
+  const product = await getProduct(id);
+  if (!product) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  return NextResponse.json(product);
+}</code></pre>
+
+<div class="seq" data-actors="Client|Proxy file|Route Handler|Database" data-title="POST /api/products">
+  <div class="msg" data-from="0" data-to="1">POST /api/products + JSON body</div>
+  <div class="msg" data-from="1" data-to="2">pass through (or reject early)</div>
+  <div class="msg" data-from="2">check auth, parse and validate body</div>
+  <div class="msg" data-from="2" data-to="3">INSERT product</div>
+  <div class="msg ret" data-from="3" data-to="2">new row</div>
+  <div class="msg ret" data-from="2" data-to="0">201 + JSON</div>
+</div>
+
+<h3>Caching behaviour</h3>
+<p>This changed, so answer with the version. Since Next.js 15, Route Handlers are <b>not cached by default</b>: each request runs the function. In version 14 and earlier, a <code>GET</code> handler that did not read the request was cached as static by default, which caused "my API returns old data" bugs. Today you opt in to static behaviour for a <code>GET</code> handler, for example with <code>export const dynamic = 'force-static'</code> in the classic model. Other methods are never cached.</p>
+
+<h3>Route Handler or Server Action?</h3>
+<table>
+<tr><th>Use a Route Handler when</th><th>Use a Server Action when</th></tr>
+<tr><td>Someone other than your own UI calls it: mobile app, partner, webhook, cron job</td><td>Your own form or button changes data</td></tr>
+<tr><td>You need a stable public URL and HTTP semantics (methods, status codes, headers)</td><td>You want no API layer: call a server function from the component</td></tr>
+<tr><td>You return non-UI content: a file, a feed, a stream, CORS responses</td><td>You want the UI to refresh with new data in the same round trip</td></tr>
+<tr><td>Client-side libraries fetch data with GET</td><td>You want forms that work before JavaScript loads</td></tr>
+</table>
+
+<div class="trap"><p><b>Trap:</b> "My Server Component fetches from my own Route Handler." Do not. Both run on the server, so that is a pointless HTTP round trip, and it fails during the build when no server is running. Call the same data function directly from the Server Component, and let the Route Handler call it too if external clients need the endpoint.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is a Route Handler and how do you create one?</summary>
+  <p>It is an HTTP endpoint defined by a <code>route.ts</code> file inside <code>app/</code>. You export async functions named after HTTP methods. Each receives a web <code>Request</code> and returns a <code>Response</code>. The folder path is the URL, including dynamic segments. It is the App Router version of <code>pages/api</code>. Do not use it for data that only your own Server Components need, because they can call the data function directly.</p>
+  <details class="cross">
+    <summary>How do you read cookies and headers in a Route Handler?</summary>
+    <p>From the request (<code>request.cookies</code>, <code>request.headers</code> on <code>NextRequest</code>) or with <code>cookies()</code> and <code>headers()</code> from <code>next/headers</code>, which are async since version 15: <code>const cookieStore = await cookies()</code>. Set cookies on the response, or with <code>cookieStore.set</code>.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Are Route Handlers cached?</summary>
+  <p>It depends on the version, so give the model. Only <code>GET</code> can be cached at all. Up to version 14 a <code>GET</code> handler was static by default unless it used the request, cookies or headers. Since version 15 the default is dynamic: it runs on every request, and you opt in to caching. With the Cache Components model in version 16 you cache the data function inside the handler with <code>"use cache"</code>. In all versions you can also set <code>Cache-Control</code> headers yourself for CDN and browser caching.</p>
+  <details class="cross">
+    <summary>A teammate says the endpoint returns the same timestamp on every call in production but not in development. What is happening?</summary>
+    <p>The handler is being treated as static, so it ran once at build time and the result is served from cache. Development mode does not cache this way. Check the Next.js version and the build output for that route, then make it dynamic (read the request, or set the route config) or add a revalidation time.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you secure a Route Handler?</summary>
+  <p>Treat it like any public API. Authenticate each request (session cookie or bearer token) inside the handler. Authorise the specific action for that user. Validate the body, params and query with a schema, and return 400 on failure. For webhooks verify the signature with the raw body. Add rate limiting for expensive or sensitive endpoints, usually with a shared store such as Redis because server instances do not share memory. Configure CORS only for origins that need it. Never return raw error messages or whole database rows.</p>
+  <details class="cross">
+    <summary>Why is an in-memory rate limiter not enough?</summary>
+    <p>In production there are several server instances or short-lived serverless functions. Each has its own memory, so each would count separately and a counter is lost when an instance is recycled. A shared store gives one count per client across all instances.</p>
+  </details>
+</details>
+
+<div class="task" data-level="medium">
+  <h4>Route Handler with validation</h4>
+  <p>Build <code>POST /api/contacts</code>. Body: <code>name</code> (2 to 50 characters), <code>email</code> (valid email), <code>age</code> (optional integer, 18 or more). Return 400 for invalid JSON, 422 with field errors for invalid data, 201 with the saved contact on success. Use the <code>zod</code> library for validation.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-ts">// app/api/contacts/route.ts
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { saveContact } from '@/lib/contacts';
+
+const ContactSchema = z.object({
+  name: z.string().trim().min(2).max(50),
+  email: z.string().email(),
+  age: z.number().int().min(18).optional(),
+});
+
+export async function POST(request: Request) {
+  let json: unknown;
+  try {
+    json = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Body must be valid JSON' }, { status: 400 });
+  }
+
+  const parsed = ContactSchema.safeParse(json);
+  if (!parsed.success) {
+    const errors = parsed.error.issues.map((issue) =&gt; ({
+      field: issue.path.join('.'),
+      message: issue.message,
+    }));
+    return NextResponse.json({ errors }, { status: 422 });
+  }
+
+  const contact = await saveContact(parsed.data);
+  return NextResponse.json(contact, { status: 201 });
+}</code></pre>
+    <p><code>request.json()</code> throws on malformed JSON, so it has its own <code>try</code>. <code>safeParse</code> never throws: it returns <code>success</code> and either typed <code>data</code> or an <code>error</code> with a list of issues. Unknown keys are dropped by <code>z.object</code>, so a client cannot inject extra columns such as <code>role</code>. Follow-ups: "where is auth?" (read the session at the top and return 401), "what about duplicates?" (unique index in the database and return 409).</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>route.ts</code> exports functions named <code>GET</code>, <code>POST</code> and so on. Web <code>Request</code> in, <code>Response</code> out.</li>
+  <li><code>params</code> is the second argument and is a Promise since v15.</li>
+  <li>Not cached by default since v15. Before that, simple GET handlers were static.</li>
+  <li>Route Handlers for external callers, webhooks, files. Server Actions for your own UI mutations.</li>
+  <li>Never fetch your own Route Handler from a Server Component.</li>
+  <li>Authenticate, authorise and validate inside every handler.</li>
+</ul></div>
+
+<h2>Metadata and SEO</h2>
+
+<div class="analogy"><p>A book has a cover: title, author, short description. Shops and libraries use the cover to list the book without reading it. Metadata is the cover of a web page. Search engines and social apps read it to decide how to show your page.</p></div>
+
+<p><b>Metadata</b> is information about a page that lives in the <code>&lt;head&gt;</code>: the title, the description, and tags for social previews. <b>SEO</b> means search engine optimisation: making pages easy for search engines to find, read and rank. Next.js generates the head tags from exports in your <code>layout</code> and <code>page</code> files. You do not write <code>&lt;head&gt;</code> yourself. Metadata exports work only in Server Components.</p>
+
+<h3>Static metadata</h3>
+<pre><code class="lang-tsx">// app/layout.tsx
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  metadataBase: new URL('https://acme.example'),
+  title: { default: 'Acme', template: '%s | Acme' },
+  description: 'Quality tools for builders.',
+  openGraph: { siteName: 'Acme', type: 'website' },
+};</code></pre>
+<p><code>title.template</code> lets child pages set only their own part: a page with <code>title: 'Pricing'</code> gets "Pricing | Acme". <code>metadataBase</code> turns relative image paths into full URLs, which social sites need. Metadata is merged from the root layout down to the page. A deeper segment overrides the same field of a parent.</p>
+
+<h3>Dynamic metadata</h3>
+<p>When the title depends on data, export an async function called <code>generateMetadata</code>. It receives the same <code>params</code> and <code>searchParams</code> as the page.</p>
+<pre><code class="lang-tsx">// app/blog/[slug]/page.tsx
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { getPost } from '@/lib/posts';
+
+type Props = { params: Promise&lt;{ slug: string }&gt; };
+
+export async function generateMetadata({ params }: Props): Promise&lt;Metadata&gt; {
+  const { slug } = await params;
+  const post = await getPost(slug);
+  if (!post) return { title: 'Post not found' };
+  return {
+    title: post.title,
+    description: post.excerpt,
+    alternates: { canonical: `/blog/${slug}` },
+    openGraph: { title: post.title, images: [post.coverUrl] },
+  };
+}
+
+export default async function PostPage({ params }: Props) {
+  const { slug } = await params;
+  const post = await getPost(slug);     // same call, deduplicated per request
+  if (!post) notFound();
+  return &lt;article&gt;&lt;h1&gt;{post.title}&lt;/h1&gt;&lt;/article&gt;;
+}</code></pre>
+<p>Both functions call <code>getPost</code>. To run the query only once per request, wrap <code>getPost</code> in React <code>cache</code> (or use <code>fetch</code>, which is memoised per request automatically). Part 2 explains this.</p>
+
+<h3>File-based metadata</h3>
+<table>
+<tr><th>File</th><th>Produces</th></tr>
+<tr><td><code>app/favicon.ico</code>, <code>icon.png</code>, <code>apple-icon.png</code></td><td>Icon tags</td></tr>
+<tr><td><code>opengraph-image.png</code> or <code>.tsx</code>, <code>twitter-image</code></td><td>Social preview image for that segment</td></tr>
+<tr><td><code>app/sitemap.ts</code></td><td><code>/sitemap.xml</code>, the list of URLs you want crawled</td></tr>
+<tr><td><code>app/robots.ts</code></td><td><code>/robots.txt</code>, rules that tell crawlers what they may visit</td></tr>
+<tr><td><code>app/manifest.ts</code></td><td>Web app manifest</td></tr>
+</table>
+<pre><code class="lang-ts">// app/sitemap.ts
+import type { MetadataRoute } from 'next';
+import { getAllPosts } from '@/lib/posts';
+
+export default async function sitemap(): Promise&lt;MetadataRoute.Sitemap&gt; {
+  const posts = await getAllPosts();
+  return [
+    { url: 'https://acme.example', lastModified: new Date() },
+    ...posts.map((p) =&gt; ({
+      url: `https://acme.example/blog/${p.slug}`,
+      lastModified: p.updatedAt,
+    })),
+  ];
+}
+</code></pre>
+<pre><code class="lang-ts">// app/robots.ts
+import type { MetadataRoute } from 'next';
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: { userAgent: '*', allow: '/', disallow: ['/dashboard/', '/api/'] },
+    sitemap: 'https://acme.example/sitemap.xml',
+  };
+}</code></pre>
+
+<h3>Generated Open Graph images</h3>
+<p>An <b>Open Graph image</b> (OG image) is the picture shown when a link is shared in chat or social apps. Next.js can generate it from JSX with <code>ImageResponse</code>.</p>
+<pre><code class="lang-tsx">// app/blog/[slug]/opengraph-image.tsx
+import { ImageResponse } from 'next/og';
+import { getPost } from '@/lib/posts';
+
+export const size = { width: 1200, height: 630 };
+export const contentType = 'image/png';
+
+export default async function Image({ params }: { params: Promise&lt;{ slug: string }&gt; }) {
+  const { slug } = await params;      // awaiting is safe in every version
+  const post = await getPost(slug);
+  return new ImageResponse(
+    (
+      &lt;div style={{ display: 'flex', width: '100%', height: '100%', fontSize: 64,
+                    alignItems: 'center', justifyContent: 'center', background: '#111',
+                    color: '#fff' }}&gt;
+        {post?.title ?? 'Acme blog'}
+      &lt;/div&gt;
+    ),
+    size,
+  );
+}</code></pre>
+
+<details class="qa" data-level="basic">
+  <summary>How do you set the title and description of a page in the App Router?</summary>
+  <p>Export a <code>metadata</code> object from a <code>layout</code> or <code>page</code> for fixed values, or an async <code>generateMetadata</code> function when the values depend on params or fetched data. Next.js merges the values along the route and writes the head tags. These exports only work in Server Components. In the Pages Router the same job was done with the <code>next/head</code> component.</p>
+  <details class="cross">
+    <summary>Can a Client Component page export metadata?</summary>
+    <p>No. A file with <code>"use client"</code> cannot export <code>metadata</code> or <code>generateMetadata</code>. Keep the page as a Server Component that exports metadata and renders the interactive part as a child Client Component.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary><code>generateMetadata</code> and the page both fetch the same post. Is the data fetched twice?</summary>
+  <p>Not if the fetch is memoised. Within one server request, React deduplicates identical <code>fetch</code> GET calls, and you can get the same behaviour for database calls by wrapping the function in React <code>cache</code>. So both call <code>getPost(slug)</code> and one query runs. Without memoisation (a raw database client call in both) it does run twice.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What would you check in an SEO review of a Next.js site?</summary>
+  <p>Content is in the server HTML (view source). Every page has a unique title and description. Canonical URLs are set, so that filter and tracking query strings do not create duplicates. Correct status codes: real 404 for missing content and 308 for permanent moves, with those checks done before streaming starts. A sitemap and robots file exist and private areas are disallowed. OG images and <code>metadataBase</code> are set. Core Web Vitals are healthy: images sized and prioritised, fonts loaded without layout shift, little client JavaScript. Structured data (JSON-LD) where it applies.</p>
+  <details class="cross">
+    <summary>Why does the status code need care when streaming?</summary>
+    <p>The status is sent with the first bytes. If <code>notFound()</code> runs inside a Suspense boundary after the shell was flushed, the user sees the not-found UI but the response was already a 200. Search engines may then index an empty page, a so-called soft 404. Check existence before the first flush: in the page body above any boundary, or in <code>generateMetadata</code>.</p>
+  </details>
+</details>
+
+<div class="task" data-level="medium">
+  <h4>Dynamic metadata for a product page</h4>
+  <p>For <code>/products/[id]</code>: title is the product name with the site template, description is the first 150 characters of the description, canonical URL ignores query strings, missing products are not indexed. The product must be queried once per request.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-tsx">// lib/products.ts
+import 'server-only';
+import { cache } from 'react';
+import { db } from '@/lib/db';
+
+export const getProduct = cache(async (id: string) =&gt; {
+  return db.product.findUnique({ where: { id } });
+});</code></pre>
+    <pre><code class="lang-tsx">// app/products/[id]/page.tsx
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { getProduct } from '@/lib/products';
+
+type Props = { params: Promise&lt;{ id: string }&gt; };
+
+export async function generateMetadata({ params }: Props): Promise&lt;Metadata&gt; {
+  const { id } = await params;
+  const product = await getProduct(id);
+  if (!product) {
+    return { title: 'Product not found', robots: { index: false, follow: false } };
+  }
+  return {
+    title: product.name,                       // root template adds " | Acme"
+    description: product.description.slice(0, 150),
+    alternates: { canonical: `/products/${id}` },
+    openGraph: { title: product.name, images: [product.imageUrl] },
+  };
+}
+
+export default async function ProductPage({ params }: Props) {
+  const { id } = await params;
+  const product = await getProduct(id);        // memoised: no second query
+  if (!product) notFound();
+  return &lt;h1&gt;{product.name}&lt;/h1&gt;;
+}</code></pre>
+    <p>React <code>cache</code> returns the same promise for the same argument during one request, so metadata and page share one query. The canonical path is relative and is resolved with <code>metadataBase</code> from the root layout. <code>notFound()</code> runs before any Suspense boundary, so the status is a real 404.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>export const metadata</code> for static values, <code>generateMetadata</code> for data-driven values.</li>
+  <li>Server Components only. Values merge from root layout to page.</li>
+  <li><code>title.template</code> and <code>metadataBase</code> belong in the root layout.</li>
+  <li>Special files: <code>sitemap.ts</code>, <code>robots.ts</code>, <code>opengraph-image</code>, icons.</li>
+  <li>Share data between metadata and page with request memoisation.</li>
+  <li>For real 404 and redirect status codes, decide before streaming starts.</li>
+</ul></div>
+
+<h2>Styling, fonts, images and scripts</h2>
+
+<div class="analogy"><p>A good moving company does not only carry boxes. It packs the heavy things small, loads what you need first at the front of the truck, and brings the rest later. <code>next/font</code>, <code>next/image</code> and <code>next/script</code> are that packing service for the heaviest things on a web page.</p></div>
+
+<h3>Styling</h3>
+<ul>
+  <li><b>Global CSS:</b> import a <code>.css</code> file in the root layout. It applies to every route.</li>
+  <li><b>CSS Modules:</b> a file named <code>Button.module.css</code>. Class names are made unique per file, so styles cannot clash. Works in Server and Client Components.</li>
+  <li><b>Tailwind CSS:</b> utility classes, generated at build time. Works in both component types and is the most common choice in new projects.</li>
+  <li><b>Runtime CSS-in-JS</b> (libraries that create styles in JavaScript while rendering): they need React context and client code, so they work only in Client Components and need extra setup for server rendering. This is a real reason teams moved to build-time styling.</li>
+</ul>
+<pre><code class="lang-tsx">// app/ui/Button.tsx
+import styles from './Button.module.css';
+
+export default function Button({ children }: { children: React.ReactNode }) {
+  return &lt;button className={styles.primary}&gt;{children}&lt;/button&gt;;
+}</code></pre>
+
+<h3>Fonts with next/font</h3>
+<p>Web fonts cause two problems: an extra request to another server, and <b>layout shift</b>, which means text jumps when the real font replaces the fallback font. <code>next/font</code> downloads the font files at build time and serves them from your own domain, so the browser makes no request to a font provider. It also generates a fallback font with adjusted size so the swap moves the text as little as possible.</p>
+<pre><code class="lang-tsx">// app/layout.tsx
+import { Inter } from 'next/font/google';
+import localFont from 'next/font/local';
+
+const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
+const brand = localFont({ src: './fonts/Brand.woff2', variable: '--font-brand' });
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    &lt;html lang="en" className={`${inter.variable} ${brand.variable}`}&gt;
+      &lt;body className={inter.className}&gt;{children}&lt;/body&gt;
+    &lt;/html&gt;
+  );
+}</code></pre>
+
+<h3>Images with next/image</h3>
+<p>Images are usually the largest part of a page. The <code>&lt;Image&gt;</code> component from <code>next/image</code> does four things:</p>
+<ol class="steps">
+  <li><b>Resizes:</b> the server creates smaller versions on demand and the browser picks one that fits the screen through <code>srcset</code>. A phone does not download a desktop image.</li>
+  <li><b>Converts:</b> serves a modern format such as WebP when the browser supports it.</li>
+  <li><b>Prevents layout shift:</b> you must give <code>width</code> and <code>height</code> (or use <code>fill</code>), so the browser reserves the space before the image loads.</li>
+  <li><b>Lazy loads:</b> images below the visible area load only when the user scrolls near them.</li>
+</ol>
+<pre><code class="lang-tsx">import Image from 'next/image';
+import hero from './hero.jpg';      // static import: width and height are read for you
+
+export default function Product({ p }: { p: { name: string; imageUrl: string } }) {
+  return (
+    &lt;&gt;
+      {/* Above the fold: load early, do not lazy load */}
+      &lt;Image src={hero} alt="Workshop" priority placeholder="blur" /&gt;
+
+      {/* Remote image with known size */}
+      &lt;Image src={p.imageUrl} alt={p.name} width={400} height={300} /&gt;
+
+      {/* Unknown size: fill a positioned parent and say how wide it will be */}
+      &lt;div style={{ position: 'relative', aspectRatio: '4 / 3' }}&gt;
+        &lt;Image src={p.imageUrl} alt={p.name} fill sizes="(max-width: 768px) 100vw, 33vw"
+               style={{ objectFit: 'cover' }} /&gt;
+      &lt;/div&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+<ul>
+  <li><b><code>priority</code>:</b> for the main image at the top of the page. It is loaded eagerly and preloaded. Use it on one or two images only. Newer versions name this option <code>preload</code>, so check the version of the project.</li>
+  <li><b><code>sizes</code>:</b> tells the browser how wide the image will be shown at each screen width. Without it, with <code>fill</code>, the browser assumes the full viewport width and downloads images that are too large.</li>
+  <li><b>Remote images:</b> the optimiser fetches the original from the remote server, so you must allow the host in the config. Otherwise anyone could use your server to resize any image on the internet.</li>
+</ul>
+<pre><code class="lang-ts">// next.config.ts
+import type { NextConfig } from 'next';
+
+const nextConfig: NextConfig = {
+  images: {
+    remotePatterns: [
+      { protocol: 'https', hostname: 'cdn.acme.example', pathname: '/products/**' },
+    ],
+  },
+};
+
+export default nextConfig;</code></pre>
+
+<h3>Third-party scripts with next/script</h3>
+<p>Analytics, chat widgets and ad tags can block the main thread. <code>&lt;Script&gt;</code> from <code>next/script</code> lets you choose when each one loads.</p>
+<table>
+<tr><th>strategy</th><th>When it loads</th><th>Use for</th></tr>
+<tr><td><code>beforeInteractive</code></td><td>Before any Next.js code and before hydration</td><td>Rare: bot detection, consent managers that must run first</td></tr>
+<tr><td><code>afterInteractive</code> (default)</td><td>Early, after some hydration has happened</td><td>Analytics, tag managers</td></tr>
+<tr><td><code>lazyOnload</code></td><td>When the browser is idle, after everything else</td><td>Chat widgets, social embeds</td></tr>
+</table>
+<pre><code class="lang-tsx">import Script from 'next/script';
+
+export default function Analytics() {
+  return &lt;Script src="/vendor/analytics.min.js" strategy="afterInteractive" /&gt;;
+}</code></pre>
+
+<details class="qa" data-level="basic">
+  <summary>Why use <code>next/image</code> instead of an <code>&lt;img&gt;</code> tag?</summary>
+  <p>It serves a correctly sized image in a modern format for each device, reserves space to avoid layout shift, and lazy loads images that are off screen. Underneath, the component renders an <code>img</code> with a <code>srcset</code> that points to an optimisation endpoint, which resizes and caches variants on demand. The trade-offs: the optimiser uses server CPU and storage (or is billed by the host), remote hosts must be configured, and for tiny icons or SVG files a plain <code>img</code> is fine.</p>
+  <details class="cross">
+    <summary>The hero image is slow and hurts Largest Contentful Paint. What do you change?</summary>
+    <p>Mark it as priority so it is not lazy loaded and gets a preload hint. Give correct <code>sizes</code> so a smaller file is chosen. Make sure it is rendered in the server HTML and not injected later by client code. Check that the source file is not huge and that the image host is fast.</p>
+  </details>
+  <details class="cross">
+    <summary>Why is <code>remotePatterns</code> a security setting and not only a convenience?</summary>
+    <p>The image endpoint takes a URL and makes your server fetch and process it. Without an allow list, attackers could use your server as a free image proxy, run up your bill, or make it request internal addresses. Restrict protocol, host and path as tightly as you can.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How does <code>next/font</code> improve performance and privacy?</summary>
+  <p>Font files are downloaded at build time and shipped with your app, so the browser needs no connection to an external font server. That removes a DNS lookup and a connection, and no user data goes to a third party. The CSS is inlined, the font is preloaded for the routes that use it, and a size-adjusted fallback font reduces layout shift when the web font swaps in.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Where would you load an analytics script and with which strategy?</summary>
+  <p>In the root layout with <code>next/script</code> and <code>afterInteractive</code>, so it loads on every page without blocking the first render. A chat widget gets <code>lazyOnload</code>. <code>beforeInteractive</code> is only for scripts that must run before the page becomes interactive, and it delays everything else, so it needs a strong reason.</p>
+</details>
+
+<div class="task" data-level="easy">
+  <h4>Fix the product card image</h4>
+  <p>This card causes layout shift, downloads a 2000 pixel image on phones, and fails with "hostname is not configured". Fix all three. Cards are one third of the width on desktop and full width on phones.</p>
+  <pre><code class="lang-tsx">&lt;div className="card"&gt;
+  &lt;Image src="https://cdn.acme.example/products/1.jpg" alt="" fill /&gt;
+&lt;/div&gt;</code></pre>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-tsx">&lt;div className="card" style={{ position: 'relative', aspectRatio: '1 / 1' }}&gt;
+  &lt;Image
+    src="https://cdn.acme.example/products/1.jpg"
+    alt="Red running shoe, side view"
+    fill
+    sizes="(max-width: 768px) 100vw, 33vw"
+    style={{ objectFit: 'cover' }}
+  /&gt;
+&lt;/div&gt;</code></pre>
+    <p>Layout shift: <code>fill</code> needs a positioned parent with a known size, so the parent gets <code>position: relative</code> and an aspect ratio. Oversized download: <code>sizes</code> tells the browser the real display width. Host error: add <code>cdn.acme.example</code> to <code>images.remotePatterns</code> in <code>next.config.ts</code>, as shown above. The empty <code>alt</code> is also fixed, because this image carries meaning.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Global CSS in the root layout, CSS Modules or Tailwind for components. Runtime CSS-in-JS needs Client Components.</li>
+  <li><code>next/font</code>: self-hosted at build, no external request, less layout shift.</li>
+  <li><code>next/image</code>: resize, modern format, reserved space, lazy by default.</li>
+  <li>Give <code>width</code> and <code>height</code>, or <code>fill</code> plus <code>sizes</code>. Priority only for the top image.</li>
+  <li>Remote images need <code>remotePatterns</code> in the config.</li>
+  <li><code>next/script</code>: <code>afterInteractive</code> default, <code>lazyOnload</code> for widgets, <code>beforeInteractive</code> rarely.</li>
+</ul></div>
+
+<h2>Environment variables</h2>
+
+<div class="analogy"><p>A shop has a price list in the window and a safe in the back office. Anything in the window can be read by everyone on the street. <code>NEXT_PUBLIC_</code> variables are in the window. All other variables are in the safe, and only the server has the key.</p></div>
+
+<p>An <b>environment variable</b> is a named value given to a program from outside its code, such as a database URL or an API key. It lets the same code run with different settings in development, staging and production. Next.js loads them from <code>.env</code> files and from the real environment of the server.</p>
+
+<table>
+<tr><th>File</th><th>Loaded when</th><th>Commit to git?</th></tr>
+<tr><td><code>.env</code></td><td>Always</td><td>Only non-secret defaults</td></tr>
+<tr><td><code>.env.development</code> / <code>.env.production</code></td><td><code>next dev</code> / <code>next build</code> and <code>next start</code></td><td>Only non-secret defaults</td></tr>
+<tr><td><code>.env.local</code></td><td>Always, overrides the files above</td><td>No. It holds your secrets</td></tr>
+</table>
+<p>Real environment variables set on the machine or host always win over files.</p>
+
+<h3>Server-only by default</h3>
+<p>A variable such as <code>DATABASE_URL</code> can be read with <code>process.env.DATABASE_URL</code> only in code that runs on the server: Server Components, Route Handlers, Server Actions, the proxy file. In browser code it is <code>undefined</code>.</p>
+
+<h3>NEXT_PUBLIC_ variables</h3>
+<p>A variable whose name starts with <code>NEXT_PUBLIC_</code> is available in browser code. Next.js does this by <b>inlining</b>: during <code>next build</code>, every <code>process.env.NEXT_PUBLIC_X</code> in client code is replaced with the literal value. Two consequences:</p>
+<ul>
+  <li>The value is public. Anyone can read it in the JavaScript files. Never put a secret behind this prefix.</li>
+  <li>The value is frozen at <b>build time</b>. Changing it on the server later has no effect until you build again. One Docker image built for staging keeps the staging value when you run it in production.</li>
+</ul>
+<p>Inlining only works for the exact text <code>process.env.NEXT_PUBLIC_X</code>. A dynamic lookup such as <code>process.env[name]</code> is not replaced.</p>
+
+<h3>Build time vs runtime</h3>
+<table>
+<tr><th>Where the variable is read</th><th>When the value is taken</th></tr>
+<tr><td><code>NEXT_PUBLIC_*</code> in client code</td><td>Build time (inlined)</td></tr>
+<tr><td>Server code in a statically prerendered page</td><td>Build time, because the page is rendered during the build</td></tr>
+<tr><td>Server code in a dynamically rendered page, Route Handler or Server Action</td><td>Runtime, on each request</td></tr>
+</table>
+<p>To give the browser a value that differs per environment with one build, read a normal server variable in a dynamically rendered Server Component and pass it down as a prop.</p>
+
+<details class="qa" data-level="basic">
+  <summary>What does the <code>NEXT_PUBLIC_</code> prefix do?</summary>
+  <p>It exposes the variable to browser code. At build time Next.js replaces each reference with the actual value inside the client bundle. Variables without the prefix stay on the server and are <code>undefined</code> in the browser. The trade-off is that the value is public and fixed at build time, so it suits things like a public API base URL or an analytics ID, and never secrets.</p>
+  <details class="cross">
+    <summary>You changed <code>NEXT_PUBLIC_API_URL</code> in the hosting dashboard, restarted, and the browser still calls the old URL. Why?</summary>
+    <p>The old value was inlined into the JavaScript files during the last build. A restart does not rebuild. Trigger a new build, or stop using a public variable for it and pass a runtime server value as a prop.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Your team builds one Docker image and promotes it from staging to production. How do you handle configuration?</summary>
+  <p>Server-side variables are easy: they are read from the container environment at runtime, as long as the code that reads them runs at request time and not in a prerendered page. Public variables are the problem, because they were inlined at build. Options: avoid them and pass values from a dynamic Server Component as props or through a small config endpoint; or accept a build per environment. Also keep secrets out of the image: inject them at runtime from the platform's secret store.</p>
+  <details class="cross">
+    <summary>How do you make sure a missing variable fails early and not at 2 a.m.?</summary>
+    <p>Validate the environment once at startup with a schema in a server-only module, and import that module instead of reading <code>process.env</code> everywhere. A missing or malformed value then stops the build or the boot with a clear message.</p>
+  </details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// .env.local
+// API_SECRET=abc123
+// NEXT_PUBLIC_API_URL=https://api.acme.example
+
+'use client';
+export default function Debug() {
+  function show() {
+    console.log(process.env.API_SECRET, process.env.NEXT_PUBLIC_API_URL);
+  }
+  return &lt;button onClick={show}&gt;Show&lt;/button&gt;;
+}</code></pre>
+  <details><summary>Show output and why</summary><p>The browser console prints <code>undefined https://api.acme.example</code>. The click handler runs in the browser. <code>API_SECRET</code> has no public prefix, so it does not exist there. The public variable was replaced with its literal value at build time.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Variables are server-only unless the name starts with <code>NEXT_PUBLIC_</code>.</li>
+  <li>Public variables are inlined into client JavaScript at build time: public and frozen.</li>
+  <li><code>.env.local</code> holds local secrets and is not committed. Real environment values override files.</li>
+  <li>Static pages read server variables at build time. Dynamic code reads them at request time.</li>
+  <li>One image for many environments: pass runtime values from the server as props.</li>
+</ul></div>
+
+<h2>Pages Router essentials</h2>
+
+<div class="analogy"><p>Many cities have an old town next to the new districts. People still live and work in the old town, the streets follow older rules, and a good taxi driver knows both. The Pages Router is the old town of Next.js. You will meet it in existing codebases, so you must be able to drive there.</p></div>
+
+<p>The <b>Pages Router</b> is the original routing system. Every file in <code>pages/</code> is a route. All page components are ordinary React components that render on the server and hydrate on the client. There are no Server Components. Data is fetched in special exported functions, not inside components.</p>
+
+<ul class="tree">
+  <li><b>pages/</b>
+    <ul>
+      <li><span>_app.tsx</span> <i>wraps every page: global CSS, providers, shared layout</i></li>
+      <li><span>_document.tsx</span> <i>custom html and body, server only</i></li>
+      <li><span>index.tsx</span> <i>/</i></li>
+      <li><span>about.tsx</span> <i>/about</i></li>
+      <li><span>blog/[slug].tsx</span> <i>/blog/hello</i></li>
+      <li><span>docs/[...path].tsx</span> <i>catch-all</i></li>
+      <li><span>404.tsx</span> <i>not found page</i></li>
+      <li><b>api/</b>
+        <ul><li><span>users.ts</span> <i>/api/users, an API route</i></li></ul>
+      </li>
+    </ul>
+  </li>
+</ul>
+
+<h3>_app and _document</h3>
+<pre><code class="lang-tsx">// pages/_app.tsx: runs for every page, on server and client
+import type { AppProps } from 'next/app';
+import '../styles/globals.css';
+
+export default function App({ Component, pageProps }: AppProps) {
+  return (
+    &lt;Layout&gt;
+      &lt;Component {...pageProps} /&gt;
+    &lt;/Layout&gt;
+  );
+}</code></pre>
+<p><code>_document</code> customises the outer HTML document (the <code>lang</code> attribute, extra tags in the head). It renders only on the server, so event handlers and effects in it never run.</p>
+
+<h3>Data fetching functions</h3>
+<pre><code class="lang-tsx">// pages/blog/[slug].tsx
+import type { GetStaticPaths, GetStaticProps } from 'next';
+
+export const getStaticPaths: GetStaticPaths = async () =&gt; {
+  const posts = await getAllPosts();
+  return {
+    paths: posts.map((p) =&gt; ({ params: { slug: p.slug } })),
+    fallback: 'blocking',       // build unknown slugs on first request
+  };
+};
+
+export const getStaticProps: GetStaticProps = async ({ params }) =&gt; {
+  const post = await getPost(params!.slug as string);
+  if (!post) return { notFound: true };
+  return { props: { post }, revalidate: 60 };    // ISR: at most 60 s old
+};
+
+export default function PostPage({ post }: { post: Post }) {
+  return &lt;h1&gt;{post.title}&lt;/h1&gt;;
+}</code></pre>
+<table>
+<tr><th>Function</th><th>Runs</th><th>Result</th></tr>
+<tr><td><code>getStaticProps</code></td><td>At build time (and again in the background with <code>revalidate</code>)</td><td>SSG or ISR</td></tr>
+<tr><td><code>getStaticPaths</code></td><td>At build time, for dynamic routes</td><td>Says which params to prerender and what to do for the rest (<code>fallback</code>)</td></tr>
+<tr><td><code>getServerSideProps</code></td><td>On every request, on the server</td><td>SSR. Receives <code>req</code>, <code>res</code>, <code>params</code>, <code>query</code></td></tr>
+<tr><td>None of them</td><td>Nothing on the server</td><td>The page is prerendered as static HTML (Automatic Static Optimization) and fetches on the client if it needs data</td></tr>
+</table>
+<p>These functions run only on the server and are removed from the browser bundle. Their return value is serialised to JSON and embedded in the page as <code>__NEXT_DATA__</code>, so the props must be JSON-serialisable and everything in them is visible to the user. Part 2 covers these functions in depth.</p>
+
+<h3>API routes</h3>
+<pre><code class="lang-ts">// pages/api/users.ts
+import type { NextApiRequest, NextApiResponse } from 'next';
+
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+  const user = await createUser(req.body);
+  return res.status(201).json(user);
+}</code></pre>
+<p>One default export handles all methods, with Node.js style <code>req</code> and <code>res</code> objects. In the App Router this became one exported function per method with web <code>Request</code> and <code>Response</code>.</p>
+
+<h3>Mapping: Pages Router to App Router</h3>
+<table>
+<tr><th>Pages Router</th><th>App Router</th></tr>
+<tr><td><code>pages/about.tsx</code></td><td><code>app/about/page.tsx</code></td></tr>
+<tr><td><code>pages/_app.tsx</code>, <code>pages/_document.tsx</code></td><td><code>app/layout.tsx</code> (root layout)</td></tr>
+<tr><td>Per-page layout pattern (<code>getLayout</code>)</td><td>Nested <code>layout.tsx</code> files</td></tr>
+<tr><td><code>getServerSideProps</code></td><td><code>async</code> Server Component that reads request data or uncached data (dynamic rendering)</td></tr>
+<tr><td><code>getStaticProps</code></td><td><code>async</code> Server Component with cached data (static rendering)</td></tr>
+<tr><td><code>revalidate</code> in <code>getStaticProps</code></td><td><code>revalidate</code> on the fetch, the segment, or a cache lifetime</td></tr>
+<tr><td><code>getStaticPaths</code></td><td><code>generateStaticParams</code></td></tr>
+<tr><td><code>fallback</code></td><td><code>dynamicParams</code></td></tr>
+<tr><td><code>pages/api/x.ts</code></td><td><code>app/api/x/route.ts</code>, or Server Actions for mutations</td></tr>
+<tr><td><code>next/head</code></td><td><code>metadata</code> / <code>generateMetadata</code></td></tr>
+<tr><td><code>useRouter</code> from <code>next/router</code> (<code>router.query</code>, <code>router.pathname</code>)</td><td><code>useRouter</code>, <code>usePathname</code>, <code>useSearchParams</code>, <code>useParams</code> from <code>next/navigation</code></td></tr>
+<tr><td><code>pages/404.tsx</code>, <code>pages/_error.tsx</code></td><td><code>not-found.tsx</code>, <code>error.tsx</code>, <code>global-error.tsx</code></td></tr>
+<tr><td><code>res.revalidate('/path')</code></td><td><code>revalidatePath</code>, <code>revalidateTag</code></td></tr>
+<tr><td>Client-side loading spinner</td><td><code>loading.tsx</code> and <code>Suspense</code> streaming</td></tr>
+</table>
+
+<details class="qa" data-level="basic">
+  <summary>What are <code>_app</code> and <code>_document</code> in the Pages Router?</summary>
+  <p><code>_app</code> is the component that wraps every page. It is the place for global CSS, context providers and a layout that persists between pages. It runs on the server and in the browser. <code>_document</code> defines the HTML document around the app and renders only on the server, so it is for static markup such as the <code>lang</code> attribute or a font link, not for logic. In the App Router both are replaced by the root layout.</p>
+  <details class="cross">
+    <summary>Can you fetch data in <code>_app</code> for all pages?</summary>
+    <p>Only with the legacy <code>getInitialProps</code>, and doing so switches off Automatic Static Optimization for every page, so all pages become server rendered. It is usually avoided. Fetch per page, or on the client, or migrate to App Router layouts, which can fetch on the server without that cost.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What are the main differences between the Pages Router and the App Router?</summary>
+  <p>Component model: Pages has only client-hydrated components, App has Server Components by default. Data: Pages fetches in page-level functions (<code>getServerSideProps</code>, <code>getStaticProps</code>) and passes props down, App fetches inside any Server Component. Layouts: Pages has one <code>_app</code>, App has nested layouts that keep state. Loading: App supports streaming with Suspense per segment. Mutations: Pages uses API routes, App adds Server Actions. Bundle: in Pages every page component ships its JavaScript, in App only Client Components do. The cost of App is a more complex mental model and cache behaviour.</p>
+  <details class="cross">
+    <summary>How would you migrate a large Pages Router app?</summary>
+    <p>Incrementally. Both routers work side by side, as long as one URL is not defined in both. Create <code>app/</code> with a root layout, move simple static pages first, then leaf pages. For each page, turn the data function into an async Server Component, move interactive parts into Client Components, replace <code>next/router</code> with <code>next/navigation</code>, and replace <code>next/head</code> with metadata. Keep API routes until callers are moved. Watch for navigation between the two routers, which is a hard navigation.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why must the props returned by <code>getServerSideProps</code> be serialisable?</summary>
+  <p>The function runs on the server, but the page component must also render in the browser during hydration with the same props. Next.js sends the props as JSON inside a script tag named <code>__NEXT_DATA__</code>. A <code>Date</code>, a <code>Map</code> or a class instance does not survive JSON, so Next.js throws an error. Convert dates to strings and return plain objects. This also means large props make the HTML larger, and everything in them is public.</p>
+</details>
+
+<div class="task" data-level="medium">
+  <h4>Convert a Pages Router page to the App Router</h4>
+  <p>Convert this page. Keep the behaviour: rendered on every request, 404 when the user does not exist, title set to the user name.</p>
+  <pre><code class="lang-tsx">// pages/users/[id].tsx
+import Head from 'next/head';
+
+export async function getServerSideProps({ params }) {
+  const user = await getUser(params.id);
+  if (!user) return { notFound: true };
+  return { props: { user } };
+}
+
+export default function UserPage({ user }) {
+  return (
+    &lt;&gt;
+      &lt;Head&gt;&lt;title&gt;{user.name}&lt;/title&gt;&lt;/Head&gt;
+      &lt;h1&gt;{user.name}&lt;/h1&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-tsx">// app/users/[id]/page.tsx
+import type { Metadata } from 'next';
+import { cache } from 'react';
+import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
+import { getUser } from '@/lib/users';
+
+const loadUser = cache((id: string) =&gt; getUser(id));
+
+type Props = { params: Promise&lt;{ id: string }&gt; };
+
+export async function generateMetadata({ params }: Props): Promise&lt;Metadata&gt; {
+  const { id } = await params;
+  const user = await loadUser(id);
+  return { title: user ? user.name : 'User not found' };
+}
+
+export default async function UserPage({ params }: Props) {
+  await connection();                 // render at request time, never at build
+  const { id } = await params;
+  const user = await loadUser(id);
+  if (!user) notFound();
+  return &lt;h1&gt;{user.name}&lt;/h1&gt;;
+}</code></pre>
+    <p>The data function moved into the component. <code>notFound: true</code> became <code>notFound()</code>. <code>Head</code> became <code>generateMetadata</code>, and React <code>cache</code> keeps it to one query. <code>connection()</code> (available since version 15) tells Next.js to wait for a real request, which matches <code>getServerSideProps</code>. In older code you will see <code>export const dynamic = 'force-dynamic'</code> for the same purpose.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>pages/</code>: every file is a route. No Server Components.</li>
+  <li><code>_app</code> wraps all pages. <code>_document</code> is the server-only HTML shell.</li>
+  <li><code>getStaticProps</code> = SSG/ISR, <code>getServerSideProps</code> = SSR, <code>getStaticPaths</code> = which dynamic paths to prebuild.</li>
+  <li>Props travel as JSON in <code>__NEXT_DATA__</code>: serialisable and public.</li>
+  <li>API routes: <code>pages/api</code>, one handler, Node style <code>req</code> and <code>res</code>.</li>
+  <li><code>next/router</code> is Pages. <code>next/navigation</code> is App.</li>
+  <li>Both routers can coexist during migration, but not on the same URL.</li>
+</ul></div>
+
+<h2>Interview question bank</h2>
+<p>Cover the answer, speak for 60 seconds, then open the cross-questions.</p>
+
+<details class="qa" data-level="basic">
+  <summary>What is hydration?</summary>
+  <p>Hydration is the step where React, in the browser, takes HTML that the server already rendered and attaches event handlers and state to it. React renders the Client Components again in memory and expects the result to match the existing HTML. Until hydration finishes, the page is visible but buttons do not respond. Server Components are not hydrated, because they have no client code. The cost of hydration grows with the amount of client JavaScript, which is one reason to keep Client Components small.</p>
+  <details class="cross"><summary>What is a hydration mismatch?</summary><p>The HTML from the server differs from what React renders in the browser, for example because of <code>Date.now()</code>, random values or a <code>typeof window</code> check during render. React warns and re-renders that part on the client. Part 2 covers causes and fixes.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How do you create a dynamic route and read its parameter?</summary>
+  <p>Name the folder with square brackets, for example <code>app/products/[id]/page.tsx</code>. The page receives <code>params</code>. In version 15 and later it is a Promise, so write <code>const { id } = await params</code>. In a Client Component use the <code>useParams</code> hook. The value is a string from the URL, so validate it and call <code>notFound()</code> for bad input.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between <code>params</code> and <code>searchParams</code>?</summary>
+  <p><code>params</code> are the dynamic path segments (<code>/products/42</code> gives <code>id: '42'</code>). <code>searchParams</code> is the query string (<code>?sort=price</code>). Pages receive both, layouts receive only <code>params</code>. Reading <code>searchParams</code> makes the page render at request time, because the query is unknown at build time.</p>
+  <details class="cross"><summary>When should state live in the URL instead of <code>useState</code>?</summary><p>When it should survive a reload, be shareable as a link, or be read by the server: filters, sort order, page number, selected tab. Keep purely visual, short-lived state (a hover, an open dropdown) in component state.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the <code>public</code> folder for?</summary>
+  <p>Static files that must be served exactly as they are from the site root, such as <code>robots.txt</code> (if not generated), verification files and images referenced by fixed URLs. Files there are not processed or hashed by the bundler, so browser caching is weaker than for imported assets. Prefer importing images in code so they get hashed names and automatic sizes.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why did Next.js make <code>params</code>, <code>cookies()</code> and <code>headers()</code> asynchronous in version 15?</summary>
+  <p>These values exist only when a request arrives. When they were synchronous, the server had to wait for the request before it could start any part of the render. Making them Promises lets Next.js prepare everything that does not depend on the request earlier (even at build time) and only wait at the exact point where the code awaits request data. It is the base for partial prerendering. Version 15 kept temporary synchronous access with a warning to ease migration, and later versions require the <code>await</code>.</p>
+  <details class="cross"><summary>How do you read <code>params</code> in a Client Component page, where you cannot await?</summary><p>Unwrap the Promise with React's <code>use</code> hook: <code>const { id } = use(params)</code>, or call <code>useParams()</code>.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you highlight the active link in a navigation bar that lives in a server layout?</summary>
+  <p>The layout cannot know the current path after a client navigation, because it does not re-render. Extract the links into a small Client Component that calls <code>usePathname()</code> and compares it with each link's <code>href</code>. The layout stays a Server Component and renders that client child. See the practice set for the code.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between <code>router.push</code>, <code>router.replace</code> and <code>router.refresh</code>?</summary>
+  <p><code>push</code> navigates and adds a history entry, so Back returns to the previous page. <code>replace</code> navigates without adding an entry, which suits login redirects and filter changes that should not fill the history. <code>refresh</code> stays on the same URL, asks the server for a fresh RSC payload and merges it, keeping client state and scroll position. It does not reload the browser tab.</p>
+  <details class="cross"><summary>After a client-side <code>fetch</code> mutation, the list on the page is stale. What do you call?</summary><p><code>router.refresh()</code>, so Server Components re-render with new data. If the data is cached on the server, the mutation endpoint must also revalidate it, or the refresh returns the same cached result. A Server Action with <code>revalidatePath</code> does both steps in one round trip.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Can you use React context in the App Router?</summary>
+  <p>Yes, in Client Components. Create the provider in a file with <code>"use client"</code> and render it in the root layout around <code>children</code>. Server Components cannot create or read context. For data that server components need to share during one request, use a request-memoised function instead of context.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you protect routes that need a logged-in user?</summary>
+  <p>In layers. The proxy (middleware) file redirects requests without a session cookie early, which is fast and covers many routes. Each page or its data access function verifies the session properly and checks permissions, because that is where the data is read. Each Server Action and Route Handler checks again, because they are separate entry points. Do not rely on a layout check: layouts do not re-run on client navigation.</p>
+  <details class="cross"><summary>Why not do the full session lookup in the proxy file?</summary><p>It runs before every matched request, including prefetches, so a database call there adds latency everywhere. Keep it to cheap checks, such as verifying a signed token, and do the full lookup where data is read.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between a rewrite, a redirect and the proxy file in <code>next.config</code> terms?</summary>
+  <p><code>redirects</code> and <code>rewrites</code> in <code>next.config</code> are static rules: a pattern and a destination, evaluated without running your code. A redirect changes the URL for the user, a rewrite serves another path under the same URL. The proxy file is code, so it can decide per request using cookies or headers. Use config rules when the mapping is fixed, and code when it depends on the request.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Scenario: after moving to the App Router, the JavaScript bundle did not get smaller. What do you check?</summary>
+  <p>Where the <code>"use client"</code> boundaries are. Typical findings: the directive sits on pages or layouts, so whole subtrees are client code; a shared "components/index" file with the directive re-exports everything; heavy libraries (date, chart, markdown) are imported inside client files while they could run on the server. Use a bundle analyser to see what each route ships. Then push boundaries down to leaves, pass server-rendered content as <code>children</code>, and load rare heavy client widgets lazily.</p>
+  <details class="cross"><summary>How do you lazy load a heavy Client Component?</summary><p>With <code>next/dynamic</code> or <code>React.lazy</code> plus <code>Suspense</code>. Its code is split into a separate chunk that loads when the component renders. For browser-only widgets, <code>dynamic</code> with <code>ssr: false</code> inside a Client Component also skips the server prerender.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Scenario: a user reports that after logging out and pressing Back, they still see their dashboard. Why, and how do you fix it?</summary>
+  <p>Back and forward navigation restores pages from the client router cache or the browser's own back/forward cache, without asking the server. The data on screen is an old snapshot. It is not a live session, so new requests fail, but private data is visible. Fix: log out through a Server Action that deletes the cookie and then redirects, or call <code>router.refresh()</code> after logout so cached segments are dropped. For strict cases do a hard navigation to the login page (<code>window.location.assign</code>), and send <code>Cache-Control: no-store</code> on private responses so the browser does not keep them.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How would you structure the <code>app</code> folder of a large product?</summary>
+  <p>Route groups for areas with different shells: <code>(marketing)</code>, <code>(auth)</code>, <code>(app)</code>, each with its own layout. Inside each route, colocate components used only there in a private folder such as <code>_components</code>. Shared UI goes in a top-level <code>components</code> folder, and all data access goes in a server-only <code>lib</code> or <code>data</code> layer that checks authorisation. Each data-heavy segment gets <code>loading</code> and <code>error</code> files. Keep <code>page</code> files thin: read params, call the data layer, compose components.</p>
+  <details class="cross"><summary>Why a separate data access layer when Server Components can query directly?</summary><p>So that authorisation and field selection live in one audited place. If every component writes its own query, one of them will forget a permission check or return a sensitive column. The layer also gives one spot for caching and request memoisation.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Scenario: a third-party date picker crashes the build with "useState is not a function" or "createContext only works in Client Components". What happened?</summary>
+  <p>The library uses client features but its files have no <code>"use client"</code> directive, and you imported it from a Server Component. The server tried to run it as a Server Component. Fix: create your own wrapper file that starts with <code>"use client"</code> and re-exports or renders the library component, then import the wrapper. If the library touches <code>window</code> while rendering, also load it with <code>dynamic</code> and <code>ssr: false</code> from a Client Component.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>When is a full static export (<code>output: 'export'</code>) a good choice, and what do you lose?</summary>
+  <p>A static export turns the app into plain HTML, CSS and JavaScript files that any static host or CDN can serve, with no Node.js server. It suits documentation, marketing sites and apps whose data comes entirely from client-side calls to another API. You lose everything that needs a server at request time: dynamic rendering, request-time cookies and headers, Server Actions, the proxy file, on-demand revalidation and the default image optimiser. Dynamic routes must list all params at build time.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Scenario: users on slow phones see the page quickly but cannot tap anything for several seconds. What is going on?</summary>
+  <p>The HTML arrived, but hydration has not finished: the JavaScript is still downloading, parsing or running. Measure with the performance panel and metrics such as Interaction to Next Paint and Total Blocking Time. Reduce client JavaScript: fewer and smaller Client Components, lazy loading of widgets below the fold, lighter libraries, third-party scripts moved to <code>lazyOnload</code>. Use Suspense boundaries so React can hydrate parts independently and prioritise the part the user touches. Forms that use Server Actions also work before hydration, which helps for critical flows.</p>
+</details>
+
+<h2>Practice set</h2>
+
+<div class="predict">
+  <p>Given this tree, what renders for <code>/shop</code>, <code>/shop/sale</code> and <code>/shop/shoes/red</code>?</p>
+  <pre><code class="lang-text">app/shop/
+  sale/page.tsx
+  [category]/page.tsx
+  [...rest]/page.tsx</code></pre>
+  <details><summary>Show answer and why</summary><p><code>/shop</code>: 404. No <code>page</code> in <code>shop/</code>, <code>[category]</code> needs one segment and <code>[...rest]</code> needs at least one. <code>/shop/sale</code>: <code>sale/page.tsx</code>, because static beats dynamic. <code>/shop/shoes/red</code>: <code>[...rest]/page.tsx</code> with <code>rest: ['shoes', 'red']</code>, because <code>[category]</code> matches only one segment.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// app/dashboard/layout.tsx  (Server Component)
+let renders = 0;
+export default function Layout({ children }: { children: React.ReactNode }) {
+  renders++;
+  console.log('layout render', renders);
+  return &lt;div&gt;{children}&lt;/div&gt;;
+}
+// The user loads /dashboard/a, then clicks Links to /dashboard/b and /dashboard/c.</code></pre>
+  <details><summary>Show output and why</summary><p>The server logs <code>layout render 1</code> once, for the first load. The two client navigations do not render the layout again: only the changed page segments are requested. This is partial rendering, and it is why a layout cannot depend on the current page's query string. (In development, extra renders can appear because of dev tooling.)</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-tsx">// app/page.tsx (Server Component)
+import Panel from './Panel';     // Panel.tsx starts with 'use client'
+
+export default function Page() {
+  const user = { name: 'Asha', joined: new Date(), greet() { return 'hi'; } };
+  return &lt;Panel user={user} /&gt;;
+}</code></pre>
+  <details><summary>Show output and why</summary><p>An error: functions cannot be passed to Client Components. The <code>Date</code> is fine and so is the string, but the method <code>greet</code> is a function, which cannot be serialised. Pass only data: <code>{ name, joined }</code>, and define behaviour inside the Client Component.</p></details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>Active link in a server layout</h4>
+  <p>Build a nav bar used by the root layout. The link for the current section is marked with <code>aria-current="page"</code>. <code>/blog/hello</code> must mark "Blog". The layout must stay a Server Component.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-tsx">// app/_components/NavLinks.tsx
+'use client';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+
+const links = [
+  { href: '/', label: 'Home' },
+  { href: '/blog', label: 'Blog' },
+  { href: '/pricing', label: 'Pricing' },
+];
+
+export default function NavLinks() {
+  const pathname = usePathname();
+  return (
+    &lt;nav&gt;
+      {links.map(({ href, label }) =&gt; {
+        const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
+        return (
+          &lt;Link key={href} href={href} aria-current={active ? 'page' : undefined}&gt;
+            {label}
+          &lt;/Link&gt;
+        );
+      })}
+    &lt;/nav&gt;
+  );
+}
+
+// app/layout.tsx (Server Component) renders &lt;NavLinks /&gt; inside &lt;body&gt;.</code></pre>
+    <p>Only the small nav is client code. The home link needs an exact match, or it would be active on every path. A stricter prefix check is <code>pathname === href || pathname.startsWith(href + '/')</code>, which avoids <code>/blogging</code> matching <code>/blog</code>.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>Search page with URL state</h4>
+  <p>Build <code>/search?q=...</code>. The server renders the results for <code>q</code>. A search box updates the URL without a full reload and without adding a history entry per keystroke. Empty query shows a hint.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-tsx">// app/search/page.tsx
+import { Suspense } from 'react';
+import SearchBox from './SearchBox';
+import { searchProducts } from '@/lib/products';
+
+async function Results({ q }: { q: string }) {
+  const items = await searchProducts(q);
+  if (items.length === 0) return &lt;p&gt;No results for "{q}".&lt;/p&gt;;
+  return &lt;ul&gt;{items.map((i) =&gt; &lt;li key={i.id}&gt;{i.name}&lt;/li&gt;)}&lt;/ul&gt;;
+}
+
+export default async function SearchPage({
+  searchParams,
+}: {
+  searchParams: Promise&lt;{ q?: string }&gt;;
+}) {
+  const { q = '' } = await searchParams;
+  return (
+    &lt;&gt;
+      &lt;SearchBox initial={q} /&gt;
+      {q === '' ? (
+        &lt;p&gt;Type to search.&lt;/p&gt;
+      ) : (
+        &lt;Suspense key={q} fallback={&lt;p&gt;Searching...&lt;/p&gt;}&gt;
+          &lt;Results q={q} /&gt;
+        &lt;/Suspense&gt;
+      )}
+    &lt;/&gt;
+  );
+}</code></pre>
+    <pre><code class="lang-tsx">// app/search/SearchBox.tsx
+'use client';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+
+export default function SearchBox({ initial }: { initial: string }) {
+  const router = useRouter();
+  const [value, setValue] = useState(initial);
+
+  useEffect(() =&gt; {
+    const id = setTimeout(() =&gt; {
+      const query = value.trim();
+      router.replace(query ? `/search?q=${encodeURIComponent(query)}` : '/search');
+    }, 300);
+    return () =&gt; clearTimeout(id);
+  }, [value, router]);
+
+  return (
+    &lt;input value={value} onChange={(e) =&gt; setValue(e.target.value)}
+           placeholder="Search products" aria-label="Search" /&gt;
+  );
+}</code></pre>
+    <p>The URL is the source of truth, so results survive reloads and can be shared. <code>router.replace</code> avoids one history entry per keystroke, and the 300 ms debounce limits server requests. The <code>key={q}</code> on <code>Suspense</code> makes the fallback show again for each new query. Reading <code>searchParams</code> makes the route dynamic, which is correct for search.</p>
+  </details>
+</div>
+
+<div class="quiz">
+  <p>Which file catches an error thrown while rendering <code>app/shop/layout.tsx</code>?</p>
+  <ul><li><code>app/shop/error.tsx</code></li><li data-correct><code>app/error.tsx</code></li><li><code>app/shop/not-found.tsx</code></li><li><code>app/shop/loading.tsx</code></li></ul>
+  <p class="why">The error boundary of a folder is rendered inside that folder's layout, so it cannot catch the layout's own errors. The parent segment's boundary does. For the root layout, that is <code>global-error.tsx</code>.</p>
+</div>
+
+<div class="quiz">
+  <p>A Client Component needs to show content rendered by a Server Component that reads the database. What is the correct approach?</p>
+  <ul><li>Import the Server Component inside the Client Component</li><li>Add <code>"use server"</code> to the Client Component</li><li data-correct>Have a Server Component parent pass it as <code>children</code> or another prop</li><li>Call the database from <code>useEffect</code></li></ul>
+  <p class="why">Importing would pull the server code into the client bundle. Passing rendered server content as a prop keeps it on the server, and the Client Component only decides where it appears.</p>
+</div>
+
+<div class="quiz">
+  <p>In Next.js 15 or later, which statement about a <code>GET</code> Route Handler is correct?</p>
+  <ul><li>It is always cached at build time</li><li data-correct>It runs on every request unless you opt in to caching</li><li>It cannot read cookies</li><li>It must live under <code>app/api</code></li></ul>
+  <p class="why">The default changed in version 15: handlers are dynamic unless you opt in. Before that, simple GET handlers were static by default. The <code>api</code> folder name is only a convention.</p>
+</div>
+
+<div class="scenario">
+  <h4>Links feel slow in production although pages are static</h4>
+  <p><b>Situation:</b> clicking menu items takes about a second, and the network tab shows a "document" request each time. <b>How to investigate:</b> a document request means hard navigation. Search the menu code for plain <code>&lt;a href&gt;</code> tags, <code>window.location</code> assignments, or a UI library link component that does not wrap <code>next/link</code>. Also check whether the two pages sit under different root layouts. <b>Fix:</b> use <code>Link</code> (or pass it to the UI library's link slot) and share one root layout where possible. <b>What to say:</b> "A document request told me the router was bypassed. I replaced the anchors with <code>Link</code>, which gave client navigation and prefetching, and navigation became instant."</p>
+</div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Next.js = React plus routing, server rendering, server data fetching, caching, bundling, endpoints.</li>
+  <li>CSR browser, SSR per request, SSG at build, ISR static with background refresh. App Router calls them static and dynamic rendering.</li>
+  <li>Only <code>page</code> and <code>route</code> files make a URL public. Nesting: layout, template, error, loading, not-found, page.</li>
+  <li><code>[id]</code>, <code>[...all]</code>, <code>[[...opt]]</code>, <code>(group)</code>, <code>_private</code>, <code>@slot</code>, <code>(.)intercept</code>.</li>
+  <li><code>params</code>, <code>searchParams</code>, <code>cookies()</code>, <code>headers()</code> are async since v15.</li>
+  <li>Layouts persist and never get <code>searchParams</code>. Templates remount.</li>
+  <li>Server Components by default. <code>"use client"</code> is a module boundary. Pass server UI as <code>children</code>. Props must be serialisable and are public.</li>
+  <li><code>Link</code> gives soft navigation and prefetch. <code>redirect</code> and <code>notFound</code> throw.</li>
+  <li><code>loading</code> and <code>Suspense</code> stream. <code>error</code> is a client boundary. <code>global-error</code> covers the root layout.</li>
+  <li>Route Handlers: not cached by default since v15. Use for external callers. Validate and authenticate.</li>
+  <li><code>NEXT_PUBLIC_</code> = public and inlined at build. Everything else is server-only.</li>
+  <li>Pages Router: <code>_app</code>, <code>_document</code>, <code>getStaticProps</code>, <code>getServerSideProps</code>, <code>getStaticPaths</code>, <code>pages/api</code>.</li>
+</ul></div>
+
+<table>
+<tr><th>Topic</th><th>One-line answer</th><th>Typical trap</th></tr>
+<tr><td>Why Next.js</td><td>Full-stack React framework: content in first HTML, less client JS</td><td>Saying it is "only for SEO"</td></tr>
+<tr><td>Rendering</td><td>Static by default where possible, dynamic when request data is used</td><td>"Client Components render only in the browser"</td></tr>
+<tr><td>Special files</td><td>File name decides the role</td><td>Expecting <code>error</code> to catch its sibling layout</td></tr>
+<tr><td>Dynamic routes</td><td>Brackets create params, most specific route wins</td><td>Forgetting <code>await params</code> in v15+</td></tr>
+<tr><td>Parallel routes</td><td><code>@slot</code> props in a layout, independent loading and errors</td><td>Missing <code>default</code> file gives 404 on reload</td></tr>
+<tr><td>Intercepting routes</td><td>Different UI on client navigation, real page on hard load</td><td>Counting folders instead of route segments</td></tr>
+<tr><td>Layouts</td><td>Persist across navigation, partial rendering</td><td>Auth check only in the layout</td></tr>
+<tr><td>Server vs client</td><td>Server by default, client at interactive leaves</td><td>"use client" at the top of the page</td></tr>
+<tr><td>Navigation</td><td><code>Link</code>, <code>next/navigation</code> hooks, router cache</td><td>Importing <code>useRouter</code> from <code>next/router</code></td></tr>
+<tr><td>Streaming</td><td>Shell first, slow parts later through Suspense</td><td>Awaiting above the boundary</td></tr>
+<tr><td>Errors</td><td>Return expected errors, throw unexpected ones</td><td>Expecting boundaries to catch handler errors</td></tr>
+<tr><td>Route Handlers</td><td>HTTP endpoints with web Request and Response</td><td>Fetching your own handler from a Server Component</td></tr>
+<tr><td>Metadata</td><td><code>metadata</code> or <code>generateMetadata</code> in Server Components</td><td>Soft 404 after streaming started</td></tr>
+<tr><td>Env variables</td><td>Server-only unless <code>NEXT_PUBLIC_</code></td><td>Expecting public values to change without a rebuild</td></tr>
+<tr><td>Pages Router</td><td>Page-level data functions and <code>pages/api</code></td><td>Returning non-serialisable props</td></tr>
+</table>
+
+<p>Next: <a href="02-rendering-data.html">Part 2: Rendering, Data Fetching and Caching</a>.</p>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

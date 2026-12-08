@@ -1,0 +1,1259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Indexes and Query Performance · PostgreSQL · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">PostgreSQL · Part 2</span>
+  <h1>Indexes and Query Performance</h1>
+  <p class="lead">This page explains how PostgreSQL stores rows, how it decides to run a query, what each index type does, and how to read <code>EXPLAIN ANALYZE</code>. After it you can look at a slow query, say why it is slow, and fix it with the right index or a better query.</p>
+  <div class="meta"><span>⏱ 6 sessions</span><span>Level: scratch → senior</span><span>Prereq: Part 1 (SQL Fundamentals)</span></div>
+</header>
+
+<p><b>What you will be able to do</b></p>
+<ul>
+  <li>Explain heap pages, tuples, <code>ctid</code> and TOAST, and why they decide the cost of a query.</li>
+  <li>Describe the path of a query: parser, rewriter, planner, executor.</li>
+  <li>Explain a B-tree lookup and range scan, and say which predicates can use it.</li>
+  <li>Choose between B-tree, Hash, GIN, GiST, SP-GiST and BRIN.</li>
+  <li>Design composite, covering, partial and expression indexes for a given query.</li>
+  <li>Read any <code>EXPLAIN (ANALYZE, BUFFERS)</code> plan from the inside out and find the expensive node.</li>
+  <li>Explain why the planner ignored an index, and prove it.</li>
+  <li>Run a slow-query investigation in production and size a connection pool.</li>
+</ul>
+
+<div class="note"><p>The examples use the same six tables as <a href="01-sql-fundamentals.html">Part 1</a>, filled with generated data: 100,000 customers, 1,000 products, 1,000,000 orders and 2,000,000 order items. All plans are real output of PostgreSQL 18 on a laptop. Your costs and times will differ. The shapes of the plans are what matter. Parallel query is switched off in most examples to keep the plans short, and the "Planning: Buffers" lines are removed.</p></div>
+
+<div class="flow" data-dir="v" data-title="Map of this page">
+  <div class="step">Storage<p>Heap files, 8 kB pages, tuples, ctid, TOAST.</p></div>
+  <div class="step">Query life cycle<p>Parser, rewriter, planner, executor. Sequential scan against index scan, and how the planner chooses.</p></div>
+  <div class="step">B-tree<p>The default index: lookups, range scans, leaf links, with a stepper lab.</p></div>
+  <div class="step">Index types and designs<p>Hash, GIN, GiST, SP-GiST, BRIN. Composite, covering, partial, expression and unique indexes. Foreign keys.</p></div>
+  <div class="step">Index costs<p>Write amplification, bloat, HOT updates, unused and duplicate indexes.</p></div>
+  <div class="step">EXPLAIN<p>Scan nodes, join algorithms, sorts, aggregation, parallel query, annotated bad plans.</p></div>
+  <div class="step">Statistics<p>ANALYZE, autovacuum, stale statistics.</p></div>
+  <div class="step">Optimization playbook<p>Sargable predicates, pagination, N+1, casts, OR, count, with two labs.</p></div>
+  <div class="step">Production<p>Slow-query workflow, connection pooling, caching, bulk loading, partitioning, configuration.</p></div>
+  <div class="step">Bank, practice, revision<p>Interview questions, "optimize this query" and "design the index" tasks.</p></div>
+</div>
+
+<h3>The data set</h3>
+<p>The tables are created with the same <code>CREATE TABLE</code> statements as in Part 1. This script fills them. You can run it to reproduce the plans.</p>
+
+<pre><code class="lang-sql">-- Same tables as Part 1, filled with generated rows.
+SELECT setseed(0.42);
+
+INSERT INTO customers (name, email, city, signup_date)
+SELECT 'Customer ' || g,
+       'user' || g || '@example.com',
+       (ARRAY['Mumbai','Delhi','Bengaluru','Pune','Chennai','Hyderabad','Kolkata','Jaipur'])
+           [1 + floor(random() * 8)::int],
+       date '2021-01-01' + (g / 100)
+FROM generate_series(1, 100000) g;
+
+INSERT INTO products (name, category, price)
+SELECT 'Product ' || g,
+       (ARRAY['Electronics','Furniture','Stationery','Clothing','Toys'])[1 + g % 5],
+       round((50 + random() * 5000)::numeric, 2)
+FROM generate_series(1, 1000) g;
+
+-- 1,000,000 orders. Dates grow with the id, like a real table that is appended to.
+INSERT INTO orders (customer_id, order_date, status, total)
+SELECT 1 + floor(random() * 100000)::int,
+       date '2022-01-01' + (g / 1000),
+       CASE WHEN r &lt; 0.90 THEN 'delivered' WHEN r &lt; 0.95 THEN 'shipped'
+            WHEN r &lt; 0.98 THEN 'cancelled' ELSE 'pending' END,
+       round((100 + random() * 9900)::numeric, 2)
+FROM (SELECT g, random() AS r FROM generate_series(1, 1000000) g) s;
+
+INSERT INTO order_items (order_id, product_id, quantity, unit_price)
+SELECT o.id, 1 + (o.id * 7 + k * 13) % 1000, 1 + (o.id + k) % 3, round((50 + random() * 5000)::numeric, 2)
+FROM orders o CROSS JOIN generate_series(1, 2) k;
+
+VACUUM ANALYZE;</code></pre>
+
+<pre><code class="lang-sql">SELECT relname AS table, reltuples::bigint AS rows_estimate, relpages AS pages,
+       pg_size_pretty(pg_relation_size(oid)) AS heap_size
+FROM pg_class
+WHERE relname IN ('customers','products','orders','order_items')
+ORDER BY relpages DESC;</code></pre>
+<pre><code class="lang-text">    table    | rows_estimate | pages | heap_size 
+-------------+---------------+-------+-----------
+ order_items |       2000000 | 12739 | 100 MB
+ orders      |       1000000 |  7353 | 57 MB
+ customers   |        100000 |  1030 | 8240 kB
+ products    |          1000 |     8 | 64 kB
+(4 rows)</code></pre>
+
+<h2>How Postgres stores data</h2>
+
+<div class="analogy"><p>Think of a table as a thick ring binder. The binder holds numbered pages of the same size. On each page, rows are written wherever there is free space. There is no order. To find one row without help you must read every page. An index is a separate, sorted list that says "customer 4242: binder page 17, line 3".</p></div>
+
+<p>A table in Postgres is stored as a <b>heap</b>: an unordered collection of rows. On disk the heap is one or more files (a new file starts after each 1 GB). Each file is cut into <b>pages</b> (also called blocks) of 8 kB. A page is the unit Postgres reads from disk, keeps in memory and writes back.</p>
+
+<p>A stored row version is called a <b>tuple</b>. Each tuple has a header of about 23 bytes with bookkeeping for transactions, then the column values. The address of a tuple is its <b>ctid</b>: (page number, slot number in the page).</p>
+
+<figure class="fig">
+  <svg viewBox="0 0 680 290" width="680" role="img" aria-label="Layout of one 8 kilobyte heap page">
+    <rect class="svg-box" x="20" y="30" width="400" height="230" rx="8"/>
+    <rect class="svg-acc" x="28" y="38" width="384" height="26" rx="4"/>
+    <text class="svg-txt" x="220" y="56" text-anchor="middle">page header (24 bytes)</text>
+    <rect class="svg-ok" x="28" y="70" width="44" height="24" rx="4"/><text class="svg-txt" x="50" y="87" text-anchor="middle">1</text>
+    <rect class="svg-ok" x="76" y="70" width="44" height="24" rx="4"/><text class="svg-txt" x="98" y="87" text-anchor="middle">2</text>
+    <rect class="svg-ok" x="124" y="70" width="44" height="24" rx="4"/><text class="svg-txt" x="146" y="87" text-anchor="middle">3</text>
+    <text class="svg-dim" x="180" y="87">line pointers grow this way →</text>
+    <text class="svg-dim" x="220" y="140" text-anchor="middle">free space</text>
+    <rect class="svg-warn" x="28" y="176" width="120" height="34" rx="4"/><text class="svg-txt" x="88" y="198" text-anchor="middle">tuple 3</text>
+    <rect class="svg-warn" x="152" y="176" width="130" height="34" rx="4"/><text class="svg-txt" x="217" y="198" text-anchor="middle">tuple 2</text>
+    <rect class="svg-warn" x="286" y="176" width="126" height="34" rx="4"/><text class="svg-txt" x="349" y="198" text-anchor="middle">tuple 1</text>
+    <text class="svg-dim" x="220" y="236" text-anchor="middle">← tuples are added from the end of the page</text>
+    <path class="svg-flow" d="M50 94 C 50 140, 349 130, 349 176"/>
+    <path class="svg-flow" d="M98 94 C 98 150, 217 140, 217 176"/>
+    <rect class="svg-box" x="450" y="30" width="210" height="110" rx="8"/>
+    <text class="svg-txt" x="555" y="52" text-anchor="middle">index entry</text>
+    <text class="svg-dim" x="555" y="76" text-anchor="middle">key: customer_id = 4242</text>
+    <text class="svg-dim" x="555" y="96" text-anchor="middle">ctid: (17, 1)</text>
+    <text class="svg-dim" x="555" y="124" text-anchor="middle">page 17, line pointer 1</text>
+    <path class="svg-flow" d="M450 96 C 380 96, 120 40, 50 70"/>
+    <rect class="svg-box" x="450" y="160" width="210" height="100" rx="8"/>
+    <text class="svg-txt" x="555" y="182" text-anchor="middle">tuple</text>
+    <text class="svg-dim" x="555" y="206" text-anchor="middle">header: xmin, xmax, ctid, flags</text>
+    <text class="svg-dim" x="555" y="226" text-anchor="middle">null bitmap</text>
+    <text class="svg-dim" x="555" y="246" text-anchor="middle">column values</text>
+  </svg>
+  <figcaption>One 8 kB heap page. An index entry stores a ctid. The ctid names a line pointer, and the line pointer says where the tuple sits inside the page.</figcaption>
+</figure>
+
+<pre><code class="lang-sql">SELECT ctid, id, customer_id, order_date, status FROM orders WHERE id IN (1, 2, 3, 137, 138);</code></pre>
+<pre><code class="lang-text"> ctid  | id  | customer_id | order_date |  status   
+-------+-----+-------------+------------+-----------
+ (0,1) |   1 |       63652 | 2022-01-01 | delivered
+ (0,2) |   2 |       39838 | 2022-01-01 | delivered
+ (0,3) |   3 |       63046 | 2022-01-01 | delivered
+ (1,1) | 137 |       49418 | 2022-01-01 | delivered
+ (1,2) | 138 |       80878 | 2022-01-01 | delivered
+(5 rows)</code></pre>
+<p>Orders 1, 2 and 3 are in page 0. Around 136 orders fit in one page here, so order 137 is the first row of page 1.</p>
+
+<h3>What happens on UPDATE and DELETE</h3>
+<p>Postgres never changes a tuple in place. An <code>UPDATE</code> writes a <b>new tuple</b> (a new row version) and marks the old one as ended. A <code>DELETE</code> only marks the tuple as ended. Old versions stay in the page as <b>dead tuples</b> until <code>VACUUM</code> removes them and makes the space reusable. This design is called MVCC (multi-version concurrency control) and is covered in <a href="03-transactions-advanced.html">Part 3</a>. For this page, remember two results: a heavily updated table collects dead tuples (<b>bloat</b>), and every new row version may need new index entries.</p>
+<pre><code class="lang-sql">SELECT ctid FROM orders WHERE id = 1;
+UPDATE orders SET status = 'shipped' WHERE id = 1;
+SELECT ctid FROM orders WHERE id = 1;      -- the row "moved": it is a new tuple</code></pre>
+<pre><code class="lang-text"> ctid  
+-------
+ (0,1)
+(1 row)
+
+    ctid    
+------------
+ (7352,129)
+(1 row)</code></pre>
+
+<h3>TOAST: where large values go</h3>
+<p>A tuple must fit in one 8 kB page. When a row is wider than about 2 kB, Postgres uses <b>TOAST</b> (The Oversized-Attribute Storage Technique). It first compresses large values such as long <code>text</code> or <code>jsonb</code>. If the row is still too big, it moves those values out into a separate TOAST table, cut into chunks, and leaves a small pointer in the main tuple. A single value can be up to 1 GB.</p>
+<ul>
+  <li>Good: the main table stays narrow, so scans that do not need the big column are fast.</li>
+  <li>Cost: reading a TOASTed value means extra lookups and decompression. This is one concrete reason why <code>SELECT *</code> can be much slower than selecting the columns you need.</li>
+</ul>
+
+<div class="key"><p>Performance in Postgres is mostly about <b>how many pages a query must read</b>. A plan that touches 4 pages is fast. A plan that touches 7,000 pages is slow. Everything on this page is a way to read fewer pages.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is a heap, a page and a tuple in PostgreSQL?</summary>
+  <p>The heap is the table's main storage: an unordered set of rows in files. Files are divided into 8 kB pages, the unit of disk I/O and of the buffer cache. A tuple is one stored version of a row inside a page: a header with transaction information and then the column values. Rows are not kept in any order, so finding a row by value without an index means reading every page.</p>
+  <details class="cross">
+    <summary>What is a ctid, and can an application use it as a row id?</summary>
+    <p>The ctid is the physical address (page, slot) of a tuple. Indexes store ctids to point at rows. It is not stable: an update creates a new tuple with a new ctid, and <code>VACUUM FULL</code> or <code>CLUSTER</code> rewrites the table and changes all of them. Use it only for one-off jobs such as removing duplicates in a table without a key.</p>
+  </details>
+  <details class="cross">
+    <summary>Is a Postgres table stored in primary key order, like InnoDB in MySQL?</summary>
+    <p>No. InnoDB tables are clustered: the rows live inside the primary key B-tree. A Postgres table is a heap, and the primary key is a separate index that points into it. A lookup by primary key therefore reads the index and then the heap page. The <code>CLUSTER</code> command can rewrite a table once in the order of an index, but the order is not maintained afterwards.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is TOAST and how does it affect query performance?</summary>
+  <p>TOAST is how Postgres stores values too large for a page. Rows above roughly 2 kB have their big variable-length columns compressed and, if needed, moved to a side table in chunks, with a pointer left behind. It keeps the main heap small, which helps scans that skip those columns. It hurts queries that fetch them: each value needs an index lookup in the TOAST table, several chunk reads and decompression. So I do not select big <code>jsonb</code> or <code>text</code> columns in list queries, and I do not keep hot, frequently updated fields inside a large JSON document.</p>
+  <details class="cross">
+    <summary>If I update only a small integer column of a row that has a large TOASTed jsonb, is the jsonb rewritten?</summary>
+    <p>No. The new tuple version reuses the pointer to the existing TOAST value when that column did not change. If the jsonb itself changes, even by one key, the whole value is written again.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why does an UPDATE in Postgres create a new row version, and what does it cost?</summary>
+  <p>Because of MVCC: readers that started earlier must still see the old version, so it cannot be overwritten. The update writes a complete new tuple and sets the end marker on the old one. Costs: the table needs space for both versions until vacuum cleans up, the change is logged in the WAL, and every index normally needs a new entry pointing at the new tuple, even when the indexed columns did not change. The exception is a HOT update, explained in the index costs section.</p>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-sql">CREATE TABLE t (id integer PRIMARY KEY, v text);
+INSERT INTO t VALUES (1, 'a');
+UPDATE t SET v = 'b' WHERE id = 1;
+UPDATE t SET v = 'c' WHERE id = 1;
+SELECT ctid FROM t;</code></pre>
+  <details><summary>Show output and why</summary><p><code>(0,3)</code>. The insert created the tuple at slot 1. Each update wrote a new version: slot 2, then slot 3. Slots 1 and 2 are now dead tuples waiting for vacuum.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Table = heap = unordered tuples in 8 kB pages.</li>
+  <li>ctid = (page, slot). Indexes store ctids. A ctid changes on update.</li>
+  <li>UPDATE = new tuple + dead old tuple. DELETE = dead tuple. VACUUM reclaims.</li>
+  <li>TOAST moves values over about 2 kB out of the row, compressed, in chunks.</li>
+  <li>The cost of a query is roughly the number of pages it reads.</li>
+  <li>A Postgres table is not ordered by its primary key.</li>
+</ul></div>
+
+<h2>How a query runs</h2>
+
+<div class="analogy"><p>You ask a taxi driver to take you to the airport. The driver first understands the sentence (parse), translates "the airport" to a real address (rewrite), looks at the map and the traffic to choose a route (plan), and then drives (execute). A bad route with perfect driving is still slow. Most query tuning is about the route.</p></div>
+
+<div class="flow" data-title="From SQL text to rows">
+  <div class="step">Parser<p>Checks the syntax and builds a parse tree. Then the analyzer resolves names: do these tables and columns exist, what are their types?</p></div>
+  <div class="step">Rewriter<p>Applies rules. The main one: a view in the query is replaced by the view's own query.</p></div>
+  <div class="step">Planner<p>Also called the optimizer. Lists possible ways to run the query, estimates the cost of each using table statistics, and keeps the cheapest. The output is a plan: a tree of nodes.</p></div>
+  <div class="step">Executor<p>Runs the plan. The top node asks its child for the next row, that node asks its child, and so on down to the scans. Rows flow upward one at a time.</p></div>
+</div>
+
+<p>The planner has three kinds of decision to make:</p>
+<ul>
+  <li><b>Access path</b> for each table: sequential scan, index scan, index-only scan, bitmap scan.</li>
+  <li><b>Join method</b> for each join: nested loop, hash join, merge join.</li>
+  <li><b>Join order:</b> with several tables, which pair is joined first.</li>
+</ul>
+
+<h3>The cost model</h3>
+<p>The planner gives every plan a number called <b>cost</b>. Cost has no real unit. By convention, 1.0 is the effort of reading one page sequentially. The main settings:</p>
+<table>
+  <tr><th>Setting</th><th>Default</th><th>Meaning</th></tr>
+  <tr><td><code>seq_page_cost</code></td><td>1.0</td><td>Read one page in sequence.</td></tr>
+  <tr><td><code>random_page_cost</code></td><td>4.0</td><td>Read one page at a random position. On SSD storage many teams lower it to about 1.1.</td></tr>
+  <tr><td><code>cpu_tuple_cost</code></td><td>0.01</td><td>Process one row.</td></tr>
+  <tr><td><code>cpu_index_tuple_cost</code></td><td>0.005</td><td>Process one index entry.</td></tr>
+  <tr><td><code>cpu_operator_cost</code></td><td>0.0025</td><td>Evaluate one operator or function, such as one <code>=</code>.</td></tr>
+</table>
+<p>You can check the arithmetic. The <code>orders</code> table has 7,353 pages and 1,000,000 rows. A sequential scan with one filter costs 7353 × 1.0 + 1,000,000 × 0.01 + 1,000,000 × 0.0025 = <b>19853</b>. That is exactly the number in the plan below.</p>
+
+<pre><code class="lang-sql">EXPLAIN SELECT * FROM orders WHERE customer_id = 4242;</code></pre>
+<pre><code class="lang-text">Seq Scan on orders  (cost=0.00..19853.00 rows=11 width=27)
+  Filter: (customer_id = 4242)</code></pre>
+
+<details class="qa" data-level="basic">
+  <summary>What are the stages a SQL statement goes through in PostgreSQL?</summary>
+  <p>Parse, rewrite, plan, execute. The parser checks grammar and builds a tree, and the analyzer attaches real tables, columns and types. The rewriter expands views and rules. The planner generates candidate plans, estimates each one's cost from statistics and picks the cheapest. The executor runs the chosen plan node by node and returns rows. Performance problems are nearly always in the planning choice or in the amount of data the executor must touch, not in parsing.</p>
+  <details class="cross">
+    <summary>What is a prepared statement and which stages does it save?</summary>
+    <p>A prepared statement is parsed and analyzed once and then executed many times with different parameter values. It saves parse and rewrite work each time. For planning, Postgres first makes a custom plan per execution using the actual values. After five executions it may switch to a cached generic plan if that is not estimated to be worse. The setting <code>plan_cache_mode</code> can force either behaviour.</p>
+  </details>
+  <details class="cross">
+    <summary>When is a generic plan a problem?</summary>
+    <p>When the data is skewed. With <code>status = $1</code>, the best plan for 'pending' (2 percent of rows) is an index scan, and for 'delivered' (90 percent) a sequential scan. A generic plan must pick one for all values. If I see a prepared query that is fast for some parameters and very slow for others, I test with <code>plan_cache_mode = force_custom_plan</code>.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What does "cost" mean in a query plan?</summary>
+  <p>Cost is the planner's estimate of the work a plan needs, in arbitrary units where reading one page sequentially is 1.0. It combines estimated page reads (sequential and random) with CPU work per row and per operator. The planner compares the cost of alternative plans and runs the lowest. Cost is not time, and it is only as good as the row estimates behind it. A plan with a low cost that runs slowly usually means a wrong row estimate.</p>
+  <details class="cross">
+    <summary>Why is random_page_cost four times seq_page_cost, and should you change it?</summary>
+    <p>The default models spinning disks, where a random read needs a head movement, and assumes much of the data is cached. On SSDs random and sequential reads cost almost the same, so 4.0 makes index scans look more expensive than they are, and the planner picks sequential scans too early. Lowering it to around 1.1 on SSD storage is a common and safe adjustment. I change it deliberately and check a few important plans before and after.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Parser → rewriter → planner → executor.</li>
+  <li>The planner chooses access paths, join methods and join order by estimated cost.</li>
+  <li>Cost unit: one sequential page read = 1.0. Random page = 4.0 by default.</li>
+  <li>Cost depends on row estimates, which come from statistics.</li>
+  <li>The executor pulls rows from the top node down to the scans.</li>
+  <li>Prepared statements skip parsing. Generic plans can hurt on skewed data.</li>
+</ul></div>
+
+<h2>Sequential scan vs index scan</h2>
+
+<p>A <b>sequential scan</b> (Seq Scan) reads every page of the table from first to last and tests every row. An <b>index scan</b> walks the index to the matching entries and then fetches only those rows from the heap. Here is the same query without and with an index.</p>
+
+<pre><code class="lang-sql">EXPLAIN ANALYZE SELECT * FROM orders WHERE customer_id = 4242;</code></pre>
+<pre><code class="lang-text">Seq Scan on orders  (cost=0.00..19853.00 rows=11 width=27) (actual time=3.414..61.384 rows=11.00 loops=1)
+  Filter: (customer_id = 4242)
+  Rows Removed by Filter: 999989
+  Buffers: shared hit=7353
+Planning Time: 0.223 ms
+Execution Time: 61.424 ms</code></pre>
+<p>All 7,353 pages were read (<code>Buffers: shared hit=7353</code>) and 999,989 rows were thrown away to return 11.</p>
+
+<pre><code class="lang-sql">CREATE INDEX orders_customer_id_idx ON orders (customer_id);
+EXPLAIN ANALYZE SELECT * FROM orders WHERE customer_id = 4242;</code></pre>
+<pre><code class="lang-text">Bitmap Heap Scan on orders  (cost=4.51..47.37 rows=11 width=27) (actual time=0.043..0.073 rows=11.00 loops=1)
+  Recheck Cond: (customer_id = 4242)
+  Heap Blocks: exact=11
+  Buffers: shared hit=11 read=3
+  ->  Bitmap Index Scan on orders_customer_id_idx  (cost=0.00..4.51 rows=11 width=0) (actual time=0.031..0.031 rows=11.00 loops=1)
+        Index Cond: (customer_id = 4242)
+        Index Searches: 1
+        Buffers: shared read=3
+Planning Time: 0.363 ms
+Execution Time: 0.111 ms</code></pre>
+<p>With the index, the query touches about 14 pages: 3 in the index and 11 in the heap, one per matching row. The time drops from tens of milliseconds to well under one.</p>
+
+<h3>Why the planner sometimes ignores your index</h3>
+<p>An index is not always faster. Fetching a row through an index costs a <b>random</b> page read. Reading the table in sequence is cheap per page, and the operating system reads ahead. If a query needs a large share of the table, thousands of random reads cost more than one pass over everything. The planner estimates that share. It is called <b>selectivity</b>: the fraction of rows a condition keeps. A condition that keeps few rows is "highly selective".</p>
+
+<p>The <code>status</code> column has four values: 90 percent 'delivered', 5 percent 'shipped', 3 percent 'cancelled', 2 percent 'pending'. Same index, two different plans:</p>
+
+<pre><code class="lang-sql">CREATE INDEX orders_status_idx ON orders (status);
+EXPLAIN ANALYZE SELECT * FROM orders WHERE status = 'delivered';</code></pre>
+<pre><code class="lang-text">Seq Scan on orders  (cost=0.00..19853.00 rows=899967 width=27) (actual time=0.013..65.455 rows=900056.00 loops=1)
+  Filter: (status = 'delivered'::text)
+  Rows Removed by Filter: 99944
+  Buffers: shared hit=7353
+Planning Time: 0.311 ms
+Execution Time: 95.747 ms</code></pre>
+<pre><code class="lang-sql">CREATE INDEX orders_status_idx ON orders (status);
+EXPLAIN ANALYZE SELECT * FROM orders WHERE status = 'pending';</code></pre>
+<pre><code class="lang-text">Bitmap Heap Scan on orders  (cost=225.62..7825.71 rows=19767 width=27) (actual time=1.788..12.839 rows=20068.00 loops=1)
+  Recheck Cond: (status = 'pending'::text)
+  Heap Blocks: exact=6897
+  Buffers: shared hit=6897 read=19
+  ->  Bitmap Index Scan on orders_status_idx  (cost=0.00..220.68 rows=19767 width=0) (actual time=0.978..0.978 rows=20068.00 loops=1)
+        Index Cond: (status = 'pending'::text)
+        Index Searches: 1
+        Buffers: shared read=19
+Planning Time: 0.368 ms
+Execution Time: 13.565 ms</code></pre>
+<p>For 'delivered' the planner expects 900,000 rows, sees that the index would mean a huge number of extra reads, and scans the table. For 'pending' it expects about 20,000 rows and uses the index through a bitmap scan (explained in the EXPLAIN section). The planner was right both times.</p>
+
+<p>How does it know the 90 percent? From <b>statistics</b> that <code>ANALYZE</code> collects by sampling the table. They are visible in the view <code>pg_stats</code>:</p>
+<pre><code class="lang-sql">SELECT attname, n_distinct, most_common_vals, most_common_freqs
+FROM pg_stats WHERE tablename = 'orders' AND attname = 'status';
+SELECT attname, n_distinct, round(correlation::numeric, 2) AS correlation
+FROM pg_stats WHERE tablename = 'orders'
+ORDER BY attname;</code></pre>
+<pre><code class="lang-text"> attname | n_distinct |           most_common_vals            |              most_common_freqs              
+---------+------------+---------------------------------------+---------------------------------------------
+ status  |          4 | {delivered,shipped,cancelled,pending} | {0.89996666,0.049666665,0.0306,0.019766666}
+(1 row)
+
+   attname   | n_distinct | correlation 
+-------------+------------+-------------
+ customer_id |      92032 |        0.00
+ id          |         -1 |        1.00
+ order_date  |       1000 |        1.00
+ status      |          4 |        0.81
+ total       |  -0.505668 |       -0.01
+(5 rows)</code></pre>
+<ul>
+  <li><code>most_common_vals</code> and <code>most_common_freqs</code>: the frequent values and the fraction of rows each one has. This is where 0.9 for 'delivered' comes from.</li>
+  <li><code>n_distinct</code>: the number of different values. A negative number means a fraction of the row count.</li>
+  <li><code>correlation</code>: how closely the physical row order follows the column order. 1 means the table is physically sorted by this column, which makes index range scans cheap because neighbouring index entries point to the same pages.</li>
+</ul>
+
+<table>
+  <tr><th>Reason the index is not used</th><th>How to confirm</th></tr>
+  <tr><td>The condition matches too many rows (low selectivity)</td><td>Compare estimated rows with the table size. The seq scan is correct.</td></tr>
+  <tr><td>The table is small (a few pages)</td><td>One or two page reads beat any index. Correct.</td></tr>
+  <tr><td>The predicate does not match the index: function on the column, cast, leading wildcard, wrong column order</td><td>Look at the <code>Filter:</code> line. See the playbook section.</td></tr>
+  <tr><td>Statistics are stale or missing</td><td>Estimated rows far from actual rows. Run <code>ANALYZE</code>.</td></tr>
+  <tr><td>Cost settings do not match the hardware</td><td><code>random_page_cost = 4</code> on SSD.</td></tr>
+</table>
+
+<div class="tip"><p>To test whether an index <b>could</b> be used, run <code>SET enable_seqscan = off;</code> in your own session and <code>EXPLAIN</code> again. This setting makes sequential scans look extremely expensive. If the plan still shows a Seq Scan, the index cannot serve this predicate at all. If an index plan appears, compare its real time with the original. This is a diagnosis tool. Never set it in production configuration.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between a sequential scan and an index scan?</summary>
+  <p>A sequential scan reads every page of the table in order and checks every row against the condition. Its cost grows with the table size and does not depend on how many rows match. An index scan descends a B-tree to the first matching entry, reads matching entries in order, and for each one fetches the heap page that holds the row. Its cost grows with the number of matching rows. Index scans win when few rows match. Sequential scans win when a large part of the table matches, or when the table is tiny.</p>
+  <details class="cross">
+    <summary>At what percentage of rows does Postgres switch from index to sequential scan?</summary>
+    <p>There is no fixed number. It is a cost comparison that depends on the row width, on <code>random_page_cost</code>, on the correlation between index order and heap order, and on whether a bitmap scan or an index-only scan is possible. As a rough feeling, with default settings and poor correlation the switch often happens somewhere between 5 and 15 percent of the table. For a perfectly correlated column an index scan can stay cheaper for much larger fractions.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>I created an index but EXPLAIN still shows a Seq Scan. Why?</summary>
+  <p>I check in this order. One: selectivity. If the condition matches a large share of rows, or the table has only a few pages, the sequential scan is the right plan. Two: the predicate shape. A function or cast on the column, a <code>LIKE</code> with a leading wildcard, a type mismatch, or a condition on a non-leading column of a composite index cannot use the index. The plan shows the condition under <code>Filter:</code> and not <code>Index Cond:</code>. Three: statistics. If estimated rows are far from actual rows, I run <code>ANALYZE</code>. Four: cost settings such as <code>random_page_cost</code>. Finally I confirm with <code>SET enable_seqscan = off</code> in a test session to see whether an index plan exists and how fast it really is.</p>
+  <details class="cross">
+    <summary>With enable_seqscan off the index plan runs 5 times faster than the seq scan the planner chose. What does that tell you?</summary>
+    <p>That the planner's cost estimate is wrong for this query, not that the planner is broken. Usual causes: <code>random_page_cost</code> too high for SSD or for data that is fully cached, <code>effective_cache_size</code> too low, or a row estimate that is too high. I fix the input (settings or statistics) so that the planner chooses the plan itself. I do not leave <code>enable_seqscan</code> off.</p>
+  </details>
+  <details class="cross">
+    <summary>Can you force Postgres to use a specific index with a hint?</summary>
+    <p>Core Postgres has no index hints. The design choice is that a hint fixes a plan that may become wrong when data changes. The tools are: correct statistics, extended statistics for correlated columns, cost settings, rewriting the query, and the <code>enable_*</code> switches for diagnosis. An extension named <code>pg_hint_plan</code> adds hints for teams that need them.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is selectivity and where does the planner get it?</summary>
+  <p>Selectivity is the estimated fraction of rows that pass a condition, between 0 and 1. Rows out of a scan = table rows × selectivity. The planner computes it from <code>pg_stats</code>: for an equality on a common value it uses the stored frequency. For other values it spreads the remaining fraction over the remaining distinct values. For range conditions it uses the histogram, a list of bucket boundaries with equal row counts. For several conditions joined by AND it multiplies the individual selectivities, which assumes the columns are independent.</p>
+  <details class="cross">
+    <summary>What goes wrong with that independence assumption?</summary>
+    <p>Correlated columns. With <code>city = 'Pune' AND state = 'Maharashtra'</code> the second condition removes nothing, but the planner multiplies two small fractions and expects far too few rows. A too-low estimate leads to nested loops and no parallelism where a hash join would be better. The fix is extended statistics: <code>CREATE STATISTICS s (dependencies) ON city, state FROM addresses</code>, then <code>ANALYZE</code>.</p>
+  </details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-sql">-- departments has 4 rows and a primary key index on id
+EXPLAIN SELECT * FROM departments WHERE id = 2;</code></pre>
+  <details><summary>Show output and why</summary><p>A <code>Seq Scan on departments</code> with <code>Filter: (id = 2)</code>. The whole table is one page. Reading that one page costs less than reading an index page and then the heap page. Small tables are scanned sequentially even when a perfect index exists. This is correct, not a bug.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Seq scan cost follows table size. Index scan cost follows matching rows.</li>
+  <li>Selectivity = fraction of rows kept. Low fraction: index. High fraction: seq scan.</li>
+  <li>The planner reads <code>pg_stats</code>: common values, histogram, n_distinct, correlation.</li>
+  <li>Index ignored? Check selectivity, table size, predicate shape, statistics, cost settings.</li>
+  <li><code>SET enable_seqscan = off</code> is for diagnosis in one session only.</li>
+  <li>No index hints in core Postgres.</li>
+</ul></div>
+
+<h2>B-tree indexes from zero</h2>
+
+<div class="analogy"><p>A printed dictionary is sorted, so you never read it from page 1. You open in the middle, see that your word comes earlier, open the first half in its middle, and so on. A B-tree is the same idea with a small signpost at each step: "words before M go left, words from M go right". A few signposts take you to the right page out of millions.</p></div>
+
+<p>An <b>index</b> is a separate structure that maps column values to the location (ctid) of the rows. The default index type in Postgres is the <b>B-tree</b> (balanced tree). <code>CREATE INDEX</code> without a type creates one. Primary keys and unique constraints use one.</p>
+
+<p>The tree is made of 8 kB pages, like the table:</p>
+<ul>
+  <li><b>Leaf pages</b> are the bottom level. They hold the index entries: (key value, ctid), sorted by key. Each leaf page is linked to its left and right neighbour.</li>
+  <li><b>Internal pages</b> hold signposts: separator keys and pointers to pages one level down.</li>
+  <li><b>The root</b> is the single page at the top where every search starts.</li>
+</ul>
+<p>"Balanced" means every leaf is at the same depth. A page holds hundreds of keys, so the tree is very flat. One million integer keys need only about three levels. One billion need four or five.</p>
+
+<figure class="fig">
+  <svg viewBox="0 0 690 300" width="690" role="img" aria-label="B-tree with a root, two internal pages and four linked leaf pages">
+    <rect class="svg-acc" x="285" y="16" width="120" height="34" rx="6"/><text class="svg-txt" x="345" y="38" text-anchor="middle">root: 500</text>
+    <rect class="svg-box" x="110" y="106" width="130" height="34" rx="6"/><text class="svg-txt" x="175" y="128" text-anchor="middle">internal: 250</text>
+    <rect class="svg-acc" x="450" y="106" width="130" height="34" rx="6"/><text class="svg-txt" x="515" y="128" text-anchor="middle">internal: 750</text>
+    <path class="svg-line" d="M320 50 L175 106"/><path class="svg-line" d="M370 50 L515 106"/>
+    <text class="svg-dim" x="222" y="76">key &lt; 500</text><text class="svg-dim" x="452" y="76">key ≥ 500</text>
+    <rect class="svg-box" x="20" y="206" width="140" height="50" rx="6"/>
+    <text class="svg-txt" x="90" y="226" text-anchor="middle">1 ... 249</text><text class="svg-dim" x="90" y="246" text-anchor="middle">key → ctid</text>
+    <rect class="svg-box" x="190" y="206" width="140" height="50" rx="6"/>
+    <text class="svg-txt" x="260" y="226" text-anchor="middle">250 ... 499</text><text class="svg-dim" x="260" y="246" text-anchor="middle">key → ctid</text>
+    <rect class="svg-ok" x="360" y="206" width="140" height="50" rx="6"/>
+    <text class="svg-txt" x="430" y="226" text-anchor="middle">500 ... 749</text><text class="svg-dim" x="430" y="246" text-anchor="middle">key → ctid</text>
+    <rect class="svg-box" x="530" y="206" width="140" height="50" rx="6"/>
+    <text class="svg-txt" x="600" y="226" text-anchor="middle">750 ... 999</text><text class="svg-dim" x="600" y="246" text-anchor="middle">key → ctid</text>
+    <path class="svg-line" d="M150 140 L90 206"/><path class="svg-line" d="M200 140 L260 206"/>
+    <path class="svg-line" d="M490 140 L430 206"/><path class="svg-line" d="M540 140 L600 206"/>
+    <path class="svg-flow" d="M160 231 H190"/><path class="svg-flow" d="M330 231 H360"/><path class="svg-flow" d="M500 231 H530"/>
+    <text class="svg-dim" x="345" y="284" text-anchor="middle">Search for 612: root (≥ 500, go right) → internal (&lt; 750, go left) → leaf 500...749 → ctid → heap page</text>
+  </svg>
+  <figcaption>Three page reads find the entry. The dashed links between leaves let a range scan continue sideways without going back up.</figcaption>
+</figure>
+
+<h3>Lookup</h3>
+<p><code>WHERE id = 500000</code>: start at the root, compare the key with the separators, follow one pointer down, repeat until a leaf, find the entry in the leaf, read the ctid, fetch that heap page. The plan below reads 4 pages in total: 3 index pages (root, internal, leaf) and 1 heap page.</p>
+<pre><code class="lang-sql">EXPLAIN ANALYZE SELECT * FROM orders WHERE id = 500000;</code></pre>
+<pre><code class="lang-text">Index Scan using orders_pkey on orders  (cost=0.42..8.44 rows=1 width=27) (actual time=0.023..0.023 rows=1.00 loops=1)
+  Index Cond: (id = 500000)
+  Index Searches: 1
+  Buffers: shared hit=4
+Planning Time: 0.595 ms
+Execution Time: 0.064 ms</code></pre>
+
+<h3>Range scan and leaf links</h3>
+<p><code>WHERE id BETWEEN 1000 AND 1200</code>: descend once to the leaf that holds 1000, then walk to the right along the leaf links, reading entries until the key passes 1200. Because leaves are sorted, the rows also come out <b>in key order</b>. That is why a B-tree can serve <code>ORDER BY</code>, <code>MIN</code>, <code>MAX</code> and <code>LIMIT</code> without sorting.</p>
+<pre><code class="lang-sql">EXPLAIN ANALYZE SELECT id, total FROM orders WHERE id BETWEEN 1000 AND 1200 ORDER BY id;</code></pre>
+<pre><code class="lang-text">Index Scan using orders_pkey on orders  (cost=0.42..13.37 rows=197 width=10) (actual time=0.018..0.051 rows=201.00 loops=1)
+  Index Cond: ((id >= 1000) AND (id &lt;= 1200))
+  Index Searches: 1
+  Buffers: shared hit=6
+Planning Time: 0.474 ms
+Execution Time: 0.091 ms</code></pre>
+<p>There is no Sort node in the plan. The index already delivers the order.</p>
+
+<h3>What a B-tree can answer</h3>
+<table>
+  <tr><th>Predicate</th><th>B-tree usable?</th><th>Why</th></tr>
+  <tr><td><code>=</code>, <code>IN (...)</code></td><td>Yes</td><td>One descent per value.</td></tr>
+  <tr><td><code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>BETWEEN</code></td><td>Yes</td><td>Descend to the start, walk the leaves.</td></tr>
+  <tr><td><code>IS NULL</code>, <code>IS NOT NULL</code></td><td>Yes</td><td>NULLs are stored in the index, at one end.</td></tr>
+  <tr><td><code>ORDER BY col</code>, <code>MIN(col)</code>, <code>MAX(col)</code></td><td>Yes</td><td>Leaves are sorted. The index can be read in both directions.</td></tr>
+  <tr><td><code>LIKE 'abc%'</code></td><td>Yes, with a condition (below)</td><td>A fixed prefix is a range: from 'abc' up to, not including, 'abd'.</td></tr>
+  <tr><td><code>LIKE '%abc'</code>, <code>LIKE '%abc%'</code></td><td>No</td><td>No known start. Matching values are scattered over the whole sorted order.</td></tr>
+  <tr><td><code>&lt;&gt;</code> / <code>!=</code></td><td>No</td><td>"Everything except one value" is nearly the whole index.</td></tr>
+  <tr><td><code>lower(col) = 'x'</code> on an index on <code>col</code></td><td>No</td><td>The index is sorted by <code>col</code>, not by <code>lower(col)</code>.</td></tr>
+</table>
+
+<h3>Why LIKE 'abc%' works and '%abc' does not</h3>
+<p>A dictionary helps you find all words that <b>start</b> with "post": they sit together. It does not help you find all words that <b>end</b> with "gres": they are spread over the whole book. A B-tree on <code>email</code> is that dictionary.</p>
+<p>One Postgres detail matters here. Prefix matching through a normal B-tree works only if the index sorts text byte by byte: the "C" collation. Most databases use a language collation such as <code>en_US.UTF-8</code>, whose sort order does not match byte-wise prefix rules. For those you create the index with the operator class <code>text_pattern_ops</code>.</p>
+<pre><code class="lang-sql">EXPLAIN ANALYZE SELECT id FROM customers WHERE email LIKE 'user4242%';   -- unique index on email exists</code></pre>
+<pre><code class="lang-text">Seq Scan on customers  (cost=0.00..2280.00 rows=10 width=4) (actual time=2.453..22.731 rows=11.00 loops=1)
+  Filter: (email ~~ 'user4242%'::text)
+  Rows Removed by Filter: 99989
+  Buffers: shared hit=1030
+Planning Time: 1.496 ms
+Execution Time: 22.765 ms</code></pre>
+<pre><code class="lang-sql">CREATE INDEX customers_email_pattern_idx ON customers (email text_pattern_ops);
+EXPLAIN ANALYZE SELECT id FROM customers WHERE email LIKE 'user4242%';</code></pre>
+<pre><code class="lang-text">Index Scan using customers_email_pattern_idx on customers  (cost=0.42..8.44 rows=10 width=4) (actual time=0.035..0.038 rows=11.00 loops=1)
+  Index Cond: ((email ~>=~ 'user4242'::text) AND (email ~&lt;~ 'user4243'::text))
+  Filter: (email ~~ 'user4242%'::text)
+  Index Searches: 1
+  Buffers: shared hit=2 read=3
+Planning Time: 0.461 ms
+Execution Time: 0.066 ms</code></pre>
+<p>Look at the <code>Index Cond</code>: Postgres rewrote the prefix into a range from <code>'user4242'</code> up to <code>'user4243'</code>. For a leading wildcard no such range exists:</p>
+<pre><code class="lang-sql">CREATE INDEX customers_email_pattern_idx ON customers (email text_pattern_ops);
+EXPLAIN ANALYZE SELECT id FROM customers WHERE email LIKE '%4242@example.com';</code></pre>
+<pre><code class="lang-text">Seq Scan on customers  (cost=0.00..2280.00 rows=10 width=4) (actual time=0.491..11.846 rows=10.00 loops=1)
+  Filter: (email ~~ '%4242@example.com'::text)
+  Rows Removed by Filter: 99990
+  Buffers: shared hit=1030
+Planning Time: 0.349 ms
+Execution Time: 11.873 ms</code></pre>
+<p>The fix for "contains" searches is a trigram index (GIN with <code>pg_trgm</code>), shown in the next section.</p>
+
+<h3>Lab: B-tree stepper</h3>
+<p>This is a small B-tree where a page holds at most 3 keys, so that splits happen quickly. Real pages hold hundreds. Insert keys and watch pages split and the tree grow upward. Search for a key and compare the number of comparisons with a sequential scan. Run a range scan and watch it walk the leaf links.</p>
+
+<div class="lab" id="lab-btree">
+  <div class="viz-head"><span>B-tree stepper (max 3 keys per page)</span><span class="sp"></span><button class="btn" data-reset>Reset</button></div>
+  <div class="lab-body">
+    <div class="lab-row">
+      <input type="number" data-key value="35" min="1" max="999" style="width:80px">
+      <button class="btn pri" data-insert>Insert</button>
+      <button class="btn" data-search>Search</button>
+      <button class="btn" data-rand>Insert 5 random</button>
+      <span>Range from</span>
+      <input type="number" data-lo value="25" min="1" max="999" style="width:70px">
+      <span>to</span>
+      <input type="number" data-hi value="55" min="1" max="999" style="width:70px">
+      <button class="btn" data-range>Range scan</button>
+    </div>
+    <div data-svg style="overflow:auto;padding:6px 0"></div>
+    <div class="lab-out" data-log></div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-btree');
+  if (!root) return;
+  const MAX = 3;
+  const q = s => root.querySelector(s);
+  let tree, log, hi, total;
+  const mkLeaf = keys => ({ leaf: true, keys: keys, next: null });
+  function reset() { tree = mkLeaf([]); log = []; hi = { path: [], leaves: [], found: [] }; total = 0; }
+  function findPath(key) {
+    const path = []; let n = tree, cmp = 0;
+    for (;;) {
+      path.push(n);
+      if (n.leaf) break;
+      let i = 0;
+      while (i < n.keys.length) { cmp++; if (key < n.keys[i]) break; i++; }
+      n = n.kids[i];
+    }
+    return { path: path, cmp: cmp };
+  }
+  function insert(key) {
+    const path = findPath(key).path;
+    const lf = path[path.length - 1];
+    if (lf.keys.indexOf(key) >= 0) { log.push('Key ' + key + ' is already in the index.'); return; }
+    lf.keys.push(key); lf.keys.sort((a, b) => a - b); total++;
+    log.push('Insert ' + key + ': descend ' + path.length + ' level(s) to the leaf, place it in order: [' + lf.keys.join(' ') + ']');
+    let node = lf, level = path.length - 1;
+    while (node.keys.length > MAX) {
+      let sep, right;
+      if (node.leaf) {
+        const mid = Math.ceil(node.keys.length / 2);
+        right = mkLeaf(node.keys.splice(mid));
+        right.next = node.next; node.next = right;
+        sep = right.keys[0];
+        log.push('  Leaf has more than ' + MAX + ' keys: split into [' + node.keys.join(' ') + '] and [' + right.keys.join(' ') + ']. Separator ' + sep + ' is copied up.');
+      } else {
+        const mid = Math.floor(node.keys.length / 2);
+        sep = node.keys[mid];
+        right = { leaf: false, keys: node.keys.splice(mid + 1), kids: node.kids.splice(mid + 1) };
+        node.keys.pop();
+        log.push('  Internal page has more than ' + MAX + ' keys: split, separator ' + sep + ' moves up.');
+      }
+      if (level === 0) {
+        tree = { leaf: false, keys: [sep], kids: [node, right] };
+        log.push('  The root was split. New root [' + sep + ']. The tree is one level taller, and all leaves are still at the same depth.');
+        break;
+      }
+      const parent = path[level - 1];
+      const idx = parent.kids.indexOf(node);
+      parent.keys.splice(idx, 0, sep);
+      parent.kids.splice(idx + 1, 0, right);
+      node = parent; level--;
+    }
+  }
+  function search(key) {
+    const r = findPath(key); let cmp = r.cmp, found = false;
+    const lf = r.path[r.path.length - 1];
+    for (let i = 0; i < lf.keys.length; i++) { cmp++; if (lf.keys[i] === key) { found = true; break; } if (lf.keys[i] > key) break; }
+    hi = { path: r.path, leaves: [], found: found ? [key] : [] };
+    log = ['Search ' + key + ': ' + (found ? 'found' : 'not found') + '.',
+      '  B-tree: ' + r.path.length + ' page(s) visited, ' + cmp + ' comparison(s).',
+      '  Sequential scan: ' + total + ' comparison(s), because an unordered heap must be checked row by row.',
+      '  The gap grows with size: a tree of 1,000,000 keys with real page sizes is still only about 3 pages deep.'];
+  }
+  function range(lo, hi2) {
+    if (lo > hi2) { const t = lo; lo = hi2; hi2 = t; }
+    const r = findPath(lo); let lf = r.path[r.path.length - 1];
+    const leaves = [], found = []; let stop = false;
+    while (lf && !stop) {
+      leaves.push(lf);
+      for (let i = 0; i < lf.keys.length; i++) {
+        if (lf.keys[i] > hi2) { stop = true; break; }
+        if (lf.keys[i] >= lo) found.push(lf.keys[i]);
+      }
+      lf = lf.next;
+    }
+    hi = { path: r.path, leaves: leaves, found: found };
+    log = ['Range ' + lo + ' to ' + hi2 + ': descend once to the leaf for ' + lo + ' (' + r.path.length + ' page(s)),',
+      '  then follow the leaf links to the right: ' + leaves.length + ' leaf page(s) read.',
+      '  Result, already sorted: ' + (found.length ? found.join(', ') : '(no keys)'),
+      '  The scan never goes back up to the root.'];
+  }
+  function render() {
+    const GAP = 16, H = 30, VG = 66, lines = [], nodes = [], leafList = [];
+    let nextX = 8, maxY = 0;
+    const width = n => Math.max(40, n.keys.length * 32 + 12);
+    (function lay(n, d) {
+      n._w = width(n); n._y = 10 + d * VG; if (n._y > maxY) maxY = n._y;
+      if (n.leaf) { n._x = nextX; nextX += n._w + GAP; leafList.push(n); }
+      else {
+        n.kids.forEach(k => lay(k, d + 1));
+        const a = n.kids[0], b = n.kids[n.kids.length - 1];
+        n._x = Math.max(0, (a._x + a._w / 2 + b._x + b._w / 2) / 2 - n._w / 2);
+        n.kids.forEach(k => lines.push([n._x + n._w / 2, n._y + H, k._x + k._w / 2, k._y]));
+      }
+      nodes.push(n);
+    })(tree, 0);
+    const W = Math.max(nextX, 200), HT = maxY + H + 14;
+    let s = '<svg viewBox="0 0 ' + W + ' ' + HT + '" width="' + W + '" height="' + HT + '" role="img" aria-label="B-tree">';
+    lines.forEach(l => { s += '<path class="svg-line" d="M' + l[0] + ' ' + l[1] + ' L' + l[2] + ' ' + l[3] + '"/>'; });
+    for (let i = 0; i + 1 < leafList.length; i++) {
+      const a = leafList[i], b = leafList[i + 1];
+      s += '<path class="svg-flow" d="M' + (a._x + a._w) + ' ' + (a._y + H / 2) + ' H' + b._x + '"/>';
+    }
+    nodes.forEach(n => {
+      const cls = hi.leaves.indexOf(n) >= 0 ? 'svg-ok' : (hi.path.indexOf(n) >= 0 ? 'svg-acc' : 'svg-box');
+      s += '<rect class="' + cls + '" x="' + n._x + '" y="' + n._y + '" width="' + n._w + '" height="' + H + '" rx="6"/>';
+      s += '<text class="svg-txt" text-anchor="middle" x="' + (n._x + n._w / 2) + '" y="' + (n._y + 20) + '">';
+      s += n.keys.length ? n.keys.map(k => (n.leaf && hi.found.indexOf(k) >= 0)
+        ? '<tspan font-weight="800" text-decoration="underline">' + k + '</tspan>' : '<tspan>' + k + '</tspan>').join('<tspan> · </tspan>') : '(empty)';
+      s += '</text>';
+    });
+    q('[data-svg]').innerHTML = s + '</svg>';
+    q('[data-log]').textContent = log.join('\n') + '\n\nKeys in index: ' + total +
+      '. Blue pages: the path from the root. Green pages: leaves read by the range scan.';
+  }
+  const num = sel => { const v = parseInt(q(sel).value, 10); return (v >= 1 && v <= 999) ? v : null; };
+  function start() {
+    reset();
+    [10, 20, 30, 40, 50, 60, 70, 80].forEach(insert);
+    log = ['Start: keys 10 to 80 were inserted one by one. Insert more, search, or run a range scan.'];
+    hi = { path: [], leaves: [], found: [] };
+    render();
+  }
+  q('[data-insert]').addEventListener('click', () => {
+    const k = num('[data-key]'); log = []; hi = { path: [], leaves: [], found: [] };
+    if (k === null) log.push('Enter a key from 1 to 999.'); else { insert(k); hi.path = findPath(k).path; hi.found = [k]; }
+    render();
+  });
+  q('[data-search]').addEventListener('click', () => {
+    const k = num('[data-key]');
+    if (k === null) { log = ['Enter a key from 1 to 999.']; } else search(k);
+    render();
+  });
+  q('[data-rand]').addEventListener('click', () => {
+    log = []; hi = { path: [], leaves: [], found: [] };
+    for (let i = 0; i < 5; i++) insert(1 + Math.floor(Math.random() * 99));
+    render();
+  });
+  q('[data-range]').addEventListener('click', () => {
+    const a = num('[data-lo]'), b = num('[data-hi]');
+    if (a === null || b === null) { log = ['Enter both range ends, from 1 to 999.']; } else range(a, b);
+    render();
+  });
+  q('[data-reset]').addEventListener('click', start);
+  start();
+})();
+</script>
+
+<details class="qa" data-level="basic">
+  <summary>What is a B-tree index and why is a lookup fast?</summary>
+  <p>A B-tree is a sorted, balanced tree of pages. Leaf pages hold (key, row location) entries in key order and are linked to their neighbours. Pages above them hold separator keys that direct a search downward. A lookup reads one page per level, and since each page holds hundreds of keys, a table of millions of rows needs only three or four page reads. The cost grows with the logarithm of the row count, while a sequential scan grows linearly. The trade-off is that every insert, update and delete must also maintain the tree.</p>
+  <details class="cross">
+    <summary>What does "balanced" mean and how does the tree stay balanced?</summary>
+    <p>Every path from the root to a leaf has the same length. The tree grows from the bottom up: when a leaf page is full, it splits into two and a separator is added to the parent. If the parent is full it splits too. If the root splits, a new root is created above it, which is the only way the tree gets taller. So all leaves always stay on the same level.</p>
+  </details>
+  <details class="cross">
+    <summary>Why are the leaf pages linked?</summary>
+    <p>So that a range scan can move from one leaf to the next without climbing back to the parent. After one descent to the start of the range, the scan reads sideways. The links go in both directions, which allows backward scans for <code>ORDER BY ... DESC</code>.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why can LIKE 'abc%' use a B-tree index but LIKE '%abc' cannot?</summary>
+  <p>A B-tree keeps values in sorted order. All strings with the prefix 'abc' are neighbours in that order, between 'abc' and 'abd', so the planner turns the pattern into a range scan. Strings that end with 'abc' have nothing in common at the start, so they are spread across the whole index, and there is no range to scan. In Postgres the prefix case also needs the index to compare text byte-wise: either the database uses the C collation or the index is created with <code>text_pattern_ops</code>.</p>
+  <details class="cross">
+    <summary>How do you make a "contains" search fast?</summary>
+    <p>With the <code>pg_trgm</code> extension and a GIN index using <code>gin_trgm_ops</code>. It indexes every three-character piece of each value, so <code>LIKE '%abc%'</code> and <code>ILIKE</code> can find candidate rows from the index and then recheck them. For word-based search in documents, full-text search with <code>tsvector</code> is the better tool.</p>
+  </details>
+  <details class="cross">
+    <summary>How do you make a suffix search such as "ends with @gmail.com" fast with a plain B-tree?</summary>
+    <p>Index the reversed string: <code>CREATE INDEX ON customers (reverse(email) text_pattern_ops)</code> and query <code>WHERE reverse(email) LIKE reverse('@gmail.com') || '%'</code>. A suffix becomes a prefix. For email domains specifically, a stored or expression index on the domain part is cleaner.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How can an index help ORDER BY and LIMIT?</summary>
+  <p>A B-tree's leaves are in key order, so reading the index from one end returns rows already sorted. With <code>ORDER BY id LIMIT 10</code> the executor reads ten entries and stops. No sort and no full scan. Without a suitable index Postgres must read every matching row, sort or keep a top-N heap, and only then return ten. This is why "latest N" queries need an index whose order matches the <code>ORDER BY</code>.</p>
+  <details class="cross">
+    <summary>Does the index need to be declared DESC for ORDER BY col DESC?</summary>
+    <p>No, for a single column. A B-tree can be scanned backward. The direction in the index definition matters only for multi-column indexes with mixed directions, such as <code>ORDER BY a ASC, b DESC</code>, which needs an index on <code>(a ASC, b DESC)</code> or its exact mirror.</p>
+  </details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-sql">-- B-tree index on orders(total). Which of these can use it as an index condition?
+-- A) WHERE total > 9000
+-- B) WHERE total + 0 > 9000
+-- C) WHERE total <> 500
+-- D) ORDER BY total DESC LIMIT 5</code></pre>
+  <details><summary>Show output and why</summary><p>A and D. A is a range. D reads the index backward and stops after five entries. B wraps the column in an expression, so the index order no longer applies. C excludes one value and keeps almost everything, so there is no useful range.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>B-tree: root, internal pages, linked sorted leaves of (key, ctid).</li>
+  <li>Lookup = one page per level. About 3 levels for a million rows.</li>
+  <li>Range scan = one descent, then walk the leaf links.</li>
+  <li>Sorted leaves give ORDER BY, MIN, MAX and LIMIT without a sort.</li>
+  <li><code>LIKE 'abc%'</code> is a range (needs C collation or <code>text_pattern_ops</code>). <code>LIKE '%abc'</code> is not.</li>
+  <li>Full pages split. A root split adds a level. Leaves stay at equal depth.</li>
+</ul></div>
+
+<h2>Index types and when to use each</h2>
+
+<table>
+  <tr><th>Type</th><th>Good for</th><th>Operators</th><th>Notes</th></tr>
+  <tr><td><b>B-tree</b></td><td>Almost everything scalar: ids, dates, numbers, text equality and ranges</td><td><code>= &lt; &lt;= &gt; &gt;= BETWEEN IN IS NULL</code>, sorting</td><td>The default. Supports unique, multi-column, INCLUDE.</td></tr>
+  <tr><td><b>Hash</b></td><td>Equality only</td><td><code>=</code></td><td>No ranges, no sorting, no unique, single column. Rarely better than B-tree. Sometimes smaller for long keys.</td></tr>
+  <tr><td><b>GIN</b></td><td>Values that contain many items: <code>jsonb</code>, arrays, full-text <code>tsvector</code>, trigrams</td><td><code>@&gt;</code> <code>?</code> <code>&amp;&amp;</code> <code>@@</code>, <code>LIKE '%x%'</code> with pg_trgm</td><td>"Inverted index": one entry per item pointing to all rows that contain it. Fast reads, slower writes.</td></tr>
+  <tr><td><b>GiST</b></td><td>Overlap and distance: ranges, geometry (PostGIS), nearest neighbour</td><td><code>&amp;&amp;</code> <code>@&gt;</code> <code>&lt;-&gt;</code></td><td>Needed for exclusion constraints such as "no overlapping bookings".</td></tr>
+  <tr><td><b>SP-GiST</b></td><td>Data that splits into non-overlapping regions: points, IP ranges, text prefixes</td><td>Depends on the operator class</td><td>Unbalanced trees such as quadtrees and radix trees. A specialist tool.</td></tr>
+  <tr><td><b>BRIN</b></td><td>Huge tables where the column follows the physical row order: timestamps in append-only logs</td><td><code>= &lt; &gt; BETWEEN</code></td><td>Stores only min and max per block range. Tiny. Useless if values are scattered.</td></tr>
+</table>
+
+<h3>GIN for jsonb, arrays and text search</h3>
+<p>GIN means Generalized Inverted Index. A B-tree has one entry per row. A GIN index has one entry per <b>element inside</b> the value (each JSON key and value, each array item, each word), and each entry lists the rows that contain it. It answers "which rows contain X".</p>
+<pre><code class="lang-sql">CREATE EXTENSION pg_trgm;
+CREATE INDEX customers_email_trgm_idx ON customers USING gin (email gin_trgm_ops);
+EXPLAIN ANALYZE SELECT id FROM customers WHERE email LIKE '%4242@example%';</code></pre>
+<pre><code class="lang-text">Bitmap Heap Scan on customers  (cost=99.25..136.42 rows=10 width=4) (actual time=3.714..3.728 rows=10.00 loops=1)
+  Recheck Cond: (email ~~ '%4242@example%'::text)
+  Heap Blocks: exact=10
+  Buffers: shared hit=206
+  ->  Bitmap Index Scan on customers_email_trgm_idx  (cost=0.00..99.25 rows=10 width=0) (actual time=3.706..3.707 rows=10.00 loops=1)
+        Index Cond: (email ~~ '%4242@example%'::text)
+        Index Searches: 1
+        Buffers: shared hit=196
+Planning Time: 0.390 ms
+Execution Time: 3.755 ms</code></pre>
+<p>The "contains" search that no B-tree could serve now uses the trigram index. Other common forms:</p>
+<pre><code class="lang-sql">CREATE INDEX ON products USING gin (attributes);           -- jsonb: attributes @&gt; '{"color":"red"}'
+CREATE INDEX ON articles USING gin (tags);                 -- array: tags @&gt; ARRAY['sql']
+CREATE INDEX ON articles USING gin (to_tsvector('english', body));   -- full-text search
+SELECT id FROM articles
+WHERE to_tsvector('english', body) @@ to_tsquery('english', 'index &amp; scan');</code></pre>
+
+<h3>BRIN for huge ordered tables</h3>
+<p>BRIN means Block Range Index. It divides the table into ranges of pages (128 pages by default) and stores only the smallest and largest value of the column for each range. A query skips every range whose min-max interval cannot contain the value. It works only when the column's values follow the physical order of the table. Our <code>orders.order_date</code> grows with the insert order, so its correlation is 1.</p>
+<pre><code class="lang-sql">CREATE INDEX orders_date_btree ON orders (order_date);
+CREATE INDEX orders_date_brin  ON orders USING brin (order_date);
+SELECT pg_size_pretty(pg_relation_size('orders_date_btree')) AS btree_size,
+       pg_size_pretty(pg_relation_size('orders_date_brin'))  AS brin_size;</code></pre>
+<pre><code class="lang-text"> btree_size | brin_size 
+------------+-----------
+ 7168 kB    | 24 kB
+(1 row)</code></pre>
+<pre><code class="lang-sql">CREATE INDEX orders_date_brin ON orders USING brin (order_date);
+EXPLAIN ANALYZE SELECT count(*) FROM orders
+WHERE order_date BETWEEN '2023-06-01' AND '2023-06-07';</code></pre>
+<pre><code class="lang-text">Aggregate  (cost=7644.14..7644.15 rows=1 width=8) (actual time=2.684..2.685 rows=1.00 loops=1)
+  Buffers: shared hit=264
+  ->  Bitmap Heap Scan on orders  (cost=13.89..7625.51 rows=7451 width=0) (actual time=0.738..2.410 rows=7000.00 loops=1)
+        Recheck Cond: ((order_date >= '2023-06-01'::date) AND (order_date &lt;= '2023-06-07'::date))
+        Rows Removed by Index Recheck: 27816
+        Heap Blocks: lossy=256
+        Buffers: shared hit=264
+        ->  Bitmap Index Scan on orders_date_brin  (cost=0.00..12.03 rows=17241 width=0) (actual time=0.020..0.020 rows=2560.00 loops=1)
+              Index Cond: ((order_date >= '2023-06-01'::date) AND (order_date &lt;= '2023-06-07'::date))
+              Index Searches: 1
+              Buffers: shared hit=8
+Planning Time: 0.251 ms
+Execution Time: 2.715 ms</code></pre>
+<p>The BRIN index is hundreds of times smaller. The price is visible in the plan: <code>Heap Blocks: lossy</code> and <code>Rows Removed by Index Recheck</code>. BRIN only says "these page ranges may contain matches". Postgres reads all those pages and rechecks every row. For a table of billions of log rows, that trade is excellent.</p>
+
+<h3>GiST, SP-GiST and vector indexes</h3>
+<pre><code class="lang-sql">-- GiST: a room cannot be booked twice for overlapping periods
+CREATE EXTENSION btree_gist;
+CREATE TABLE bookings (
+  room_id integer NOT NULL,
+  period  tstzrange NOT NULL,
+  EXCLUDE USING gist (room_id WITH =, period WITH &amp;&amp;)
+);</code></pre>
+<p>For AI applications, the <code>pgvector</code> extension adds a <code>vector</code> column type and two index types for approximate nearest-neighbour search over embeddings. <b>HNSW</b> builds a layered graph: better recall and query speed, slower to build, more memory. <b>IVFFlat</b> groups vectors into lists around centroids: faster to build and smaller, lower recall, and it must be created after the table has data. The page <a href="../genai/03-rag.html">RAG and Vector Search</a> explains embeddings and how these indexes are used.</p>
+
+<details class="qa" data-level="mid">
+  <summary>When do you use a GIN index instead of a B-tree?</summary>
+  <p>When one column value contains many searchable items and the query asks "contains": a <code>jsonb</code> document with <code>@&gt;</code>, an array with <code>@&gt;</code> or <code>&amp;&amp;</code>, a <code>tsvector</code> with <code>@@</code>, or substring search with trigrams. A B-tree compares the whole value and can only do equality and ordering on it. GIN stores each item with the list of rows containing it. The costs: larger index, slower inserts and updates because one row creates many entries, and no support for ordering or unique constraints.</p>
+  <details class="cross">
+    <summary>You filter on one known JSON key, for example doc-&gt;&gt;'status' = 'paid'. GIN or something else?</summary>
+    <p>An expression B-tree index on that one key: <code>CREATE INDEX ON t ((doc-&gt;&gt;'status'))</code>. It is smaller, faster to maintain, and supports ranges and sorting. A GIN index over the whole document is for flexible queries on keys you do not know in advance. If the key is filtered constantly, it probably deserves to be a real column.</p>
+  </details>
+  <details class="cross">
+    <summary>What is the difference between the jsonb_ops and jsonb_path_ops operator classes?</summary>
+    <p><code>jsonb_ops</code>, the default, indexes keys and values separately and supports containment <code>@&gt;</code> and the key-exists operators <code>?</code>, <code>?|</code>, <code>?&amp;</code>. <code>jsonb_path_ops</code> indexes hashes of full paths to values. It supports only containment, but it is smaller and usually faster for it.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is a BRIN index and when is it a good choice?</summary>
+  <p>A BRIN index stores a summary, by default the minimum and maximum, for each range of table pages. A scan uses it to skip ranges that cannot match and reads the remaining pages fully. It is a good choice for very large, append-mostly tables filtered by a column that grows with insertion order: event time, an increasing id. It is tiny and nearly free to maintain. It is a bad choice when values are scattered physically, because then every range covers almost every value and nothing can be skipped.</p>
+  <details class="cross">
+    <summary>How would you check that a column suits BRIN before creating the index?</summary>
+    <p>Look at <code>correlation</code> in <code>pg_stats</code> for that column. A value near 1 or -1 means the physical order follows the column. Near 0 means scattered. I would also think about the future: bulk updates or back-filled old rows break the order.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Why would you ever choose a Hash index?</summary>
+  <p>Rarely. A hash index stores a 4-byte hash of the key and supports only equality. Since PostgreSQL 10 it is crash-safe and replicated. It can be smaller than a B-tree when keys are long, such as URLs or long tokens, because the B-tree stores the full value. It cannot do ranges, sorting, uniqueness, multiple columns or index-only scans. In most workloads a B-tree performs about the same for equality and does much more, so B-tree stays the default.</p>
+</details>
+
+<div class="quiz">
+  <p>A table of 4 billion sensor readings is only ever appended to. Queries filter by a time range. Which index gives the best balance of size and speed on <code>recorded_at</code>?</p>
+  <ul><li>Hash</li><li>GIN</li><li data-correct>BRIN</li><li>SP-GiST</li></ul>
+  <p class="why">The column follows insertion order, so min-max summaries per block range skip almost the whole table, and the index is a few megabytes instead of tens of gigabytes. A B-tree also works and is more precise, at a much higher size and maintenance cost. Partitioning by time is the other standard answer.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>B-tree: default, equality + range + sort.</li>
+  <li>Hash: equality only. Rarely worth it.</li>
+  <li>GIN: "contains" on jsonb, arrays, full-text, trigrams. Slower writes.</li>
+  <li>GiST: overlap, distance, exclusion constraints, PostGIS.</li>
+  <li>SP-GiST: partitioned-space structures. Specialist.</li>
+  <li>BRIN: min-max per block range. Tiny. Needs physical correlation.</li>
+  <li>pgvector: HNSW (better recall, heavier) and IVFFlat (lighter, lower recall).</li>
+</ul></div>
+
+<h2>Composite indexes</h2>
+
+<div class="analogy"><p>A phone book is sorted by surname, then by first name. Finding "Sharma" is easy. Finding "Sharma, Anita" is easy. Finding everybody named "Anita" is not: the Anitas are scattered under every surname. A composite index is a phone book, and the column order is the sort order.</p></div>
+
+<p>A <b>composite</b> (multi-column) index has several key columns. Entries are sorted by the first column. Entries with the same first value are sorted by the second, and so on.</p>
+<pre><code class="lang-sql">CREATE INDEX orders_customer_date_idx ON orders (customer_id, order_date);</code></pre>
+
+<h3>The leftmost prefix rule</h3>
+<p>The index can be searched efficiently by a condition on its <b>leading</b> columns: (customer_id), or (customer_id, order_date). A condition on <code>order_date</code> alone cannot jump to one place in the index, because the dates are sorted only inside each customer.</p>
+<pre><code class="lang-sql">CREATE INDEX orders_customer_date_idx ON orders (customer_id, order_date);
+EXPLAIN ANALYZE SELECT * FROM orders
+WHERE customer_id = 4242 AND order_date >= '2024-01-01';</code></pre>
+<pre><code class="lang-text">Bitmap Heap Scan on orders  (cost=4.46..16.32 rows=3 width=27) (actual time=0.026..0.031 rows=4.00 loops=1)
+  Recheck Cond: ((customer_id = 4242) AND (order_date >= '2024-01-01'::date))
+  Heap Blocks: exact=4
+  Buffers: shared hit=4 read=3
+  ->  Bitmap Index Scan on orders_customer_date_idx  (cost=0.00..4.46 rows=3 width=0) (actual time=0.019..0.019 rows=4.00 loops=1)
+        Index Cond: ((customer_id = 4242) AND (order_date >= '2024-01-01'::date))
+        Index Searches: 1
+        Buffers: shared read=3
+Planning Time: 0.318 ms
+Execution Time: 0.063 ms</code></pre>
+<p>Both conditions are in <code>Index Cond</code>: the scan goes straight to customer 4242, year 2024, and reads only matching entries.</p>
+<pre><code class="lang-sql">CREATE INDEX orders_customer_date_idx ON orders (customer_id, order_date);
+EXPLAIN ANALYZE SELECT * FROM orders WHERE order_date = '2023-06-01';</code></pre>
+<pre><code class="lang-text">Seq Scan on orders  (cost=0.00..19853.00 rows=995 width=27) (actual time=21.730..45.821 rows=1000.00 loops=1)
+  Filter: (order_date = '2023-06-01'::date)
+  Rows Removed by Filter: 999000
+  Buffers: shared hit=7353
+Planning Time: 0.333 ms
+Execution Time: 45.889 ms</code></pre>
+<p>The leading column is missing from the query, and the planner falls back to a sequential scan.</p>
+
+<h3>Skip scan in PostgreSQL 18</h3>
+<p>PostgreSQL 18 added <b>skip scan</b> for B-trees. When the leading column is not in the query, Postgres can search the index once for each distinct value of that column: "for status = 'cancelled' find the date, for status = 'delivered' find the date", and so on. This pays off only when the leading column has <b>few distinct values</b>. <code>status</code> has 4. <code>customer_id</code> has about 100,000, which is why the plan above did not use it.</p>
+<pre><code class="lang-sql">CREATE INDEX orders_status_date_idx ON orders (status, order_date);
+EXPLAIN ANALYZE SELECT * FROM orders WHERE order_date = '2023-06-01';</code></pre>
+<pre><code class="lang-text">Index Scan using orders_status_date_idx on orders  (cost=0.42..2383.77 rows=995 width=27) (actual time=0.039..0.180 rows=1000.00 loops=1)
+  Index Cond: (order_date = '2023-06-01'::date)
+  Index Searches: 9
+  Buffers: shared hit=50 read=16
+Planning Time: 0.310 ms
+Execution Time: 0.243 ms</code></pre>
+<p>The line <code>Index Searches</code> shows several descents of the same index instead of one. On PostgreSQL 17 and earlier, this query would not use the index efficiently. Skip scan is a safety net. It does not replace choosing the right column order.</p>
+
+<h3>Equality first, then range</h3>
+<p>Once the scan reaches a <b>range</b> condition on one column, the columns after it are no longer in one sorted run, so they cannot narrow the scan further. Put columns compared with <code>=</code> first and the range or sort column last.</p>
+<table>
+  <tr><th>Query</th><th>Index (status, order_date)</th><th>Index (order_date, status)</th></tr>
+  <tr><td><code>status = 'pending' AND order_date &gt;= '2024-06-01'</code></td><td>Jumps to 'pending', then reads one contiguous date range. Every entry read is a match.</td><td>Reads all entries from June 2024 on, for every status, and filters the status inside the index. About 50 times more entries.</td></tr>
+</table>
+
+<h3>Sort support</h3>
+<p>If the equality columns come first and the <code>ORDER BY</code> column next, the index returns rows already in order. "Latest 5 orders of a customer" needs no sort:</p>
+<pre><code class="lang-sql">CREATE INDEX orders_customer_date_idx ON orders (customer_id, order_date);
+EXPLAIN ANALYZE SELECT * FROM orders
+WHERE customer_id = 4242 ORDER BY order_date DESC LIMIT 5;</code></pre>
+<pre><code class="lang-text">Limit  (cost=0.42..22.33 rows=5 width=27) (actual time=0.021..0.025 rows=5.00 loops=1)
+  Buffers: shared hit=5 read=3
+  ->  Index Scan Backward using orders_customer_date_idx on orders  (cost=0.42..48.62 rows=11 width=27) (actual time=0.020..0.024 rows=5.00 loops=1)
+        Index Cond: (customer_id = 4242)
+        Index Searches: 1
+        Buffers: shared hit=5 read=3
+Planning Time: 0.345 ms
+Execution Time: 0.042 ms</code></pre>
+<p>"Index Scan Backward" reads customer 4242's entries from the newest date down and stops after five.</p>
+
+<div class="key"><p>Rule of thumb for column order: <b>equality columns, then the sort column, then range columns</b>. Among equality columns, order matters little for one query. Put first the column that other queries also filter on alone, so one index serves more queries.</p></div>
+
+<details class="qa" data-level="mid">
+  <summary>You have an index on (a, b, c). Which of these WHERE clauses can use it: a = 1; a = 1 AND b = 2; b = 2; a = 1 AND c = 3; b = 2 AND c = 3?</summary>
+  <p>The index is sorted by a, then b, then c. <code>a = 1</code>: yes, one contiguous part of the index. <code>a = 1 AND b = 2</code>: yes, a smaller contiguous part. <code>b = 2</code> alone: not as a normal range, because b values are scattered across every a. <code>a = 1 AND c = 3</code>: partially. The scan is limited to <code>a = 1</code>, and <code>c = 3</code> is checked on every entry inside that part. <code>b = 2 AND c = 3</code>: no leading column, same as the b case. On PostgreSQL 18 a skip scan can still use the index for the cases without <code>a</code> when a has few distinct values.</p>
+  <details class="cross">
+    <summary>For a = 1 AND b &gt; 5 AND c = 3, which conditions narrow the scan?</summary>
+    <p><code>a = 1</code> and <code>b &gt; 5</code> define the start and end of the range that is read. <code>c = 3</code> cannot narrow it, because inside the range b varies, so c is not sorted. It is still evaluated on the index entries before going to the heap, which saves heap fetches. An index on (a, c, b) would let all three conditions bound the scan.</p>
+  </details>
+  <details class="cross">
+    <summary>Is one index on (a, b) the same as two indexes on (a) and (b)?</summary>
+    <p>No. The composite index answers <code>a = 1 AND b = 2</code> with one precise range scan. Two single indexes need a BitmapAnd: scan both, intersect the two sets of row locations, then visit the heap. That is slower and cannot provide ordering. But the two single indexes serve a query on b alone, which (a, b) does not do well. I choose by looking at the real queries.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you choose the column order in a composite index?</summary>
+  <p>From the queries, not from the table. First the columns that are compared with equality in the important queries. Then the column the query sorts by, so the sort is free. Then range columns. If several queries share a leading column, I put it first so one index serves them all. The old advice "most selective column first" matters much less than this. For two equality columns the scan reads exactly the same entries in either order.</p>
+  <details class="cross">
+    <summary>So when does "most selective first" matter?</summary>
+    <p>When some queries use only one of the columns. A leading column with many distinct values makes those single-column queries efficient. A leading low-cardinality column such as a boolean is useful only for queries that include it, or through skip scan on PostgreSQL 18.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>A query has WHERE tenant_id = ? AND created_at &gt; ? ORDER BY priority DESC LIMIT 20. What index do you build?</summary>
+  <p>There is a conflict: a range on <code>created_at</code> and a sort on a different column, <code>priority</code>. One B-tree cannot give both a narrow range and the sort order. Option one, <code>(tenant_id, created_at)</code>: the scan reads only rows in the time range, then sorts them and keeps 20. Good when the time filter is narrow. Option two, <code>(tenant_id, priority DESC, created_at)</code>: the scan reads rows in priority order, filters on created_at as it goes, and stops after 20 matches. Good when most rows pass the time filter. I would test both with real parameter values. The planner picks between them per query if both exist.</p>
+  <details class="cross">
+    <summary>What is the worst case of the second option?</summary>
+    <p>When few rows pass the filter. The scan walks through the tenant's rows in priority order looking for 20 that are recent enough, and may read the tenant's entire index range before finding them. The plan shows a high "Rows Removed by Filter". The planner assumes matches are spread evenly, and that assumption fails when priority and recency are correlated.</p>
+  </details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-sql">CREATE INDEX ON orders (customer_id, order_date);
+-- Does this need a Sort node?
+SELECT * FROM orders WHERE customer_id IN (7, 8) ORDER BY order_date LIMIT 5;</code></pre>
+  <details><summary>Show output and why</summary><p>Yes. Inside customer 7 the dates are sorted, and inside customer 8 too, but the two runs are not merged into one order. Postgres fetches both customers' rows and sorts them (a cheap top-N sort here). With a single <code>customer_id = 7</code> no sort is needed.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Composite index = sorted by column 1, then column 2, and so on.</li>
+  <li>Leftmost prefix: usable for conditions on the leading columns.</li>
+  <li>Equality columns first, sort column next, range columns last.</li>
+  <li>After a range condition, later columns only filter and do not narrow the scan.</li>
+  <li>(a, b) is not the same as separate (a) and (b) indexes.</li>
+  <li>PostgreSQL 18 skip scan helps when the missing leading column has few distinct values.</li>
+</ul></div>
+
+<h2>Covering indexes and index-only scans</h2>
+
+<p>A normal index scan has two parts: find entries in the index, then fetch each row from the heap. The heap fetches are random page reads and are often most of the cost. If the index itself contains <b>every column the query needs</b>, Postgres can skip the heap. That is an <b>index-only scan</b>, and such an index is called a <b>covering index</b> for that query.</p>
+
+<p><code>INCLUDE</code> adds extra columns to the leaf entries without making them part of the search key:</p>
+<pre><code class="lang-sql">CREATE INDEX orders_customer_cover_idx ON orders (customer_id) INCLUDE (order_date, total);
+EXPLAIN ANALYZE SELECT order_date, total FROM orders WHERE customer_id = 4242;</code></pre>
+<pre><code class="lang-text">Index Only Scan using orders_customer_cover_idx on orders  (cost=0.42..8.62 rows=11 width=10) (actual time=0.044..0.046 rows=11.00 loops=1)
+  Index Cond: (customer_id = 4242)
+  Heap Fetches: 0
+  Index Searches: 1
+  Buffers: shared hit=1 read=3
+Planning Time: 0.303 ms
+Execution Time: 0.078 ms</code></pre>
+<p>Compare with the earlier plan for <code>SELECT *</code>: no heap pages are read at all. <code>Heap Fetches: 0</code> confirms it.</p>
+
+<h3>The visibility map</h3>
+<p>There is a catch. An index entry does not say whether its row version is visible to your transaction (it may have been deleted or not yet committed). That information is in the heap tuple. To avoid visiting the heap anyway, Postgres keeps a <b>visibility map</b>: one bit per heap page that says "all tuples on this page are visible to everyone". <code>VACUUM</code> sets the bit. An insert, update or delete on the page clears it.</p>
+<ul>
+  <li>Page marked all-visible: the index-only scan trusts the index entry. No heap read.</li>
+  <li>Page not marked: the scan must fetch the heap page to check. This is counted in <code>Heap Fetches</code>.</li>
+</ul>
+<pre><code class="lang-sql">CREATE INDEX orders_customer_cover_idx ON orders (customer_id) INCLUDE (order_date, total);
+UPDATE orders SET total = total + 1 WHERE customer_id = 4242;    -- pages are no longer all-visible
+EXPLAIN ANALYZE SELECT order_date, total FROM orders WHERE customer_id = 4242;</code></pre>
+<pre><code class="lang-text">Index Only Scan using orders_customer_cover_idx on orders  (cost=0.42..8.62 rows=11 width=10) (actual time=0.012..0.014 rows=11.00 loops=1)
+  Index Cond: (customer_id = 4242)
+  Heap Fetches: 22
+  Index Searches: 1
+  Buffers: shared hit=17
+Planning Time: 0.055 ms
+Execution Time: 0.022 ms</code></pre>
+<p>The plan node is still called Index Only Scan, but now it had to visit the heap for the changed rows. On a table with heavy writes and a lagging vacuum, an "index-only" scan can be nearly as slow as a normal index scan.</p>
+
+<h3>INCLUDE or more key columns?</h3>
+<table>
+  <tr><th>Aspect</th><th><code>(customer_id, order_date, total)</code></th><th><code>(customer_id) INCLUDE (order_date, total)</code></th></tr>
+  <tr><td>Searchable and sortable by the extra columns</td><td>Yes</td><td>No, they are payload only</td></tr>
+  <tr><td>Extra columns stored in internal pages</td><td>Yes</td><td>No, leaf pages only: a slightly smaller tree</td></tr>
+  <tr><td>Unique index with extra payload</td><td>Changes what is unique</td><td>Uniqueness stays on the key columns only</td></tr>
+  <tr><td>Types without B-tree ordering</td><td>Not allowed</td><td>Allowed</td></tr>
+</table>
+
+<div class="warn"><p>Do not try to cover every query. Each included column makes the index larger and makes more updates touch it. An update to an included column can no longer be a cheap HOT update. Cover the few hot queries where heap fetches are the measured cost.</p></div>
+
+<details class="qa" data-level="mid">
+  <summary>What is an index-only scan and what does it need?</summary>
+  <p>A scan that answers the query from the index alone, without reading table pages. It needs two things. One: every column the query uses, in SELECT, WHERE and ORDER BY, must be stored in the index, as key or INCLUDE columns. Two: the heap pages of the matching rows must be marked all-visible in the visibility map, otherwise Postgres must visit them to check visibility. The benefit is avoiding random heap reads, which is large when many rows are returned.</p>
+  <details class="cross">
+    <summary>EXPLAIN shows Index Only Scan with Heap Fetches: 48211. What is happening and what do you do?</summary>
+    <p>The scan had to check the heap for 48,211 entries because their pages were not all-visible. The table has been modified since the last vacuum. I check <code>last_autovacuum</code> and <code>n_dead_tup</code> in <code>pg_stat_user_tables</code>, run <code>VACUUM</code> on the table to confirm the fetches drop, and then make autovacuum more aggressive for this table, for example a lower <code>autovacuum_vacuum_scale_factor</code>, or for insert-mostly tables a lower <code>autovacuum_vacuum_insert_scale_factor</code>.</p>
+  </details>
+  <details class="cross">
+    <summary>Why does SELECT * usually prevent an index-only scan?</summary>
+    <p>Because the query then needs every column, and no reasonable index contains them all. Selecting only the needed columns is what makes covering possible.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What does the INCLUDE clause do?</summary>
+  <p>It stores extra column values in the leaf entries of a B-tree without making them part of the key. They cannot be used to search or sort, but they are available to index-only scans. The main use is a unique index or primary key that must stay unique on its key columns and still cover a query: <code>CREATE UNIQUE INDEX ON users (email) INCLUDE (id, name)</code>. The costs are a bigger index and more write work.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Index-only scan: all needed columns are in the index, heap not read.</li>
+  <li><code>INCLUDE (cols)</code>: payload columns in the leaves, not searchable.</li>
+  <li>Visibility map: one all-visible bit per heap page, set by VACUUM, cleared by writes.</li>
+  <li><code>Heap Fetches</code> high means vacuum is behind.</li>
+  <li><code>SELECT *</code> blocks covering.</li>
+  <li>Covering costs size and write speed. Use it for hot queries only.</li>
+</ul></div>
+
+<h2>Partial, expression and unique indexes, and foreign keys</h2>
+
+<h3>Partial indexes</h3>
+<p>A <b>partial index</b> has a <code>WHERE</code> clause and contains only the rows that satisfy it. It is smaller, cheaper to maintain and often more selective. It fits tables where queries care about a small, well-defined subset: unprocessed jobs, pending orders, rows that are not soft-deleted.</p>
+<pre><code class="lang-sql">CREATE INDEX orders_date_full_idx    ON orders (order_date);
+CREATE INDEX orders_date_pending_idx ON orders (order_date) WHERE status = 'pending';
+SELECT pg_size_pretty(pg_relation_size('orders_date_full_idx'))    AS full_index,
+       pg_size_pretty(pg_relation_size('orders_date_pending_idx')) AS partial_index;</code></pre>
+<pre><code class="lang-text"> full_index | partial_index 
+------------+---------------
+ 7168 kB    | 176 kB
+(1 row)</code></pre>
+<pre><code class="lang-sql">CREATE INDEX orders_date_pending_idx ON orders (order_date) WHERE status = 'pending';
+EXPLAIN ANALYZE SELECT * FROM orders WHERE status = 'pending' AND order_date = '2024-06-01';</code></pre>
+<pre><code class="lang-text">Index Scan using orders_date_pending_idx on orders  (cost=0.29..8.64 rows=20 width=27) (actual time=0.014..0.024 rows=18.00 loops=1)
+  Index Cond: (order_date = '2024-06-01'::date)
+  Index Searches: 1
+  Buffers: shared hit=8 read=2
+Planning Time: 0.327 ms
+Execution Time: 0.044 ms</code></pre>
+<p>The planner uses a partial index only when it can prove that the query's <code>WHERE</code> implies the index's <code>WHERE</code>. <code>status = 'pending'</code> in the query matches. A query with <code>status = $1</code> as a parameter in a generic plan does not, because the value is unknown at planning time.</p>
+
+<h3>Expression indexes</h3>
+<p>An index normally stores column values. An <b>expression index</b> stores the result of an expression computed from the row. The query must use the <b>same expression</b>.</p>
+<pre><code class="lang-sql">EXPLAIN ANALYZE SELECT id FROM customers WHERE lower(email) = 'user4242@example.com';</code></pre>
+<pre><code class="lang-text">Seq Scan on customers  (cost=0.00..2530.00 rows=500 width=4) (actual time=1.004..22.691 rows=1.00 loops=1)
+  Filter: (lower(email) = 'user4242@example.com'::text)
+  Rows Removed by Filter: 99999
+  Buffers: shared hit=1030
+Planning Time: 0.295 ms
+Execution Time: 22.724 ms</code></pre>
+<p>The unique index on <code>email</code> is useless here: it is sorted by <code>email</code>, not by <code>lower(email)</code>.</p>
+<pre><code class="lang-sql">CREATE INDEX customers_lower_email_idx ON customers (lower(email));
+ANALYZE customers;
+EXPLAIN ANALYZE SELECT id FROM customers WHERE lower(email) = 'user4242@example.com';</code></pre>
+<pre><code class="lang-text">Index Scan using customers_lower_email_idx on customers  (cost=0.42..8.44 rows=1 width=4) (actual time=0.028..0.029 rows=1.00 loops=1)
+  Index Cond: (lower(email) = 'user4242@example.com'::text)
+  Index Searches: 1
+  Buffers: shared hit=1 read=3
+Planning Time: 0.128 ms
+Execution Time: 0.040 ms</code></pre>
+<p>After creating an expression index, run <code>ANALYZE</code>. Postgres then gathers statistics on the expression's values, which gives the planner a correct row estimate. Make the index unique (<code>CREATE UNIQUE INDEX ... (lower(email))</code>) to enforce case-insensitive uniqueness.</p>
+
+<h3>Unique indexes and constraints</h3>
+<p>A <code>UNIQUE</code> constraint and a <code>PRIMARY KEY</code> are enforced by a unique B-tree index that Postgres creates for you. On insert, the index is searched for the same key. If a live entry exists, the insert fails. If another transaction is inserting the same key at that moment, the second one waits to see whether the first commits.</p>
+<table>
+  <tr><th>Form</th><th>Use</th></tr>
+  <tr><td><code>UNIQUE (a, b)</code></td><td>The combination must be unique.</td></tr>
+  <tr><td><code>CREATE UNIQUE INDEX ... WHERE deleted_at IS NULL</code></td><td>Unique among a subset: one active row per email. Only possible as an index, not as a constraint.</td></tr>
+  <tr><td><code>CREATE UNIQUE INDEX ... (lower(email))</code></td><td>Unique on an expression.</td></tr>
+  <tr><td><code>UNIQUE NULLS NOT DISTINCT (a)</code></td><td>PostgreSQL 15 and later: at most one NULL.</td></tr>
+</table>
+<p>You never need a second, plain index on columns that already have a primary key or unique constraint. That is a duplicate.</p>
+
+<h3>Indexes on foreign keys</h3>
+<p>Postgres indexes the <b>referenced</b> side of a foreign key automatically, because it must be a primary key or unique. It does <b>not</b> index the <b>referencing</b> column. <code>orders.customer_id</code> has no index unless you create one. Two things then get slow: joins and lookups from the parent ("all orders of this customer"), and deletes or key updates on the parent, because Postgres must search the child table for referencing rows.</p>
+<pre><code class="lang-sql">INSERT INTO customers (name, email) VALUES ('Temp', 'temp@example.com');
+EXPLAIN (ANALYZE, COSTS OFF, BUFFERS OFF) DELETE FROM customers WHERE email = 'temp@example.com';</code></pre>
+<pre><code class="lang-text">Delete on customers (actual time=0.043..0.044 rows=0.00 loops=1)
+  ->  Index Scan using customers_email_key on customers (actual time=0.011..0.012 rows=1.00 loops=1)
+        Index Cond: (email = 'temp@example.com'::text)
+        Index Searches: 1
+Planning Time: 0.166 ms
+Trigger for constraint orders_customer_id_fkey: time=40.863 calls=1
+Execution Time: 40.980 ms</code></pre>
+<p>The delete itself took microseconds. Look at the line <code>Trigger for constraint orders_customer_id_fkey</code>: that is the check "does any order reference this customer?", and without an index it scans one million orders for one deleted customer. Delete 1,000 customers and it runs 1,000 times.</p>
+<pre><code class="lang-sql">CREATE INDEX orders_customer_id_idx ON orders (customer_id);
+INSERT INTO customers (name, email) VALUES ('Temp', 'temp@example.com');
+EXPLAIN (ANALYZE, COSTS OFF, BUFFERS OFF) DELETE FROM customers WHERE email = 'temp@example.com';</code></pre>
+<pre><code class="lang-text">Delete on customers (actual time=0.043..0.043 rows=0.00 loops=1)
+  ->  Index Scan using customers_email_key on customers (actual time=0.011..0.011 rows=1.00 loops=1)
+        Index Cond: (email = 'temp@example.com'::text)
+        Index Searches: 1
+Planning Time: 0.238 ms
+Trigger for constraint orders_customer_id_fkey: time=0.336 calls=1
+Execution Time: 0.446 ms</code></pre>
+
+<details class="qa" data-level="mid">
+  <summary>What is a partial index and when would you use one?</summary>
+  <p>An index built over only the rows that match a <code>WHERE</code> clause in its definition. It is used when queries always target a small subset: <code>WHERE processed = false</code> on a job queue where 99 percent of rows are processed, or <code>WHERE deleted_at IS NULL</code>. The index stays small, fits in memory, and inserts of rows outside the subset do not touch it. It also enables conditional uniqueness. The limit: the planner uses it only when the query's condition provably implies the index condition.</p>
+  <details class="cross">
+    <summary>A queue table has a partial index WHERE status = 'pending'. The ORM sends status = $1. The index is sometimes not used. Why?</summary>
+    <p>With a parameter, a generic plan must be valid for every possible value, and for other statuses the partial index does not contain the rows, so the planner cannot use it. With custom plans the value is known and it works. Fixes: write the literal in the SQL for this query, or set <code>plan_cache_mode = force_custom_plan</code> for it.</p>
+  </details>
+  <details class="cross">
+    <summary>What happens to a row in the partial index when its status changes to 'done'?</summary>
+    <p>The update creates a new row version that does not satisfy the index condition, so no new entry is added. The old entry stays until vacuum removes it. A busy queue therefore needs frequent vacuum on that table, or the small index fills with dead entries and "fetch next pending job" slows down.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you make case-insensitive email lookups fast and unique?</summary>
+  <p>Create a unique expression index: <code>CREATE UNIQUE INDEX ON customers (lower(email))</code>, and always query with <code>WHERE lower(email) = lower($1)</code>. The index stores the lowercased value, so the lookup is a normal B-tree search, and two emails that differ only in case conflict. Alternatives are the <code>citext</code> type, or a non-deterministic collation, or simply normalising the email to lower case before storing it and keeping a plain unique index, which is the simplest when the application controls all writes.</p>
+  <details class="cross">
+    <summary>The query uses LOWER(email) but the plan still shows a Seq Scan after you created the index. What do you check?</summary>
+    <p>That the expression matches exactly: <code>lower(email)</code> against <code>lower(trim(email))</code> or <code>upper(email)</code> does not match. That the parameter type is text and not something that forces a cast. That <code>ANALYZE</code> ran after the index was created, so the row estimate is sane. And that the index is valid: a failed <code>CREATE INDEX CONCURRENTLY</code> leaves an INVALID index that is never used.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Does PostgreSQL automatically create an index for a foreign key?</summary>
+  <p>Not on the referencing column. The referenced column already has a unique index, since a foreign key must point at a primary key or unique constraint. The child column, such as <code>orders.customer_id</code>, gets no index. I add one for almost every foreign key, because joins from parent to child need it and because every delete or key update of a parent row must search the child table. Without it that check is a sequential scan per parent row, and it holds locks while it runs.</p>
+  <details class="cross">
+    <summary>When is it fine to leave a foreign key without an index?</summary>
+    <p>When the parent rows are never deleted or re-keyed and nobody queries the child by that column: for example a <code>country_code</code> pointing at a tiny static lookup table. The index would cost space and write time on a large child table and never be used. A composite index that starts with the foreign key column also counts as the index.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Partial index: <code>... WHERE cond</code>. Small, for hot subsets and conditional uniqueness.</li>
+  <li>The query condition must imply the index condition. Parameters can prevent that.</li>
+  <li>Expression index: <code>((lower(email)))</code>. The query must use the identical expression. ANALYZE after creating.</li>
+  <li>PRIMARY KEY and UNIQUE create a unique B-tree. Do not duplicate it.</li>
+  <li>Foreign keys: the child column is not indexed automatically. Index it.</li>
+  <li>Unindexed FK = slow parent deletes, visible as "Trigger for constraint" time.</li>
+</ul></div>
+
+<h2>Index costs and maintenance</h2>
+
+<p>Indexes are not free. Each one must be updated on writes, takes disk and memory, and adds work for vacuum. A table with ten indexes can have inserts several times slower than the same table with two.</p>
+
+<h3>Write amplification</h3>
+<ul>
+  <li><b>INSERT:</b> one new entry in every index of the table.</li>
+  <li><b>DELETE:</b> entries are not removed at once. They are cleaned later by vacuum.</li>
+  <li><b>UPDATE:</b> a new tuple is written. Normally <b>every</b> index gets a new entry pointing at it, even indexes on columns that did not change, because the tuple has a new ctid.</li>
+</ul>
+
+<h3>HOT updates</h3>
+<p><b>HOT</b> means heap-only tuple. If an update changes <b>no indexed column</b> and the new tuple version <b>fits in the same page</b>, Postgres links the new version to the old one inside the page and adds no index entries at all. Index scans arrive at the old slot and follow the link. HOT updates are much cheaper and leave less bloat. Two practical results:</p>
+<ul>
+  <li>An index on a frequently updated column (a counter, <code>last_seen_at</code>, <code>updated_at</code>) makes every update of that column a non-HOT update.</li>
+  <li>For update-heavy tables, a lower <code>fillfactor</code> (for example 85) leaves free space in each page so new versions fit.</li>
+</ul>
+<pre><code class="lang-sql">SELECT relname, n_tup_upd AS updates, n_tup_hot_upd AS hot_updates,
+       n_live_tup AS live, n_dead_tup AS dead, last_autovacuum IS NOT NULL AS autovacuumed
+FROM pg_stat_user_tables
+WHERE relname IN ('orders', 'customers') ORDER BY relname;</code></pre>
+<pre><code class="lang-text">  relname  | updates | hot_updates |  live   | dead | autovacuumed 
+-----------+---------+-------------+---------+------+--------------
+ customers |       0 |           0 |  100000 |    2 | t
+ orders    |      12 |           0 | 1000000 |   12 | t
+(2 rows)</code></pre>
+<p>In your own system compare <code>hot_updates</code> with <code>updates</code>. A low ratio on a hot table is a reason to review its indexes.</p>
+
+<h3>Bloat</h3>
+<p><b>Bloat</b> is space inside a table or index that holds dead or no data. Dead index entries pile up when rows are updated and deleted faster than vacuum cleans. Vacuum makes the space reusable but does not shrink the file, and B-tree pages that became half empty are not merged. A bloated index has more pages to read and wastes cache. Repair: <code>REINDEX INDEX CONCURRENTLY name;</code> builds a fresh copy without blocking writes.</p>
+
+<h3>Finding unused and duplicate indexes</h3>
+<p>The view <code>pg_stat_user_indexes</code> counts how often each index was scanned since statistics were last reset.</p>
+<pre><code class="lang-sql">CREATE INDEX orders_status_idx ON orders (status);
+SELECT s.indexrelname AS index, s.idx_scan AS scans,
+       pg_size_pretty(pg_relation_size(s.indexrelid)) AS size,
+       i.indisunique AS is_unique
+FROM pg_stat_user_indexes s
+JOIN pg_index i ON i.indexrelid = s.indexrelid
+WHERE s.relname IN ('orders', 'customers')
+ORDER BY pg_relation_size(s.indexrelid) DESC;</code></pre>
+<pre><code class="lang-text">        index        |  scans  |  size   | is_unique 
+---------------------+---------+---------+-----------
+ orders_pkey         | 2000020 | 21 MB   | t
+ customers_email_key |       3 | 6920 kB | t
+ orders_status_idx   |       0 | 6896 kB | f
+ customers_pkey      | 1000010 | 2208 kB | t
+(4 rows)</code></pre>
+<p>An index with <code>idx_scan = 0</code> after weeks of normal traffic, that is not unique and does not back a constraint, is a candidate for removal. Check replicas too: statistics are per server, and an index may be used only by read queries on a replica.</p>
+<pre><code class="lang-sql">-- Exact duplicates: same table, same columns, same definition
+SELECT indrelid::regclass AS table_name, array_agg(indexrelid::regclass) AS duplicate_indexes
+FROM pg_index
+GROUP BY indrelid, indkey, indclass, indoption, indexprs::text, indpred::text
+HAVING count(*) &gt; 1;</code></pre>
+<p>Also look for <b>redundant prefixes</b>: an index on <code>(customer_id)</code> is covered by an index on <code>(customer_id, order_date)</code> and can usually be dropped.</p>
+
+<h3>Creating and dropping safely</h3>
+<pre><code class="lang-sql">CREATE INDEX CONCURRENTLY orders_customer_id_idx ON orders (customer_id);
+DROP INDEX CONCURRENTLY orders_status_idx;</code></pre>
+<p>A plain <code>CREATE INDEX</code> blocks all writes to the table until it finishes. <code>CONCURRENTLY</code> allows writes to continue. It takes longer, cannot run inside a transaction block, and if it fails it leaves an <b>INVALID</b> index that you must drop and create again.</p>
+
+<details class="qa" data-level="mid">
+  <summary>What are the downsides of adding an index?</summary>
+  <p>Every index slows writes: each insert adds an entry to it, and each non-HOT update adds an entry to every index of the table. It takes disk space and competes for memory in the buffer cache. It produces WAL, which increases replication traffic and backup size. It adds work for vacuum. It can turn cheap HOT updates into full updates if it covers a frequently changed column. And more indexes mean more plans to consider. So I add an index for a measured query, and I remove indexes that are not used.</p>
+  <details class="cross">
+    <summary>How do you find indexes that can be dropped?</summary>
+    <p><code>pg_stat_user_indexes.idx_scan</code> shows usage counts. I look for zero or very low counts over a long enough period that covers monthly jobs, on the primary and on every replica. I keep unique indexes and constraint indexes regardless. I also look for exact duplicates and for indexes that are a left prefix of another one. Before dropping in production I can first make the index invisible to new plans in a test, or simply drop concurrently and keep the definition ready to recreate.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What is a HOT update and why does it matter for index design?</summary>
+  <p>HOT stands for heap-only tuple. When an update changes no column that is part of any index and the new version fits in the same heap page, Postgres does not create new index entries. The old line pointer redirects to the new version. This removes the index write amplification of an update and lets the space be cleaned inside the page without a full vacuum pass. For index design it means: avoid indexing columns that change on almost every update, and on update-heavy tables leave page space with a lower fillfactor. I monitor <code>n_tup_hot_upd</code> against <code>n_tup_upd</code>.</p>
+  <details class="cross">
+    <summary>A team adds an index on updated_at for a sync job. Write latency on that table doubles. Explain.</summary>
+    <p><code>updated_at</code> changes on every update. Before the index, most updates were HOT and touched no index. Now every update changes an indexed column, so none can be HOT, and each one inserts a new entry into <b>every</b> index on the table, not only the new one. WAL volume and index bloat rise too. Alternatives: a partial index covering only recent rows, a BRIN index if the table order allows it, or feeding the sync from a change stream or an outbox table.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you add an index to a large, busy table?</summary>
+  <p><code>CREATE INDEX CONCURRENTLY</code>. It builds the index in several passes without taking a lock that blocks inserts, updates and deletes. I run it outside a transaction, with a generous <code>maintenance_work_mem</code> for a faster build, at a quiet time because it adds I/O. It waits for old transactions to finish, so a long-running transaction can stall it. Afterwards I check that the index is valid in <code>\d table</code>. If the build failed, the index is marked INVALID: it is not used for queries but still costs writes, so I drop it and retry.</p>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-sql">-- Table users has indexes on (id) and (email). 1,000 rows fit with free space in each page.
+UPDATE users SET login_count = login_count + 1 WHERE id = 7;   -- A
+UPDATE users SET email = 'new@example.com' WHERE id = 7;       -- B
+-- Which update can be HOT?</code></pre>
+  <details><summary>Show output and why</summary><p>A only. <code>login_count</code> is not in any index, so if the new version fits in the page there are no index writes. B changes an indexed column, so new entries go into both indexes: the email index because the value changed, and the id index because the row has a new location.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Each index: slower writes, more disk, more WAL, more vacuum work.</li>
+  <li>A normal UPDATE adds an entry to every index. A HOT update adds none.</li>
+  <li>HOT needs: no indexed column changed + room in the same page.</li>
+  <li>Bloat = dead space. Fix an index with <code>REINDEX ... CONCURRENTLY</code>.</li>
+  <li><code>pg_stat_user_indexes.idx_scan = 0</code> = unused candidate. Check replicas.</li>
+  <li>Drop duplicates and left-prefix redundant indexes.</li>
+  <li><code>CREATE INDEX CONCURRENTLY</code> on live tables. A failed build leaves an INVALID index.</li>
+</ul></div>
+

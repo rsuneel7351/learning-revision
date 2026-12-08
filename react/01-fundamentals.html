@@ -1,0 +1,2477 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fundamentals · React · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">React · Phase 1</span>
+  <h1>React Fundamentals</h1>
+  <p class="lead">Learn React from zero: what it is, how a React app starts, how rendering really works, and how components, JSX, props, state, events, conditions and lists fit together. After this page you can build small apps and explain every line in an interview.</p>
+  <div class="meta"><span>⏱ 4 sessions</span><span>Level: scratch → senior</span><span>Prereq: JS Core</span></div>
+</header>
+
+<h3>What you will be able to do</h3>
+<ul>
+  <li>Explain why React exists and what "declarative" means with a real example.</li>
+  <li>Describe what happens from <code>index.html</code> to the first pixels of a React app.</li>
+  <li>Explain the virtual DOM, the render phase and the commit phase without myths.</li>
+  <li>Write components with props, state, events, conditions and lists, and avoid the classic bugs.</li>
+  <li>Predict output for state snapshot, batching, <code>&amp;&amp;</code> and key puzzles.</li>
+  <li>Build a todo list, tabs, a star rating and a shopping cart from an empty file.</li>
+</ul>
+
+<div class="flow" data-title="Map of this page">
+  <div class="step">Why React<p>The problem with manual DOM updates, library vs framework, how an app boots.</p></div>
+  <div class="step">Rendering<p>React elements, the virtual DOM, render, diff and commit.</p></div>
+  <div class="step">Building blocks<p>Components, JSX and props: how UI is described and configured.</p></div>
+  <div class="step">Change over time<p>State and events: how the UI reacts to the user.</p></div>
+  <div class="step">Dynamic UI<p>Conditional rendering, lists and keys, styling.</p></div>
+  <div class="step">Thinking in React<p>A repeatable method to design any screen, then practice and revision.</p></div>
+</div>
+
+<p>All examples target React 19 with function components. Class components appear only where interviews still ask about them. The next page, <a href="../react/02-hooks.html">Phase 2 · Hooks</a>, goes deep into every hook.</p>
+
+<h2>What is React and why use it</h2>
+
+<div class="analogy"><p>Think of a restaurant. With manual DOM code you walk into the kitchen and cook every dish yourself: take this pan, add this, stir that. With React you give the waiter an order: "table 4 wants this meal". You describe the result. The kitchen works out the steps. React is the kitchen.</p></div>
+
+<p><b>React</b> is a JavaScript library for building user interfaces. You write small functions called <b>components</b>. Each component returns a description of what the screen should look like for the current data. When the data changes, React runs your components again, compares the new description with the old one, and changes only the parts of the page that are different.</p>
+
+<h3>The problem with manual DOM updates</h3>
+<p>The <b>DOM</b> (Document Object Model) is the tree of objects the browser builds from HTML. JavaScript can change it with calls like <code>document.createElement</code> and <code>element.textContent = ...</code>. Writing these steps by hand is called <b>imperative</b> code: you say <i>how</i> to change the page, step by step.</p>
+
+<pre><code class="lang-js">// Imperative: a counter with plain DOM code
+let count = 0;
+const btn = document.querySelector('#btn');
+const label = document.querySelector('#label');
+
+btn.addEventListener('click', () =&gt; {
+  count++;
+  label.textContent = 'Count: ' + count;      // remember to update the label
+  btn.disabled = count &gt;= 10;                 // remember to update the button
+  document.title = 'Clicked ' + count;        // remember every other place
+});</code></pre>
+
+<p>This is fine for one counter. In a real app, one piece of data is shown in many places. Every event handler must remember to update every place. Miss one and the screen shows wrong data. The data and the screen go out of sync. This was the main source of bugs in large jQuery apps.</p>
+
+<h3>Declarative vs imperative</h3>
+<p><b>Declarative</b> code says <i>what</i> the screen should be for a given state. You do not write the update steps.</p>
+
+<pre><code class="lang-jsx">// Declarative: the same counter in React
+import { useState } from 'react';
+
+function Counter() {
+  const [count, setCount] = useState(0);
+  return (
+    &lt;button disabled={count &gt;= 10} onClick={() =&gt; setCount(count + 1)}&gt;
+      Count: {count}
+    &lt;/button&gt;
+  );
+}</code></pre>
+
+<p>There is no "update the label" code. The function says: for this <code>count</code>, the button looks like this. React finds the difference and updates the DOM. The idea is often written as <code>UI = f(state)</code>: the UI is a function of the state.</p>
+
+<table>
+  <tr><th>Aspect</th><th>Imperative (manual DOM)</th><th>Declarative (React)</th></tr>
+  <tr><td>You write</td><td>Steps to change the page</td><td>What the page should be</td></tr>
+  <tr><td>Who updates the DOM</td><td>You, in every handler</td><td>React, after comparing old and new output</td></tr>
+  <tr><td>Typical bug</td><td>Forgot to update one place</td><td>Wrong state design, extra re-renders</td></tr>
+  <tr><td>Cost</td><td>None at run time, high in your head</td><td>Some run time work for diffing</td></tr>
+</table>
+
+<h3>The four ideas React is built on</h3>
+<div class="cards">
+  <div class="card"><h4>Component model</h4><p>The UI is split into small reusable functions. Each one owns its markup, logic and state.</p></div>
+  <div class="card"><h4>Declarative rendering</h4><p>You return the UI for the current state. React works out the DOM changes.</p></div>
+  <div class="card"><h4>One-way data flow</h4><p>Data goes down from parent to child through props. Children ask for changes by calling functions the parent passed down.</p></div>
+  <div class="card"><h4>Ecosystem</h4><p>Routers, data libraries, frameworks like Next.js, React Native for mobile, a huge job market.</p></div>
+</div>
+
+<figure class="fig">
+  <svg viewBox="0 0 640 200" width="640" role="img" aria-label="One-way data flow: props go down, events go up">
+    <rect class="svg-acc" x="240" y="14" width="160" height="46" rx="10"/>
+    <text class="svg-txt" x="320" y="42" text-anchor="middle">Parent (owns state)</text>
+    <rect class="svg-box" x="70" y="130" width="160" height="46" rx="10"/>
+    <text class="svg-txt" x="150" y="158" text-anchor="middle">Child A</text>
+    <rect class="svg-box" x="410" y="130" width="160" height="46" rx="10"/>
+    <text class="svg-txt" x="490" y="158" text-anchor="middle">Child B</text>
+    <path class="svg-flow" d="M280 60 L170 130"/>
+    <path class="svg-flow" d="M360 60 L470 130"/>
+    <text class="svg-dim" x="170" y="96" text-anchor="middle">props down</text>
+    <text class="svg-dim" x="470" y="96" text-anchor="middle">props down</text>
+    <path class="svg-line" d="M150 130 C150 90 240 80 300 62"/>
+    <text class="svg-dim" x="320" y="118" text-anchor="middle">events up: child calls onChange()</text>
+  </svg>
+  <figcaption>Data flows down as props. A child changes parent data only by calling a function it received.</figcaption>
+</figure>
+
+<div class="key"><p>React keeps the screen in sync with your data. You change state, React re-runs the components and updates the DOM. You never patch the DOM by hand.</p></div>
+
+<div class="say"><p>"React is a JavaScript library for building user interfaces from components. It is declarative: I describe the UI for the current state, and React works out the minimum DOM changes when state changes. Data flows one way, from parent to child through props, which makes the app easier to reason about and debug."</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is React and what problem does it solve?</summary>
+  <p>React is a JavaScript library for building user interfaces out of components. It solves the problem of keeping the screen in sync with data. Underneath, each component is a function that returns a description of the UI. When state changes, React calls the function again, compares the new description with the previous one and applies only the needed DOM changes. The trade-off: you ship the React runtime to the browser and pay a diffing cost, so for a mostly static page React alone can be more than you need.</p>
+  <details class="cross">
+    <summary>Why not use plain JavaScript and <code>innerHTML</code> to re-render everything?</summary>
+    <p>Setting <code>innerHTML</code> destroys and rebuilds all DOM nodes inside the container. You lose input focus, cursor position, scroll position, text selection and CSS transitions, and all event listeners on those nodes. It is also slow for large trees and unsafe if the string contains user input. React keeps existing nodes and changes only what differs.</p>
+    <details class="cross"><summary>When would you not choose React?</summary><p>For a static content site with almost no interaction, plain HTML or a static site generator is lighter. For a very small widget on an existing page, a few lines of DOM code can be enough. For apps where every kilobyte and millisecond counts on weak devices, a compiled framework with less runtime may fit better.</p></details>
+  </details>
+  <details class="cross"><summary>What does "declarative" mean in one concrete example?</summary><p>For a button that must be disabled when the count reaches 10, imperative code sets <code>btn.disabled = true</code> inside every handler that changes the count. Declarative code writes <code>disabled={count &gt;= 10}</code> once. The rule lives in one place and can never be forgotten.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is one-way data flow?</summary>
+  <p>Data moves in one direction: from a parent component down to its children through props. A child cannot change its props. If a child needs to change data that the parent owns, the parent passes a function down and the child calls it. Because every piece of data has one owner, you can find the source of a wrong value by walking up the tree. The cost is some extra code: you must pass callbacks down, sometimes through several levels.</p>
+  <details class="cross"><summary>How is that different from two-way binding?</summary><p>In two-way binding (for example <code>v-model</code> in Vue or <code>ngModel</code> in Angular) the framework writes the input value back into the model for you. React makes you write both directions explicitly: <code>value={text}</code> for data down and <code>onChange</code> for the change up. It is more typing, but the write path is visible in the code.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Is React fast because it avoids the DOM?</summary>
+  <p>No. React still uses the DOM for every change. React is not faster than hand-written, perfectly targeted DOM code. What React gives is good-enough speed with far less effort: you write simple code that re-describes the whole UI, and React limits the real DOM work to what changed. The value is maintainability with acceptable performance, not raw speed.</p>
+  <details class="cross"><summary>Then where does a React app usually get slow?</summary><p>In the render phase, not in the DOM. Typical causes: a state change high in the tree re-renders thousands of components, expensive calculations run on every render, or very long lists are rendered without virtualisation. You find these with the React DevTools Profiler, then fix them by moving state down, memoising or virtualising.</p></details>
+</details>
+
+<div class="quiz">
+  <p>Which statement describes declarative UI code?</p>
+  <ul><li>You call DOM methods in the order the changes must happen</li><li data-correct>You describe the UI for a given state and the library works out the changes</li><li>You never use JavaScript</li><li>You update the screen only on page reload</li></ul>
+  <p class="why">Declarative means describing the result, not the steps. React computes the steps (DOM operations) for you.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>React is a library for building UIs from components.</li>
+  <li>Imperative: you write the DOM steps. Declarative: you describe the UI for the state.</li>
+  <li><code>UI = f(state)</code>. Change state, React re-renders and patches the DOM.</li>
+  <li>One-way data flow: props go down, callbacks carry changes up.</li>
+  <li>React is not faster than perfect manual DOM code. It is simpler and fast enough.</li>
+</ul></div>
+
+<h2>Library vs framework</h2>
+
+<div class="analogy"><p>A library is a tool in your toolbox: you pick it up when you need it. A framework is a house plan: it decides where the rooms are, and you fill in the furniture.</p></div>
+
+<p>A <b>library</b> is code that <i>you call</i>. A <b>framework</b> is code that <i>calls you</i>. This reversal is called <b>inversion of control</b>: the framework owns the main flow of the program and runs your code at the places it has defined (a route file, a lifecycle method, a config file).</p>
+
+<p>React is a library for the view layer. Inside a component React does call your function, so there is some inversion of control. But React does not decide how your app is organised. It gives you no router, no data fetching layer, no build tool, no folder structure and no server.</p>
+
+<table>
+  <tr><th>Need</th><th>React alone</th><th>Usual choice</th></tr>
+  <tr><td>Rendering UI, state, events</td><td>Yes</td><td>React itself</td></tr>
+  <tr><td>Routing (URL to screen)</td><td>No</td><td>React Router, TanStack Router, or a framework router</td></tr>
+  <tr><td>Server data, caching</td><td>No</td><td>TanStack Query, SWR, framework loaders</td></tr>
+  <tr><td>Global state</td><td>Only Context</td><td>Zustand, Redux Toolkit, Jotai</td></tr>
+  <tr><td>Build and dev server</td><td>No</td><td>Vite, or the framework's bundler</td></tr>
+  <tr><td>Server rendering, SEO</td><td>Low level APIs only</td><td>Next.js, React Router framework mode</td></tr>
+  <tr><td>Forms, validation</td><td>Basic form support</td><td>React Hook Form, Zod</td></tr>
+</table>
+
+<h3>Where Next.js fits</h3>
+<p><b>Next.js</b> is a framework built on top of React. It adds file-based routing, server rendering, data fetching on the server, caching, image optimisation and a build system. You still write React components. Next.js decides where files go and when your code runs (server or browser). See <a href="../nextjs/01-fundamentals-routing.html">Next.js Fundamentals</a>.</p>
+
+<div class="stack3d" data-title="React inside a real project">
+  <div class="layer"><b>Your components</b><span>Pages, forms, lists. This is the code you write every day.</span></div>
+  <div class="layer"><b>Framework or libraries</b><span>Next.js, or Vite plus a router plus a data library. Decides routing, data loading and build.</span></div>
+  <div class="layer"><b>React (react)</b><span>Components, hooks, the reconciler that decides what changed.</span></div>
+  <div class="layer"><b>Renderer (react-dom)</b><span>Turns React's decisions into real DOM operations. React Native is a different renderer for mobile.</span></div>
+  <div class="layer"><b>Browser</b><span>DOM, layout, paint, events.</span></div>
+</div>
+
+<div class="trap"><p>"React is a framework." Many people say this loosely. In an interview say: React is a UI library. It becomes a full framework only when combined with tools like Next.js. Then explain inversion of control to show you know the difference.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>Is React a library or a framework? Why?</summary>
+  <p>React is a library. It handles one job: rendering UI and managing component state. It does not include routing, data fetching, a build system or project structure, and you choose those yourself. A framework such as Angular or Next.js ships those decisions and calls your code from its own flow. The trade-off of a library is freedom with more decisions to make, and different React projects can look very different.</p>
+  <details class="cross"><summary>What is inversion of control, with an example?</summary><p>It means the framework controls the flow and calls your code. In Next.js you create <code>app/products/page.jsx</code> and never call it yourself: the framework calls it when the URL is <code>/products</code>. With a library like lodash you call <code>_.sortBy()</code> yourself when you want.</p></details>
+  <details class="cross"><summary>Why are <code>react</code> and <code>react-dom</code> two packages?</summary><p><code>react</code> holds the component model and hooks and does not know about any platform. <code>react-dom</code> is the renderer for browsers. React Native is another renderer. Splitting them lets the same component model target different platforms.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>You start a new React project today. Plain Vite or Next.js?</summary>
+  <p>It depends on what the app needs. A dashboard behind a login, with no SEO need, works well as a client-side app with Vite: simple hosting, simple mental model. A public site that needs SEO, fast first load or server-side data access fits Next.js, because it renders HTML on the server. The cost of a framework is more concepts (server components, caching rules) and a Node or edge server to run. The cost of plain Vite is that you assemble routing and data loading yourself.</p>
+  <details class="cross"><summary>What happened to Create React App?</summary><p>Create React App is deprecated and no longer the recommended way to start. The React team recommends a framework for new apps, or a build tool such as Vite if you want a custom setup. If an old project still uses it, migrating to Vite is the common path.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Library: you call it. Framework: it calls you (inversion of control).</li>
+  <li>React is a UI library: no router, data layer, build tool or server included.</li>
+  <li><code>react</code> = component model. <code>react-dom</code> = browser renderer.</li>
+  <li>Next.js is a framework on top of React: routing, server rendering, caching, build.</li>
+  <li>Client-only app: Vite. SEO or server rendering: a framework.</li>
+</ul></div>
+
+<h2>SPA, MPA and how a React app boots</h2>
+
+<p>An <b>MPA</b> (multi-page application) is the classic web: every link asks the server for a new HTML document and the browser loads a whole new page. An <b>SPA</b> (single-page application) loads one HTML document once. After that, JavaScript changes the screen and the URL without a full page load. A plain React app built with Vite is an SPA.</p>
+
+<table>
+  <tr><th>Aspect</th><th>MPA</th><th>SPA</th></tr>
+  <tr><td>Navigation</td><td>Full page load from the server</td><td>JavaScript swaps components, URL changes with the History API</td></tr>
+  <tr><td>First load</td><td>Fast: HTML arrives ready</td><td>Slower: download and run JS before content shows</td></tr>
+  <tr><td>Later navigation</td><td>Slower: whole page again</td><td>Fast: only data is fetched</td></tr>
+  <tr><td>SEO</td><td>Good by default</td><td>Needs care: the HTML is empty until JS runs</td></tr>
+  <tr><td>State between pages</td><td>Lost unless stored</td><td>Kept in memory</td></tr>
+</table>
+
+<h3>The files that start a React app</h3>
+<pre><code class="lang-html">&lt;!-- index.html: the only HTML file. It is almost empty. --&gt;
+&lt;!doctype html&gt;
+&lt;html lang="en"&gt;
+  &lt;body&gt;
+    &lt;div id="root"&gt;&lt;/div&gt;
+    &lt;script type="module" src="/src/main.jsx"&gt;&lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+
+<pre><code class="lang-jsx">// src/main.jsx: the entry file
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import App from './App.jsx';
+
+const container = document.getElementById('root');
+const root = createRoot(container);   // React takes control of this DOM node
+root.render(
+  &lt;StrictMode&gt;
+    &lt;App /&gt;
+  &lt;/StrictMode&gt;
+);</code></pre>
+
+<ul>
+  <li><b>Root container</b>: the empty <code>&lt;div id="root"&gt;</code>. React manages everything inside it.</li>
+  <li><b><code>createRoot</code></b>: creates a React root for that container. It replaced the old <code>ReactDOM.render</code>, which was removed in React 19.</li>
+  <li><b><code>root.render</code></b>: tells React which component tree to show.</li>
+  <li><b>Bundler</b>: a tool such as Vite, webpack or Turbopack. Browsers cannot run JSX. The bundler compiles JSX to JavaScript, follows every <code>import</code>, and produces a few optimised files.</li>
+  <li><b><code>StrictMode</code></b>: a development-only helper that runs extra checks. It renders components twice in development to expose impure code. It does nothing in production.</li>
+</ul>
+
+<div class="seq" data-actors="Browser|Server or CDN|API" data-title="Client-side rendering (CSR): first visit">
+  <div class="msg" data-from="0" data-to="1">GET /</div>
+  <div class="msg ret" data-from="1" data-to="0">index.html (empty div#root)</div>
+  <div class="msg" data-from="0">parse HTML: blank page</div>
+  <div class="msg" data-from="0" data-to="1">GET /assets/index.js</div>
+  <div class="msg ret" data-from="1" data-to="0">JS bundle</div>
+  <div class="msg" data-from="0">createRoot + render App</div>
+  <div class="msg" data-from="0">commit DOM: UI shell visible</div>
+  <div class="msg" data-from="0" data-to="2">fetch /api/products</div>
+  <div class="msg ret" data-from="2" data-to="0">JSON</div>
+  <div class="msg" data-from="0">setState: re-render with data</div>
+</div>
+
+<div class="warn"><p>On a slow phone the blank-page time in CSR can be several seconds. This is the main reason teams use server rendering (SSR) for public pages. The server sends ready HTML, then React attaches event handlers to it in the browser. That attach step is called <b>hydration</b> and uses <code>hydrateRoot</code> instead of <code>createRoot</code>.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What happens between typing the URL and seeing a client-rendered React app?</summary>
+  <p>The browser downloads a small HTML file that contains an empty root <code>div</code> and a script tag. It downloads and runs the JavaScript bundle. The entry file calls <code>createRoot(container).render(&lt;App /&gt;)</code>. React calls the components, builds a tree of React elements, creates the DOM nodes and inserts them into the root. Then effects run, which usually start data requests, and state updates re-render the UI with data. The weak point is the time before JavaScript runs: the user sees nothing and search crawlers see an empty page.</p>
+  <details class="cross"><summary>How does an SPA change the URL without reloading?</summary><p>The router calls <code>history.pushState()</code>, which changes the address bar without a request. The router then renders the component that matches the new path. It listens to the <code>popstate</code> event to handle the back and forward buttons.</p>
+    <details class="cross"><summary>The user refreshes on <code>/orders/42</code> and gets a 404. Why?</summary><p>The server has no file at that path. Only <code>index.html</code> exists. The fix is a server or CDN rewrite rule that returns <code>index.html</code> for every unknown path, so the client router can read the URL and show the right screen.</p></details>
+  </details>
+  <details class="cross"><summary>Can one page have more than one React root?</summary><p>Yes. You can call <code>createRoot</code> on several containers. This is common when adding React widgets to a server-rendered site. Each root is a separate tree: they do not share context or state unless you connect them with an external store.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between <code>createRoot</code> and <code>hydrateRoot</code>?</summary>
+  <p><code>createRoot</code> is for an empty container: React creates all DOM nodes. <code>hydrateRoot</code> is for a container that already holds HTML produced by React on the server. React walks the existing DOM, matches it to the component tree and attaches event listeners without recreating nodes. If the server HTML and the client render differ, you get a hydration mismatch warning and React may have to re-render that part on the client.</p>
+  <details class="cross"><summary>What typically causes hydration mismatches?</summary><p>Rendering values that differ between server and browser: <code>Date.now()</code>, <code>Math.random()</code>, <code>window</code> checks, locale formatting, or data from <code>localStorage</code> read during render. Fix by rendering the same initial output on both sides and applying browser-only values in an effect.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">// main.jsx, development build
+function App() {
+  console.log('render App');
+  return &lt;h1&gt;Hi&lt;/h1&gt;;
+}
+createRoot(document.getElementById('root')).render(
+  &lt;StrictMode&gt;&lt;App /&gt;&lt;/StrictMode&gt;
+);</code></pre>
+  <details><summary>Show output and why</summary><p><code>render App</code> is logged twice in development (the second log is dimmed in the browser console when React DevTools is installed). Strict Mode calls component functions twice to help you find impure rendering. In a production build it is logged once.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>MPA: new HTML per page. SPA: one HTML, JavaScript swaps screens.</li>
+  <li>Boot: <code>index.html</code> → bundle → <code>createRoot(container).render(&lt;App /&gt;)</code>.</li>
+  <li>The bundler compiles JSX and joins modules. Browsers cannot run JSX.</li>
+  <li>CSR weak points: blank first paint, SEO. SSR plus hydration fixes them.</li>
+  <li><code>hydrateRoot</code> attaches React to server HTML. <code>createRoot</code> builds from empty.</li>
+  <li>Strict Mode double-renders in development only.</li>
+</ul></div>
+
+<h2>The Virtual DOM</h2>
+
+<div class="analogy"><p>An architect does not rebuild a house to try a change. They edit the drawing, compare it with the old drawing, and send the builder a short list: "move this door, add one window". The drawing is the virtual DOM. The house is the real DOM. The short list is the commit.</p></div>
+
+<p>The <b>virtual DOM</b> is the tree of plain JavaScript objects that describes the UI. These objects are called <b>React elements</b>. Creating them is cheap because they are just objects. They are not DOM nodes.</p>
+
+<h3>What a React element really is</h3>
+<pre><code class="lang-js">// This JSX: &lt;h1 className="title"&gt;Hello&lt;/h1&gt;
+// becomes roughly this object:
+const element = {
+  $$typeof: Symbol(/* marks a real React element */),
+  type: 'h1',                       // a string for DOM tags, a function for components
+  key: null,
+  props: { className: 'title', children: 'Hello' }
+};</code></pre>
+
+<p>The <code>$$typeof</code> symbol is a security marker. A symbol cannot be written in JSON, so an object that arrives from a server as JSON can never pretend to be a React element.</p>
+
+<h3>Render, diff, commit</h3>
+<div class="flow" data-title="From a state change to pixels">
+  <div class="step">Trigger<p>The first render, or a state update such as <code>setCount(1)</code>, tells React that a component must render.</p></div>
+  <div class="step">Render phase<p>React calls your component functions. They return new React elements. Nothing on the screen changes yet. This phase must be pure.</p></div>
+  <div class="step">Diff<p>React compares the new element tree with the previous one. This comparison is called <b>reconciliation</b>. It produces a list of changes.</p></div>
+  <div class="step">Commit phase<p>React applies the changes to the real DOM in one synchronous pass: create, update, move, remove nodes.</p></div>
+  <div class="step">Paint<p>The browser calculates layout and draws pixels. Then <code>useEffect</code> callbacks run.</p></div>
+</div>
+
+<p>"Rendering" in React means <i>calling your component function</i>. It does not mean updating the DOM. A component can render and produce zero DOM changes.</p>
+
+<h3>How the diff works</h3>
+<p>Comparing two arbitrary trees perfectly is very slow (cubic time). React uses two simple rules to do it in linear time:</p>
+<ol class="steps">
+  <li><b>Different type, new subtree:</b> if the element type at a position changes (<code>div</code> to <code>span</code>, or <code>Login</code> to <code>Profile</code>), React destroys the old subtree with its state and builds a new one.</li>
+  <li><b>Same type, update in place:</b> React keeps the DOM node or component instance, updates changed props, then compares the children.</li>
+  <li><b>Lists use keys:</b> children in an array are matched by their <code>key</code>. Without keys they are matched by position.</li>
+</ol>
+
+<p>Internally React keeps its own tree of <b>fibers</b>. A fiber is an object that holds one component's state, hooks and a link to its DOM node. The fiber tree is the long-lived structure. React elements are thrown away after each render. The fiber architecture is covered in <a href="../react/04-advanced.html">Phase 4 · Advanced React</a>.</p>
+
+<h3>Lab: virtual DOM diff visualizer</h3>
+<p>Pick a scenario and press Diff. The lab compares the two element trees with the same rules React uses and lists the DOM operations. Compare "Prepend, no keys" with "Prepend, with keys".</p>
+
+<div class="lab" id="lab-vdom">
+  <div class="viz-head"><span>Virtual DOM diff</span><span class="sp"></span><select data-scn></select> <button class="btn pri" data-run>Diff</button></div>
+  <div class="lab-body">
+    <div class="lanes">
+      <div class="lane" data-before><b>Before (old elements)</b></div>
+      <div class="lane" data-after><b>After (new elements)</b></div>
+    </div>
+    <p><b>DOM operations in the commit</b></p>
+    <div class="lab-out" data-out>Press Diff.</div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-vdom');
+  if (!root) return;
+  const h = (type, props, ...children) => ({
+    type, props: props || {},
+    children: children.map(c => (typeof c === 'string' ? { text: c } : c))
+  });
+  const li = (key, text) => h('li', key ? { key } : null, text);
+  const scenarios = [
+    { name: 'Text change',
+      before: () => h('div', { className: 'card' }, h('h2', null, 'Cart'), h('p', null, 'Items: 1')),
+      after: () => h('div', { className: 'card' }, h('h2', null, 'Cart'), h('p', null, 'Items: 2')) },
+    { name: 'Attribute change',
+      before: () => h('div', null, h('button', { className: 'btn', disabled: 'true' }, 'Save')),
+      after: () => h('div', null, h('button', { className: 'btn active' }, 'Save')) },
+    { name: 'Element type change',
+      before: () => h('div', null, h('p', null, 'Loading'), h('footer', null, 'v1')),
+      after: () => h('div', null, h('ul', null, li(null, 'Apple'), li(null, 'Banana')), h('footer', null, 'v1')) },
+    { name: 'Append item, no keys',
+      before: () => h('ul', null, li(null, 'Apple'), li(null, 'Banana')),
+      after: () => h('ul', null, li(null, 'Apple'), li(null, 'Banana'), li(null, 'Cherry')) },
+    { name: 'Prepend item, no keys',
+      before: () => h('ul', null, li(null, 'Apple'), li(null, 'Banana')),
+      after: () => h('ul', null, li(null, 'Cherry'), li(null, 'Apple'), li(null, 'Banana')) },
+    { name: 'Prepend item, with keys',
+      before: () => h('ul', null, li('a', 'Apple'), li('b', 'Banana')),
+      after: () => h('ul', null, li('c', 'Cherry'), li('a', 'Apple'), li('b', 'Banana')) },
+    { name: 'Remove middle item, with keys',
+      before: () => h('ul', null, li('a', 'Apple'), li('b', 'Banana'), li('c', 'Cherry')),
+      after: () => h('ul', null, li('a', 'Apple'), li('c', 'Cherry')) },
+    { name: 'Move last to first, with keys',
+      before: () => h('ul', null, li('a', 'Apple'), li('b', 'Banana'), li('c', 'Cherry')),
+      after: () => h('ul', null, li('c', 'Cherry'), li('a', 'Apple'), li('b', 'Banana')) }
+  ];
+  const sel = root.querySelector('[data-scn]');
+  const lanes = { before: root.querySelector('[data-before]'), after: root.querySelector('[data-after]') };
+  const out = root.querySelector('[data-out]');
+  scenarios.forEach((s, i) => {
+    const o = document.createElement('option');
+    o.value = String(i); o.textContent = s.name; sel.appendChild(o);
+  });
+  const keyOf = n => (n.props && n.props.key != null ? String(n.props.key) : null);
+  const label = n => {
+    if (n.text != null) return '"' + n.text + '"';
+    const attrs = Object.keys(n.props).map(k => ' ' + k + '="' + n.props[k] + '"').join('');
+    return '<' + n.type + attrs + '>';
+  };
+  const short = n => (n.text != null ? 'text' : n.type + (keyOf(n) ? '#' + keyOf(n) : ''));
+  let ops;
+  function diff(a, b, path) {
+    const here = path + short(b);
+    if (a.text != null && b.text != null) {
+      if (a.text !== b.text) {
+        a.mark = b.mark = 'text changed';
+        ops.push('SET TEXT    ' + path + 'text: "' + a.text + '" -> "' + b.text + '"');
+      }
+      return;
+    }
+    if (a.text != null || b.text != null || a.type !== b.type) {
+      a.mark = 'destroyed'; b.mark = 'created';
+      ops.push('REPLACE     ' + path.trim() + ': remove ' + label(a) + ' and its subtree, create ' + label(b));
+      return;
+    }
+    const names = new Set(Object.keys(a.props).concat(Object.keys(b.props)));
+    names.delete('key');
+    names.forEach(k => {
+      if (!(k in b.props)) { b.mark = 'props changed'; ops.push('REMOVE ATTR ' + here + ': ' + k); }
+      else if (a.props[k] !== b.props[k]) {
+        b.mark = 'props changed';
+        ops.push('SET ATTR    ' + here + ': ' + k + '="' + b.props[k] + '"');
+      }
+    });
+    diffChildren(a.children, b.children, here + ' > ');
+  }
+  function diffChildren(oldC, newC, path) {
+    const keyed = oldC.concat(newC).some(c => keyOf(c) != null);
+    if (!keyed) {
+      const n = Math.max(oldC.length, newC.length);
+      for (let i = 0; i < n; i++) {
+        const a = oldC[i], b = newC[i];
+        const p = path + '[' + i + '] ';
+        if (a && b) diff(a, b, p);
+        else if (a) { a.mark = 'removed'; ops.push('REMOVE      ' + p + label(a)); }
+        else { b.mark = 'inserted'; ops.push('INSERT      ' + p + label(b)); }
+      }
+      return;
+    }
+    const map = new Map();
+    oldC.forEach((c, i) => map.set(keyOf(c), { node: c, idx: i }));
+    let lastPlaced = 0;
+    newC.forEach(b => {
+      const k = keyOf(b), hit = map.get(k);
+      if (!hit) { b.mark = 'inserted'; ops.push('INSERT      ' + path + label(b)); return; }
+      map.delete(k);
+      if (hit.idx < lastPlaced) { b.mark = 'moved'; ops.push('MOVE        ' + path + label(b)); }
+      else lastPlaced = hit.idx;
+      diff(hit.node, b, path);
+    });
+    map.forEach(v => { v.node.mark = 'removed'; ops.push('REMOVE      ' + path + label(v.node)); });
+  }
+  function draw(node, depth, lane) {
+    const row = document.createElement('div');
+    row.style.paddingLeft = depth * 16 + 'px';
+    const pill = document.createElement('span');
+    pill.className = 'pill' + (node.mark ? ' hot' : '');
+    pill.textContent = label(node) + (node.mark ? '  ← ' + node.mark : '');
+    row.appendChild(pill);
+    lane.appendChild(row);
+    (node.children || []).forEach(c => draw(c, depth + 1, lane));
+  }
+  function show(run) {
+    const s = scenarios[Number(sel.value) || 0];
+    const a = s.before(), b = s.after();
+    ops = [];
+    if (run) diff(a, b, '');
+    Object.keys(lanes).forEach(k => {
+      const lane = lanes[k];
+      while (lane.children.length > 1) lane.removeChild(lane.lastChild);
+      draw(k === 'before' ? a : b, 0, lane);
+    });
+    if (!run) { out.textContent = 'Press Diff.'; return; }
+    out.textContent = ops.length
+      ? ops.map((o, i) => (i + 1) + '. ' + o).join('\n') + '\n\nTotal DOM operations: ' + ops.length
+      : 'No DOM operations. The trees are equal.';
+  }
+  sel.addEventListener('change', () => show(false));
+  root.querySelector('[data-run]').addEventListener('click', () => show(true));
+  show(false);
+})();
+</script>
+
+<div class="note"><p>In "Move last to first" React moves two nodes, not one. React scans the new list from left to right and keeps a node in place only if it comes after the last kept node in the old order. This is a known, accepted trade-off of its simple one-pass algorithm.</p></div>
+
+<h3>Myths about speed</h3>
+<table>
+  <tr><th>Myth</th><th>Fact</th></tr>
+  <tr><td>The virtual DOM is faster than the real DOM</td><td>It is extra work on top of the DOM. It is faster than rebuilding everything, slower than perfect manual updates.</td></tr>
+  <tr><td>Re-render means the DOM is updated</td><td>Re-render means the function ran. The DOM changes only where the output differs.</td></tr>
+  <tr><td>React re-renders only what changed</td><td>React re-renders the component whose state changed and all its descendants by default. It then <i>commits</i> only the differences.</td></tr>
+  <tr><td>The virtual DOM is the shadow DOM</td><td>Unrelated. The shadow DOM is a browser feature for encapsulating web components.</td></tr>
+</table>
+
+<div class="trap"><p>"The virtual DOM makes React fast." The better answer: the virtual DOM makes declarative code possible at an acceptable cost. It lets you write "re-describe everything" code while React limits real DOM work. Frameworks like Svelte and Solid skip the virtual DOM by compiling updates ahead of time or tracking dependencies precisely.</p></div>
+
+<div class="say"><p>"The virtual DOM is a tree of plain objects, React elements, that describe the UI. On a state change React calls my components to get a new tree, diffs it against the previous one using element type and keys, and commits only the differences to the real DOM. It is not faster than hand-written DOM updates. Its value is that I can write simple declarative code and still get efficient updates."</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is the virtual DOM?</summary>
+  <p>It is an in-memory description of the UI made of plain JavaScript objects called React elements. On each render React builds a new tree of these objects, compares it with the previous tree and applies only the differences to the real DOM. It does not help when the output is huge and almost everything changes: then you pay for the diff and for the DOM work.</p>
+  <details class="cross">
+    <summary>So is the virtual DOM faster than the real DOM?</summary>
+    <p>No. Every virtual DOM update ends in real DOM calls, plus the cost of rendering and diffing. It is faster than naive approaches such as replacing <code>innerHTML</code>, and it batches changes into one commit. Its main benefit is developer simplicity.</p>
+    <details class="cross"><summary>Then why does Svelte not need one?</summary><p>Svelte compiles components at build time into code that updates exact DOM nodes when specific values change. It knows the dependencies ahead of time, so it needs no run time diff. React chose run time flexibility: any JavaScript expression can produce UI, and the diff finds what changed. The React Compiler narrows the gap by skipping unnecessary re-renders automatically.</p></details>
+  </details>
+  <details class="cross"><summary>What is the difference between the virtual DOM and the shadow DOM?</summary><p>The virtual DOM is a React concept: objects in memory used for diffing. The shadow DOM is a browser API that gives a web component its own isolated DOM subtree and styles. They solve different problems and can be used together.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is reconciliation and what rules does it use?</summary>
+  <p>Reconciliation is the process of comparing the new element tree with the previous one to decide what to change. It relies on two assumptions. First, elements of different types produce different trees, so React replaces the whole subtree. Second, keys identify which children in a list are the same between renders. With these rules the comparison is linear in the number of elements. The trade-off is that React may do more work than the theoretical minimum, for example it will not detect that a subtree moved to a different parent: it destroys and recreates it.</p>
+  <details class="cross"><summary>What happens to state when the element type at a position changes?</summary><p>The old component is unmounted. Its state is destroyed, its effects are cleaned up and its DOM nodes are removed. The new component mounts with fresh state. This is why defining a component inside another component is a bug: each render creates a new function, so the type is "different" every time and the subtree remounts on every render.</p></details>
+  <details class="cross"><summary>How would you prove a component remounted instead of updating?</summary><p>Add an effect with an empty dependency array that logs on mount and on cleanup. If the logs appear on every parent render, it remounts. In React DevTools, state reset and lost input focus are the visible symptoms.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What are the render phase and the commit phase, and why are they separate?</summary>
+  <p>In the render phase React calls components and computes what changed. It does not touch the DOM. In the commit phase React applies all changes to the DOM synchronously, then runs layout effects, and later passive effects. They are separate so that rendering can be paused, restarted or thrown away without the user seeing a half-updated screen. Concurrent features such as transitions depend on this. The consequence for you: component functions must be pure, because React may call them more than once for a single commit.</p>
+  <details class="cross"><summary>Can the render phase be interrupted? Can the commit?</summary><p>A render started by a transition or deferred value can be interrupted by a more urgent update, and React restarts it later. A render from a normal state update runs to completion. The commit phase is never interrupted: it is always synchronous, so the DOM is never left in a mixed state.</p></details>
+  <details class="cross"><summary>What breaks if I put a side effect such as an analytics call in the component body?</summary><p>It can fire many times: on every re-render, twice in Strict Mode, and for renders that React discards. Side effects belong in event handlers first, or in effects if they must run because the component is on screen.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [n, setN] = useState(0);
+  console.log('App render');
+  return (
+    &lt;div&gt;
+      &lt;button onClick={() =&gt; setN(n + 1)}&gt;{n}&lt;/button&gt;
+      &lt;Footer /&gt;
+    &lt;/div&gt;
+  );
+}
+function Footer() {
+  console.log('Footer render');
+  return &lt;footer&gt;static text&lt;/footer&gt;;
+}
+// Production build, no compiler, no memo. The user clicks once. What is logged?</code></pre>
+  <details><summary>Show output and why</summary><p><code>App render</code> then <code>Footer render</code>. When a parent renders, its children render too by default, even if their props did not change. But the DOM for <code>Footer</code> is not touched, because its output is the same. Only the button text node is updated. Wrapping <code>Footer</code> in <code>memo</code>, or using the React Compiler, would skip its render.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>A React element is a plain object: <code>{ type, key, props }</code>.</li>
+  <li>Render = call components. Diff = reconciliation. Commit = apply DOM changes.</li>
+  <li>Different type at the same position: destroy and rebuild, state lost.</li>
+  <li>Same type: keep the node and state, update props.</li>
+  <li>Lists are matched by key, otherwise by index.</li>
+  <li>A parent render re-renders children by default. The DOM changes only where output differs.</li>
+  <li>The virtual DOM is not faster than the DOM. It makes declarative code affordable.</li>
+</ul></div>
+
+<h2>Components</h2>
+
+<div class="analogy"><p>Components are like LEGO bricks. Each brick is small and has a clear shape. You build a wall from bricks, a house from walls, a city from houses. You can reuse the same brick many times.</p></div>
+
+<p>A <b>component</b> is a JavaScript function that returns React elements (usually written as JSX). Its name must start with a capital letter. React uses the capital letter to tell components (<code>&lt;Profile /&gt;</code>) from HTML tags (<code>&lt;div&gt;</code>).</p>
+
+<pre><code class="lang-jsx">function Avatar({ src, name }) {
+  return &lt;img className="avatar" src={src} alt={name} /&gt;;
+}
+
+function Profile({ user }) {
+  return (
+    &lt;div className="profile"&gt;
+      &lt;Avatar src={user.photo} name={user.name} /&gt;
+      &lt;h2&gt;{user.name}&lt;/h2&gt;
+    &lt;/div&gt;
+  );
+}
+
+export default function App() {
+  const user = { name: 'Asha', photo: '/asha.png' };
+  return &lt;Profile user={user} /&gt;;
+}</code></pre>
+
+<h3>Composition and children</h3>
+<p><b>Composition</b> means building bigger components by putting smaller ones inside them. React has no component inheritance in practice. A component receives whatever you nest inside its tags as a special prop called <code>children</code>.</p>
+
+<pre><code class="lang-jsx">function Card({ title, children }) {
+  return (
+    &lt;div className="card"&gt;
+      &lt;h3&gt;{title}&lt;/h3&gt;
+      &lt;div className="card-body"&gt;{children}&lt;/div&gt;
+    &lt;/div&gt;
+  );
+}
+
+function App() {
+  return (
+    &lt;Card title="Welcome"&gt;
+      &lt;p&gt;Any JSX can go here.&lt;/p&gt;
+      &lt;button&gt;OK&lt;/button&gt;
+    &lt;/Card&gt;
+  );
+}</code></pre>
+
+<ul class="tree">
+  <li><b>App</b>
+    <ul>
+      <li><span>Header</span>
+        <ul><li><span>Logo</span></li><li><span>SearchBox</span></li></ul>
+      </li>
+      <li><span>ProductList</span> <i>composed from cards</i>
+        <ul><li><span>ProductCard</span></li><li><span>ProductCard</span></li></ul>
+      </li>
+      <li><span>Footer</span></li>
+    </ul>
+  </li>
+</ul>
+
+<h3>Purity rules</h3>
+<p>A <b>pure function</b> returns the same output for the same input and changes nothing outside itself. React expects components to be pure <i>during render</i>:</p>
+<ul>
+  <li>Same props, state and context must give the same JSX.</li>
+  <li>Do not change props, state or variables that existed before the render.</li>
+  <li>Do not do side effects in the body: no network calls, no timers, no DOM writes, no subscriptions.</li>
+</ul>
+<p>A <b>side effect</b> is anything that changes the world outside the function. Side effects go in event handlers (the user did something) or in effects (the component appeared on screen).</p>
+
+<pre><code class="lang-jsx">// Impure: changes a variable outside the component during render
+let guest = 0;
+function Cup() {
+  guest = guest + 1;                  // bug: depends on how many times React renders
+  return &lt;h2&gt;Tea cup for guest #{guest}&lt;/h2&gt;;
+}
+
+// Pure: the value comes in as a prop
+function CupPure({ guest }) {
+  return &lt;h2&gt;Tea cup for guest #{guest}&lt;/h2&gt;;
+}</code></pre>
+
+<p>Creating and changing a <i>local</i> variable inside the render is fine. That is called local mutation and nobody outside can see it.</p>
+
+<h3>Component vs element vs instance</h3>
+<table>
+  <tr><th>Term</th><th>What it is</th><th>Example</th></tr>
+  <tr><td>Component</td><td>The function (the recipe)</td><td><code>function Button() {...}</code></td></tr>
+  <tr><td>Element</td><td>A plain object that says "render this component with these props" (the order slip)</td><td><code>&lt;Button color="red" /&gt;</code></td></tr>
+  <tr><td>Instance</td><td>The live thing React keeps for a position in the tree, with its state. For function components this is the fiber.</td><td>The third <code>Button</code> on screen with its own state</td></tr>
+</table>
+<p>One component can have many elements and many instances. Each instance has its own separate state.</p>
+
+<div class="warn"><p>Never define a component inside another component. The inner function is created again on every render, so React sees a new type each time and remounts it. State resets and inputs lose focus on every keystroke. Define every component at the top level of the file.</p></div>
+
+<pre><code class="lang-jsx">// Bug
+function Form() {
+  const [text, setText] = useState('');
+  function Field() {                       // new function every render
+    return &lt;input value={text} onChange={e =&gt; setText(e.target.value)} /&gt;;
+  }
+  return &lt;Field /&gt;;                         // remounts on each keystroke: focus is lost
+}
+
+// Fix: top level, data through props
+function Field({ value, onChange }) {
+  return &lt;input value={value} onChange={e =&gt; onChange(e.target.value)} /&gt;;
+}</code></pre>
+
+<h3>Class components, briefly</h3>
+<p>Before hooks (React 16.8), components with state were written as classes. New code uses functions. You still meet classes in old code bases and for <b>error boundaries</b>, which still need a class.</p>
+<pre><code class="lang-jsx">import { Component } from 'react';
+
+class Counter extends Component {
+  state = { count: 0 };
+  componentDidMount() { /* after first commit */ }
+  componentDidUpdate(prevProps, prevState) { /* after each update */ }
+  componentWillUnmount() { /* cleanup */ }
+  render() {
+    return (
+      &lt;button onClick={() =&gt; this.setState({ count: this.state.count + 1 })}&gt;
+        {this.state.count}
+      &lt;/button&gt;
+    );
+  }
+}</code></pre>
+
+<details class="qa" data-level="basic">
+  <summary>What is a component in React?</summary>
+  <p>A component is a function that takes props and returns React elements describing a piece of UI. Underneath, React calls the function during the render phase and keeps the component's state in an internal object (a fiber) tied to its position in the tree. Components should stay small and focused. Splitting too far has a cost too: many tiny components with long prop chains are hard to follow.</p>
+  <details class="cross"><summary>Why must a component name start with a capital letter?</summary><p>The JSX compiler treats a lowercase tag as a string (<code>'div'</code>) and a capitalised tag as a variable reference (<code>Profile</code>). <code>&lt;profile /&gt;</code> would create an unknown HTML element named "profile" instead of calling your function.</p></details>
+  <details class="cross"><summary>What can a component return?</summary><p>A React element, an array or fragment of elements, a string, a number, a portal, or <code>null</code>, <code>undefined</code>, <code>true</code> and <code>false</code> which render nothing. It cannot return a plain object: that throws "Objects are not valid as a React child".</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why must components be pure? What actually goes wrong if they are not?</summary>
+  <p>React assumes it can call a component at any time, any number of times, in any order, and get the same result for the same inputs. It uses this to skip renders, to restart interrupted renders and to render twice in Strict Mode. If the body changes outside data or performs side effects, you get duplicated network calls, values that depend on render count, and bugs that appear only in some timings. The rule applies to rendering only: event handlers and effects are the right places for side effects.</p>
+  <details class="cross"><summary>How does Strict Mode help find impurity?</summary><p>In development it calls component functions, state initialisers and updater functions twice. A pure function gives the same result both times, so nothing changes. An impure one shows a visible difference, for example a counter that jumps by two.</p></details>
+  <details class="cross"><summary>Is reading <code>Date.now()</code> or <code>Math.random()</code> in render impure?</summary><p>Yes. The output differs between calls with the same props. It causes hydration mismatches with server rendering and unstable output. Compute such values in an event handler, an effect or a lazy state initialiser.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between a component, an element and an instance?</summary>
+  <p>A component is the function. An element is the plain object produced by <code>&lt;Comp /&gt;</code> that describes what to render. An instance is the mounted thing React keeps for a position in the tree, holding state. Elements are created and discarded on every render. Instances live from mount to unmount. This matters when explaining why state survives re-renders: state is stored on the instance, not in the function.</p>
+  <details class="cross"><summary>If I render <code>&lt;Counter /&gt;</code> twice, do they share state?</summary><p>No. Each position in the tree gets its own instance and its own state. To share a value, lift the state up to a common parent and pass it down.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Why does React prefer composition over inheritance?</summary>
+  <p>With composition, behaviour is combined by nesting components and passing props, children or functions. Each piece stays independent and replaceable. Inheritance ties a child to the parent class's internal details and allows only one base class. In React, UI reuse is done with <code>children</code> and props, and logic reuse is done with custom hooks. The React team has said they found no case in their code where inheritance was the better tool.</p>
+  <details class="cross"><summary>How can composition reduce re-renders?</summary><p>When a component receives JSX through <code>children</code>, that JSX was created by the parent. If the wrapper's own state changes, the <code>children</code> elements are the same objects as before, so React skips re-rendering them. Moving state into a wrapper and passing the heavy part as children is a classic optimisation without <code>memo</code>.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>A component is a capitalised function that returns JSX.</li>
+  <li>Build UIs by composition: nest components, pass <code>children</code>.</li>
+  <li>Render must be pure: no side effects, no mutation of outside data.</li>
+  <li>Component = function, element = description object, instance = mounted thing with state.</li>
+  <li>Never define a component inside another component.</li>
+  <li>Classes are legacy. Error boundaries still need a class.</li>
+</ul></div>
+
+<h2>JSX</h2>
+
+<p><b>JSX</b> is a syntax that lets you write HTML-like markup inside JavaScript. It is not HTML and not a string. A compiler turns each JSX tag into a function call that returns a React element.</p>
+
+<h3>What JSX compiles to</h3>
+<pre><code class="lang-jsx">// You write
+const el = &lt;h1 className="title"&gt;Hello {name}&lt;/h1&gt;;</code></pre>
+<pre><code class="lang-js">// The compiler outputs (automatic runtime, default since React 17)
+import { jsx as _jsx, jsxs as _jsxs } from 'react/jsx-runtime';
+const el = _jsxs('h1', { className: 'title', children: ['Hello ', name] });
+
+// Older "classic" runtime output, still a common interview answer
+const el2 = React.createElement('h1', { className: 'title' }, 'Hello ', name);</code></pre>
+
+<p>With the automatic runtime the compiler adds the import for you. That is why modern files do not need <code>import React from 'react'</code> just to use JSX. A <code>key</code> is passed as a separate third argument: <code>_jsx('li', { children: 'A' }, 'id-1')</code>.</p>
+
+<div class="flow" data-title="The life of a JSX tag">
+  <div class="step">JSX in source<p><code>&lt;Button color="red" /&gt;</code> in your file. Browsers cannot read this.</p></div>
+  <div class="step">Compile<p>Babel, SWC or esbuild rewrites it to <code>_jsx(Button, { color: 'red' })</code> at build time.</p></div>
+  <div class="step">Call at run time<p>When the parent renders, the call runs and returns a React element object.</p></div>
+  <div class="step">React renders it<p>React sees <code>type</code> is a function, calls <code>Button(props)</code>, and gets more elements.</p></div>
+  <div class="step">DOM nodes<p>When <code>type</code> is a string such as <code>'button'</code>, react-dom creates or updates the real node.</p></div>
+</div>
+
+<h3>Expressions in curly braces</h3>
+<p>Inside JSX, <code>{ }</code> opens a window into JavaScript. You can put any <b>expression</b> there (something that produces a value). You cannot put statements such as <code>if</code>, <code>for</code> or variable declarations.</p>
+<pre><code class="lang-jsx">function Price({ amount, currency, tags }) {
+  const style = { color: amount &gt; 1000 ? 'crimson' : 'inherit', fontWeight: 600 };
+  return (
+    &lt;p style={style} title={`Price in ${currency}`}&gt;
+      {currency} {amount.toFixed(2)}
+      {tags.length &gt; 0 ? ` (${tags.join(', ')})` : null}
+    &lt;/p&gt;
+  );
+}</code></pre>
+
+<h3>Differences from HTML</h3>
+<table>
+  <tr><th>HTML</th><th>JSX</th><th>Why</th></tr>
+  <tr><td><code>class</code></td><td><code>className</code></td><td><code>class</code> is a reserved word in JavaScript</td></tr>
+  <tr><td><code>for</code></td><td><code>htmlFor</code></td><td><code>for</code> is a reserved word</td></tr>
+  <tr><td><code>onclick</code>, <code>tabindex</code></td><td><code>onClick</code>, <code>tabIndex</code></td><td>Attributes are camelCase, following DOM property names</td></tr>
+  <tr><td><code>style="color:red"</code></td><td><code>style={{ color: 'red' }}</code></td><td><code>style</code> takes an object with camelCase keys</td></tr>
+  <tr><td><code>&lt;br&gt;</code>, <code>&lt;img&gt;</code></td><td><code>&lt;br /&gt;</code>, <code>&lt;img /&gt;</code></td><td>Every tag must be closed</td></tr>
+  <tr><td><code>&lt;!-- note --&gt;</code></td><td><code>{/* note */}</code></td><td>Comments are JavaScript comments in braces</td></tr>
+  <tr><td><code>aria-label</code>, <code>data-id</code></td><td>Same, with dashes</td><td><code>aria-*</code> and <code>data-*</code> keep their names</td></tr>
+</table>
+
+<h3>Fragments and the one-root rule</h3>
+<p>A component must return one root. The reason is simple: JSX becomes a function call, and a function returns one value. Two sibling tags would be two calls with nothing joining them. When you do not want an extra <code>div</code> in the DOM, use a <b>fragment</b>: <code>&lt;&gt;...&lt;/&gt;</code>. It groups children without creating a DOM node. Use the long form <code>&lt;Fragment key={id}&gt;</code> when you need a key.</p>
+
+<pre><code class="lang-jsx">import { Fragment } from 'react';
+
+function Glossary({ terms }) {
+  return (
+    &lt;dl&gt;
+      {terms.map(t =&gt; (
+        &lt;Fragment key={t.id}&gt;
+          &lt;dt&gt;{t.word}&lt;/dt&gt;
+          &lt;dd&gt;{t.meaning}&lt;/dd&gt;
+        &lt;/Fragment&gt;
+      ))}
+    &lt;/dl&gt;
+  );
+}</code></pre>
+
+<h3>JSX prevents injection</h3>
+<p>React escapes every string it puts into the DOM. Text is inserted as text, never parsed as HTML. So user input cannot inject a script tag through <code>{value}</code>. This blocks the common form of <b>XSS</b> (cross-site scripting: an attacker runs their script on your page).</p>
+<pre><code class="lang-jsx">const comment = '&lt;img src=x onerror="alert(1)"&gt;';
+// Safe: shown as visible text, not executed
+const safe = &lt;p&gt;{comment}&lt;/p&gt;;
+// Dangerous: you opt out of escaping. Only use with sanitised HTML.
+const risky = &lt;p dangerouslySetInnerHTML={{ __html: comment }} /&gt;;</code></pre>
+
+<div class="trap"><p>"JSX makes my app XSS-proof." Not fully. You are still exposed through <code>dangerouslySetInnerHTML</code>, through URLs from users in <code>href</code> or <code>src</code> (for example a <code>javascript:</code> URL), and through spreading untrusted objects as props. Validate URLs and sanitise HTML.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is JSX? Can browsers run it?</summary>
+  <p>JSX is a syntax extension that lets you write markup inside JavaScript. Browsers cannot run it. A compiler converts each tag into a call to <code>jsx()</code> from <code>react/jsx-runtime</code> (or <code>React.createElement</code> in the classic runtime), and that call returns a React element object. JSX is optional: you can call those functions by hand, but nobody does because JSX is far easier to read.</p>
+  <details class="cross"><summary>Why did old files need <code>import React from 'react'</code> and new ones do not?</summary><p>The classic transform produced <code>React.createElement(...)</code>, so <code>React</code> had to be in scope. The automatic runtime, introduced with React 17, makes the compiler insert its own import of <code>jsx</code> from <code>react/jsx-runtime</code>.</p></details>
+  <details class="cross"><summary>Why <code>className</code> and not <code>class</code>?</summary><p>JSX is JavaScript, and <code>class</code> is a reserved word there. JSX attribute names follow DOM property names, and the DOM property is <code>className</code>. The same reason gives <code>htmlFor</code>.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Why must a component return a single root element? What is a fragment?</summary>
+  <p>Each JSX tag compiles to one function call that returns one object. A function can return only one value, so two sibling tags at the top are a syntax error. A fragment (<code>&lt;&gt;...&lt;/&gt;</code>) wraps siblings into one element without adding a DOM node. Use it when an extra <code>div</code> would break layout (flex or grid children) or produce invalid HTML (inside <code>table</code>, <code>dl</code>, <code>select</code>).</p>
+  <details class="cross"><summary>When do you need <code>&lt;Fragment&gt;</code> instead of <code>&lt;&gt;</code>?</summary><p>When the fragment needs a <code>key</code>, for example when a list item renders two sibling elements. The short syntax accepts no attributes.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How does JSX protect against XSS, and where does the protection end?</summary>
+  <p>React DOM escapes all values embedded in JSX before inserting them, so strings become text nodes and attribute values, never markup. Also, React elements carry a <code>$$typeof</code> symbol, so JSON from a server cannot be mistaken for an element. The protection ends where you bypass it: <code>dangerouslySetInnerHTML</code>, user-controlled URLs, user-controlled <code>style</code> or props spreading, and any direct DOM writes through refs.</p>
+  <details class="cross"><summary>You must render HTML from a rich text editor. How do you do it safely?</summary><p>Sanitise the HTML with a well-tested sanitiser library (DOMPurify is the usual choice), ideally on the server when saving and again on the client before rendering. Then pass the clean string to <code>dangerouslySetInnerHTML</code>. Add a Content Security Policy as a second layer of defence.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const user = { name: 'Ravi' };
+  return &lt;p&gt;Hello {user}&lt;/p&gt;;
+}</code></pre>
+  <details><summary>Show output and why</summary><p>It throws: <code>Objects are not valid as a React child</code>. JSX can render strings, numbers, elements and arrays of them, but not plain objects. Write <code>{user.name}</code>.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>JSX compiles to <code>jsx(type, props, key)</code> calls that return element objects.</li>
+  <li><code>{ }</code> takes expressions only, not statements.</li>
+  <li><code>className</code>, <code>htmlFor</code>, camelCase events, <code>style</code> as an object, all tags closed.</li>
+  <li>One root because a function returns one value. Fragments avoid extra DOM nodes.</li>
+  <li>JSX escapes strings, which blocks most XSS. <code>dangerouslySetInnerHTML</code> opts out.</li>
+</ul></div>
+
+<h2>Props</h2>
+
+<div class="analogy"><p>Props are like the arguments of a function, or the settings on a washing machine. The person using the machine sets them. The machine reads them. It does not change its own dial.</p></div>
+
+<p><b>Props</b> (short for properties) are the inputs of a component. The parent passes them as JSX attributes. The component receives them as one object, the first argument of the function.</p>
+
+<pre><code class="lang-jsx">// Destructuring with default values in the parameter list
+function Button({ label, variant = 'primary', disabled = false, onClick }) {
+  return (
+    &lt;button className={`btn btn-${variant}`} disabled={disabled} onClick={onClick}&gt;
+      {label}
+    &lt;/button&gt;
+  );
+}
+
+function App() {
+  return (
+    &lt;&gt;
+      &lt;Button label="Save" onClick={() =&gt; console.log('saved')} /&gt;
+      &lt;Button label="Delete" variant="danger" disabled /&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+
+<ul>
+  <li><b>Read-only:</b> a component must never change its props. To change what is shown, the owner of the data changes it and passes new props.</li>
+  <li><b>Any value:</b> strings, numbers, booleans, objects, arrays, functions, JSX.</li>
+  <li><b>Boolean shorthand:</b> <code>disabled</code> alone means <code>disabled={true}</code>.</li>
+  <li><b>Default values:</b> use JavaScript default parameters. The default applies when the prop is missing or <code>undefined</code>, not when it is <code>null</code>. <code>defaultProps</code> on function components was removed in React 19.</li>
+  <li><b><code>children</code>:</b> the JSX nested between the tags.</li>
+  <li><b>Reserved names:</b> <code>key</code> is used by React and is not passed to your component. <code>ref</code> is a normal prop for function components in React 19.</li>
+</ul>
+
+<h3>Prop spreading</h3>
+<pre><code class="lang-jsx">// Rest collects unknown props, spread forwards them to the DOM element
+function TextInput({ label, ...rest }) {
+  return (
+    &lt;label&gt;
+      {label}
+      &lt;input type="text" {...rest} /&gt;
+    &lt;/label&gt;
+  );
+}
+// Usage: &lt;TextInput label="Email" name="email" placeholder="you@site.com" required /&gt;</code></pre>
+<p>Spreading is useful for wrapper components. Do not spread whole objects blindly: you may pass unknown attributes to the DOM, hide which props a component uses, or let later props overwrite earlier ones. Order matters: in <code>&lt;input {...rest} type="text" /&gt;</code> the explicit <code>type</code> wins because it comes last.</p>
+
+<h3>Passing functions: how a child talks to its parent</h3>
+<pre><code class="lang-jsx">function Parent() {
+  const [selected, setSelected] = useState(null);
+  return (
+    &lt;&gt;
+      &lt;p&gt;Selected: {selected ?? 'none'}&lt;/p&gt;
+      &lt;ColorPicker onPick={setSelected} /&gt;
+    &lt;/&gt;
+  );
+}
+
+function ColorPicker({ onPick }) {
+  return ['red', 'green', 'blue'].map(c =&gt; (
+    &lt;button key={c} onClick={() =&gt; onPick(c)}&gt;{c}&lt;/button&gt;
+  ));
+}</code></pre>
+
+<div class="seq" data-actors="User|ColorPicker (child)|Parent" data-title="Props down, events up">
+  <div class="msg" data-from="2" data-to="1">props: onPick={setSelected}</div>
+  <div class="msg" data-from="0" data-to="1">clicks "green"</div>
+  <div class="msg" data-from="1" data-to="2">onPick('green')</div>
+  <div class="msg" data-from="2">setSelected('green'): re-render</div>
+  <div class="msg ret" data-from="2" data-to="1">new props (render again)</div>
+</div>
+
+<h3>Render props, an introduction</h3>
+<p>A <b>render prop</b> is a prop whose value is a function that returns JSX. The component owns some logic or data and calls your function to decide what to draw. Using <code>children</code> as that function is the common form.</p>
+<pre><code class="lang-jsx">function MouseTracker({ children }) {
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  return (
+    &lt;div style={{ height: 200 }} onMouseMove={e =&gt; setPos({ x: e.clientX, y: e.clientY })}&gt;
+      {children(pos)}
+    &lt;/div&gt;
+  );
+}
+
+// Usage: the caller decides the UI
+// &lt;MouseTracker&gt;{pos =&gt; &lt;p&gt;Mouse at {pos.x}, {pos.y}&lt;/p&gt;}&lt;/MouseTracker&gt;</code></pre>
+<p>Custom hooks replaced most render props for sharing logic. Render props are still used when a component must control <i>where</i> something renders, for example list virtualisation libraries and headless UI components.</p>
+
+<div class="key"><p>Props flow down and are read-only. State is owned by one component. A child changes parent data only by calling a function prop.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What are props? Can a component change its own props?</summary>
+  <p>Props are the inputs a parent passes to a child, received as one object. A component cannot change them: they are read-only. Underneath, the props object belongs to the element created by the parent, and React relies on comparing old and new props to decide what to update. If the child needs a different value, the owner must update its state so new props flow down.</p>
+  <details class="cross"><summary>What happens if I mutate a prop object, for example <code>props.user.name = 'x'</code>?</summary><p>JavaScript allows it because the object is shared by reference, but React does not see the change, so nothing re-renders. Worse, you changed the parent's data behind its back, so other components showing the same object go out of sync. Treat props as immutable snapshots.</p></details>
+  <details class="cross"><summary>What is the difference between props and state?</summary><p>Props come from outside and are controlled by the parent. State is created inside the component and controlled by it. Both trigger a re-render when they change. A child's props are often the parent's state.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the <code>children</code> prop?</summary>
+  <p><code>children</code> holds whatever JSX is nested between a component's opening and closing tags. It can be a string, one element, an array of elements, a function, or <code>undefined</code>. It lets you build wrapper components such as <code>Card</code>, <code>Modal</code> or <code>Layout</code> that do not need to know their content ahead of time.</p>
+  <details class="cross"><summary>How do you provide several "slots", for example a header and a footer?</summary><p>Pass JSX through named props: <code>&lt;Layout header={&lt;Nav /&gt;} footer={&lt;Links /&gt;}&gt;...&lt;/Layout&gt;</code>. Props can carry elements just like any other value.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is prop drilling and when is it a problem?</summary>
+  <p>Prop drilling means passing a prop through several layers of components that do not use it, only to reach a deep child. A little drilling is fine and explicit. It becomes a problem when many layers must be edited to add one prop, or when unrelated components re-render because they carry the prop. Fixes, in order of preference: restructure with composition (pass the deep child as <code>children</code>), use Context for truly global values such as theme or current user, or use a state library.</p>
+  <details class="cross"><summary>Why not put everything in Context to avoid drilling?</summary><p>Context makes dependencies invisible and every consumer re-renders when the context value changes. Components also become harder to reuse and test, because they need a provider. Use Context for values many components need and that change rarely.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you set default values for props in React 19?</summary>
+  <p>Use JavaScript default parameters in the destructuring: <code>function Button({ size = 'md' })</code>. The default is used only when the value is <code>undefined</code>. <code>defaultProps</code> for function components was deprecated and then removed in React 19. Class components can still use <code>defaultProps</code>.</p>
+  <details class="cross"><summary>A default like <code>items = []</code> caused an effect to run on every render. Why?</summary><p>The default expression runs on each render and creates a new array each time. If <code>items</code> is in a dependency array, the reference is different every render, so the effect re-runs. Move the default to a module-level constant: <code>const EMPTY = []</code> and <code>items = EMPTY</code>.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function Badge({ count = 1 }) {
+  return &lt;span&gt;{count}&lt;/span&gt;;
+}
+// What does each line render?
+&lt;Badge /&gt;
+&lt;Badge count={undefined} /&gt;
+&lt;Badge count={null} /&gt;
+&lt;Badge count={0} /&gt;</code></pre>
+  <details><summary>Show output and why</summary><p><code>1</code>, <code>1</code>, an empty span, and <code>0</code>. Default parameters apply only for <code>undefined</code>. <code>null</code> is a real value and renders nothing. <code>0</code> is a number and numbers are rendered.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Props are read-only inputs from the parent, received as one object.</li>
+  <li>Defaults: JavaScript default parameters. <code>defaultProps</code> is gone for functions in React 19.</li>
+  <li><code>children</code> is the nested JSX. Named props can carry JSX too.</li>
+  <li><code>{...rest}</code> forwards props. Later props win.</li>
+  <li>Child to parent communication: call a function prop.</li>
+  <li>Render prop: a function prop that returns JSX.</li>
+</ul></div>
+
+<h2>State</h2>
+
+<div class="analogy"><p>State is the component's memory. A light switch remembers if it is on or off. Props are what someone tells the component from outside. State is what the component remembers by itself between renders.</p></div>
+
+<p>A normal variable inside a component does not work as memory, for two reasons. It is created again on every render, so its value is lost. And changing it does not tell React to render again. <b>State</b> solves both: React stores the value outside the function, and the setter function asks React to re-render.</p>
+
+<h3>useState basics</h3>
+<pre><code class="lang-jsx">import { useState } from 'react';
+
+function Counter() {
+  const [count, setCount] = useState(0);   // 0 is the initial value, used on first render only
+
+  return (
+    &lt;button onClick={() =&gt; setCount(count + 1)}&gt;
+      Clicked {count} times
+    &lt;/button&gt;
+  );
+}</code></pre>
+<p><code>useState</code> is a <b>hook</b>: a special function whose name starts with <code>use</code> and that lets a component use a React feature. It returns an array with two items: the current value and a setter. Hooks must be called at the top level of the component, never inside conditions or loops. The next page explains why.</p>
+
+<div class="flow" data-title="What happens when you call setCount(1)">
+  <div class="step">Handler runs<p>The click handler calls <code>setCount(count + 1)</code>. <code>count</code> is 0 in this render, so the request is "set to 1".</p></div>
+  <div class="step">Update queued<p>React stores the update in a queue for this component. The variable <code>count</code> does not change. It is still 0 in this handler.</p></div>
+  <div class="step">Handler ends<p>React waits until all code in the event handler has finished. All queued updates are processed together. This is <b>batching</b>.</p></div>
+  <div class="step">Re-render<p>React calls <code>Counter()</code> again. This time <code>useState</code> returns 1. A new JSX tree is produced.</p></div>
+  <div class="step">Commit<p>React diffs old and new output and updates the button text in the DOM.</p></div>
+</div>
+
+<h3>State is a snapshot</h3>
+<p>Each render has its own fixed value of state. The JSX, the event handlers and every variable in that render see that one value. Calling the setter does not change the variable in the running code. It schedules a <i>new render</i> with a new value.</p>
+<pre><code class="lang-jsx">function Demo() {
+  const [count, setCount] = useState(0);
+
+  function handleClick() {
+    setCount(count + 1);
+    console.log(count);                      // 0: still this render's snapshot
+    setTimeout(() =&gt; console.log(count), 3000); // 0 again, even 3 seconds later
+  }
+  return &lt;button onClick={handleClick}&gt;{count}&lt;/button&gt;;
+}</code></pre>
+
+<h3>Batching and the updater function</h3>
+<p><b>Batching</b>: React collects all state updates made during one event handler and does a single re-render at the end. Since React 18 this also happens inside timeouts, promises and native event listeners (automatic batching).</p>
+<pre><code class="lang-jsx">function handleClick() {
+  // count is 0 in this render
+  setCount(count + 1);   // "set to 1"
+  setCount(count + 1);   // "set to 1"
+  setCount(count + 1);   // "set to 1"
+  // result after re-render: 1, and only one render happened
+}
+
+function handleClickFixed() {
+  setCount(c =&gt; c + 1);  // 0 -&gt; 1
+  setCount(c =&gt; c + 1);  // 1 -&gt; 2
+  setCount(c =&gt; c + 1);  // 2 -&gt; 3
+  // result after re-render: 3, still one render
+}</code></pre>
+<p>When you pass a function to the setter, it is an <b>updater function</b>. React puts it in the queue and, during the next render, calls each updater with the result of the previous one. Use an updater whenever the new value depends on the old value.</p>
+
+<table>
+  <tr><th>Queued update</th><th>Value before</th><th>Returns</th></tr>
+  <tr><td><code>setCount(count + 5)</code> with count = 0</td><td>0 (ignored)</td><td>5</td></tr>
+  <tr><td><code>setCount(c =&gt; c + 1)</code></td><td>5</td><td>6</td></tr>
+  <tr><td><code>setCount(42)</code></td><td>6 (ignored)</td><td>42</td></tr>
+</table>
+
+<h3>State is immutable: objects and arrays</h3>
+<p>React decides if state changed by comparing the old and new value with <code>Object.is</code>, which for objects compares references (the address in memory, not the content). If you mutate an object and pass the same reference to the setter, React sees "same value" and skips the re-render. Always create a new object or array.</p>
+
+<pre><code class="lang-jsx">const [user, setUser] = useState({ name: 'Asha', address: { city: 'Pune' } });
+const [items, setItems] = useState([{ id: 1, text: 'Milk', done: false }]);
+
+// Wrong: mutation, same reference, no re-render
+user.name = 'Ravi';
+setUser(user);
+items.push({ id: 2, text: 'Tea', done: false });
+setItems(items);
+
+// Right: copy, then change the copy
+setUser({ ...user, name: 'Ravi' });
+setUser({ ...user, address: { ...user.address, city: 'Delhi' } });   // nested copy
+
+setItems([...items, { id: 2, text: 'Tea', done: false }]);            // add
+setItems(items.filter(i =&gt; i.id !== 1));                              // remove
+setItems(items.map(i =&gt; (i.id === 1 ? { ...i, done: !i.done } : i))); // update one
+setItems([...items].sort((a, b) =&gt; a.text.localeCompare(b.text)));    // sort a copy</code></pre>
+
+<table>
+  <tr><th>Goal</th><th>Avoid (mutates)</th><th>Use (returns new array)</th></tr>
+  <tr><td>Add</td><td><code>push</code>, <code>unshift</code></td><td><code>[...arr, x]</code>, <code>[x, ...arr]</code></td></tr>
+  <tr><td>Remove</td><td><code>pop</code>, <code>shift</code>, <code>splice</code></td><td><code>filter</code>, <code>slice</code>, <code>toSpliced</code></td></tr>
+  <tr><td>Replace</td><td><code>arr[i] = x</code></td><td><code>map</code>, <code>with</code></td></tr>
+  <tr><td>Sort, reverse</td><td><code>sort</code>, <code>reverse</code></td><td><code>toSorted</code>, <code>toReversed</code>, or copy first</td></tr>
+</table>
+
+<div class="warn"><p>The setter <b>replaces</b> the state. It does not merge. <code>setUser({ name: 'Ravi' })</code> throws away <code>address</code>. Only the old class <code>this.setState</code> merged the top level.</p></div>
+
+<h3>Lifting state up</h3>
+<p>When two components need the same changing data, move the state to their closest common parent. The parent passes the value down as props and passes a function down to change it. This is called <b>lifting state up</b>. The parent becomes the <b>single source of truth</b>.</p>
+<pre><code class="lang-jsx">function TemperatureApp() {
+  const [celsius, setCelsius] = useState(25);       // one owner
+  return (
+    &lt;&gt;
+      &lt;TempInput label="Celsius" value={celsius} onChange={setCelsius} /&gt;
+      &lt;TempInput
+        label="Fahrenheit"
+        value={celsius * 9 / 5 + 32}
+        onChange={f =&gt; setCelsius((f - 32) * 5 / 9)}
+      /&gt;
+    &lt;/&gt;
+  );
+}
+
+function TempInput({ label, value, onChange }) {
+  return (
+    &lt;label&gt;
+      {label}
+      &lt;input type="number" value={value} onChange={e =&gt; onChange(Number(e.target.value))} /&gt;
+    &lt;/label&gt;
+  );
+}</code></pre>
+
+<h3>Derived state: do not store what you can calculate</h3>
+<p><b>Derived state</b> is a value you can compute from existing props or state. Do not put it in <code>useState</code>. Calculate it during render. Storing it creates two copies that can disagree.</p>
+<pre><code class="lang-jsx">// Wrong: fullName and total are copies that must be kept in sync by hand
+const [fullName, setFullName] = useState('');
+const [total, setTotal] = useState(0);
+
+// Right: calculate during render
+const fullName = `${firstName} ${lastName}`;
+const total = items.reduce((sum, i) =&gt; sum + i.price * i.qty, 0);
+const visible = items.filter(i =&gt; i.name.includes(query));</code></pre>
+
+<h3>Where should state live?</h3>
+<ol class="steps">
+  <li><b>Can it be computed?</b> Then it is not state. Derive it.</li>
+  <li><b>Used by one component?</b> Keep it there (colocate).</li>
+  <li><b>Used by siblings?</b> Lift it to the closest common parent.</li>
+  <li><b>Used across the whole app?</b> Context or a store. Server data belongs in a data-fetching cache.</li>
+  <li><b>Should it survive a reload or be shareable?</b> Put it in the URL (search, filters, page) or storage.</li>
+</ol>
+
+<div class="trap"><p>"setState is asynchronous." The precise answer: the setter itself runs synchronously, but it only queues an update. The variable in the current render never changes, because state is a snapshot. The re-render happens after the current event handler finishes. You cannot <code>await</code> a setter.</p></div>
+
+<div class="say"><p>"State is data a component remembers between renders. Calling the setter does not change the current variable. It queues an update and React re-renders with the new value, so each render sees a fixed snapshot. React batches all updates in an event handler into one render. If the next value depends on the previous one I pass an updater function. I never mutate state objects: I create new ones, because React compares by reference."</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>Why can a component not use a normal variable instead of state?</summary>
+  <p>A local variable is created again each time the function runs, so it cannot remember anything between renders. And assigning to it does not notify React, so the screen would not update. <code>useState</code> stores the value in React's internal structure for that component instance and gives a setter that schedules a re-render. For values that must persist but should not cause a render, such as a timer id, use a ref instead.</p>
+  <details class="cross"><summary>Where does React actually keep the state?</summary><p>On the component's fiber, in a linked list of hook objects. Each <code>useState</code> call reads the next item in that list. This is why hooks must be called in the same order on every render.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Why does <code>console.log(count)</code> right after <code>setCount(count + 1)</code> print the old value?</summary>
+  <p>Because state is a snapshot. <code>count</code> is a constant that belongs to the current render. The setter queues an update for the next render and does not touch this constant. The new value exists only when React calls the component again. If you need the next value right now, compute it into a variable first: <code>const next = count + 1; setCount(next); log(next);</code>.</p>
+  <details class="cross"><summary>How do I run code after the state has updated and the DOM has changed?</summary><p>Usually you do not need to: do the work in the same event handler with the value you computed. If the code must react to the committed DOM, use an effect that depends on the state. For the rare case where you must read the DOM right after an update inside a handler, <code>flushSync</code> from <code>react-dom</code> forces a synchronous render, at a performance cost.</p></details>
+  <details class="cross"><summary>Why did React choose snapshots instead of mutable state?</summary><p>Fixed values per render make handlers predictable. A handler started in one render keeps working with the data the user saw when they clicked, even if state changes later. It also allows batching and concurrent rendering, since React can prepare a new render without affecting the current one.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is batching? What changed in React 18?</summary>
+  <p>Batching means React groups several state updates into one re-render. Underneath, each setter call adds to a queue and React processes the queue once the current synchronous code has finished. Before React 18 batching happened only inside React event handlers. Updates in <code>setTimeout</code>, promise callbacks or native listeners each caused a separate render. With <code>createRoot</code> in React 18 and later, batching is automatic everywhere. To opt out for one update you wrap it in <code>flushSync</code>.</p>
+  <details class="cross"><summary>In an async handler, are updates before and after <code>await</code> batched together?</summary><p>No. Updates before the <code>await</code> are batched and rendered. Code after the <code>await</code> runs later in a separate task, and the updates there form their own batch. So you get two renders in total, not one per setter.</p></details>
+  <details class="cross"><summary>How would you prove how many renders happened?</summary><p>Put a <code>console.log</code> in the component body or use the React DevTools Profiler, which records each commit. Remember that Strict Mode doubles render logs in development.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When do you need the updater form <code>setCount(c =&gt; c + 1)</code>?</summary>
+  <p>Whenever the next state depends on the previous state and the code might run with an old snapshot: several updates in one handler, updates inside timers or intervals, updates after an <code>await</code>, and callbacks you memoised. The updater receives the latest pending value from React's queue, not the value captured by the closure. Updaters must be pure, since Strict Mode calls them twice in development.</p>
+  <details class="cross"><summary>What does <code>setCount(count + 5); setCount(c =&gt; c + 1);</code> give when count is 0?</summary><p>6. React processes the queue in order: "replace with 5", then "take the current pending value 5 and add 1".</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why must state be treated as immutable?</summary>
+  <p>React detects changes by reference comparison with <code>Object.is</code>. A mutated object keeps the same reference, so React thinks nothing changed and may skip the render. Even if a render happens for another reason, <code>memo</code>, <code>useMemo</code> and effect dependency checks will miss the change. Immutable updates also keep old snapshots intact, which makes features like undo and debugging possible. The cost is copying: for deep structures the spread code gets long, and libraries such as Immer let you write "mutating" code that produces a new object.</p>
+  <details class="cross"><summary>Is the spread operator a deep copy?</summary><p>No. It copies one level. Nested objects are still shared with the original. To change a nested field you must copy every level on the path to it. Unchanged branches can and should be shared.</p></details>
+  <details class="cross"><summary>I mutated the array and the UI still updated. Why did it "work"?</summary><p>Another state update in the same handler triggered a render, and the render read the mutated array. It works by accident. It will break when a memoised child compares props, when an effect depends on the array, or when that other update is removed.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What is derived state and why is copying props into state an anti-pattern?</summary>
+  <p>Derived state is any value computable from current props and state. Copying a prop into <code>useState</code> uses the prop only as the initial value: later prop changes are ignored, so the copy goes stale. Then people add an effect to sync it, which causes an extra render with outdated UI in between. The correct options: compute during render, wrap an expensive computation in <code>useMemo</code>, or, if the component truly needs an editable draft, reset it by giving the component a <code>key</code> that changes with the source.</p>
+  <details class="cross"><summary>When is initialising state from a prop acceptable?</summary><p>When the prop is explicitly an initial value and later changes should be ignored. Name it that way, for example <code>initialValue</code> or <code>defaultValue</code>, so readers know.</p></details>
+  <details class="cross"><summary>How do you reset a form when the selected user changes, without an effect?</summary><p>Render <code>&lt;EditForm key={user.id} user={user} /&gt;</code>. A different key makes React unmount the old form and mount a new one, so all its state starts fresh.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [n, setN] = useState(0);
+  function handle() {
+    setN(n + 1);
+    setN(n + 1);
+    setN(x =&gt; x + 1);
+    console.log(n);
+  }
+  return &lt;button onClick={handle}&gt;{n}&lt;/button&gt;;
+}
+// First click: what is logged and what does the button show?</code></pre>
+  <details><summary>Show output and why</summary><p>Logs <code>0</code>. Button shows <code>2</code>. Queue: set to 1, set to 1, then updater 1 + 1 = 2. The log uses this render's snapshot, 0.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [list, setList] = useState(['a']);
+  console.log('render', list.length);
+  function add() {
+    list.push('b');
+    setList(list);
+  }
+  return &lt;button onClick={add}&gt;{list.length}&lt;/button&gt;;
+}
+// Production build. Click once. What is logged after the click, what does the button show?</code></pre>
+  <details><summary>Show output and why</summary><p>Nothing new is logged and the button still shows <code>1</code>. The array was mutated but the reference is the same, so <code>Object.is(old, new)</code> is true and React skips the render. The data is now 2 items long but the screen is stale.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [user, setUser] = useState({ name: 'Asha', age: 30 });
+  return (
+    &lt;button onClick={() =&gt; setUser({ name: 'Ravi' })}&gt;
+      {user.name} {String(user.age)}
+    &lt;/button&gt;
+  );
+}
+// Text after one click?</code></pre>
+  <details><summary>Show output and why</summary><p><code>Ravi undefined</code>. The setter replaces the whole object. It does not merge. Use <code>setUser({ ...user, name: 'Ravi' })</code>.</p></details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>Counter with step</h4>
+  <p>Build a counter with plus, minus and reset buttons and a number input for the step. The count must never go below 0. Step must be at least 1.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useState } from 'react';
+
+export default function StepCounter() {
+  const [count, setCount] = useState(0);
+  const [step, setStep] = useState(1);
+
+  const inc = () =&gt; setCount(c =&gt; c + step);
+  const dec = () =&gt; setCount(c =&gt; Math.max(0, c - step));
+  const reset = () =&gt; setCount(0);
+
+  function handleStep(e) {
+    const value = Number(e.target.value);
+    setStep(Number.isFinite(value) &amp;&amp; value &gt;= 1 ? Math.floor(value) : 1);
+  }
+
+  return (
+    &lt;div&gt;
+      &lt;h2&gt;{count}&lt;/h2&gt;
+      &lt;label&gt;
+        Step
+        &lt;input type="number" min="1" value={step} onChange={handleStep} /&gt;
+      &lt;/label&gt;
+      &lt;button onClick={dec} disabled={count === 0}&gt;-{step}&lt;/button&gt;
+      &lt;button onClick={inc}&gt;+{step}&lt;/button&gt;
+      &lt;button onClick={reset}&gt;Reset&lt;/button&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+    <p>Two independent pieces of state. Updater functions make the buttons correct even with fast clicks. The lower bound lives in the updater, so no code path can produce a negative count. <code>disabled</code> is derived from <code>count</code>, not stored. Follow-up: "make it reusable" leads to accepting <code>min</code>, <code>max</code> and <code>initial</code> props.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>Accordion where only one panel is open</h4>
+  <p>Given an array of <code>{ id, title, body }</code>, show a list of titles. Clicking a title opens its body and closes the others. Clicking the open title closes it. Add the right ARIA attribute.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useState } from 'react';
+
+const FAQ = [
+  { id: 'a', title: 'What is React?', body: 'A library for building UIs.' },
+  { id: 'b', title: 'What is JSX?', body: 'Markup syntax inside JavaScript.' },
+  { id: 'c', title: 'What is state?', body: 'Memory of a component.' }
+];
+
+function Panel({ item, open, onToggle }) {
+  return (
+    &lt;div className="panel"&gt;
+      &lt;button aria-expanded={open} onClick={onToggle}&gt;
+        {item.title} {open ? '▲' : '▼'}
+      &lt;/button&gt;
+      {open &amp;&amp; &lt;p&gt;{item.body}&lt;/p&gt;}
+    &lt;/div&gt;
+  );
+}
+
+export default function Accordion({ items = FAQ }) {
+  const [openId, setOpenId] = useState(null);
+  return (
+    &lt;div&gt;
+      {items.map(item =&gt; (
+        &lt;Panel
+          key={item.id}
+          item={item}
+          open={openId === item.id}
+          onToggle={() =&gt; setOpenId(id =&gt; (id === item.id ? null : item.id))}
+        /&gt;
+      ))}
+    &lt;/div&gt;
+  );
+}</code></pre>
+    <p>The key design choice: the state is lifted to <code>Accordion</code> and stores <b>one id</b>, not a boolean per panel. That makes "only one open" impossible to break. If the interviewer asks for "many can be open", change the state to a <code>Set</code> of ids and create a new Set on each toggle. A simple toggle is the same idea with one boolean: <code>setOpen(o =&gt; !o)</code>.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>State = memory between renders. Setter = request a re-render.</li>
+  <li>State is a snapshot: the variable never changes inside one render.</li>
+  <li>Batching: one render per event handler, everywhere since React 18.</li>
+  <li>Next value depends on previous: use <code>set(prev =&gt; next)</code>.</li>
+  <li>Never mutate. Create new objects and arrays. The setter replaces, it does not merge.</li>
+  <li>Shared data: lift state to the closest common parent.</li>
+  <li>If it can be computed from props or state, do not store it.</li>
+</ul></div>
+
+<h2>Events</h2>
+
+<p>You respond to user actions by passing a function to an event prop such as <code>onClick</code>, <code>onChange</code> or <code>onSubmit</code>. This function is an <b>event handler</b>.</p>
+
+<pre><code class="lang-jsx">function SignupForm() {
+  const [email, setEmail] = useState('');
+
+  function handleSubmit(e) {
+    e.preventDefault();              // stop the browser from reloading the page
+    console.log('submit', email);
+  }
+
+  return (
+    &lt;form onSubmit={handleSubmit}&gt;
+      &lt;input value={email} onChange={e =&gt; setEmail(e.target.value)} /&gt;
+      &lt;button type="submit"&gt;Sign up&lt;/button&gt;
+    &lt;/form&gt;
+  );
+}</code></pre>
+
+<h3>Passing a handler vs calling it</h3>
+<table>
+  <tr><th>Code</th><th>What happens</th></tr>
+  <tr><td><code>onClick={handleClick}</code></td><td>Correct. Passes the function. React calls it on click.</td></tr>
+  <tr><td><code>onClick={handleClick()}</code></td><td>Bug. Calls it during render. Its return value becomes the handler.</td></tr>
+  <tr><td><code>onClick={() =&gt; remove(id)}</code></td><td>Correct. Passes a new function that calls <code>remove</code> with an argument on click.</td></tr>
+  <tr><td><code>onClick={remove(id)}</code></td><td>Bug. Removes during render. If it sets state: infinite render loop.</td></tr>
+</table>
+
+<h3>Synthetic events</h3>
+<p>The object your handler receives is a <b>SyntheticEvent</b>: React's wrapper around the browser's native event. It has the same interface (<code>target</code>, <code>currentTarget</code>, <code>preventDefault()</code>, <code>stopPropagation()</code>) and behaves the same in all browsers. The original event is at <code>e.nativeEvent</code>.</p>
+<ul>
+  <li>Names are camelCase: <code>onClick</code>, <code>onKeyDown</code>, <code>onMouseEnter</code>.</li>
+  <li>You must call <code>e.preventDefault()</code>. Returning <code>false</code> does nothing.</li>
+  <li><code>onChange</code> on inputs fires on every keystroke, like the native <code>input</code> event, not only on blur.</li>
+  <li>Add <code>Capture</code> for the capture phase: <code>onClickCapture</code>.</li>
+  <li>Old interview topic: before React 17 event objects were pooled and reused, so you needed <code>e.persist()</code> to use them asynchronously. Pooling was removed in React 17.</li>
+</ul>
+
+<h3>Event delegation at the root</h3>
+<p><b>Event delegation</b> means putting one listener on a parent instead of one on every child, and using event bubbling to catch events from the children. React does this for you. It does not attach a listener to every button. It attaches one listener per event type to the <b>root container</b> (the node you passed to <code>createRoot</code>). Before React 17 it used <code>document</code>.</p>
+
+<div class="flow" data-title="A click travelling through React">
+  <div class="step">Native click<p>The user clicks a <code>&lt;button&gt;</code>. The browser creates a native event on that DOM node.</p></div>
+  <div class="step">Bubbles to root<p>The event bubbles up the real DOM until it reaches the root container, where React's single listener is waiting.</p></div>
+  <div class="step">Find the fiber<p>React maps the target DOM node back to its component fiber and collects handlers along the path from the target up to the root.</p></div>
+  <div class="step">SyntheticEvent<p>React wraps the native event and calls your handlers in order: capture handlers top to bottom, then bubble handlers bottom to top.</p></div>
+  <div class="step">Batch and render<p>All state updates made by those handlers are batched. React re-renders once after they finish.</p></div>
+</div>
+
+<pre><code class="lang-jsx">function Toolbar() {
+  return (
+    &lt;div onClick={() =&gt; console.log('toolbar')}&gt;
+      &lt;button onClick={() =&gt; console.log('play')}&gt;Play&lt;/button&gt;
+      &lt;button onClick={e =&gt; { e.stopPropagation(); console.log('stop'); }}&gt;Stop&lt;/button&gt;
+    &lt;/div&gt;
+  );
+}
+// Click Play: "play", then "toolbar"   (bubbling)
+// Click Stop: "stop" only              (propagation stopped)</code></pre>
+
+<div class="note"><p>Not every event bubbles. In React, <code>onScroll</code> does not bubble, and <code>onMouseEnter</code> and <code>onMouseLeave</code> never bubble. <code>onFocus</code> and <code>onBlur</code> do bubble in React, unlike the native <code>focus</code> and <code>blur</code> events.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is a synthetic event?</summary>
+  <p>It is React's cross-browser wrapper object around the native browser event. It exposes the standard event interface so the same handler code works everywhere, and it lets React control propagation through the component tree. The native event is available as <code>e.nativeEvent</code>. You rarely notice the wrapper, except when mixing React handlers with listeners you attach yourself using <code>addEventListener</code>.</p>
+  <details class="cross"><summary>What is the difference between <code>e.target</code> and <code>e.currentTarget</code>?</summary><p><code>target</code> is the deepest element that was actually clicked. <code>currentTarget</code> is the element whose handler is running. In a click handler on a <code>div</code> that contains a button, <code>target</code> can be the button while <code>currentTarget</code> is the <code>div</code>.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is wrong with <code>&lt;button onClick={handleClick()}&gt;</code>?</summary>
+  <p>The parentheses call the function immediately, during render, instead of on click. The return value (usually <code>undefined</code>) is given to <code>onClick</code>, so clicking does nothing. If <code>handleClick</code> sets state, each render triggers another render and React stops with "Too many re-renders". Pass the function itself, or wrap the call in an arrow function when you need arguments.</p>
+  <details class="cross"><summary>Does an inline arrow function in <code>onClick</code> hurt performance?</summary><p>Creating a function per render is very cheap. It matters only when the child is wrapped in <code>memo</code>, because a new function reference makes the props "different" and defeats the memoisation. In that case stabilise it with <code>useCallback</code>, or let the React Compiler do it.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How does React attach event handlers to the DOM?</summary>
+  <p>React uses event delegation. At <code>createRoot</code> it registers one native listener per supported event type on the root container. When an event bubbles to the root, React finds the fiber for the target node, walks up the fiber tree collecting the matching handlers from props, and calls them with a SyntheticEvent. The <code>onClick</code> prop is never attached to the button node. Benefits: fewer listeners, handlers that update just by re-rendering, and consistent batching. A few events that do not bubble natively are attached directly to the element.</p>
+  <details class="cross"><summary>Why did React 17 move the listeners from <code>document</code> to the root container?</summary><p>So that several React versions or several roots can live on one page without interfering. With listeners on <code>document</code>, <code>stopPropagation</code> in one React tree could not stop another tree's handlers, and mixing with non-React code was error-prone.</p></details>
+  <details class="cross"><summary>I call <code>e.stopPropagation()</code> in a React handler, but a native listener on a parent <code>div</code> still fires. Why?</summary><p>Order. The native event has already bubbled through that parent <code>div</code> on its way to the root, before React's root listener ran your handler. By the time you stop propagation, the parent's native listener has already fired. Stopping does prevent listeners above the root, such as on <code>document</code>.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do events bubble through a portal?</summary>
+  <p>A <b>portal</b> renders children into a DOM node outside the parent's DOM subtree, for example a modal attached to <code>document.body</code>. Events from inside a portal bubble through the <i>React</i> tree, not the DOM tree. So a click inside the modal reaches <code>onClick</code> handlers on the React ancestors that rendered the portal, even though in the DOM the modal is not inside them. This keeps context and event behaviour consistent, but it surprises people: a click inside a modal can trigger a "click row" handler on the table that opened it. Stop propagation at the modal root if needed.</p>
+  <details class="cross"><summary>How would you implement "close on outside click" safely for such a modal?</summary><p>Attach a <code>pointerdown</code> listener on <code>document</code> in an effect, and check <code>ref.current.contains(event.target)</code>. That check uses the real DOM, so it is correct for portals. Remove the listener in the cleanup.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [n, setN] = useState(0);
+  const bump = () =&gt; setN(n + 1);
+  return &lt;button onClick={bump()}&gt;{n}&lt;/button&gt;;
+}</code></pre>
+  <details><summary>Show output and why</summary><p>The app crashes with <code>Too many re-renders. React limits the number of renders to prevent an infinite loop.</code> <code>bump()</code> runs during render and sets state, which triggers a render, which calls <code>bump()</code> again.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Pass the function: <code>onClick={fn}</code> or <code>onClick={() =&gt; fn(arg)}</code>. Never <code>fn()</code>.</li>
+  <li>Handlers receive a SyntheticEvent. Native event: <code>e.nativeEvent</code>.</li>
+  <li>React delegates: one listener per event type on the root container (since 17).</li>
+  <li><code>e.preventDefault()</code> must be explicit. Returning false does nothing.</li>
+  <li>Events bubble through the React tree, including through portals.</li>
+  <li>Handlers are the main place for side effects, and their updates are batched.</li>
+</ul></div>
+
+<h2>Conditional rendering</h2>
+
+<p>JSX is JavaScript, so you choose what to show with normal JavaScript: <code>if</code>, the ternary operator <code>? :</code>, and logical <code>&amp;&amp;</code>.</p>
+
+<pre><code class="lang-jsx">function Inbox({ user, messages, loading }) {
+  // 1. Early return: stop here for whole-screen states
+  if (loading) return &lt;Spinner /&gt;;
+  if (!user) return &lt;LoginPrompt /&gt;;
+
+  // 2. Variable: prepare a piece of JSX with if/else
+  let badge = null;
+  if (messages.length &gt; 99) badge = &lt;b&gt;99+&lt;/b&gt;;
+  else if (messages.length &gt; 0) badge = &lt;b&gt;{messages.length}&lt;/b&gt;;
+
+  return (
+    &lt;div&gt;
+      &lt;h1&gt;Inbox {badge}&lt;/h1&gt;
+      {/* 3. Ternary: one of two */}
+      {messages.length === 0 ? &lt;p&gt;No mail&lt;/p&gt; : &lt;MessageList items={messages} /&gt;}
+      {/* 4. Logical AND: show or nothing */}
+      {user.isAdmin &amp;&amp; &lt;AdminPanel /&gt;}
+    &lt;/div&gt;
+  );
+}</code></pre>
+
+<h3>What renders and what does not</h3>
+<table>
+  <tr><th>Value in JSX</th><th>Shown on screen</th></tr>
+  <tr><td><code>false</code>, <code>true</code>, <code>null</code>, <code>undefined</code></td><td>Nothing</td></tr>
+  <tr><td><code>''</code> (empty string)</td><td>Nothing</td></tr>
+  <tr><td><code>0</code></td><td><b>0</b></td></tr>
+  <tr><td><code>NaN</code></td><td><b>NaN</b></td></tr>
+  <tr><td><code>'false'</code> (a string)</td><td>false</td></tr>
+  <tr><td><code>[]</code></td><td>Nothing</td></tr>
+  <tr><td><code>{}</code></td><td>Error: objects are not valid as a React child</td></tr>
+</table>
+
+<h3>The <code>0 &amp;&amp;</code> trap</h3>
+<p><code>a &amp;&amp; b</code> returns <code>a</code> if <code>a</code> is falsy, otherwise <code>b</code>. When <code>a</code> is the number <code>0</code>, the expression returns <code>0</code>, and React renders the number 0 on the page.</p>
+<pre><code class="lang-jsx">// Bug: shows a lonely "0" when the cart is empty
+{items.length &amp;&amp; &lt;CartSummary items={items} /&gt;}
+
+// Fixes: make the left side a real boolean
+{items.length &gt; 0 &amp;&amp; &lt;CartSummary items={items} /&gt;}
+{!!items.length &amp;&amp; &lt;CartSummary items={items} /&gt;}
+{items.length ? &lt;CartSummary items={items} /&gt; : null}</code></pre>
+
+<div class="warn"><p>In React Native the same bug is worse: a bare <code>0</code> or string outside a <code>Text</code> component crashes the screen. Make it a habit: the left side of <code>&amp;&amp;</code> is always a boolean.</p></div>
+
+<h3>Conditions and state: position matters</h3>
+<p>React ties state to a <i>position</i> in the tree. If the same component type stays at the same position, its state is kept, even if you wrote it in two branches of a ternary.</p>
+<pre><code class="lang-jsx">// Same type, same position: the counter value survives the toggle
+{isFancy ? &lt;Counter fancy /&gt; : &lt;Counter /&gt;}
+
+// Different keys: React treats them as different components, state resets
+{isA ? &lt;Counter key="a" name="A" /&gt; : &lt;Counter key="b" name="B" /&gt;}</code></pre>
+
+<p>Returning <code>null</code> from a component renders nothing, but the component is still mounted: its state and effects stay alive. Removing it from the parent's JSX unmounts it and destroys its state.</p>
+
+<details class="qa" data-level="basic">
+  <summary>What are the ways to render conditionally in React?</summary>
+  <p>Early <code>return</code> with <code>if</code> for whole-component states such as loading or error. A variable assigned with <code>if/else</code> for more complex choices. The ternary operator inside JSX to pick one of two. Logical <code>&amp;&amp;</code> to show something or nothing. Returning <code>null</code> to render nothing. For many cases, a lookup object mapping a status to a component is cleaner than a chain of ternaries.</p>
+  <details class="cross"><summary>Why can you not write an <code>if</code> statement inside JSX braces?</summary><p>Braces accept expressions, because the content becomes a function argument or a property value in the compiled code. <code>if</code> is a statement and produces no value. The ternary and <code>&amp;&amp;</code> are expressions.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Why does <code>{count &amp;&amp; &lt;Badge /&gt;}</code> sometimes print 0?</summary>
+  <p>The <code>&amp;&amp;</code> operator returns its left operand when that operand is falsy. If <code>count</code> is 0 the expression evaluates to the number <code>0</code>. React skips <code>false</code>, <code>null</code> and <code>undefined</code>, but it renders numbers, so "0" appears. Convert the left side to a boolean: <code>count &gt; 0 &amp;&amp; ...</code>.</p>
+  <details class="cross"><summary>What about an empty string or <code>NaN</code> on the left?</summary><p>An empty string renders nothing visible, so that case is harmless on the web. <code>NaN</code> is falsy and is a number, so React prints "NaN". That happens with failed <code>parseInt</code> or arithmetic on <code>undefined</code>.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between hiding a component with CSS, returning <code>null</code> from it, and not rendering it?</summary>
+  <p>With CSS (<code>display: none</code>) the component and its DOM stay mounted: state, effects and DOM cost remain, but showing it again is instant and nothing is lost. Returning <code>null</code> from inside the component keeps the component mounted with its state and effects, but with no DOM. Not rendering it from the parent unmounts it: state is destroyed and effects are cleaned up. Choose by what must survive: tab content with form input often should stay mounted, heavy rarely-seen panels should unmount.</p>
+  <details class="cross"><summary>The user fills a form in tab 1, switches to tab 2 and back, and the form is empty. Fix?</summary><p>The form unmounted. Options: keep both tab panels mounted and hide the inactive one with the <code>hidden</code> attribute or CSS, or lift the form state to the parent that stays mounted, or store the draft in a store or URL.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const items = [];
+  const price = NaN;
+  const name = '';
+  return (
+    &lt;div&gt;
+      A:{items.length &amp;&amp; &lt;b&gt;list&lt;/b&gt;}
+      B:{price &amp;&amp; &lt;b&gt;price&lt;/b&gt;}
+      C:{name &amp;&amp; &lt;b&gt;name&lt;/b&gt;}
+      D:{null}{false}{undefined}{true}
+    &lt;/div&gt;
+  );
+}</code></pre>
+  <details><summary>Show output and why</summary><p><code>A:0 B:NaN C: D:</code>. Zero and NaN are numbers and are rendered. The empty string, <code>null</code>, booleans and <code>undefined</code> render nothing.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function Counter({ label }) {
+  const [n, setN] = useState(0);
+  return &lt;button onClick={() =&gt; setN(n + 1)}&gt;{label}: {n}&lt;/button&gt;;
+}
+function App() {
+  const [swap, setSwap] = useState(false);
+  return (
+    &lt;&gt;
+      {swap ? &lt;Counter label="B" /&gt; : &lt;Counter label="A" /&gt;}
+      &lt;button onClick={() =&gt; setSwap(s =&gt; !s)}&gt;swap&lt;/button&gt;
+    &lt;/&gt;
+  );
+}
+// Click the counter 3 times, then click swap. What does the counter show?</code></pre>
+  <details><summary>Show output and why</summary><p><code>B: 3</code>. Both branches put a <code>Counter</code> at the same position in the tree. Same type at the same position means React keeps the instance and its state, and only the <code>label</code> prop changes. Give the two elements different <code>key</code>s to reset the state.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Tools: early return, variable with if/else, ternary, <code>&amp;&amp;</code>, <code>null</code>.</li>
+  <li><code>false</code>, <code>null</code>, <code>undefined</code>, <code>true</code>, <code>''</code> render nothing.</li>
+  <li><code>0</code> and <code>NaN</code> are rendered. Keep the left side of <code>&amp;&amp;</code> boolean.</li>
+  <li>Same component type at the same position keeps its state.</li>
+  <li>Returning null keeps the component mounted. Removing it unmounts and destroys state.</li>
+</ul></div>
+
+<h2>Lists and keys</h2>
+
+<div class="analogy"><p>A teacher takes attendance. If she identifies students by seat number and one student leaves, everybody shifts one seat and she now calls each student by the wrong name. If she uses roll numbers, each student keeps their identity wherever they sit. Seat number is the array index. Roll number is a stable id.</p></div>
+
+<p>You render a list by turning an array of data into an array of elements with <code>map</code>. Each element in the array needs a <code>key</code> prop.</p>
+
+<pre><code class="lang-jsx">function TodoList({ todos }) {
+  return (
+    &lt;ul&gt;
+      {todos.map(todo =&gt; (
+        &lt;li key={todo.id}&gt;{todo.text}&lt;/li&gt;
+      ))}
+    &lt;/ul&gt;
+  );
+}</code></pre>
+
+<h3>Why keys</h3>
+<p>Between two renders, React must decide which item in the new array is the same thing as which item in the old array. The <b>key</b> is the identity it uses. With matching keys React keeps the component instance (state, DOM node) and only updates or moves it. A key that disappears means unmount. A new key means mount.</p>
+<p>Rules for keys:</p>
+<ul>
+  <li><b>Unique among siblings.</b> The same key may be used in a different list.</li>
+  <li><b>Stable.</b> The same item must get the same key on every render. Never <code>Math.random()</code> or <code>Date.now()</code> in render.</li>
+  <li><b>From the data.</b> Use a database id, or create an id once when the item is created (<code>crypto.randomUUID()</code>).</li>
+  <li>The key goes on the outermost element returned inside <code>map</code>, not inside the child component.</li>
+  <li><code>key</code> is not passed to the component as a prop. Pass the id separately if the child needs it.</li>
+</ul>
+
+<h3>The index-as-key bug, concretely</h3>
+<p>If you give no key, React warns and uses the index. Using <code>key={index}</code> yourself only hides the warning. The index describes a position, not an item. When items are removed, inserted or reordered, positions change owners and state sticks to the wrong row.</p>
+
+<pre><code class="lang-jsx">function Row({ name }) {
+  const [note, setNote] = useState('');          // local, uncontrolled-by-parent state
+  return (
+    &lt;li&gt;
+      {name} &lt;input value={note} onChange={e =&gt; setNote(e.target.value)} /&gt;
+    &lt;/li&gt;
+  );
+}
+
+function App() {
+  const [people, setPeople] = useState([
+    { id: 'a', name: 'Apple' }, { id: 'b', name: 'Banana' }, { id: 'c', name: 'Cherry' }
+  ]);
+  return (
+    &lt;&gt;
+      &lt;button onClick={() =&gt; setPeople(p =&gt; p.slice(1))}&gt;Remove first&lt;/button&gt;
+      &lt;ul&gt;{people.map((p, i) =&gt; &lt;Row key={i} name={p.name} /&gt;)}&lt;/ul&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+
+<table>
+  <tr><th>Step</th><th>Key 0</th><th>Key 1</th><th>Key 2</th></tr>
+  <tr><td>Before: name / typed note</td><td>Apple / "red"</td><td>Banana / "yellow"</td><td>Cherry / "dark"</td></tr>
+  <tr><td>After removing Apple (index keys)</td><td>Banana / "red"</td><td>Cherry / "yellow"</td><td>unmounted, "dark" lost</td></tr>
+</table>
+<p>React sees keys 0 and 1 still exist, so it keeps those two <code>Row</code> instances and their state, and passes them new <code>name</code> props. Key 2 is gone, so the last instance is destroyed. The note "red" now sits next to Banana. With <code>key={p.id}</code> React sees that key <code>a</code> is gone, removes exactly that instance, and the other notes stay with their owners.</p>
+
+<h3>Lab: index as key bug simulator</h3>
+<p>Press "Fill notes" to type a note into every row (or type your own). Then remove, add or reverse and watch which note stays with which row in each column. The left column uses the index as key. The right column uses a stable id.</p>
+
+<div class="lab" id="lab-keys">
+  <div class="viz-head"><span>Index key vs id key</span><span class="sp"></span><button class="btn" data-a="reset">Reset</button></div>
+  <div class="lab-body">
+    <div class="lab-row">
+      <button class="btn pri" data-a="fill">Fill notes</button>
+      <button class="btn" data-a="remove">Remove first</button>
+      <button class="btn" data-a="add">Add at top</button>
+      <button class="btn" data-a="reverse">Reverse</button>
+    </div>
+    <div class="lanes">
+      <div class="lane" data-lane="index"><b>key={index}</b></div>
+      <div class="lane" data-lane="id"><b>key={item.id}</b></div>
+    </div>
+    <div class="lab-out" data-out>Each row is a component with its own local state (the input text).</div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-keys');
+  if (!root) return;
+  const extra = ['Date', 'Fig', 'Grape', 'Kiwi', 'Lemon', 'Mango'];
+  const modes = ['index', 'id'];
+  const lanes = {}; modes.forEach(m => { lanes[m] = root.querySelector('[data-lane="' + m + '"]'); });
+  const out = root.querySelector('[data-out]');
+  let items, names, added, store;
+  const keyOf = (mode, item, i) => (mode === 'index' ? String(i) : item.id);
+  function reset() {
+    items = [{ id: 'a', label: 'Apple' }, { id: 'b', label: 'Banana' }, { id: 'c', label: 'Cherry' }];
+    names = { a: 'Apple', b: 'Banana', c: 'Cherry' };
+    added = 0;
+    store = { index: new Map(), id: new Map() };
+    reconcile();
+  }
+  // Like React: instances whose key still exists keep their state, others unmount, new keys mount empty.
+  function reconcile() {
+    const report = {};
+    modes.forEach(mode => {
+      const next = new Map(), old = store[mode];
+      items.forEach((item, i) => {
+        const k = keyOf(mode, item, i);
+        next.set(k, old.has(k) ? old.get(k) : { text: '', owner: null });
+      });
+      const gone = []; old.forEach((v, k) => { if (!next.has(k)) gone.push(k); });
+      const fresh = []; next.forEach((v, k) => { if (!old.has(k)) fresh.push(k); });
+      report[mode] = { gone, fresh };
+      store[mode] = next;
+    });
+    return report;
+  }
+  function render() {
+    modes.forEach(mode => {
+      const lane = lanes[mode];
+      while (lane.children.length > 1) lane.removeChild(lane.lastChild);
+      let wrong = 0;
+      items.forEach((item, i) => {
+        const k = keyOf(mode, item, i), st = store[mode].get(k);
+        const row = document.createElement('div'); row.className = 'lab-row';
+        const pill = document.createElement('span'); pill.className = 'pill'; pill.textContent = 'key=' + k;
+        const name = document.createElement('b'); name.textContent = item.label;
+        const input = document.createElement('input'); input.size = 14; input.value = st.text;
+        input.setAttribute('aria-label', 'note for ' + item.label);
+        input.addEventListener('input', () => { st.text = input.value; st.owner = input.value ? item.id : null; });
+        row.appendChild(pill); row.appendChild(name); row.appendChild(input);
+        if (st.text && st.owner && st.owner !== item.id) {
+          wrong++;
+          pill.className = 'pill hot';
+          const tag = document.createElement('span');
+          tag.textContent = 'wrong row: typed for ' + names[st.owner];
+          row.appendChild(tag);
+        }
+        lane.appendChild(row);
+      });
+      const sum = document.createElement('div');
+      sum.textContent = wrong ? wrong + ' note(s) on the wrong row' : 'all notes on the right rows';
+      lane.appendChild(sum);
+    });
+  }
+  function explain(title, rep) {
+    const line = m => 'key={' + (m === 'index' ? 'index' : 'item.id') + '}: unmounted keys [' + rep[m].gone.join(', ') +
+      '], newly mounted keys [' + rep[m].fresh.join(', ') + ']';
+    out.textContent = title + '\n' + line('index') + '\n' + line('id') +
+      '\nEvery key that survives keeps its component instance and its state, whatever data it now shows.';
+  }
+  const actions = {
+    reset() { reset(); out.textContent = 'Reset. Each row is a component with its own local state (the input text).'; },
+    fill() {
+      modes.forEach(mode => items.forEach((item, i) => {
+        const st = store[mode].get(keyOf(mode, item, i));
+        st.text = 'note for ' + item.label; st.owner = item.id;
+      }));
+      out.textContent = 'Typed a note into every row. Now change the list.';
+    },
+    remove() {
+      if (!items.length) { out.textContent = 'List is empty. Press Reset.'; return; }
+      const gone = items[0]; items = items.slice(1);
+      explain('Removed "' + gone.label + '" (first item).', reconcile());
+    },
+    add() {
+      const label = extra[added % extra.length] + (added >= extra.length ? ' ' + (added + 1) : '');
+      const id = 'n' + (++added); names[id] = label;
+      items = [{ id, label }].concat(items);
+      explain('Added "' + label + '" at the top.', reconcile());
+    },
+    reverse() {
+      items = items.slice().reverse();
+      explain('Reversed the list.', reconcile());
+    }
+  };
+  root.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]');
+    if (!b || !actions[b.dataset.a]) return;
+    actions[b.dataset.a]();
+    render();
+  });
+  reset(); render();
+})();
+</script>
+
+<h3>When is the index acceptable?</h3>
+<p>Only when all three are true: the list never reorders, items are never inserted or removed except at the end, and rows hold no state (no inputs, no focus, no animations, no child component state). A static list of menu labels is fine. Anything editable is not.</p>
+
+<h3>Key to reset state</h3>
+<p>Keys work outside lists too. Changing the key of any component tells React "this is a different thing now": the old instance unmounts and a fresh one mounts with initial state.</p>
+<pre><code class="lang-jsx">function ChatPage({ contact }) {
+  // Without the key, a half-typed message would stay in the box when you switch contacts
+  return &lt;ChatBox key={contact.id} contact={contact} /&gt;;
+}</code></pre>
+
+<div class="trap"><p>"Keys improve performance." That is the smaller half. Keys are first about <b>correctness</b>: they decide which component instance, state and DOM node belong to which data item. Better performance (fewer DOM operations on reorder) is a side benefit.</p></div>
+
+<div class="say"><p>"A key gives each list item a stable identity across renders. React matches old and new children by key to decide what to keep, move, create or destroy. If I use the index and the list changes order or length, React keeps the instance at each position and just feeds it different data, so local state like input text ends up on the wrong row. So I use a stable unique id from the data. I can also change a key on purpose to reset a component's state."</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>Why does React need keys in a list?</summary>
+  <p>Keys tell React which element in the new array corresponds to which element in the previous array. With keys, React keeps the matching component instances and DOM nodes, moves them if the order changed, and creates or removes only what is new or gone. Without keys it can only match by position, which gives wrong state and extra DOM work when the list changes anywhere except the end.</p>
+  <details class="cross"><summary>Do keys need to be globally unique?</summary><p>No. Only unique among siblings in the same array. Two different lists can use the same keys.</p></details>
+  <details class="cross"><summary>What happens with duplicate keys?</summary><p>React logs a warning and its behaviour is not guaranteed: items can be duplicated or left out on updates, because the lookup by key finds only one of them. It is a real bug, not a style issue.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What exactly goes wrong when the index is used as key?</summary>
+  <p>The key describes the position, not the item. After removing the first item, the item that was second gets key 0. React finds an existing instance with key 0 and reuses it: same state, same DOM node, new props. So any local state (input text, checkbox, expanded flag, focus, animation, scroll) stays at the position while the data shifts. React also unmounts the last instance, not the one you removed. A second cost is performance: prepending makes every row "change" so React updates each one instead of inserting one node.</p>
+  <details class="cross"><summary>My rows are fully controlled by props with no local state. Is the index fine then?</summary><p>The visible bug mostly disappears, because every value is re-set from props. You still pay extra DOM updates on insert or reorder, and focus, text selection, CSS transitions and uncontrolled DOM state still stick to positions. A real id costs nothing, so use it.</p></details>
+  <details class="cross"><summary>What is wrong with <code>key={Math.random()}</code>?</summary><p>Every render produces new keys, so React unmounts and remounts every row on every render. All row state is lost, inputs lose focus on each keystroke, effects re-run and the DOM is rebuilt. It is the worst option.</p></details>
+  <details class="cross"><summary>The data has no id. What do you do?</summary><p>Create an id once, when the item is created or when the data is loaded, and store it with the item: <code>{ id: crypto.randomUUID(), ...row }</code>. Do not generate it during render. If a natural unique field exists (email, slug, a combination of fields), use that.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How can a key be used outside of lists?</summary>
+  <p>Changing a component's key forces React to treat it as a new component: the old one unmounts and a new one mounts with initial state and fresh effects. It is the clean way to reset a form or editor when the entity it edits changes: <code>&lt;ProfileForm key={userId} /&gt;</code>. The trade-off: a remount throws away the whole subtree's DOM and state, so do not use it for small resets on large trees.</p>
+  <details class="cross"><summary>How is that better than resetting state in an effect?</summary><p>An effect runs after the render with stale state has already been committed, so the user can see old values for one frame, and it costs a second render. You also have to remember every piece of state. A key resets everything at once, before anything is shown.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How does React's keyed child reconciliation decide what to move?</summary>
+  <p>React first walks old and new children in parallel while the keys match, which covers the common case of updates with no reorder. When keys differ, it puts the remaining old children in a map by key and walks the remaining new children. For each new child it looks up the old fiber by key. It tracks the highest old index already placed. If the found fiber's old index is lower than that, the node must move. Otherwise it stays. New keys are inserted and leftover old fibers are deleted. It is one pass and linear. Because it only scans forward, moving the last item to the front marks all other items as moved, instead of moving just one.</p>
+  <details class="cross"><summary>What breaks at scale with very long lists, even with good keys?</summary><p>Rendering and diffing thousands of rows on each update is slow, and so is having thousands of DOM nodes. The fix is windowing (virtualisation): render only the rows visible in the viewport plus a small buffer. Keys must still be item ids, not the index within the window.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function Item({ label }) {
+  const [checked, setChecked] = useState(false);
+  return (
+    &lt;li&gt;
+      &lt;input type="checkbox" checked={checked} onChange={() =&gt; setChecked(c =&gt; !c)} /&gt; {label}
+    &lt;/li&gt;
+  );
+}
+function App() {
+  const [list, setList] = useState(['A', 'B', 'C']);
+  return (
+    &lt;&gt;
+      &lt;button onClick={() =&gt; setList(l =&gt; ['NEW', ...l])}&gt;Prepend&lt;/button&gt;
+      &lt;ul&gt;{list.map((x, i) =&gt; &lt;Item key={i} label={x} /&gt;)}&lt;/ul&gt;
+    &lt;/&gt;
+  );
+}
+// The user ticks the checkbox next to "A", then clicks Prepend. Which label has the tick?</code></pre>
+  <details><summary>Show output and why</summary><p><code>NEW</code> has the tick. The instance with key 0 kept its <code>checked: true</code> state and received the new label. "A" is now at key 1, whose state is false. With <code>key={x}</code> the tick would stay with "A".</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function Field() {
+  const [text, setText] = useState('');
+  return &lt;input value={text} onChange={e =&gt; setText(e.target.value)} /&gt;;
+}
+function App() {
+  const [version, setVersion] = useState(0);
+  return (
+    &lt;&gt;
+      &lt;Field key={version} /&gt;
+      &lt;button onClick={() =&gt; setVersion(v =&gt; v + 1)}&gt;Next&lt;/button&gt;
+    &lt;/&gt;
+  );
+}
+// The user types "hello" and clicks Next. What is in the input?</code></pre>
+  <details><summary>Show output and why</summary><p>The input is empty. The key changed from 0 to 1, so React unmounted the old <code>Field</code> and mounted a new one with initial state <code>''</code>.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Render lists with <code>map</code>. Every item needs a <code>key</code>.</li>
+  <li>Key = identity. Same key keeps instance and state. New key mounts. Missing key unmounts.</li>
+  <li>Keys: unique among siblings, stable, from data. Never random.</li>
+  <li>Index keys put state on the wrong row after remove, insert or reorder.</li>
+  <li>Index is fine only for static lists without row state.</li>
+  <li>Change a key on purpose to reset a component's state.</li>
+</ul></div>
+
+<h2>Styling options</h2>
+
+<p>React has no built-in styling system. You choose one. All of them end as CSS classes or inline styles on DOM nodes.</p>
+
+<table>
+  <tr><th>Option</th><th>How</th><th>Good</th><th>Watch out</th></tr>
+  <tr><td>Plain CSS</td><td><code>import './app.css'</code> and <code>className="card"</code></td><td>Simple, no runtime cost</td><td>Global names can collide</td></tr>
+  <tr><td>CSS Modules</td><td><code>import s from './Card.module.css'</code>, <code>className={s.card}</code></td><td>Class names scoped per file at build time</td><td>Dynamic values need CSS variables</td></tr>
+  <tr><td>Inline style</td><td><code>style={{ width: pct + '%' }}</code></td><td>Truly dynamic values</td><td>No hover, media queries or pseudo-elements</td></tr>
+  <tr><td>Tailwind CSS</td><td>Utility classes: <code>className="p-4 rounded"</code></td><td>Fast to write, consistent scale, small final CSS</td><td>Long class strings, needs a build step</td></tr>
+  <tr><td>CSS-in-JS</td><td>styled-components, Emotion: styles written in JS</td><td>Styles depend on props, colocated</td><td>Runtime cost, extra work with server components</td></tr>
+</table>
+
+<pre><code class="lang-jsx">import styles from './Button.module.css';
+
+function Button({ primary, progress, children }) {
+  // Join class names conditionally. Libraries like clsx do the same with less code.
+  const cls = [styles.btn, primary &amp;&amp; styles.primary].filter(Boolean).join(' ');
+  return (
+    &lt;button className={cls} style={{ '--progress': `${progress}%` }}&gt;
+      {children}
+    &lt;/button&gt;
+  );
+}</code></pre>
+
+<p>Inline style rules: the value is an object, property names are camelCase (<code>backgroundColor</code>), and plain numbers for most length properties get <code>px</code> added (<code>{ width: 100 }</code> means 100px). CSS custom properties keep their <code>--name</code> form.</p>
+
+<div class="tip"><p>A common production setup: Tailwind or CSS Modules for almost everything, and inline <code>style</code> only for values computed at run time, usually by setting a CSS variable. Runtime CSS-in-JS libraries are chosen less often for new projects because they add work in the browser on every render and do not fit server components well. Zero-runtime variants extract CSS at build time.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What are the ways to style a React component, and how do you choose?</summary>
+  <p>Global CSS files, CSS Modules, inline styles, utility frameworks such as Tailwind, and CSS-in-JS libraries. Underneath, all produce class names or inline style attributes. Choose by team and constraints: CSS Modules for scoped classic CSS, Tailwind for speed and a shared design scale, inline styles only for dynamic values, CSS-in-JS when styles depend heavily on props and you accept the runtime cost.</p>
+  <details class="cross"><summary>Why can inline styles not replace CSS completely?</summary><p>They cannot express pseudo-classes (<code>:hover</code>, <code>:focus</code>), pseudo-elements, media queries or keyframes. They have the highest specificity, which makes overriding hard, and they are repeated on every element instead of being shared and cached like a stylesheet.</p></details>
+  <details class="cross"><summary>How do CSS Modules avoid name collisions?</summary><p>The build tool rewrites each class name to a unique name that includes a hash, for example <code>card</code> becomes <code>Card_card__x7Yz2</code>, and the import gives you an object mapping the original name to the generated one.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the performance cost of runtime CSS-in-JS?</summary>
+  <p>The library must turn style definitions into CSS text and insert rules into the document while the app runs, usually during render or just before the browser paints. That adds JavaScript work on each render of styled components, increases bundle size, and can force style recalculation when new rules are injected. It also needs the browser, so it does not run inside React Server Components without extra setup. Build-time solutions (CSS Modules, Tailwind, zero-runtime CSS-in-JS) avoid this by generating a static stylesheet.</p>
+  <details class="cross"><summary>Which hook exists specifically for CSS-in-JS libraries?</summary><p><code>useInsertionEffect</code>. It runs before layout effects, so a library can insert style rules before any code measures layout. Application code should almost never use it.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>React does not include styling. Everything ends as <code>className</code> or <code>style</code>.</li>
+  <li>CSS Modules scope class names at build time.</li>
+  <li>Inline <code>style</code> is an object with camelCase keys. No hover or media queries.</li>
+  <li>Tailwind: utility classes, build step, small CSS output.</li>
+  <li>Runtime CSS-in-JS costs work in the browser and fits server components poorly.</li>
+</ul></div>
+
+<h2>Thinking in React</h2>
+
+<p>This is a five-step method for turning any design into components. Interviewers often give a screen and ask "how would you build this?". Walk through these steps out loud.</p>
+
+<div class="flow" data-title="The five steps" data-dir="v">
+  <div class="step">1. Break the UI into components<p>Draw boxes around each part of the design. One component does one job. Boxes often match the shape of your data model.</p></div>
+  <div class="step">2. Build a static version<p>Render the UI from hard-coded data using props only. No state, no interactivity yet.</p></div>
+  <div class="step">3. Find the minimal state<p>List every piece of data. Remove anything passed from a parent, anything that never changes, and anything you can compute.</p></div>
+  <div class="step">4. Decide where state lives<p>For each piece of state, find every component that uses it, then put it in their closest common parent.</p></div>
+  <div class="step">5. Add inverse data flow<p>Pass setter callbacks down so that inputs deep in the tree can update the state above.</p></div>
+</div>
+
+<h3>Worked example: a searchable product table</h3>
+<p>Requirements: a search box, an "only in stock" checkbox, and a table of products grouped by category.</p>
+
+<ul class="tree">
+  <li><b>FilterableProductTable</b> <i>owns state: query, inStockOnly</i>
+    <ul>
+      <li><span>SearchBar</span> <i>receives values and onChange callbacks</i></li>
+      <li><span>ProductTable</span> <i>receives products, query, inStockOnly. Filters during render.</i>
+        <ul>
+          <li><span>CategoryRow</span></li>
+          <li><span>ProductRow</span></li>
+        </ul>
+      </li>
+    </ul>
+  </li>
+</ul>
+
+<p>Step 3 in detail. The pieces of data are: the product list, the search text, the checkbox value, the filtered list.</p>
+<table>
+  <tr><th>Data</th><th>Is it state?</th><th>Why</th></tr>
+  <tr><td>Product list</td><td>No (here)</td><td>Passed in as a prop</td></tr>
+  <tr><td>Search text</td><td>Yes</td><td>Changes over time, cannot be computed</td></tr>
+  <tr><td>Checkbox value</td><td>Yes</td><td>Changes over time, cannot be computed</td></tr>
+  <tr><td>Filtered list</td><td>No</td><td>Computed from products, text and checkbox</td></tr>
+</table>
+
+<pre><code class="lang-jsx">import { useState } from 'react';
+
+function FilterableProductTable({ products }) {
+  const [query, setQuery] = useState('');
+  const [inStockOnly, setInStockOnly] = useState(false);
+  return (
+    &lt;div&gt;
+      &lt;SearchBar
+        query={query} inStockOnly={inStockOnly}
+        onQueryChange={setQuery} onInStockOnlyChange={setInStockOnly}
+      /&gt;
+      &lt;ProductTable products={products} query={query} inStockOnly={inStockOnly} /&gt;
+    &lt;/div&gt;
+  );
+}
+
+function SearchBar({ query, inStockOnly, onQueryChange, onInStockOnlyChange }) {
+  return (
+    &lt;form onSubmit={e =&gt; e.preventDefault()}&gt;
+      &lt;input value={query} placeholder="Search..." onChange={e =&gt; onQueryChange(e.target.value)} /&gt;
+      &lt;label&gt;
+        &lt;input type="checkbox" checked={inStockOnly}
+               onChange={e =&gt; onInStockOnlyChange(e.target.checked)} /&gt;
+        Only show products in stock
+      &lt;/label&gt;
+    &lt;/form&gt;
+  );
+}
+
+function ProductTable({ products, query, inStockOnly }) {
+  const q = query.trim().toLowerCase();
+  const visible = products.filter(p =&gt;
+    p.name.toLowerCase().includes(q) &amp;&amp; (!inStockOnly || p.stocked)
+  );
+  const byCategory = Object.groupBy(visible, p =&gt; p.category);   // modern JS; or use reduce
+  return (
+    &lt;table&gt;
+      &lt;tbody&gt;
+        {Object.entries(byCategory).map(([category, rows]) =&gt; (
+          &lt;CategoryGroup key={category} category={category} rows={rows} /&gt;
+        ))}
+      &lt;/tbody&gt;
+    &lt;/table&gt;
+  );
+}
+
+function CategoryGroup({ category, rows }) {
+  return (
+    &lt;&gt;
+      &lt;tr&gt;&lt;th colSpan="2"&gt;{category}&lt;/th&gt;&lt;/tr&gt;
+      {rows.map(p =&gt; (
+        &lt;tr key={p.id}&gt;
+          &lt;td style={{ color: p.stocked ? 'inherit' : 'crimson' }}&gt;{p.name}&lt;/td&gt;
+          &lt;td&gt;{p.price}&lt;/td&gt;
+        &lt;/tr&gt;
+      ))}
+    &lt;/&gt;
+  );
+}</code></pre>
+
+<h3>Controlled and uncontrolled inputs</h3>
+<p>The search box above is a <b>controlled input</b>: React state is the source of truth. The input shows <code>value={query}</code> and every keystroke goes through <code>onChange</code> into state. An <b>uncontrolled input</b> keeps its value in the DOM. You give it <code>defaultValue</code> and read it when needed, with a ref or from the form on submit. Controlled inputs make validation and derived UI easy. Uncontrolled inputs mean fewer re-renders and less code for simple forms.</p>
+
+<div class="warn"><p>If you pass <code>value</code> without <code>onChange</code>, the input is read-only and React warns. If <code>value</code> changes from <code>undefined</code> to a string, React warns that the input switched from uncontrolled to controlled. Always start with a defined value such as <code>''</code>.</p></div>
+
+<details class="qa" data-level="mid">
+  <summary>How do you decide how to split a screen into components?</summary>
+  <p>Start from responsibility: one component should do one thing. Use the data model as a guide, since UI and data often have the same shape (a list component, an item component). Split when a part is reused, when it has its own state or logic, or when the file becomes hard to read. Do not split only to make files short: each boundary adds props to pass and a name to learn. A good check is whether you can name the component clearly without the word "and".</p>
+  <details class="cross"><summary>What is the difference between presentational and container components? Is it still relevant?</summary><p>Presentational components receive props and render UI. Container components fetch data and hold state. With hooks, logic moves into custom hooks instead of container components, so the strict split is less needed. The idea of keeping many components free of data fetching still helps reuse and testing.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between controlled and uncontrolled components?</summary>
+  <p>A controlled input gets its value from React state and reports changes through <code>onChange</code>: state is the single source of truth. An uncontrolled input stores its value in the DOM: you set <code>defaultValue</code> and read the value with a ref or <code>FormData</code> on submit. Controlled gives instant validation, conditional UI and formatting on each keystroke, at the cost of a render per keystroke. Uncontrolled is simpler and faster for plain submit-only forms, and file inputs are always uncontrolled.</p>
+  <details class="cross"><summary>A controlled input in a large form lags while typing. What do you do?</summary><p>Find out what re-renders on each keystroke with the Profiler. Move the input's state down into a small component so only it re-renders. Memoise heavy siblings. Or make the field uncontrolled, or use a form library that subscribes per field. If the lag comes from an expensive filtered list, defer that with <code>useDeferredValue</code>.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you identify the minimal state for a feature?</summary>
+  <p>List every changing value on the screen and ask three questions of each. Does it stay the same over time? Then it is a constant. Does it come from a parent? Then it is a prop. Can I compute it from other state or props? Then it is derived. What remains is state. Also remove contradictions: instead of <code>isLoading</code>, <code>isError</code> and <code>isSuccess</code> booleans that can disagree, keep one <code>status</code> value. Store ids instead of copies of objects (<code>selectedId</code>, not <code>selectedItem</code>), so the selection cannot go stale when the list updates.</p>
+  <details class="cross"><summary>Why is storing <code>selectedItem</code> as an object a bug risk?</summary><p>It duplicates data that also lives in the list. When the list item is edited or refetched, the stored copy still has the old content. With <code>selectedId</code> you derive <code>items.find(i =&gt; i.id === selectedId)</code> during render and it is always current.</p></details>
+</details>
+
+<div class="scenario">
+  <h4>Two widgets show different cart counts</h4>
+  <p><b>Situation:</b> The header badge says 3 items and the cart page says 4. Both components keep their own <code>useState</code> copy of the cart and update it in their own handlers. <b>How to investigate:</b> Search for every <code>useState</code> that holds cart data. Find the places that write to it. You will find two owners. <b>Fix:</b> Keep one source of truth: lift the cart state to a common parent or a store, pass it down, and derive the count with <code>items.reduce</code> in both places. <b>What to say:</b> "The root cause is duplicated state. I would make a single owner and derive everything else from it."</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Steps: component hierarchy, static version, minimal state, state location, inverse data flow.</li>
+  <li>Not state: props from a parent, constants, anything computable.</li>
+  <li>State lives in the closest common parent of all components that use it.</li>
+  <li>Controlled input: <code>value</code> + <code>onChange</code>. Uncontrolled: <code>defaultValue</code> + ref or FormData.</li>
+  <li>Store ids, not copies. One status value, not several booleans.</li>
+</ul></div>
+
+<h2>Interview question bank</h2>
+<p>Mixed questions on the whole page. Answer out loud before opening.</p>
+
+<details class="qa" data-level="basic">
+  <summary>What are the main features of React?</summary>
+  <p>Component-based structure, declarative rendering with JSX, a virtual DOM with an efficient diff, one-way data flow, and hooks for state and side effects in function components. Around it: server rendering support, React Native for mobile and a large ecosystem. What it leaves out on purpose: routing, data fetching and build tooling.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between an element and a component?</summary>
+  <p>An element is a plain immutable object that describes what should appear: a type, props and a key. A component is a function that returns elements. <code>Button</code> is a component. <code>&lt;Button /&gt;</code> creates an element whose <code>type</code> is that function.</p>
+  <details class="cross"><summary>What is the difference between <code>{Button()}</code> and <code>&lt;Button /&gt;</code>?</summary><p>Calling the function directly runs it as part of the parent's render. It gets no fiber of its own, so its hooks become the parent's hooks, which breaks as soon as the call is conditional. <code>&lt;Button /&gt;</code> creates an element, and React mounts it as a separate component with its own state.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What triggers a re-render of a component?</summary>
+  <p>Three things: its own state changes, its parent re-renders, or a context it reads changes. A prop change alone is not a separate trigger: props change because the parent rendered. A re-render does not mean the DOM changed. React still diffs the output and commits only the differences.</p>
+  <details class="cross"><summary>If props did not change, does the child still re-render when the parent does?</summary><p>Yes, by default. To skip it, wrap the child in <code>memo</code> so React compares props shallowly, or use the React Compiler, which applies this kind of memoisation automatically.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between state and props?</summary>
+  <p>Props are passed in by the parent and are read-only for the receiver. State is created and owned by the component and changed through its setter. Both are plain values in a render snapshot. A change in either leads to a re-render.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is <code>React.StrictMode</code>?</summary>
+  <p>A wrapper component that turns on extra development checks for its subtree. It calls component bodies, initialisers and updaters twice to reveal impure code, runs each effect's setup, cleanup and setup once more on mount to reveal missing cleanup, and warns about deprecated APIs. It renders no DOM and has no effect in production builds.</p>
+  <details class="cross"><summary>An API call in an effect fires twice in development. Is that a bug in React?</summary><p>No. It is Strict Mode testing that your effect can be cleaned up and re-run. The fix is a proper cleanup, for example aborting the request or ignoring the stale result, not removing Strict Mode.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Explain what happens, step by step, when the user clicks a button that calls <code>setCount(count + 1)</code>.</summary>
+  <p>The native click bubbles to the root container where React's listener runs. React finds the fiber for the target, builds a SyntheticEvent and calls your handler. The setter adds an update to the component's queue and schedules a render. When the handler returns, React processes the batch: it calls the component, <code>useState</code> returns the new value, and new elements are produced. React diffs them against the previous tree, then commits the changed text node to the DOM. The browser paints, and effects that depend on the changed value run.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why is a fragment better than a wrapper <code>div</code>?</summary>
+  <p>A fragment adds no DOM node. That keeps the DOM smaller, avoids breaking CSS layouts that depend on direct children (flex, grid), and keeps HTML valid where only certain children are allowed, such as <code>tr</code> inside <code>tbody</code> or <code>dt</code>/<code>dd</code> inside <code>dl</code>.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you update one field of a nested object in state?</summary>
+  <p>Copy every level on the path to the field and change the copy: <code>setUser(u =&gt; ({ ...u, address: { ...u.address, city: 'Delhi' } }))</code>. Untouched branches keep their references, which helps memoised children skip work. For deeply nested state, flatten the shape (store by id) or use Immer.</p>
+  <details class="cross"><summary>Why does flattening state help?</summary><p>Updates touch one small object instead of copying a long path. Items are looked up by id in constant time, and there is no duplicated nested data to keep in sync.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is lifting state up, and what is its cost?</summary>
+  <p>Moving state from a child to the closest common ancestor of the components that need it, then passing the value and a change callback down. It gives one source of truth. The cost: the ancestor and everything under it re-render when that state changes, and props may need to pass through several layers. If that becomes heavy, split components, memoise, or move the value into context or a store.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>A list of 500 rows re-renders completely when one checkbox changes. How do you investigate and fix it?</summary>
+  <p>Record the interaction in the React DevTools Profiler and look at which components rendered and why. Usually the list state lives in the parent, so every row re-renders. Fixes: wrap the row in <code>memo</code> and pass stable props (a stable <code>onToggle</code> that takes an id, not a new closure per row), keep keys stable, or enable the React Compiler. If 500 rows are still slow, virtualise the list.</p>
+  <details class="cross"><summary>The row is in <code>memo</code> but still re-renders. Why?</summary><p>One of its props has a new reference on every render: an inline arrow function, an inline object or array literal, or a <code>children</code> JSX element. <code>memo</code> compares props with <code>Object.is</code>, so new references mean "changed".</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What does "state is tied to a position in the tree" mean?</summary>
+  <p>React stores state in its fiber tree, not in your function. It decides which state belongs to which component by where the component sits in the rendered tree: same parent, same position, same type, same key. Keep those and the state is preserved across renders. Change the type or key, or remove the component, and the state is destroyed.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>After login, the user sees the previous user's draft text in a form. What is the likely cause?</summary>
+  <p>The form component stayed mounted at the same position while the <code>user</code> prop changed, so its local state survived. Or the state was initialised from props once and never reset. Fix by keying the form with the user id, <code>&lt;Form key={user.id} /&gt;</code>, so it remounts with fresh state for each user. Also clear any cached drafts in stores on logout.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Why is <code>UI = f(state)</code> a useful model, and where does it stop being true?</summary>
+  <p>It says the screen is fully determined by state, so bugs reduce to "which state is wrong". It enables time-travel debugging, server rendering and testing by setting state and checking output. It is an approximation: the DOM holds its own state (focus, scroll, selection, uncontrolled input values, media playback), effects synchronise with outside systems, and rendering takes time, so transitions and suspense show intermediate UI. Good React code keeps the pure part large and isolates the rest in effects and refs.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How would you explain React rendering performance to a junior developer in three rules?</summary>
+  <p>One: a render is just function calls, and most are cheap, so measure before optimising. Two: a state change re-renders that component and its whole subtree, so keep state as low in the tree as possible and derive values instead of storing them. Three: DOM work is driven by output differences and keys, so give lists stable keys and avoid remounting (no components defined inside components, no random keys).</p>
+  <details class="cross"><summary>What does the React Compiler change about this advice?</summary><p>It memoises components and values automatically at build time, so manual <code>memo</code>, <code>useMemo</code> and <code>useCallback</code> are needed far less. It does not fix state placed too high, missing keys, or expensive work that truly must run. It also requires code that follows the rules of React: pure render and no mutation of props or state.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>A page shows a blank screen in production with "Minified React error" in the console. How do you approach it?</summary>
+  <p>Production builds replace messages with error codes. Open the decoder link shown in the message, or reproduce in a development build, to read the full text. Use source maps to find the component. A blank screen means an error was thrown during render and no error boundary caught it, so React unmounted the whole tree. Short term, add error boundaries around routes and risky widgets so one failure shows a fallback instead of a white page. Then fix the root cause, often reading a property of <code>undefined</code> data or rendering an object as a child.</p>
+  <details class="cross"><summary>Do error boundaries catch errors in event handlers?</summary><p>No. They catch errors thrown during rendering, in lifecycle methods and in effects of the tree below them. Errors in event handlers and in asynchronous code must be handled with <code>try/catch</code>, and then you can set state to show an error UI.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>When is it right to mutate something during render?</summary>
+  <p>When the object was created during that same render and has not been shared yet: building an array with <code>push</code> inside the component body, or filling a local <code>Map</code>. That is local mutation and it is invisible outside. It is never right to mutate props, state, context values, module-level variables or objects created in a previous render.</p>
+</details>
+
+<h2>Practice set</h2>
+
+<div class="task" data-level="medium">
+  <h4>Todo list: add, toggle, delete, filter</h4>
+  <p>Build a todo app. Add a todo with Enter or a button (ignore empty text). Toggle done by clicking a checkbox. Delete with a button. Filter: All, Active, Done. Show "N items left".</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useState } from 'react';
+
+const FILTERS = {
+  all: () =&gt; true,
+  active: t =&gt; !t.done,
+  done: t =&gt; t.done
+};
+
+export default function TodoApp() {
+  const [todos, setTodos] = useState([]);
+  const [text, setText] = useState('');
+  const [filter, setFilter] = useState('all');
+
+  function addTodo(e) {
+    e.preventDefault();
+    const value = text.trim();
+    if (!value) return;
+    setTodos(prev =&gt; [...prev, { id: crypto.randomUUID(), text: value, done: false }]);
+    setText('');
+  }
+  const toggle = id =&gt;
+    setTodos(prev =&gt; prev.map(t =&gt; (t.id === id ? { ...t, done: !t.done } : t)));
+  const remove = id =&gt; setTodos(prev =&gt; prev.filter(t =&gt; t.id !== id));
+
+  // Derived values: computed on every render, never stored
+  const visible = todos.filter(FILTERS[filter]);
+  const left = todos.filter(t =&gt; !t.done).length;
+
+  return (
+    &lt;div&gt;
+      &lt;form onSubmit={addTodo}&gt;
+        &lt;input value={text} onChange={e =&gt; setText(e.target.value)} placeholder="What to do?" /&gt;
+        &lt;button type="submit" disabled={!text.trim()}&gt;Add&lt;/button&gt;
+      &lt;/form&gt;
+
+      &lt;div role="group" aria-label="Filter"&gt;
+        {Object.keys(FILTERS).map(name =&gt; (
+          &lt;button key={name} aria-pressed={filter === name} onClick={() =&gt; setFilter(name)}&gt;
+            {name}
+          &lt;/button&gt;
+        ))}
+      &lt;/div&gt;
+
+      &lt;ul&gt;
+        {visible.map(t =&gt; (
+          &lt;li key={t.id}&gt;
+            &lt;label style={{ textDecoration: t.done ? 'line-through' : 'none' }}&gt;
+              &lt;input type="checkbox" checked={t.done} onChange={() =&gt; toggle(t.id)} /&gt;
+              {t.text}
+            &lt;/label&gt;
+            &lt;button aria-label={`Delete ${t.text}`} onClick={() =&gt; remove(t.id)}&gt;x&lt;/button&gt;
+          &lt;/li&gt;
+        ))}
+      &lt;/ul&gt;
+      {visible.length === 0 &amp;&amp; &lt;p&gt;Nothing here.&lt;/p&gt;}
+      &lt;p&gt;{left} {left === 1 ? 'item' : 'items'} left&lt;/p&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+    <p>State is minimal: the list, the input text and the filter name. The visible list and the counter are derived. All updates are immutable and use updater functions. The id is created once in the handler, not in render, and is used as key. A form with <code>onSubmit</code> gives Enter-to-add for free. Follow-ups: persist to <code>localStorage</code>, edit in place, move the logic to <code>useReducer</code>.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>Controlled search filter over a list</h4>
+  <p>Given an array of country names, show an input and the matching names. Match is case-insensitive and ignores spaces at the ends. Show the count and a message when nothing matches. Highlight the matching part of each name.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useState } from 'react';
+
+const COUNTRIES = ['India', 'Indonesia', 'Ireland', 'Iceland', 'Japan', 'Jordan', 'Kenya'];
+
+function Highlight({ text, query }) {
+  if (!query) return text;
+  const at = text.toLowerCase().indexOf(query);
+  if (at === -1) return text;
+  return (
+    &lt;&gt;
+      {text.slice(0, at)}
+      &lt;mark&gt;{text.slice(at, at + query.length)}&lt;/mark&gt;
+      {text.slice(at + query.length)}
+    &lt;/&gt;
+  );
+}
+
+export default function CountrySearch({ items = COUNTRIES }) {
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const matches = items.filter(name =&gt; name.toLowerCase().includes(q));
+
+  return (
+    &lt;div&gt;
+      &lt;label&gt;
+        Search
+        &lt;input type="search" value={query} onChange={e =&gt; setQuery(e.target.value)} /&gt;
+      &lt;/label&gt;
+      &lt;p&gt;{matches.length} of {items.length}&lt;/p&gt;
+      {matches.length === 0 ? (
+        &lt;p&gt;No country matches "{query}".&lt;/p&gt;
+      ) : (
+        &lt;ul&gt;
+          {matches.map(name =&gt; (
+            &lt;li key={name}&gt;&lt;Highlight text={name} query={q} /&gt;&lt;/li&gt;
+          ))}
+        &lt;/ul&gt;
+      )}
+    &lt;/div&gt;
+  );
+}</code></pre>
+    <p>Only the query is state. The filtered list is derived during render, so it can never be out of date. The names are unique, so they are valid keys. Highlighting uses string slicing, not <code>dangerouslySetInnerHTML</code>, so it is safe. Filtering is O(n) per keystroke, fine for hundreds of items. Follow-ups: for thousands of items use <code>useDeferredValue</code> or <code>useMemo</code>. For server search, debounce and cancel stale requests (see the hooks page).</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>Tabs</h4>
+  <p>Build a <code>Tabs</code> component that takes <code>tabs = [{ id, label, content }]</code>. One tab is active. Clicking a tab shows its content. Use correct ARIA roles. Support left and right arrow keys.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useState } from 'react';
+
+export default function Tabs({ tabs, initialId }) {
+  const [activeId, setActiveId] = useState(initialId ?? tabs[0]?.id);
+  const index = Math.max(0, tabs.findIndex(t =&gt; t.id === activeId));
+  const active = tabs[index];
+
+  function onKeyDown(e) {
+    if (e.key !== 'ArrowRight' &amp;&amp; e.key !== 'ArrowLeft') return;
+    const step = e.key === 'ArrowRight' ? 1 : -1;
+    const next = tabs[(index + step + tabs.length) % tabs.length];
+    setActiveId(next.id);
+    document.getElementById(`tab-${next.id}`)?.focus();
+  }
+
+  if (!active) return null;
+  return (
+    &lt;div&gt;
+      &lt;div role="tablist" onKeyDown={onKeyDown}&gt;
+        {tabs.map(t =&gt; (
+          &lt;button
+            key={t.id}
+            id={`tab-${t.id}`}
+            role="tab"
+            aria-selected={t.id === active.id}
+            aria-controls={`panel-${t.id}`}
+            tabIndex={t.id === active.id ? 0 : -1}
+            onClick={() =&gt; setActiveId(t.id)}
+          &gt;
+            {t.label}
+          &lt;/button&gt;
+        ))}
+      &lt;/div&gt;
+      &lt;div role="tabpanel" id={`panel-${active.id}`} aria-labelledby={`tab-${active.id}`}&gt;
+        {active.content}
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+}
+
+// Usage
+// &lt;Tabs tabs={[
+//   { id: 'a', label: 'Profile', content: &lt;p&gt;Profile&lt;/p&gt; },
+//   { id: 'b', label: 'Orders', content: &lt;p&gt;Orders&lt;/p&gt; }
+// ]} /&gt;</code></pre>
+    <p>State is the active <b>id</b>, not the index and not the tab object, so it stays valid if tabs are reordered. If the active tab disappears, <code>findIndex</code> returns -1 and we fall back to the first tab. Only the active panel is rendered, so inactive panel state is lost when switching. If the interviewer wants state kept, render all panels and set <code>hidden</code> on the inactive ones. The focus call inside the key handler is a side effect in an event handler, which is allowed.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>Star rating</h4>
+  <p>Build <code>StarRating</code> with props <code>max = 5</code>, <code>value</code> and <code>onChange</code>. Hovering previews a rating. Clicking sets it. Clicking the current rating clears it to 0. It must be usable with the keyboard.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useState } from 'react';
+
+export function StarRating({ max = 5, value, onChange }) {
+  const [hover, setHover] = useState(0);        // 0 means "not hovering"
+  const shown = hover || value;
+
+  return (
+    &lt;div role="radiogroup" aria-label="Rating" onMouseLeave={() =&gt; setHover(0)}&gt;
+      {Array.from({ length: max }, (_, i) =&gt; {
+        const star = i + 1;
+        return (
+          &lt;button
+            key={star}
+            type="button"
+            role="radio"
+            aria-checked={value === star}
+            aria-label={`${star} star${star &gt; 1 ? 's' : ''}`}
+            onMouseEnter={() =&gt; setHover(star)}
+            onFocus={() =&gt; setHover(star)}
+            onBlur={() =&gt; setHover(0)}
+            onClick={() =&gt; onChange(value === star ? 0 : star)}
+            style={{ background: 'none', border: 0, fontSize: 28, cursor: 'pointer',
+                     color: star &lt;= shown ? 'goldenrod' : 'lightgray' }}
+          &gt;
+            ★
+          &lt;/button&gt;
+        );
+      })}
+    &lt;/div&gt;
+  );
+}
+
+// Parent owns the rating (controlled component)
+export default function Review() {
+  const [rating, setRating] = useState(0);
+  return (
+    &lt;&gt;
+      &lt;StarRating value={rating} onChange={setRating} /&gt;
+      &lt;p&gt;{rating ? `You rated ${rating} of 5` : 'Not rated yet'}&lt;/p&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+    <p>Two kinds of state with two owners. The rating matters to the parent, so the parent owns it and the component is controlled. The hover preview is UI detail, so it stays local. <code>shown</code> is derived. Keys are the star numbers, which are stable because the list is static. Buttons give keyboard and screen reader support for free. Follow-ups: half stars (compare mouse position inside the star), read-only mode, an uncontrolled variant with <code>defaultValue</code>.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>Simple shopping cart with derived totals</h4>
+  <p>Show a product list with "Add" buttons and a cart. The cart shows each line with quantity controls (+, -, remove), the line total, subtotal, 10% discount when the subtotal is 1000 or more, 18% tax on the discounted amount, and the grand total. Quantity 0 removes the line.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-jsx">import { useState } from 'react';
+
+const PRODUCTS = [
+  { id: 'p1', name: 'Keyboard', price: 799 },
+  { id: 'p2', name: 'Mouse', price: 349 },
+  { id: 'p3', name: 'Monitor', price: 8999 }
+];
+const money = n =&gt; n.toFixed(2);
+
+export default function Shop() {
+  // Minimal state: only product id -&gt; quantity. Names and prices stay in PRODUCTS.
+  const [cart, setCart] = useState({});
+
+  function changeQty(id, delta) {
+    setCart(prev =&gt; {
+      const qty = (prev[id] ?? 0) + delta;
+      const next = { ...prev };
+      if (qty &lt;= 0) delete next[id];        // local mutation of a fresh copy: fine
+      else next[id] = qty;
+      return next;
+    });
+  }
+  const removeLine = id =&gt; changeQty(id, -Infinity);
+
+  // Everything below is derived
+  const lines = PRODUCTS.filter(p =&gt; cart[p.id]).map(p =&gt; ({
+    ...p, qty: cart[p.id], total: p.price * cart[p.id]
+  }));
+  const count = lines.reduce((n, l) =&gt; n + l.qty, 0);
+  const subtotal = lines.reduce((sum, l) =&gt; sum + l.total, 0);
+  const discount = subtotal &gt;= 1000 ? subtotal * 0.1 : 0;
+  const tax = (subtotal - discount) * 0.18;
+  const grandTotal = subtotal - discount + tax;
+
+  return (
+    &lt;div&gt;
+      &lt;h2&gt;Products&lt;/h2&gt;
+      &lt;ul&gt;
+        {PRODUCTS.map(p =&gt; (
+          &lt;li key={p.id}&gt;
+            {p.name} ({money(p.price)}) &lt;button onClick={() =&gt; changeQty(p.id, 1)}&gt;Add&lt;/button&gt;
+          &lt;/li&gt;
+        ))}
+      &lt;/ul&gt;
+
+      &lt;h2&gt;Cart ({count})&lt;/h2&gt;
+      {lines.length === 0 ? (
+        &lt;p&gt;Your cart is empty.&lt;/p&gt;
+      ) : (
+        &lt;&gt;
+          &lt;ul&gt;
+            {lines.map(l =&gt; (
+              &lt;li key={l.id}&gt;
+                {l.name}
+                &lt;button aria-label={`Less ${l.name}`} onClick={() =&gt; changeQty(l.id, -1)}&gt;-&lt;/button&gt;
+                {l.qty}
+                &lt;button aria-label={`More ${l.name}`} onClick={() =&gt; changeQty(l.id, 1)}&gt;+&lt;/button&gt;
+                = {money(l.total)}
+                &lt;button onClick={() =&gt; removeLine(l.id)}&gt;Remove&lt;/button&gt;
+              &lt;/li&gt;
+            ))}
+          &lt;/ul&gt;
+          &lt;p&gt;Subtotal: {money(subtotal)}&lt;/p&gt;
+          {discount &gt; 0 &amp;&amp; &lt;p&gt;Discount (10%): -{money(discount)}&lt;/p&gt;}
+          &lt;p&gt;Tax (18%): {money(tax)}&lt;/p&gt;
+          &lt;p&gt;&lt;b&gt;Total: {money(grandTotal)}&lt;/b&gt;&lt;/p&gt;
+        &lt;/&gt;
+      )}
+    &lt;/div&gt;
+  );
+}</code></pre>
+    <p>The only state is a map of id to quantity. Lines, count, subtotal, discount, tax and total are calculated on each render, so they cannot disagree with the cart. Note <code>discount &gt; 0 &amp;&amp;</code>: writing <code>discount &amp;&amp;</code> would print a stray 0. The updater copies the object before changing it. Follow-ups: use integer paise or cents instead of floats for real money, wrap derived values in <code>useMemo</code> only if profiling shows a need, move the cart into context so the header badge can read it, persist to storage.</p>
+  </details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [a, setA] = useState(0);
+  const [b, setB] = useState(0);
+  console.log('render', a, b);
+  function handle() {
+    setTimeout(() =&gt; {
+      setA(1);
+      setB(1);
+    }, 0);
+  }
+  return &lt;button onClick={handle}&gt;go&lt;/button&gt;;
+}
+// React 19, production build. Logs after one click?</code></pre>
+  <details><summary>Show output and why</summary><p>One new log: <code>render 1 1</code>. Since React 18, updates inside timeouts are batched automatically. In React 17 this printed <code>render 1 0</code> then <code>render 1 1</code>.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [n, setN] = useState(0);
+  console.log('render');
+  return &lt;button onClick={() =&gt; setN(0)}&gt;{n}&lt;/button&gt;;
+}
+// Production build. After the first render, the user clicks 3 times. How many more "render" logs?</code></pre>
+  <details><summary>Show output and why</summary><p>Zero. The new value <code>0</code> is the same as the current state by <code>Object.is</code>, so React bails out without rendering. (In some cases React may call the component once more before bailing out, but it never re-renders children or runs effects for an unchanged value.)</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [n, setN] = useState(0);
+  async function handle() {
+    setN(n + 1);
+    await Promise.resolve();
+    setN(n + 1);
+    setN(x =&gt; x + 1);
+  }
+  return &lt;button onClick={handle}&gt;{n}&lt;/button&gt;;
+}
+// What does the button show after one click has fully finished?</code></pre>
+  <details><summary>Show output and why</summary><p><code>2</code>. Before the await: set to 1, and React renders 1. After the await the handler still holds the old snapshot <code>n = 0</code>: <code>setN(0 + 1)</code> sets 1 again, then the updater makes it 2. Two batches, final value 2.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [items, setItems] = useState([3, 1, 2]);
+  function sort() {
+    const sorted = items.sort((a, b) =&gt; a - b);
+    setItems(sorted);
+  }
+  return &lt;button onClick={sort}&gt;{items.join(',')}&lt;/button&gt;;
+}
+// Text after one click?</code></pre>
+  <details><summary>Show output and why</summary><p>Still <code>3,1,2</code> on screen. <code>sort</code> mutates the array in place and returns the same reference, so React sees no change and does not re-render. Use <code>items.toSorted(...)</code> or <code>[...items].sort(...)</code>.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-jsx">function App() {
+  const [n, setN] = useState(0);
+  function handle() {
+    setN(n + 1);
+    setTimeout(() =&gt; alert(n), 2000);
+  }
+  return &lt;button onClick={handle}&gt;{n}&lt;/button&gt;;
+}
+// The user clicks 3 times quickly. What do the three alerts show?</code></pre>
+  <details><summary>Show output and why</summary><p><code>0</code>, <code>1</code>, <code>2</code>. Each click runs the handler of the render that was on screen at that moment, and each handler closes over that render's snapshot of <code>n</code>. The timeouts keep those old values even though the button already shows 3.</p></details>
+</div>
+
+<div class="quiz">
+  <p>What does <code>&lt;ul&gt;{[].length &amp;&amp; &lt;li&gt;x&lt;/li&gt;}&lt;/ul&gt;</code> render inside the list?</p>
+  <ul><li>Nothing</li><li data-correct>The text 0</li><li>An empty li</li><li>It throws an error</li></ul>
+  <p class="why"><code>0 &amp;&amp; anything</code> evaluates to <code>0</code>, and React renders numbers, including zero.</p>
+</div>
+
+<div class="quiz">
+  <p>Where does React 17 and later attach its native event listeners?</p>
+  <ul><li>On every element that has an onClick prop</li><li>On document</li><li data-correct>On the root container passed to createRoot</li><li>On window</li></ul>
+  <p class="why">React delegates events to the root container. Before React 17 it used <code>document</code>.</p>
+</div>
+
+<div class="quiz">
+  <p>Which value should be kept in state for a filtered product list?</p>
+  <ul><li>The filtered array</li><li>The number of results</li><li data-correct>Only the search text</li><li>All three, kept in sync with an effect</li></ul>
+  <p class="why">The filtered array and its length can be computed from the products and the search text during render. Storing them creates copies that can go stale.</p>
+</div>
+
+<div class="quiz">
+  <p>What happens when the element type at a position changes from <code>&lt;div&gt;</code> to <code>&lt;section&gt;</code> between renders?</p>
+  <ul><li>React renames the DOM node</li><li>React updates only the changed attributes</li><li data-correct>React destroys the old subtree and its state, and builds a new one</li><li>React ignores the change</li></ul>
+  <p class="why">Different type means a different tree. Everything below is unmounted and recreated.</p>
+</div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>React: a UI library. Declarative components, one-way data flow, <code>UI = f(state)</code>.</li>
+  <li>Boot: <code>index.html</code> → bundle → <code>createRoot(el).render(&lt;App /&gt;)</code>. SSR uses <code>hydrateRoot</code>.</li>
+  <li>JSX compiles to <code>jsx()</code> calls that return plain element objects <code>{ type, key, props }</code>.</li>
+  <li>Render = call components (pure). Reconcile = diff by type and key. Commit = DOM changes.</li>
+  <li>Props are read-only inputs. State is a snapshot per render. Setters queue updates.</li>
+  <li>Updates in one handler are batched. Use updaters when the next value depends on the previous.</li>
+  <li>Never mutate state. New object or array every time.</li>
+  <li><code>0 &amp;&amp; x</code> renders 0. Keep the left side boolean.</li>
+  <li>Keys are identity: stable ids, not index, not random. Change a key to reset state.</li>
+  <li>Store minimal state, derive the rest, lift shared state to the closest common parent.</li>
+</ul></div>
+
+<table>
+  <tr><th>Topic</th><th>One-line answer</th><th>Classic trap</th></tr>
+  <tr><td>Why React</td><td>Keeps the UI in sync with state declaratively</td><td>"It is faster than the DOM"</td></tr>
+  <tr><td>Library vs framework</td><td>React is a view library. Next.js is the framework.</td><td>Calling React a framework without explaining</td></tr>
+  <tr><td>Virtual DOM</td><td>Element objects diffed to find minimal DOM changes</td><td>Confusing it with shadow DOM</td></tr>
+  <tr><td>Re-render</td><td>Function is called again. DOM changes only where output differs.</td><td>"Only changed components re-render"</td></tr>
+  <tr><td>Components</td><td>Pure functions of props and state</td><td>Defining a component inside a component</td></tr>
+  <tr><td>JSX</td><td>Syntax for <code>jsx()</code> calls. Escapes strings.</td><td><code>class</code> instead of <code>className</code>, rendering an object</td></tr>
+  <tr><td>Props</td><td>Read-only inputs, defaults by default parameters</td><td>Mutating props, <code>defaultProps</code> in React 19</td></tr>
+  <tr><td>State</td><td>Snapshot per render, updates are queued and batched</td><td>Logging state right after setting it</td></tr>
+  <tr><td>Immutability</td><td>React compares references</td><td><code>push</code> or <code>sort</code> then set the same array</td></tr>
+  <tr><td>Events</td><td>Synthetic events, delegated at the root</td><td><code>onClick={fn()}</code></td></tr>
+  <tr><td>Conditions</td><td>if, ternary, <code>&amp;&amp;</code>, null</td><td><code>list.length &amp;&amp; ...</code> prints 0</td></tr>
+  <tr><td>Keys</td><td>Stable identity for list items</td><td>Index or random keys</td></tr>
+  <tr><td>State design</td><td>Minimal state, derive the rest, single source of truth</td><td>Copying props into state</td></tr>
+</table>
+
+<p>Next: <a href="../react/02-hooks.html">Phase 2 · Hooks</a>.</p>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

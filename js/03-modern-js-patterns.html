@@ -1,0 +1,970 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Modern JS, Patterns and Polyfills · JavaScript · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">JavaScript · Modern</span>
+  <h1>Modern JS, Patterns and Polyfills</h1>
+  <p class="lead">This page covers the modern syntax you write every day, the data structures and module system behind it, and the machine-coding utilities that interviewers ask you to write from memory: debounce, throttle, deep clone, promise pool, event emitter, LRU cache and more. Every utility comes with a complete, tested solution.</p>
+  <div class="meta"><span>⏱ 5 sessions</span><span>Level: scratch → senior</span><span>Prereq: JS Core, Async</span></div>
+</header>
+
+<p><b>What you will be able to do</b></p>
+<ul>
+  <li>Use destructuring, spread, optional chaining, nullish coalescing and logical assignment without the common mistakes.</li>
+  <li>Choose the right array method, avoid the <code>sort</code> traps, and write <code>map</code>, <code>filter</code> and <code>reduce</code> polyfills.</li>
+  <li>Decide between Object, Map, Set, WeakMap, WeakSet and WeakRef.</li>
+  <li>Explain ES modules against CommonJS, tree shaking and circular imports.</li>
+  <li>Write functional helpers: compose, pipe, curry, partial application.</li>
+  <li>Design custom errors and keep the original cause.</li>
+  <li>Write about 25 classic utilities in a machine-coding round and explain each line.</li>
+  <li>Recognise and implement the common design patterns, and use <code>Proxy</code> and <code>Reflect</code>.</li>
+</ul>
+
+<div class="flow" data-dir="v" data-title="Map of this page">
+  <div class="step">Modern syntax<p>Destructuring, spread and rest, template literals, <code>?.</code>, <code>??</code>, logical assignment.</p></div>
+  <div class="step">Arrays in depth<p>Every important method, the pitfalls, and polyfills for <code>map</code>, <code>filter</code>, <code>reduce</code>.</p></div>
+  <div class="step">Collections and symbols<p>Map, Set, the weak collections, Symbols and the iteration protocol.</p></div>
+  <div class="step">Modules<p>ESM vs CommonJS, dynamic import, tree shaking, circular imports.</p></div>
+  <div class="step">Functional style and errors<p>Immutability, pure functions, compose and pipe, custom errors with a cause.</p></div>
+  <div class="step">Machine coding<p>Four sections of utilities: function timing, data, async, and structures.</p></div>
+  <div class="step">Patterns and regex<p>Design patterns in JavaScript with Proxy and Reflect, then regular expressions.</p></div>
+  <div class="step">Question bank and practice<p>Mixed questions, output puzzles and a revision sheet.</p></div>
+</div>
+
+<h2>ES6+ essentials</h2>
+
+<div class="analogy"><p>Older JavaScript is like writing a letter by hand: every address and greeting spelled out each time. Modern syntax is a set of rubber stamps for the things you write a hundred times a day: "take these fields out of that object", "copy this and change one thing", "use this value, or a default if it is missing". Same meaning, far less ink, fewer mistakes.</p></div>
+
+<p>"ES6" is the 2015 edition of the language standard (ECMAScript 2015). A new edition has come out every year since. People say "ES6+" for everything from 2015 onward.</p>
+
+<h3>Destructuring</h3>
+
+<p><b>Destructuring</b> unpacks values from objects or arrays into variables in one statement.</p>
+
+<pre><code class="lang-js">const user = { id: 7, name: 'Asha', address: { city: 'Pune' }, roles: ['admin', 'dev'] };
+
+const { name, id } = user;                       // by property name
+const { name: userName, age = 18 } = user;       // rename, and default if undefined
+const { address: { city } } = user;              // nested
+const { id: _id, ...rest } = user;               // rest: every other own property
+const [first, second = 'none', ...others] = user.roles; // arrays: by position
+const [, onlySecond] = user.roles;               // skip with an empty slot
+
+let a = 1, b = 2;
+[a, b] = [b, a];                                 // swap without a temp variable
+
+function createUser({ name, role = 'viewer', active = true } = {}) { // named parameters
+  return { name, role, active };
+}
+createUser({ name: 'Ravi' });                    // { name: 'Ravi', role: 'viewer', active: true }
+createUser();                                    // works because of the "= {}" default</code></pre>
+
+<p>Two rules to remember. A default is used only when the value is <code>undefined</code>, not when it is <code>null</code>. And destructuring from <code>null</code> or <code>undefined</code> throws a <code>TypeError</code>, which is why the parameter default <code>= {}</code> above matters.</p>
+
+<h3>Spread and rest</h3>
+
+<p>The three dots have two opposite jobs. <b>Spread</b> expands an iterable or object into individual items. <b>Rest</b> collects several items into one array or object. Position tells you which one it is: on the right side or in a call it spreads, in a parameter list or a destructuring pattern it collects.</p>
+
+<pre><code class="lang-js">const nums = [1, 2, 3];
+const more = [0, ...nums, 4];                    // spread in an array literal
+Math.max(...nums);                               // spread as arguments
+const copy = { ...user, name: 'New', extra: 1 }; // spread in an object: later keys win
+
+function total(first, ...others) {               // rest parameter: a real array
+  return others.reduce((sum, n) =&gt; sum + n, first);
+}</code></pre>
+
+<div class="warn"><p>Spread makes a <b>shallow</b> copy. <code>{ ...user }</code> gives a new outer object, but <code>copy.address</code> is the same object as <code>user.address</code>. Changing <code>copy.address.city</code> changes the original too.</p></div>
+
+<h3>Template literals</h3>
+
+<pre><code class="lang-js">const total = 3, price = 9.5;
+const line = `Total: ${total * price} for ${total} items`;   // any expression inside ${ }
+const multi = `line one
+line two`;                                                   // real line breaks
+
+// Tagged template: a function receives the string parts and the values separately
+function upper(strings, ...values) {
+  return strings.reduce((out, s, i) =&gt;
+    out + s + (i &lt; values.length ? String(values[i]).toUpperCase() : ''), '');
+}
+upper`hi ${'bob'} and ${'al'}!`;   // 'hi BOB and AL!'</code></pre>
+
+<p>Tagged templates are how libraries build safe SQL queries, CSS-in-JS and GraphQL documents: the tag function sees which parts are fixed text and which are values, so it can escape the values.</p>
+
+<h3>Optional chaining and nullish coalescing</h3>
+
+<pre><code class="lang-js">const u = { profile: null, settings: { theme: '' , volume: 0 } };
+
+u.profile?.name;          // undefined, no TypeError. Stops at null or undefined.
+u.list?.[0];              // optional index access
+u.onSave?.();             // optional call: only calls if it exists
+
+u.settings.volume || 50;  // 50  (0 is falsy: probably a bug)
+u.settings.volume ?? 50;  // 0   (?? only replaces null and undefined)
+u.settings.theme ?? 'dark'; // '' (kept)
+u.profile?.name ?? 'anonymous'; // the usual pair</code></pre>
+
+<p><code>?.</code> short-circuits the rest of the chain: in <code>a?.b.c.d</code>, if <code>a</code> is nullish nothing after it is evaluated. Do not put <code>?.</code> everywhere. Use it only where a value can really be missing. Otherwise it hides bugs by turning them into silent <code>undefined</code>.</p>
+
+<h3>Logical assignment</h3>
+
+<pre><code class="lang-js">const cfg = { retries: 0, name: '', token: null };
+cfg.retries ||= 3;   // assign if falsy        -&gt; 3
+cfg.name ??= 'x';    // assign if null/undefined -&gt; '' stays
+cfg.token &amp;&amp;= 'new'; // assign if truthy        -&gt; null stays
+(cache[key] ??= []).push(item);  // common: create the array once, then push</code></pre>
+
+<h3>Other small features you will see</h3>
+
+<table>
+  <tr><th>Feature</th><th>Example</th></tr>
+  <tr><td>Shorthand and computed keys</td><td><code>{ name, [`${prefix}Id`]: 1, greet() {} }</code></td></tr>
+  <tr><td>Numeric separators</td><td><code>1_000_000</code></td></tr>
+  <tr><td>Negative index</td><td><code>arr.at(-1)</code>, <code>str.at(-1)</code></td></tr>
+  <tr><td>Entries round trip</td><td><code>Object.fromEntries(Object.entries(obj).map(([k, v]) =&gt; [k, v * 2]))</code></td></tr>
+  <tr><td>Exponent</td><td><code>2 ** 10</code></td></tr>
+  <tr><td>Replace all</td><td><code>'a.b.c'.replaceAll('.', '-')</code></td></tr>
+  <tr><td>Grouping (ES2024)</td><td><code>Object.groupBy(items, item =&gt; item.type)</code></td></tr>
+  <tr><td>Non-mutating array methods (ES2023)</td><td><code>toSorted</code>, <code>toReversed</code>, <code>toSpliced</code>, <code>with</code></td></tr>
+  <tr><td>Set operations (ES2025)</td><td><code>a.union(b)</code>, <code>a.intersection(b)</code>, <code>a.difference(b)</code></td></tr>
+</table>
+
+<div class="key"><p>Modern syntax is mostly about three daily jobs: taking values out (destructuring), building new values from old ones without mutation (spread), and handling missing values safely (<code>?.</code> and <code>??</code>).</p></div>
+
+<div class="trap"><p>"<code>??</code> and <code>||</code> are the same." <code>||</code> falls back on <b>any falsy</b> value: <code>0</code>, <code>''</code>, <code>false</code>, <code>NaN</code>, <code>null</code>, <code>undefined</code>. <code>??</code> falls back only on <code>null</code> and <code>undefined</code>. For a quantity of 0, an empty string or <code>false</code> that the user chose on purpose, <code>||</code> silently replaces it. Also, mixing <code>??</code> with <code>||</code> or <code>&amp;&amp;</code> without parentheses is a syntax error.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between the spread operator and the rest parameter?</summary>
+  <p>They use the same <code>...</code> syntax for opposite jobs. Spread expands an iterable into separate elements, or an object's own enumerable properties into a new object literal: <code>[...a, ...b]</code>, <code>fn(...args)</code>, <code>{ ...obj }</code>. Rest collects the remaining items into a new array or object: <code>function f(a, ...others)</code>, <code>const { id, ...rest } = obj</code>. Rest must be the last element. Both produce shallow results: nested objects are shared, not copied.</p>
+  <details class="cross"><summary>What does object spread copy and what does it skip?</summary><p>It copies own enumerable properties, including symbol keys. It skips inherited properties and non-enumerable ones, and it does not keep the prototype, so spreading a class instance gives a plain object without methods. Getters are called and their current value is stored as a normal property.</p></details>
+  <details class="cross"><summary>Is <code>{ ...a, ...b }</code> the same as <code>Object.assign({}, a, b)</code>?</summary><p>The result is the same for normal data. The difference is that <code>Object.assign</code> assigns to the target, so it triggers setters on the target, while spread defines new properties and never triggers setters. <code>Object.assign(target, src)</code> can also mutate an existing object, which spread cannot.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How does optional chaining work and when should you not use it?</summary>
+  <p><code>a?.b</code> evaluates <code>a</code>. If it is <code>null</code> or <code>undefined</code>, the whole chain returns <code>undefined</code> and nothing further is evaluated. Otherwise it continues like a normal access. There are three forms: property <code>a?.b</code>, index <code>a?.[i]</code> and call <code>a?.()</code>. Do not use it on values that must exist by contract. If <code>order.customer</code> is required, <code>order.customer?.name</code> hides a real data bug and you later show "undefined" to the user. Use it for data that is optional by design, and pair it with <code>??</code> for a default.</p>
+  <details class="cross"><summary>Does <code>?.</code> protect against a variable that was never declared?</summary><p>No. <code>notDeclared?.x</code> throws <code>ReferenceError</code>. It only checks whether a value is nullish. It also cannot be used on the left side of an assignment: <code>a?.b = 1</code> is a syntax error.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When do destructuring defaults apply, and what is the common bug with API data?</summary>
+  <p>A default applies only when the value is exactly <code>undefined</code>. APIs often send <code>null</code> for missing fields, and <code>const { tags = [] } = data</code> then leaves <code>tags</code> as <code>null</code>, so <code>tags.map</code> throws. The fix is to combine with nullish coalescing: <code>const tags = data.tags ?? []</code>. The same rule applies to default function parameters.</p>
+  <details class="cross"><summary>Are default values evaluated once or on every use?</summary><p>On every use where the default is needed. <code>function f(list = [])</code> creates a new array for each call that omits the argument, unlike Python where the default is created once. A default can also refer to earlier parameters: <code>function f(a, b = a * 2)</code>.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">const { a: x = 5, b: { c = 2 } = {}, ...others } = { a: undefined, d: 4, e: 5 };
+console.log(x, c, others);
+
+const cfg = { retries: 0, name: '' };
+cfg.retries ||= 3;
+cfg.name ??= 'x';
+cfg.extra &amp;&amp;= 1;
+console.log(cfg);</code></pre>
+  <details><summary>Show output and why</summary><p><code>5 2 { d: 4, e: 5 }</code> then <code>{ retries: 3, name: '' }</code>. <code>a</code> is undefined, so its default 5 is used. <code>b</code> is missing, so the default <code>{}</code> is destructured and <code>c</code> takes its own default. Rest collects the keys that were not picked. <code>||=</code> replaces the falsy 0, <code>??=</code> keeps the empty string because it is not nullish, and <code>&amp;&amp;=</code> does nothing because <code>extra</code> is undefined, so no key is added.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Destructuring: by name for objects, by position for arrays. Defaults apply only for <code>undefined</code>.</li>
+  <li>Spread expands, rest collects. Both are shallow.</li>
+  <li>In object spread, later keys overwrite earlier ones.</li>
+  <li><code>?.</code> stops at null or undefined and returns undefined.</li>
+  <li><code>??</code> falls back only on null or undefined. <code>||</code> falls back on any falsy value.</li>
+  <li><code>||=</code>, <code>&amp;&amp;=</code>, <code>??=</code> assign only when the condition holds.</li>
+</ul></div>
+
+<h2>Array methods in depth</h2>
+
+<div class="analogy"><p>Think of a factory conveyor belt with stations. <code>map</code> is a station that repaints every item. <code>filter</code> is a quality gate that lets only some items pass. <code>reduce</code> is the packing station at the end that turns the whole stream into one box. You describe what each station does. The belt does the looping.</p></div>
+
+<p>The most important thing to know about any array method is whether it <b>mutates</b> (changes the original array) or returns a new one.</p>
+
+<table>
+  <tr><th>Mutates the array</th><th>Returns a new array or value</th></tr>
+  <tr><td><code>push</code>, <code>pop</code>, <code>shift</code>, <code>unshift</code></td><td><code>concat</code>, <code>slice</code>, spread</td></tr>
+  <tr><td><code>splice</code></td><td><code>toSpliced</code></td></tr>
+  <tr><td><code>sort</code></td><td><code>toSorted</code></td></tr>
+  <tr><td><code>reverse</code></td><td><code>toReversed</code></td></tr>
+  <tr><td><code>arr[i] = x</code></td><td><code>with(i, x)</code></td></tr>
+  <tr><td><code>fill</code>, <code>copyWithin</code></td><td><code>map</code>, <code>filter</code>, <code>flat</code>, <code>flatMap</code></td></tr>
+</table>
+
+<h3>map, filter, reduce</h3>
+
+<pre><code class="lang-js">const orders = [
+  { id: 1, total: 250, status: 'paid' },
+  { id: 2, total: 100, status: 'pending' },
+  { id: 3, total: 400, status: 'paid' }
+];
+
+const ids = orders.map(o =&gt; o.id);                       // [1, 2, 3]   same length, transformed
+const paid = orders.filter(o =&gt; o.status === 'paid');    // 2 items     subset, same items
+const revenue = paid.reduce((sum, o) =&gt; sum + o.total, 0); // 650       many values to one
+
+// reduce can build any shape: here an index by id
+const byId = orders.reduce((acc, o) =&gt; { acc[o.id] = o; return acc; }, {});</code></pre>
+
+<div class="flow" data-title="reduce((sum, o) => sum + o.total, 0) step by step">
+  <div class="step">Start<p>The accumulator starts as the initial value: <code>sum = 0</code>.</p></div>
+  <div class="step">Item 1<p><code>0 + 250</code>. The return value, 250, becomes the next accumulator.</p></div>
+  <div class="step">Item 2<p><code>250 + 400</code>. The accumulator is now 650.</p></div>
+  <div class="step">End<p>No items left. The final accumulator, 650, is the result.</p></div>
+</div>
+
+<p>Every callback receives three arguments: <code>(element, index, array)</code>. For <code>reduce</code> it is <code>(accumulator, element, index, array)</code>. Always pass an initial value to <code>reduce</code>: without it the first element is used as the start, and an empty array throws <code>TypeError</code>.</p>
+
+<h3>Searching and testing</h3>
+
+<pre><code class="lang-js">const nums = [5, 12, 8, 130, 44];
+nums.find(n =&gt; n &gt; 10);        // 12    first matching element, or undefined
+nums.findIndex(n =&gt; n &gt; 10);   // 1     its index, or -1
+nums.findLast(n =&gt; n &gt; 10);    // 44    search from the end
+nums.some(n =&gt; n &gt; 100);       // true  at least one matches (stops at the first)
+nums.every(n =&gt; n &gt; 1);        // true  all match (stops at the first failure)
+nums.includes(8);              // true  value check, works for NaN
+nums.indexOf(8);               // 2     strict equality, does not find NaN
+[].every(n =&gt; false);          // true  "all of nothing" is true
+[].some(n =&gt; true);            // false</code></pre>
+
+<h3>flat and flatMap</h3>
+
+<pre><code class="lang-js">[1, [2, [3, [4]]]].flat();          // [1, 2, [3, [4]]]   one level by default
+[1, [2, [3, [4]]]].flat(Infinity);  // [1, 2, 3, 4]
+['a b', 'c'].flatMap(s =&gt; s.split(' ')); // ['a', 'b', 'c']  map, then flatten one level
+[1, 2, 3].flatMap(n =&gt; (n % 2 ? [n] : [])); // [1, 3]  filter and map in one pass</code></pre>
+
+<h3>sort and its pitfalls</h3>
+
+<pre><code class="lang-js">[10, 9, 1, 100].sort();                    // [1, 10, 100, 9]   strings by default!
+[10, 9, 1, 100].sort((a, b) =&gt; a - b);     // [1, 9, 10, 100]   ascending numbers
+[10, 9, 1, 100].sort((a, b) =&gt; b - a);     // descending
+['a', 'B', 'c'].sort();                    // ['B', 'a', 'c']   uppercase letters come first
+['a', 'B', 'c'].sort((x, y) =&gt; x.localeCompare(y)); // ['a', 'B', 'c']
+
+const people = [{ name: 'Zed', age: 30 }, { name: 'Amy', age: 25 }];
+const byAge = people.toSorted((a, b) =&gt; a.age - b.age);  // new array, original untouched
+const byName = [...people].sort((a, b) =&gt; a.name.localeCompare(b.name)); // older style copy</code></pre>
+
+<ul>
+  <li><b>Default order is by string.</b> Without a comparator, elements are converted to strings and compared by UTF-16 code units. Numbers need <code>(a, b) =&gt; a - b</code>.</li>
+  <li><b>It mutates.</b> <code>sort</code> sorts in place and returns the same array. In React state or shared data, use <code>toSorted</code> or copy first.</li>
+  <li><b>The comparator must return a number</b>: negative if <code>a</code> comes first, positive if <code>b</code> comes first, zero if equal. Returning a boolean (<code>a &gt; b</code>) is a bug that sometimes seems to work.</li>
+  <li><b>It is stable</b> (guaranteed since ES2019): elements that compare equal keep their original order. That lets you sort by one key and then by another.</li>
+  <li><code>undefined</code> values always go to the end and are never passed to the comparator.</li>
+</ul>
+
+<h3>Other pitfalls</h3>
+
+<table>
+  <tr><th>Pitfall</th><th>Explanation</th></tr>
+  <tr><td><code>forEach</code> cannot stop early</td><td><code>return</code> only ends the current callback and <code>break</code> is a syntax error. Use <code>for...of</code>, <code>some</code>, <code>every</code> or <code>find</code>. It also does not wait for async callbacks.</td></tr>
+  <tr><td><code>new Array(3).map(...)</code> does nothing</td><td>It creates three empty slots (holes), and callbacks skip holes. Use <code>Array.from({ length: 3 }, (_, i) =&gt; i)</code>.</td></tr>
+  <tr><td><code>['1','2','3'].map(parseInt)</code></td><td>Gives <code>[1, NaN, NaN]</code> because the index is passed as the radix. Use <code>map(Number)</code>.</td></tr>
+  <tr><td>Long method chains on big arrays</td><td>Each <code>map</code> or <code>filter</code> creates a new array and walks all elements. For very large data use one <code>reduce</code>, a loop, or lazy iterator helpers.</td></tr>
+  <tr><td>Spread inside <code>reduce</code></td><td><code>(acc, x) =&gt; ({ ...acc, [x.id]: x })</code> copies the whole accumulator every step: O(n²). Mutating the accumulator you created yourself is fine.</td></tr>
+  <tr><td><code>arr.length = 0</code></td><td>Empties the array for every variable that references it.</td></tr>
+</table>
+
+<h3>Polyfills for map, filter and reduce</h3>
+
+<p>A <b>polyfill</b> is code that implements a feature for environments that lack it. Writing these three shows that you know the exact behaviour: the callback arguments, <code>thisArg</code>, skipped holes, and the special rule for <code>reduce</code> without an initial value.</p>
+
+<pre><code class="lang-js">@@mapfilterreduce@@</code></pre>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between <code>map</code>, <code>filter</code>, <code>reduce</code> and <code>forEach</code>?</summary>
+  <p><code>map</code> returns a new array of the same length with each element transformed. <code>filter</code> returns a new array with only the elements whose callback result is truthy. <code>reduce</code> folds all elements into one value of any type by passing an accumulator through each call. <code>forEach</code> returns <code>undefined</code> and exists only for side effects. Choose by intent: transform, select, combine or "just do something". Do not use <code>map</code> when you ignore the returned array, because that creates an array for nothing and misleads readers.</p>
+  <details class="cross"><summary>Why should you pass an initial value to <code>reduce</code>?</summary><p>Without it, the first element becomes the initial accumulator and the callback starts at index 1. That breaks in two cases: an empty array throws <code>TypeError</code>, and when the result type differs from the element type (for example summing <code>o.total</code> over objects) the first accumulator is a whole object, which gives a wrong result such as <code>"[object Object]100"</code>.</p></details>
+  <details class="cross"><summary>Can you implement <code>map</code> and <code>filter</code> with <code>reduce</code>?</summary><p>Yes, because reduce is the most general. Map: <code>arr.reduce((acc, x, i) =&gt; { acc.push(fn(x, i)); return acc; }, [])</code>. Filter: the same with <code>if (fn(x, i)) acc.push(x)</code>.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why does <code>[10, 9, 1].sort()</code> give <code>[1, 10, 9]</code> and how do you sort correctly?</summary>
+  <p>The default comparison converts elements to strings and compares them by UTF-16 code unit order, and <code>"10"</code> comes before <code>"9"</code> because <code>"1"</code> is less than <code>"9"</code>. For numbers pass a comparator: <code>(a, b) =&gt; a - b</code>. For text in a human language use <code>a.localeCompare(b)</code> or a reusable <code>Intl.Collator</code>, which handles accents and case. <code>sort</code> also mutates the array, so on shared or state data use <code>toSorted</code> or copy first.</p>
+  <details class="cross"><summary>How do you sort by two keys, for example by department and then by salary descending?</summary><p>Return the first non-zero comparison: <code>(a, b) =&gt; a.dept.localeCompare(b.dept) || b.salary - a.salary</code>. The <code>||</code> moves on to the second comparison only when the first is 0.</p></details>
+  <details class="cross"><summary>What is the time complexity of <code>sort</code> and which algorithm is used?</summary><p>The standard does not name an algorithm, only that the sort is stable. V8 uses TimSort, which is O(n log n) in the worst case and close to O(n) on data that is already mostly sorted.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What are sparse arrays (holes) and how do methods treat them?</summary>
+  <p>A hole is an index that has no property at all, different from a slot that holds <code>undefined</code>. Holes appear from <code>new Array(3)</code>, <code>[1, , 3]</code>, <code>delete arr[1]</code> or assigning beyond the length. Older methods (<code>forEach</code>, <code>map</code>, <code>filter</code>, <code>reduce</code>) skip holes, and <code>map</code> keeps them in the result. Newer features (<code>for...of</code>, spread, <code>Array.from</code>, <code>find</code>, <code>includes</code>, <code>flat</code> removes them) treat holes as <code>undefined</code>. Engines also store sparse arrays in a slower form. Avoid holes: build arrays with <code>Array.from({ length: n }, fn)</code> or <code>new Array(n).fill(0)</code>.</p>
+  <details class="cross"><summary>What is wrong with <code>new Array(3).fill([])</code>?</summary><p><code>fill</code> puts the <b>same</b> array object in every slot, so pushing to one row changes all rows. Create a new array per slot: <code>Array.from({ length: 3 }, () =&gt; [])</code>.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why were <code>toSorted</code>, <code>toReversed</code>, <code>toSpliced</code> and <code>with</code> added?</summary>
+  <p>The original <code>sort</code>, <code>reverse</code> and <code>splice</code> change the array in place, which causes bugs with shared references and with libraries that detect change by identity, such as React. People wrote <code>[...arr].sort()</code> everywhere. ES2023 added copying versions that return a new array and leave the original untouched. <code>arr.with(i, value)</code> is the copying version of <code>arr[i] = value</code>. They cost one array copy, O(n), so in a tight loop that updates one element repeatedly, mutating a local array is still the right choice.</p>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">const a = [3, 1, 2];
+const b = a.sort();
+const c = a.toReversed();
+console.log(a, b === a, c);
+console.log([1, 2, 3].map(parseInt), new Array(3).map((_, i) =&gt; i).length);
+console.log(['b', undefined, 'a'].sort(), [1, [2, [3]]].flat());</code></pre>
+  <details><summary>Show output and why</summary><p><code>[1, 2, 3] true [3, 2, 1]</code>, then <code>[1, NaN, NaN] 3</code>, then <code>['a', 'b', undefined] [1, 2, [3]]</code>. <code>sort</code> mutates and returns the same array. <code>toReversed</code> returns a copy. <code>parseInt</code> receives the index as its radix. Mapping over holes keeps the length but never calls the callback. <code>undefined</code> sorts to the end, and <code>flat</code> removes one level by default.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Know which methods mutate: <code>push</code>, <code>pop</code>, <code>shift</code>, <code>unshift</code>, <code>splice</code>, <code>sort</code>, <code>reverse</code>, <code>fill</code>.</li>
+  <li>Copying versions: <code>toSorted</code>, <code>toReversed</code>, <code>toSpliced</code>, <code>with</code>.</li>
+  <li><code>map</code> transforms, <code>filter</code> selects, <code>reduce</code> combines. Always give <code>reduce</code> an initial value.</li>
+  <li><code>sort</code> compares strings by default. Numbers need <code>(a, b) =&gt; a - b</code>. It is stable.</li>
+  <li><code>find</code>, <code>some</code>, <code>every</code> stop early. <code>forEach</code> cannot.</li>
+  <li><code>includes</code> finds NaN. <code>indexOf</code> does not.</li>
+  <li>Polyfill details: callback gets <code>(value, index, array)</code>, honour <code>thisArg</code>, skip holes.</li>
+</ul></div>
+
+<h2>Map, Set, WeakMap, WeakSet and WeakRef</h2>
+
+<div class="analogy"><p>An object used as a dictionary is a notebook where every label must be written as text. A <code>Map</code> is a locker room where any item can be the key to a locker, even another object. A <code>Set</code> is a guest list: a name is on it or not, never twice. The "weak" versions are lists written in pencil by a cleaner: when the thing itself is thrown away, its entry disappears on its own.</p></div>
+
+<h3>Map</h3>
+
+<pre><code class="lang-js">const visits = new Map();
+const userObj = { id: 1 };
+visits.set('home', 10).set(42, 'number key').set(userObj, 'object key'); // any type as key
+visits.get(userObj);     // 'object key'
+visits.has('home');      // true
+visits.size;             // 3
+visits.delete(42);
+for (const [key, value] of visits) console.log(key, value); // insertion order
+const obj = Object.fromEntries(new Map([['a', 1]]));        // Map to object
+const map = new Map(Object.entries({ a: 1 }));              // object to Map</code></pre>
+
+<table>
+  <tr><th>Aspect</th><th>Plain object</th><th>Map</th></tr>
+  <tr><td>Key types</td><td>Strings and symbols only</td><td>Any value, including objects and NaN</td></tr>
+  <tr><td>Key order</td><td>Integer-like keys first, then insertion order</td><td>Pure insertion order</td></tr>
+  <tr><td>Size</td><td><code>Object.keys(o).length</code>, O(n)</td><td><code>map.size</code>, O(1)</td></tr>
+  <tr><td>Inherited keys</td><td>Yes: <code>"toString"</code>, <code>"constructor"</code> exist on the prototype</td><td>None</td></tr>
+  <tr><td>Frequent add and delete</td><td>Slower, <code>delete</code> can deoptimise</td><td>Designed for it</td></tr>
+  <tr><td>JSON</td><td>Works directly</td><td>Needs conversion with <code>Object.fromEntries</code> or <code>[...map]</code></td></tr>
+  <tr><td>Best for</td><td>Fixed-shape records: a user, a config</td><td>Dictionaries with dynamic keys, caches, counts</td></tr>
+</table>
+
+<h3>Set</h3>
+
+<pre><code class="lang-js">const tags = new Set(['js', 'css', 'js']);     // duplicates removed: size 2
+tags.add('html').has('css');                   // true
+const unique = [...new Set([3, 1, 3, 2, 1])];  // [3, 1, 2]  the classic dedupe
+
+const a = new Set([1, 2, 3]), b = new Set([2, 3, 4]);
+a.union(b);                // Set {1, 2, 3, 4}     (ES2025 set methods)
+a.intersection(b);         // Set {2, 3}
+a.difference(b);           // Set {1}
+a.isSubsetOf(new Set([1, 2, 3, 9])); // true</code></pre>
+
+<p><code>Map</code> keys and <code>Set</code> values are compared with the SameValueZero rule: like <code>===</code>, except that <code>NaN</code> equals <code>NaN</code>. Objects are compared by identity, so <code>new Set([{}, {}])</code> has two entries. Lookup, insert and delete are O(1) on average, which makes <code>set.has(x)</code> much faster than <code>array.includes(x)</code> on large collections.</p>
+
+<h3>WeakMap and WeakSet</h3>
+
+<p>A normal <code>Map</code> holds its keys <b>strongly</b>: as long as the map is alive, every key object is alive, even if nothing else uses it. A <code>WeakMap</code> holds its keys <b>weakly</b>: an entry does not prevent its key from being garbage collected. When the key object becomes unreachable elsewhere, the entry is removed automatically.</p>
+
+<pre><code class="lang-js">// Cache a computed result per object, without leaking memory
+const layoutCache = new WeakMap();
+function measure(node) {
+  if (layoutCache.has(node)) return layoutCache.get(node);
+  const box = expensiveLayout(node);
+  layoutCache.set(node, box);          // entry vanishes when node is collected
+  return box;
+}
+
+// Mark objects without modifying them
+const seen = new WeakSet();
+function visit(obj) {
+  if (seen.has(obj)) return;           // already processed (also guards against cycles)
+  seen.add(obj);
+}</code></pre>
+
+<figure class="fig">
+  <svg viewBox="0 0 660 190" width="660" role="img" aria-label="A Map keeps its key object alive while a WeakMap does not">
+    <text class="svg-dim" x="165" y="18" text-anchor="middle">Map: strong reference</text>
+    <rect class="svg-box" x="30" y="30" width="110" height="44" rx="8"/><text class="svg-txt" x="85" y="57" text-anchor="middle">map</text>
+    <rect class="svg-warn" x="190" y="30" width="110" height="44" rx="8"/><text class="svg-txt" x="245" y="57" text-anchor="middle">key object</text>
+    <path class="svg-flow" d="M140 52 H190"/>
+    <text class="svg-dim" x="165" y="100" text-anchor="middle">variable = null</text>
+    <text class="svg-dim" x="165" y="120" text-anchor="middle">the object stays in memory:</text>
+    <text class="svg-dim" x="165" y="140" text-anchor="middle">the map still reaches it</text>
+    <path class="svg-line" d="M330 10 V180"/>
+    <text class="svg-dim" x="495" y="18" text-anchor="middle">WeakMap: weak reference</text>
+    <rect class="svg-box" x="360" y="30" width="110" height="44" rx="8"/><text class="svg-txt" x="415" y="57" text-anchor="middle">weakMap</text>
+    <rect class="svg-ok" x="520" y="30" width="110" height="44" rx="8"/><text class="svg-txt" x="575" y="57" text-anchor="middle">key object</text>
+    <path class="svg-line" d="M470 52 H520" stroke-dasharray="4 4"/>
+    <text class="svg-dim" x="495" y="100" text-anchor="middle">variable = null</text>
+    <text class="svg-dim" x="495" y="120" text-anchor="middle">the object can be collected,</text>
+    <text class="svg-dim" x="495" y="140" text-anchor="middle">and the entry goes with it</text>
+  </svg>
+  <figcaption>A weak reference does not count when the garbage collector checks what is reachable.</figcaption>
+</figure>
+
+<p>Limits of the weak collections: keys must be objects (or symbols that are not registered with <code>Symbol.for</code>), they cannot be iterated, and they have no <code>size</code>. The reason is that their content depends on when the garbage collector runs, and the language does not want programs to observe that.</p>
+
+<h3>WeakRef and FinalizationRegistry</h3>
+
+<pre><code class="lang-js">let big = { data: new Array(1e6).fill(0) };
+const ref = new WeakRef(big);         // does not keep the object alive
+big = null;
+const obj = ref.deref();              // the object, or undefined if it was collected
+
+const registry = new FinalizationRegistry(label =&gt; console.log(`${label} was collected`));
+registry.register(someObject, 'cache entry 42');   // callback may run later, or never</code></pre>
+
+<p><code>WeakRef</code> holds one object weakly. <code>FinalizationRegistry</code> lets you ask for a callback after an object has been collected. Both are advanced tools. Collection timing is not specified and the callback is not guaranteed to run, so never put logic that must happen in a finalizer. Most code should use <code>WeakMap</code> instead.</p>
+
+<div class="cards">
+  <div class="card"><h4>Use Map</h4><p>Dynamic keys, non-string keys, counting, caches with size limits, ordered iteration.</p></div>
+  <div class="card"><h4>Use Set</h4><p>Uniqueness, fast membership tests, set algebra.</p></div>
+  <div class="card"><h4>Use WeakMap</h4><p>Extra data attached to objects you do not own: DOM nodes, request objects, class instances.</p></div>
+  <div class="card"><h4>Use WeakSet</h4><p>"Have I seen this object?" flags, without keeping the object alive.</p></div>
+</div>
+
+<details class="qa" data-level="basic">
+  <summary>When would you use a <code>Map</code> instead of a plain object?</summary>
+  <p>Use a <code>Map</code> when the collection is a dictionary: keys are not known in advance, are added and removed often, or are not strings. A Map accepts any key type, keeps insertion order for all keys, has a constant-time <code>size</code>, is directly iterable and has no inherited keys that can collide with user data such as <code>"constructor"</code> or <code>"__proto__"</code>. Use a plain object for records with a fixed set of known fields, for JSON, and when you want destructuring and literal syntax.</p>
+  <details class="cross"><summary>What happens when you use an object as a key in a plain object?</summary><p>The key is converted to a string. Every plain object becomes <code>"[object Object]"</code>, so two different objects map to the same key and overwrite each other. A Map compares object keys by identity and keeps them apart.</p></details>
+  <details class="cross"><summary>How do you count word frequencies with a Map?</summary><p><code>for (const w of words) counts.set(w, (counts.get(w) ?? 0) + 1);</code> Then sort the entries: <code>[...counts].sort((a, b) =&gt; b[1] - a[1])</code>.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is a <code>WeakMap</code> and what problem does it solve?</summary>
+  <p>A <code>WeakMap</code> is a key-value collection whose keys are objects held weakly. If nothing else references a key, the garbage collector may remove the object and its entry. It solves the memory leak of side tables: when you store metadata about objects in a normal Map, the Map keeps every object alive for ever unless you remember to delete it. Typical uses are caches of computed results per object, private data per instance, and listeners or state per DOM node. The trade-off: no iteration, no size, no primitive keys.</p>
+  <details class="cross"><summary>Does a WeakMap hold its values weakly too?</summary><p>No. Values are held strongly, but only as long as the key is alive. One trap: if the value references its own key, that alone does not keep the key alive, because the entry is reachable only through the key. This special rule is called an ephemeron.</p></details>
+  <details class="cross"><summary>How would you prove a WeakMap entry was released?</summary><p>You cannot check from normal code, by design. In a debugging session you take heap snapshots in the browser tools before and after dropping the last reference and forcing a collection, and check that the object is gone. In Node you can run with <code>--expose-gc</code>, call <code>global.gc()</code> and observe a <code>FinalizationRegistry</code> callback, for testing only.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you remove duplicates from an array, including an array of objects?</summary>
+  <p>For primitives: <code>[...new Set(arr)]</code>, which is O(n) and keeps first-seen order. For objects a Set compares identity, so equal-looking objects are all kept. Deduplicate by a key instead: keep a Map from key to object, or filter with a Set of seen keys.</p>
+  <pre><code class="lang-js">const uniqueBy = (items, keyFn) =&gt; {
+  const seen = new Set();
+  return items.filter(item =&gt; {
+    const key = keyFn(item);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+uniqueBy([{ id: 1 }, { id: 2 }, { id: 1 }], x =&gt; x.id); // [{ id: 1 }, { id: 2 }]</code></pre>
+  <details class="cross"><summary>Why not <code>arr.filter((x, i) =&gt; arr.indexOf(x) === i)</code>?</summary><p>It works for small arrays of primitives but <code>indexOf</code> scans the array for every element, so it is O(n²). It also fails for <code>NaN</code>, because <code>indexOf</code> never finds <code>NaN</code>.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">const m = new Map([[1, 'a']]);
+m.set('1', 'b').set(NaN, 'n');
+console.log(m.get(1), m.get('1'), m.get(NaN), m.size);
+console.log([...new Set([1, 1, '1', NaN, NaN, {}, {}])].length);</code></pre>
+  <details><summary>Show output and why</summary><p><code>a b n 3</code> then <code>5</code>. A Map does not convert keys, so the number 1 and the string "1" are different keys. NaN works as a key because SameValueZero treats NaN as equal to itself. In the Set, the duplicates of 1 and NaN collapse, but the two <code>{}</code> are different objects, so the members are <code>1, '1', NaN, {}, {}</code>.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Map: any key type, insertion order, <code>size</code>, no inherited keys.</li>
+  <li>Set: unique values, O(1) <code>has</code>, set methods <code>union</code>, <code>intersection</code>, <code>difference</code>.</li>
+  <li>Keys compare by SameValueZero: NaN equals NaN, objects by identity.</li>
+  <li>WeakMap and WeakSet hold object keys weakly: no leak, no iteration, no size.</li>
+  <li>WeakRef and FinalizationRegistry: rarely needed, timing is not guaranteed.</li>
+  <li>Record with fixed fields: object. Dictionary: Map.</li>
+</ul></div>
+
+<h2>Symbols and iterables</h2>
+
+<div class="analogy"><p>A Symbol is a key cut by a locksmith who never makes the same key twice. Even if two keys have the same label written on them, they open different locks. You can add a lock to an object that nobody else can open by accident, because nobody else has your key.</p></div>
+
+<p>A <b>Symbol</b> is a primitive value that is guaranteed to be unique. Its main use is as a property key that cannot clash with any other key.</p>
+
+<pre><code class="lang-js">const id = Symbol('id');             // 'id' is only a description for debugging
+Symbol('id') === Symbol('id');       // false: every call makes a new symbol
+
+const user = { name: 'Asha', [id]: 123 };   // symbol as a computed key
+user[id];                            // 123
+Object.keys(user);                   // ['name']   symbols are skipped
+JSON.stringify(user);                // '{"name":"Asha"}'
+Object.getOwnPropertySymbols(user);  // [Symbol(id)]  not private, only hidden from normal listing
+
+Symbol.for('app.id') === Symbol.for('app.id'); // true: global registry, shared by key</code></pre>
+
+<h3>Well-known symbols</h3>
+
+<p>The language itself uses built-in symbols as hooks. By defining a method under one of these keys you change how your object behaves with built-in syntax.</p>
+
+<table>
+  <tr><th>Symbol</th><th>What it controls</th></tr>
+  <tr><td><code>Symbol.iterator</code></td><td><code>for...of</code>, spread, destructuring, <code>Array.from</code></td></tr>
+  <tr><td><code>Symbol.asyncIterator</code></td><td><code>for await...of</code></td></tr>
+  <tr><td><code>Symbol.toPrimitive</code></td><td>Conversion to a primitive in <code>+</code>, template literals, comparisons</td></tr>
+  <tr><td><code>Symbol.toStringTag</code></td><td>The tag in <code>Object.prototype.toString.call(obj)</code></td></tr>
+  <tr><td><code>Symbol.hasInstance</code></td><td>The result of <code>instanceof</code></td></tr>
+</table>
+
+<pre><code class="lang-js">class Temperature {
+  constructor(celsius) { this.celsius = celsius; }
+  [Symbol.toPrimitive](hint) {
+    return hint === 'string' ? `${this.celsius} C` : this.celsius;
+  }
+  get [Symbol.toStringTag]() { return 'Temperature'; }
+}
+const t = new Temperature(20);
+`${t}`;                                   // '20 C'
+t + 1;                                    // 21
+Object.prototype.toString.call(t);        // '[object Temperature]'</code></pre>
+
+<h3>Making your own object iterable</h3>
+
+<p>An object is <b>iterable</b> when it has a method at <code>Symbol.iterator</code> that returns an <b>iterator</b>: an object with a <code>next()</code> method returning <code>{ value, done }</code>. The easiest way to write that method is a generator.</p>
+
+<pre><code class="lang-js">class Playlist {
+  #songs = [];
+  add(song) { this.#songs.push(song); return this; }
+  *[Symbol.iterator]() {                 // generator method: yields each song
+    yield* this.#songs;
+  }
+}
+const list = new Playlist().add('Intro').add('Verse');
+for (const song of list) console.log(song);  // Intro, Verse
+const [firstSong] = list;                    // destructuring works
+const all = [...list];                       // spread works
+const titles = Array.from(list, s =&gt; s.toUpperCase());</code></pre>
+
+<div class="flow" data-title="What for...of does">
+  <div class="step">Get iterator<p>Call <code>obj[Symbol.iterator]()</code>. If the method is missing: <code>TypeError: obj is not iterable</code>.</p></div>
+  <div class="step">Call next()<p>Receive <code>{ value, done }</code>.</p></div>
+  <div class="step">done is false<p>Run the loop body with <code>value</code>, then call <code>next()</code> again.</p></div>
+  <div class="step">done is true<p>Stop. On <code>break</code> or an error, <code>iterator.return()</code> is called if it exists, so resources can be released.</p></div>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>What is a Symbol and where is it useful?</summary>
+  <p>A Symbol is a unique, immutable primitive created with <code>Symbol(description)</code>. Used as a property key, it cannot collide with string keys or with symbols created elsewhere, and it is skipped by <code>for...in</code>, <code>Object.keys</code> and <code>JSON.stringify</code>. Uses: adding metadata to objects you do not own without risking a name clash, defining protocol hooks such as <code>Symbol.iterator</code>, and unique constants for states. It is not privacy: <code>Object.getOwnPropertySymbols</code> and <code>Reflect.ownKeys</code> list symbol keys. For real privacy use <code>#private</code> fields.</p>
+  <details class="cross"><summary>What is the difference between <code>Symbol('x')</code> and <code>Symbol.for('x')</code>?</summary><p><code>Symbol('x')</code> always creates a new symbol. <code>Symbol.for('x')</code> looks in a global registry shared by the whole runtime, including iframes and workers of the same agent, and returns the existing symbol for that key or creates it. Use the registry when separate modules or realms must agree on the same symbol.</p></details>
+  <details class="cross"><summary>Why does <code>`${Symbol('a')}`</code> throw?</summary><p>Symbols are never converted to strings implicitly, to prevent accidentally using one as a normal string key. Convert on purpose with <code>String(sym)</code>, <code>sym.toString()</code> or <code>sym.description</code>.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you make a custom object work with <code>for...of</code> and spread?</summary>
+  <p>Implement the iterable protocol: add a method under the key <code>Symbol.iterator</code> that returns an iterator. The simplest form is a generator method, <code>*[Symbol.iterator]() { yield ... }</code>, because a generator object already has a correct <code>next</code>, <code>return</code> and <code>throw</code>. Every syntax that consumes iterables then works: <code>for...of</code>, spread, array destructuring, <code>Array.from</code>, <code>new Set(obj)</code>, <code>Promise.all(obj)</code>. Plain objects are not iterable on purpose. Use <code>Object.entries(obj)</code> to iterate them.</p>
+  <details class="cross"><summary>Can the same iterable be looped twice?</summary><p>It depends on what <code>Symbol.iterator</code> returns. Arrays and well-written classes return a fresh iterator each time, so yes. A generator object returns itself, so it can be consumed only once: the second loop gets nothing.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How can a library add hidden metadata to user objects without risk, and what are the options?</summary>
+  <p>Three options. A symbol-keyed property: no name clash, hidden from JSON and normal enumeration, but still copied by spread and visible to reflection, and it changes the object's shape. A <code>WeakMap</code> keyed by the object: nothing is added to the object at all, the data is released with the object, and it works on frozen objects. A non-enumerable string property set with <code>defineProperty</code>: hidden from loops but can still clash by name. For a library, the <code>WeakMap</code> is usually the cleanest, because it leaves user objects untouched.</p>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">const id = Symbol('id');
+const o = { [id]: 1, name: 'n' };
+const copy = { ...o };
+console.log(Object.keys(o), JSON.stringify(o), copy[id]);
+console.log(Symbol('a') === Symbol('a'), Symbol.for('a') === Symbol.for('a'), id.description);</code></pre>
+  <details><summary>Show output and why</summary><p><code>['name'] {"name":"n"} 1</code> then <code>false true id</code>. Symbol keys are hidden from <code>Object.keys</code> and JSON, but object spread does copy own enumerable symbol properties. Two symbols with the same description are different, while the registry returns the same symbol for the same key.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Symbol: unique primitive, used as a collision-free property key.</li>
+  <li>Skipped by <code>for...in</code>, <code>Object.keys</code>, JSON. Copied by spread. Not private.</li>
+  <li><code>Symbol.for(key)</code> shares symbols through a global registry.</li>
+  <li>Well-known symbols are hooks: <code>iterator</code>, <code>asyncIterator</code>, <code>toPrimitive</code>, <code>toStringTag</code>, <code>hasInstance</code>.</li>
+  <li>Iterable: has <code>[Symbol.iterator]()</code> returning an object with <code>next()</code>.</li>
+  <li>A generator method is the shortest way to implement it.</li>
+</ul></div>
+
+<h2>Modules: ESM and CommonJS</h2>
+
+<div class="analogy"><p>A program in one file is a single big room where everyone shouts and anyone can move anything. Modules are separate rooms with doors. Each room keeps its own things private and passes only chosen items through the door (exports). Another room must ask for an item by name (imports). You always know where a thing came from.</p></div>
+
+<p>A <b>module</b> is a file with its own scope. Nothing leaks out unless it is exported. JavaScript has two module systems you must know.</p>
+
+<pre><code class="lang-js">// ---- ES modules (ESM): the standard, used in browsers and modern Node ----
+// math.js
+export const PI = 3.14159;                 // named export
+export function area(r) { return PI * r * r; }
+export default class Circle {}             // default export (at most one per file)
+
+// app.js
+import Circle, { PI, area as circleArea } from './math.js';
+import * as math from './math.js';         // namespace object with all exports
+
+// ---- CommonJS (CJS): the original Node system ----
+// math.cjs
+const PI = 3.14159;
+module.exports = { PI, area: r =&gt; PI * r * r };
+
+// app.cjs
+const { PI: pi, area } = require('./math.cjs');</code></pre>
+
+<table>
+  <tr><th>Aspect</th><th>ES modules</th><th>CommonJS</th></tr>
+  <tr><td>Syntax</td><td><code>import</code> / <code>export</code></td><td><code>require()</code> / <code>module.exports</code></td></tr>
+  <tr><td>Structure</td><td>Static: imports are known before the code runs</td><td>Dynamic: <code>require</code> is a normal function call, can be inside <code>if</code></td></tr>
+  <tr><td>Loading</td><td>Asynchronous graph loading, then evaluation</td><td>Synchronous, at the moment <code>require</code> runs</td></tr>
+  <tr><td>What you receive</td><td>Live, read-only bindings to the exporter's variables</td><td>The <code>module.exports</code> object. Destructured values are copies</td></tr>
+  <tr><td>Strict mode</td><td>Always</td><td>Only with <code>'use strict'</code></td></tr>
+  <tr><td>Top-level <code>this</code></td><td><code>undefined</code></td><td><code>module.exports</code></td></tr>
+  <tr><td>Top-level <code>await</code></td><td>Yes</td><td>No</td></tr>
+  <tr><td>File path helpers</td><td><code>import.meta.url</code>, <code>import.meta.dirname</code> in Node</td><td><code>__filename</code>, <code>__dirname</code></td></tr>
+  <tr><td>Tree shaking</td><td>Works well</td><td>Hard for bundlers</td></tr>
+  <tr><td>In Node, chosen by</td><td><code>.mjs</code>, or <code>"type": "module"</code> in package.json</td><td><code>.cjs</code>, or the default when no type is set</td></tr>
+</table>
+
+<h3>Named versus default exports</h3>
+
+<p>A named export is imported by its exact name in braces. A default export is imported without braces under any name you like. Many teams prefer named exports: the name is the same everywhere, editors can auto-import and rename them reliably, and a typo is an error instead of a silently different name.</p>
+
+<h3>Live bindings</h3>
+
+<pre><code class="lang-js">// counter.js
+export let count = 0;
+export function inc() { count++; }
+
+// main.js
+import { count, inc } from './counter.js';
+console.log(count); // 0
+inc();
+console.log(count); // 1  the import is a live view of the exporter's variable
+// count = 5;       // TypeError: imports are read-only for the importer</code></pre>
+
+<p>With CommonJS, <code>const { count } = require('./counter')</code> copies the number at that moment, and later changes inside the module are not seen.</p>
+
+<h3>Dynamic import</h3>
+
+<p><code>import()</code> written like a function call loads a module at run time and returns a promise for its namespace object. Bundlers split the imported file into a separate chunk that is downloaded only when needed. This is <b>code splitting</b>.</p>
+
+<pre><code class="lang-js">button.addEventListener('click', async () =&gt; {
+  const { default: Chart, drawLegend } = await import('./chart.js'); // loaded on first click
+  new Chart(data);
+});
+
+const locale = await import(`./locales/${lang}.js`);   // path computed at run time</code></pre>
+
+<h3>Tree shaking</h3>
+
+<p><b>Tree shaking</b> is the bundler step that removes exports nobody imports, so they do not reach the user's browser. It is possible because ESM imports and exports are static: the bundler can see the full graph of what is used without running the code.</p>
+
+<div class="flow" data-title="How a bundler tree-shakes">
+  <div class="step">Build graph<p>Start from the entry file and follow every static <code>import</code>.</p></div>
+  <div class="step">Mark used exports<p>Record which exports of each module are actually imported and used.</p></div>
+  <div class="step">Check side effects<p>Code that runs at import time (changing globals, registering things, importing CSS) must be kept unless the package says it is safe.</p></div>
+  <div class="step">Drop the rest<p>Unused exports and their private helpers are removed, then the minifier deletes the dead code.</p></div>
+</div>
+
+<p>Things that defeat tree shaking: CommonJS modules, importing a whole library object and using one member (<code>import _ from 'lodash'</code>), modules with top-level side effects, and missing <code>"sideEffects": false</code> in a library's package.json. Prefer <code>import { debounce } from 'lodash-es'</code> or a direct path import.</p>
+
+<h3>Circular imports</h3>
+
+<p>A <b>circular import</b> is when module A imports B and B imports A, directly or through other files. It is legal, but dangerous when a module uses the other's export while it is still loading.</p>
+
+<div class="seq" data-actors="Entry|a.js|b.js" data-title="Circular import: a.js and b.js import each other">
+  <div class="msg" data-from="0" data-to="1">import a.js</div>
+  <div class="msg" data-from="1" data-to="2">a imports b: evaluate b first</div>
+  <div class="msg" data-from="2" data-to="1">b imports a: already in progress, skip</div>
+  <div class="msg" data-from="2">b's top level runs. a's exports not ready</div>
+  <div class="msg ret" data-from="2" data-to="1">b finished</div>
+  <div class="msg" data-from="1">a's top level runs, exports ready</div>
+</div>
+
+<ul>
+  <li><b>ESM:</b> bindings are live, so if B only uses A's export later, inside a function called after loading, it works. If B reads it at top level, a <code>const</code>, <code>let</code> or <code>class</code> export throws <code>ReferenceError</code> (temporal dead zone). Function declarations are hoisted and work.</li>
+  <li><b>CommonJS:</b> B receives A's <code>module.exports</code> object as it is at that moment, partly filled or empty. Properties are simply <code>undefined</code>, with no error, which is harder to notice.</li>
+</ul>
+
+<p>Fixes: move the shared code into a third module that both import, import lazily inside the function that needs it, or pass the dependency as an argument.</p>
+
+<div class="key"><p>ESM is static: imports are resolved before any code runs, and they are live read-only views. That static structure is what makes tree shaking and reliable tooling possible. CommonJS is dynamic and gives you an object at call time.</p></div>
+
+<div class="trap"><p>"An import copies the value." With ES modules it does not. The importer sees the exporter's current value at every read. Also wrong: "default exports tree-shake worse". A default export is tree-shaken like a named one. The real problem is exporting one big object as the default and using a single property of it, because the bundler must keep the whole object.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between ES modules and CommonJS?</summary>
+  <p>ES modules use <code>import</code> and <code>export</code>, are part of the language standard and work in browsers and Node. Their structure is static, so imports are resolved before execution, and imported names are live read-only bindings. CommonJS uses <code>require</code> and <code>module.exports</code>, is specific to Node, loads synchronously when the call runs, and returns a plain object. ESM allows top-level await and good tree shaking, and is always strict. CommonJS allows conditional requires and is still found in many older packages. New code should be ESM.</p>
+  <details class="cross"><summary>Can ESM and CommonJS code use each other in Node?</summary><p>An ES module can import a CommonJS module: <code>module.exports</code> arrives as the default import, and Node also detects many named exports by static analysis. A CommonJS file can always load ESM with <code>await import()</code>. Recent Node versions also allow <code>require()</code> of an ES module as long as that module graph has no top-level await.</p></details>
+  <details class="cross"><summary>Why must ESM imports be at the top level?</summary><p>So the module graph can be known without running code. That lets the loader fetch all files in parallel before execution, detect missing exports as early errors, and lets bundlers and type checkers analyse usage. When you need a conditional or computed import, use the dynamic <code>import()</code>.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is tree shaking and why does your bundle still include unused code sometimes?</summary>
+  <p>Tree shaking removes exports that are never imported. The bundler builds the static import graph, marks what is used and drops the rest. Unused code survives when the bundler cannot prove that removing it is safe: the dependency is CommonJS, the module has top-level side effects, the library does not declare <code>"sideEffects": false</code>, you import a namespace or default object and access it dynamically, or a class or object bundles many methods together (methods of a used class are not removed individually). Check with a bundle analyser, import only what you need, and prefer ESM builds of libraries.</p>
+  <details class="cross"><summary>How do barrel files (<code>index.js</code> that re-exports everything) affect this?</summary><p>Importing one thing from a barrel makes the bundler and the dev server load every re-exported module to resolve it. If any of those modules has side effects, it stays in the bundle. Barrels also slow down development builds and test start-up and often create circular imports. Import from the specific file when a barrel becomes large.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>You see "Cannot access 'X' before initialization" at startup after a refactor. How do you debug it?</summary>
+  <p>That message is a temporal dead zone error, and at module top level it almost always means a circular import: a module is reading an imported <code>const</code> or <code>class</code> while the module that defines it has not finished evaluating. Read the stack trace to see which module is running and which export it touched, then trace the import chain between the two files. Tools such as <code>madge --circular</code> or a bundler plugin list cycles for you. Fix by extracting the shared piece into a module that neither side imports back from, or by moving the access from top level into a function that runs later. Barrel files are a frequent hidden cause, because importing from <code>./index</code> pulls in everything.</p>
+  <details class="cross"><summary>Why did the same code work before with CommonJS or after bundling?</summary><p>CommonJS hands back a partly filled exports object, so the read gives <code>undefined</code> instead of throwing, and the bug stays hidden until the value is used. Bundlers can also change evaluation order when they merge modules. ESM's error is the more honest behaviour.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When would you use dynamic <code>import()</code>?</summary>
+  <p>When code is not needed for the first screen: a route, a modal, a chart library, an admin area, a rarely used polyfill, or a locale file chosen at run time. The bundler emits it as a separate chunk and the browser downloads it on demand, which reduces the initial JavaScript that must be parsed and executed. It returns a promise, so handle the loading state and the failure case (a user on a bad network, or a chunk that no longer exists after a new deploy). Do not split tiny modules: each extra request has a cost.</p>
+  <details class="cross"><summary>What happens when a user has an old page open and you deploy a new version?</summary><p>The old page asks for chunk files whose hashed names no longer exist on the server, and the dynamic import rejects. Handle the rejection: retry once, then prompt for or perform a page reload. Keeping the previous build's chunks available for some time also prevents the error.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>ESM: static, async loading, live read-only bindings, strict, top-level await.</li>
+  <li>CommonJS: dynamic <code>require</code>, synchronous, returns the exports object.</li>
+  <li>Named exports keep one name everywhere. One default export per file.</li>
+  <li><code>import()</code> returns a promise and creates a separate chunk.</li>
+  <li>Tree shaking needs static ESM and side-effect-free modules.</li>
+  <li>Circular imports: ESM throws a TDZ error at top-level use, CommonJS gives undefined.</li>
+</ul></div>
+
+<h2>Immutability, pure functions and functional patterns</h2>
+
+<div class="analogy"><p>A pure function is a calculator: press 2 + 3 and you get 5, every time, and nothing else in the room changes. An impure function is a vending machine with a memory: the result depends on what is left inside, and using it changes what the next person gets. Calculators are easy to trust and test. Keep as much of your logic as possible in calculators.</p></div>
+
+<p>A <b>pure function</b> has two properties: the same inputs always give the same output, and it has no <b>side effects</b> (it changes nothing outside itself: no mutation of arguments or globals, no network, no DOM, no logging, no reading the clock).</p>
+
+<pre><code class="lang-js">// Impure: mutates its argument and depends on outside state
+let taxRate = 0.18;
+function addTaxImpure(cart) {
+  cart.total = cart.total * (1 + taxRate);
+  return cart;
+}
+
+// Pure: everything it needs comes in, a new value goes out
+function addTax(cart, rate) {
+  return { ...cart, total: cart.total * (1 + rate) };
+}</code></pre>
+
+<p><b>Immutability</b> means you do not change a value after creating it. To "change" something you create a new value. JavaScript does not enforce this for objects, so it is a discipline supported by non-mutating methods.</p>
+
+<table>
+  <tr><th>Goal</th><th>Mutating (avoid on shared data)</th><th>Immutable</th></tr>
+  <tr><td>Add to array</td><td><code>arr.push(x)</code></td><td><code>[...arr, x]</code></td></tr>
+  <tr><td>Remove from array</td><td><code>arr.splice(i, 1)</code></td><td><code>arr.filter((_, j) =&gt; j !== i)</code>, <code>arr.toSpliced(i, 1)</code></td></tr>
+  <tr><td>Replace an element</td><td><code>arr[i] = x</code></td><td><code>arr.with(i, x)</code>, <code>arr.map((v, j) =&gt; (j === i ? x : v))</code></td></tr>
+  <tr><td>Sort</td><td><code>arr.sort(fn)</code></td><td><code>arr.toSorted(fn)</code></td></tr>
+  <tr><td>Set a property</td><td><code>obj.a = 1</code></td><td><code>{ ...obj, a: 1 }</code></td></tr>
+  <tr><td>Remove a property</td><td><code>delete obj.a</code></td><td><code>const { a, ...rest } = obj</code></td></tr>
+  <tr><td>Nested update</td><td><code>s.user.name = 'x'</code></td><td><code>{ ...s, user: { ...s.user, name: 'x' } }</code></td></tr>
+</table>
+
+<h3>Function composition: compose and pipe</h3>
+
+<p><b>Composition</b> builds a function from smaller functions, where the output of one is the input of the next. <code>pipe(f, g, h)(x)</code> runs left to right: <code>h(g(f(x)))</code>. <code>compose(f, g, h)(x)</code> runs right to left: <code>f(g(h(x)))</code>, the way it is written in mathematics.</p>
+
+<pre><code class="lang-js">const pipe = (...fns) =&gt; input =&gt; fns.reduce((acc, fn) =&gt; fn(acc), input);
+const compose = (...fns) =&gt; input =&gt; fns.reduceRight((acc, fn) =&gt; fn(acc), input);
+
+const trim = s =&gt; s.trim();
+const lower = s =&gt; s.toLowerCase();
+const dashes = s =&gt; s.replaceAll(' ', '-');
+
+const slugify = pipe(trim, lower, dashes);
+slugify('  Hello Big World ');   // 'hello-big-world'</code></pre>
+
+<div class="flow" data-title="pipe(trim, lower, dashes)('  Hello Big World ')">
+  <div class="step">Input<p><code>'  Hello Big World '</code></p></div>
+  <div class="step">trim<p><code>'Hello Big World'</code></p></div>
+  <div class="step">lower<p><code>'hello big world'</code></p></div>
+  <div class="step">dashes<p><code>'hello-big-world'</code></p></div>
+</div>
+
+<h3>Currying and partial application</h3>
+
+<pre><code class="lang-js">// Currying: one argument at a time
+const multiply = a =&gt; b =&gt; a * b;
+const double = multiply(2);
+[1, 2, 3].map(double);                 // [2, 4, 6]
+
+// Partial application: fix some arguments now, give the rest later
+const partial = (fn, ...preset) =&gt; (...later) =&gt; fn(...preset, ...later);
+const log = (level, scope, msg) =&gt; console.log(`[${level}] ${scope}: ${msg}`);
+const authError = partial(log, 'ERROR', 'auth');
+authError('token expired');            // [ERROR] auth: token expired
+
+// Curried helpers compose well because each step takes one input
+const prop = key =&gt; obj =&gt; obj[key];
+const greaterThan = n =&gt; x =&gt; x &gt; n;
+const adultNames = users =&gt; users.filter(pipe(prop('age'), greaterThan(17))).map(prop('name'));</code></pre>
+
+<div class="key"><p>Keep logic in pure functions that take data in and return new data. Push side effects (network, storage, DOM) to the edges. Pure code is easy to test, safe to cache with memoize, and safe to run more than once.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is a pure function and why does it matter?</summary>
+  <p>A pure function returns the same result for the same arguments and causes no side effects. Because its result depends only on its inputs, it can be tested with plain input and output checks, cached by its arguments (memoization), called any number of times in any order, and reasoned about without reading the rest of the program. React relies on this: components and reducers must be pure so that React can render them more than once or skip them. Not everything can be pure, because a program must talk to the world. The goal is to separate the calculation from the effect.</p>
+  <details class="cross"><summary>Is a function that calls <code>console.log</code> or <code>Date.now()</code> pure?</summary><p>No. Logging is an observable effect, and <code>Date.now()</code> and <code>Math.random()</code> make the result depend on something other than the arguments. To keep the logic testable, pass the time or the random source in as an argument.</p></details>
+  <details class="cross"><summary>Is a function pure if it mutates a variable that it created itself?</summary><p>Yes. Local mutation that never escapes is invisible from outside. A pure function may build an array with <code>push</code> in a loop and return it. Purity is about what callers can observe.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between <code>compose</code> and <code>pipe</code>, and how are they implemented?</summary>
+  <p>Both combine unary functions into one. <code>pipe</code> applies them left to right, which matches reading order. <code>compose</code> applies them right to left. They are a <code>reduce</code> (or <code>reduceRight</code>) over the list of functions with the input as the starting accumulator. Limits: each function gets exactly one argument, so multi-argument functions must be curried or wrapped, a function in the middle that throws stops the chain, and debugging needs a small <code>tap</code> helper that logs and returns its input. For async steps, reduce over promises instead: <code>fns.reduce((p, fn) =&gt; p.then(fn), Promise.resolve(input))</code>.</p>
+  <details class="cross"><summary>Where do you see composition in real frameworks?</summary><p>Express and Koa middleware chains, Redux's <code>compose</code> for store enhancers and middleware, higher-order components in React, RxJS <code>pipe</code> for operators, and array method chains. All pass a value through a series of small transformations.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What are the costs of immutability and how do you control them?</summary>
+  <p>Every update allocates new objects, which costs CPU and creates garbage. Deep updates are verbose and easy to get wrong with nested spreads. A naive copy of a large array on every keystroke is O(n) each time. Controls: copy only along the changed path and share all other branches (structural sharing); normalise state so that items live in a flat map by ID and updates touch one small object; use a helper such as Immer, which records changes on a draft with a Proxy and produces a structurally shared result; and inside a function, mutate local temporary data freely and return it as the new value. The benefit you buy is cheap change detection by reference, safe sharing and time-travel debugging.</p>
+  <details class="cross"><summary>How does Immer let you write mutating code and still get an immutable result?</summary><p>It wraps the state in a Proxy called a draft. Reads pass through, and writes are recorded as copy-on-write: the first time you change a node, Immer copies that node and its ancestors and applies the change to the copies. When the function ends it returns the new root, reusing every untouched branch, and freezes it in development.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">const state = { user: { name: 'A' }, tags: ['x'] };
+const next = { ...state, tags: [...state.tags, 'y'] };
+next.user.name = 'B';
+console.log(state.user.name, state.tags.length, next.user === state.user);
+
+const compose = (...fns) =&gt; x =&gt; fns.reduceRight((acc, fn) =&gt; fn(acc), x);
+const pipe = (...fns) =&gt; x =&gt; fns.reduce((acc, fn) =&gt; fn(acc), x);
+const add1 = x =&gt; x + 1, dbl = x =&gt; x * 2;
+console.log(compose(add1, dbl)(5), pipe(add1, dbl)(5));</code></pre>
+  <details><summary>Show output and why</summary><p><code>B 1 true</code> then <code>11 12</code>. The spread copied only the top level, so <code>next.user</code> is the same object as <code>state.user</code> and the "immutable" update leaked into the old state. <code>tags</code> was copied properly. <code>compose</code> runs right to left: double then add, 11. <code>pipe</code> runs left to right: add then double, 12.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Pure: same input gives same output, no side effects.</li>
+  <li>Immutable update: create a new value, copy only the changed path.</li>
+  <li>Spread is shallow: nested objects need their own spread.</li>
+  <li><code>pipe</code>: left to right. <code>compose</code>: right to left. Both are a <code>reduce</code> over functions.</li>
+  <li>Currying: one argument per call. Partial application: preset some arguments.</li>
+  <li>Local mutation inside a function is fine if it does not escape.</li>
+</ul></div>
+
+<h2>Error handling</h2>
+
+<div class="analogy"><p>A circuit breaker in a house does not prevent faults. It makes sure a fault in one room does not burn the house down, and it tells you which circuit tripped. Good error handling is the same: catch the problem at a point where you can do something sensible, keep the information about what went wrong, and never hide the fault silently.</p></div>
+
+<pre><code class="lang-js">function parseConfig(text) {
+  try {
+    const config = JSON.parse(text);       // may throw SyntaxError
+    if (!config.port) throw new RangeError('port is required');
+    return config;
+  } catch (err) {
+    console.error(`${err.name}: ${err.message}`);
+    return { port: 3000 };                 // recover with a default
+  } finally {
+    console.log('parse attempt finished'); // always runs: success, error or return
+  }
+}</code></pre>
+
+<div class="flow" data-title="try / catch / finally control flow">
+  <div class="step">try block<p>Code runs normally. If nothing throws, <code>catch</code> is skipped.</p></div>
+  <div class="step">throw<p>Execution leaves the <code>try</code> block at once. The stack unwinds to the nearest enclosing <code>catch</code>.</p></div>
+  <div class="step">catch block<p>Receives the thrown value. Handle it, return a fallback, or throw again.</p></div>
+  <div class="step">finally block<p>Runs in every case, even after <code>return</code> or a new throw. Used for cleanup.</p></div>
+</div>
+
+<h3>Built-in error types</h3>
+
+<table>
+  <tr><th>Type</th><th>Typical cause</th></tr>
+  <tr><td><code>TypeError</code></td><td>Wrong kind of value: calling a non-function, reading a property of <code>undefined</code>, assigning to a <code>const</code></td></tr>
+  <tr><td><code>ReferenceError</code></td><td>Unknown variable, or access in the temporal dead zone</td></tr>
+  <tr><td><code>SyntaxError</code></td><td>Invalid code at parse time, or invalid JSON in <code>JSON.parse</code></td></tr>
+  <tr><td><code>RangeError</code></td><td>Value outside the allowed range: invalid array length, stack overflow</td></tr>
+  <tr><td><code>AggregateError</code></td><td>Several errors wrapped together, for example from <code>Promise.any</code></td></tr>
+  <tr><td><code>DOMException</code></td><td>Web platform errors such as <code>AbortError</code>, <code>TimeoutError</code>, <code>QuotaExceededError</code></td></tr>
+</table>
+
+<p>Every error object has <code>name</code>, <code>message</code> and, in practice, <code>stack</code>. You can throw any value, but always throw an <code>Error</code> (or a subclass), because only errors carry a stack trace.</p>
+
+<h3>Custom errors and error cause</h3>
+
+<pre><code class="lang-js">class AppError extends Error {
+  constructor(message, options) {
+    super(message, options);              // options may contain { cause }
+    this.name = this.constructor.name;    // 'ValidationError', 'HttpError', ...
+  }
+}
+class ValidationError extends AppError {
+  constructor(field, message) {
+    super(message);
+    this.field = field;
+  }
+}
+class HttpError extends AppError {
+  constructor(status, message, options) {
+    super(message, options);
+    this.status = status;
+  }
+}
+
+async function loadUser(id) {
+  let res;
+  try {
+    res = await fetch(`/api/users/${id}`);
+  } catch (cause) {
+    // wrap the low-level error, keep the original as the cause
+    throw new HttpError(0, 'Network request failed', { cause });
+  }
+  if (!res.ok) throw new HttpError(res.status, `User ${id} could not be loaded`);
+  return res.json();
+}
+
+try {
+  await loadUser(7);
+} catch (err) {
+  if (err instanceof ValidationError) showFieldError(err.field, err.message);
+  else if (err instanceof HttpError &amp;&amp; err.status === 404) showNotFound();
+  else throw err;                         // unknown error: do not swallow it
+}</code></pre>
+
+<p>The <code>cause</code> option (ES2022) links a new error to the error that triggered it. Logs and devtools print the whole chain, so you get a message that makes sense at a high level and the low-level detail for debugging.</p>
+
+<h3>Rules that prevent most error-handling bugs</h3>
+
+<ul>
+  <li><b>Catch only what you can handle.</b> If you cannot recover or add information, let the error travel up.</li>
+  <li><b>Never leave a <code>catch</code> block empty.</b> At minimum log the error. A swallowed error turns a clear crash into wrong data later.</li>
+  <li><b>Rethrow what you do not recognise.</b> Check the type with <code>instanceof</code> or <code>name</code>, handle the expected cases, and throw the rest again.</li>
+  <li><b><code>try...catch</code> is synchronous.</b> It catches async errors only through <code>await</code>. Errors in a callback that runs later need their own handling.</li>
+  <li><b>Do not <code>return</code> from <code>finally</code>.</b> It overrides the value or error from <code>try</code> and <code>catch</code>.</li>
+  <li><b>Validate at the boundaries</b> (user input, API responses) and fail early with a clear message.</li>
+  <li><b>Global handlers are for reporting</b>, not for recovery: <code>window.onerror</code>, <code>unhandledrejection</code>, and in Node <code>uncaughtException</code> followed by a restart.</li>
+</ul>
+
+<details class="qa" data-level="basic">
+  <summary>How do <code>try</code>, <code>catch</code> and <code>finally</code> work?</summary>
+  <p>Code in <code>try</code> runs until it finishes or something throws. On a throw, the engine unwinds the call stack to the nearest <code>catch</code> and runs it with the thrown value. <code>finally</code> runs afterwards in every case: normal completion, a caught error, an uncaught error, or a <code>return</code> inside <code>try</code>. Use <code>finally</code> for cleanup such as hiding a spinner, closing a file or releasing a lock. Since ES2019 the binding is optional: <code>catch { ... }</code>. The cost of exceptions is that they are invisible in function signatures, so document or type the errors a function can throw.</p>
+  <details class="cross"><summary>What does a function return if both <code>try</code> and <code>finally</code> have a <code>return</code>?</summary><p>The value from <code>finally</code>. A <code>return</code> or <code>throw</code> in <code>finally</code> replaces whatever <code>try</code> or <code>catch</code> produced, including an error, which then disappears. That is why returning from <code>finally</code> is considered a bug.</p></details>
+  <details class="cross"><summary>Does <code>try...catch</code> catch a syntax error in the same file?</summary><p>No. A syntax error is found when the file is parsed, before any code runs, so no <code>try</code> block exists yet. It can catch a <code>SyntaxError</code> thrown at run time by <code>JSON.parse</code>, <code>new RegExp</code> or <code>new Function</code>.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you create a custom error class, and why would you?</summary>
+  <p>Extend <code>Error</code>, call <code>super(message, options)</code>, set <code>this.name</code> and add fields that describe the problem, such as an HTTP status, a field name or an error code. Callers can then branch with <code>instanceof</code> or by code instead of matching on message text, which breaks when wording changes. A small hierarchy (one base <code>AppError</code>, then validation, not-found, permission and upstream errors) lets a central handler map each kind to the right HTTP status or UI message. Keep the hierarchy shallow. Across package or realm boundaries <code>instanceof</code> can fail, so also give each error a stable <code>code</code> string.</p>
+  <details class="cross"><summary>What is the <code>cause</code> property for?</summary><p>For wrapping. When low-level code throws ("ECONNREFUSED"), a higher layer can throw a meaningful error ("Could not load user 7") with <code>{ cause: originalError }</code>. The stack and message of the original are kept and printed as a chain, so no information is lost when you add context.</p></details>
+  <details class="cross"><summary>Why can <code>instanceof MyError</code> be false for an error that really is a MyError?</summary><p>If the class was loaded twice (two copies of a package in <code>node_modules</code>, or two bundles) there are two different constructors with the same name. It also fails across iframes or worker boundaries, and after an error is serialised to JSON and back. Checking a <code>code</code> or <code>name</code> string is more robust in those cases.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How would you design error handling for a production web application?</summary>
+  <p>In layers. At the source, throw typed errors with context and the original cause. In the data layer, one fetch wrapper turns network failures, timeouts and non-2xx responses into known error types. In the UI, handle expected errors close to the feature (show a validation message, a retry button, an empty state), and put error boundaries around large areas so one crashed widget does not blank the whole page. Globally, listen for <code>error</code> and <code>unhandledrejection</code> and send reports to a monitoring service with the release version, user action and stack, using source maps to read minified stacks. On the server, a central error middleware maps error types to status codes, hides internal details from the response and logs with a request ID. Decide for each error whether it is expected (part of normal operation, no alert) or a bug (alert).</p>
+  <details class="cross"><summary>What is the difference between an operational error and a programmer error?</summary><p>An operational error is a run-time condition a correct program must expect: the network is down, the input is invalid, a file is missing. You handle it and continue. A programmer error is a bug: reading a property of undefined, a wrong argument type. You cannot handle it meaningfully at run time. Log it, fail the request or restart the process, and fix the code.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">function f() {
+  try { return 'try'; }
+  finally { console.log('finally runs'); }
+}
+console.log(f());
+
+function g() {
+  try { throw new Error('x'); }
+  catch { return 'catch'; }
+  finally { return 'finally'; }
+}
+console.log(g());</code></pre>
+  <details><summary>Show output and why</summary><p><code>finally runs</code>, <code>try</code>, then <code>finally</code>. In <code>f</code>, the return value is prepared, then <code>finally</code> runs, then the function returns <code>'try'</code>. In <code>g</code>, the <code>return</code> inside <code>finally</code> overrides the <code>return</code> from <code>catch</code>.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>finally</code> always runs. A <code>return</code> in it overrides everything.</li>
+  <li>Throw <code>Error</code> objects, never strings.</li>
+  <li>Custom error: <code>class X extends Error</code>, set <code>name</code>, add fields.</li>
+  <li><code>new Error(msg, { cause })</code> keeps the original error.</li>
+  <li>Handle known errors, rethrow unknown ones, never swallow.</li>
+  <li><code>try...catch</code> sees async errors only through <code>await</code>.</li>
+  <li>Global handlers report. They do not recover.</li>
+</ul></div>

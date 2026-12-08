@@ -1,0 +1,1213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Final Revision and Mock Sets · Interview Playbook · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">Interview Playbook · Part 3</span>
+  <h1>Final Revision and Mock Sets</h1>
+  <p class="lead">The last-48-hours page for the whole handbook. Every track is reduced to its highest-yield facts, a cheat table, the ten most-asked questions and the traps. Then you drill with comparison tables, a rapid-fire quiz and ten full mock interviews.</p>
+  <div class="meta"><span>⏱ 48 hours or 2 hours</span><span>Level: revision of scratch → senior</span><span>Prereq: the rest of the handbook</span></div>
+</header>
+
+<h2>How to use this page</h2>
+<p>This page does not teach from zero. It reminds you of what the other pages taught, in the shortest form that is still correct. If a fact here surprises you, follow the link in that section and read the full explanation. Do not memorise a line you cannot explain: the interviewer will ask "why" and the cross-questions here show you what that sounds like.</p>
+<p>What you will be able to do after this page:</p>
+<ul>
+  <li>Recall the key facts of all 21 topic areas in about two hours.</li>
+  <li>Answer the 100 most-asked questions in one or two clear sentences each, then expand when asked.</li>
+  <li>State the difference between any of 60+ "X vs Y" pairs in one line.</li>
+  <li>Run a timed mock interview for your target role and score yourself honestly.</li>
+  <li>Walk into the interview with a tested setup and a calm plan for the last hour.</li>
+</ul>
+
+<div class="flow" data-title="Map of this page">
+  <div class="step">Plan<p>Pick the 48-hour plan or the 2-hour plan below. Both tell you exactly which sections to open.</p></div>
+  <div class="step">Track sheets<p>21 sections, one per topic area. Each has a cheat table, ten questions with one cross-question each, traps and a facts box.</p></div>
+  <div class="step">X vs Y<p>One table with 60+ comparison pairs and a flash drill that reads the table.</p></div>
+  <div class="step">Numbers<p>Latency, powers of two, status codes, ports, Big-O and availability nines.</p></div>
+  <div class="step">Top 100<p>The 100 most-asked questions with one-line answers and a link to the page that teaches each.</p></div>
+  <div class="step">Mock sets<p>Ten scripted interviews with model answers and a scoring rubric. Then the final-day checklist.</p></div>
+</div>
+
+<h3>The 48-hour plan</h3>
+<ol class="steps">
+  <li><b>Hour 0 to 1, choose your role:</b> frontend, backend, full-stack or AI engineer. Mark the track sections that match the job description. Those are your "must" sections. The rest are "should".</li>
+  <li><b>Day 1 morning (3 hours), must sections:</b> for each one read the cheat table, then answer the ten questions aloud before opening them. Write down every question you missed.</li>
+  <li><b>Day 1 afternoon (2 hours), mock set:</b> run one mock set for your role with a real timer. Speak, do not think silently. Score yourself with the rubric.</li>
+  <li><b>Day 1 evening (2 hours), fix gaps:</b> for every missed question open the linked teaching page and read only that topic. Then prepare your project pitch and three STAR stories from <a href="../interview/02-projects-scenarios.html">Projects and Full-Stack Scenarios</a> and <a href="../interview/01-behavioral-hr.html">Behavioral and HR Rounds</a>.</li>
+  <li><b>Day 2 morning (3 hours), should sections and X vs Y:</b> read the facts boxes of the remaining tracks, then run the flash drill on the comparison table until you get 90 percent.</li>
+  <li><b>Day 2 afternoon (2 hours), second mock and DSA:</b> run a second mock set. Solve two DSA problems by pattern from the DSA section, aloud, with complexity.</li>
+  <li><b>Day 2 evening (1 hour), light pass:</b> the Top 100 table, the numbers tables and the final-day checklist. Stop early and sleep.</li>
+</ol>
+
+<h3>The 2-hour plan</h3>
+<ol class="steps">
+  <li><b>Minutes 0 to 10:</b> turn on Revision mode in the toolbar. It hides everything except facts, key ideas and traps.</li>
+  <li><b>Minutes 10 to 60:</b> read the facts box and traps of your must sections only. Five minutes per section.</li>
+  <li><b>Minutes 60 to 85:</b> rapid-fire quiz below, filtered to your tracks, until one clean round.</li>
+  <li><b>Minutes 85 to 105:</b> the Top 100 table. Cover the answer column with your hand and answer aloud.</li>
+  <li><b>Minutes 105 to 120:</b> say your "tell me about yourself" and your project pitch once each, aloud. Then read the final-day checklist.</li>
+</ol>
+
+<table>
+  <tr><th>Target role</th><th>Must sections</th><th>Should sections</th></tr>
+  <tr><td>Frontend</td><td>JavaScript, TypeScript, Browser and HTTP, HTML and CSS, React, Next.js (or Vue and Nuxt), DSA, Behavioral</td><td>Express and API design, Auth and security, Git and DevOps</td></tr>
+  <tr><td>Backend</td><td>JavaScript, Node.js, Express and API design, PostgreSQL, MongoDB, Redis, Auth and security, System design, DSA, Behavioral</td><td>Queues and Kafka, Git and DevOps, TypeScript</td></tr>
+  <tr><td>Full-stack</td><td>JavaScript, React, Next.js, Node.js, Express and API design, PostgreSQL or MongoDB, Auth and security, System design, Behavioral</td><td>Redis, TypeScript, Browser and HTTP, DSA, Git and DevOps</td></tr>
+  <tr><td>AI-product engineer</td><td>Generative AI and LLMs, RAG, AI agents and MCP, Node.js, Express and API design, PostgreSQL, System design, Behavioral</td><td>React, Next.js, Redis, Queues, Auth and security, DSA</td></tr>
+</table>
+
+<div class="key"><p>Revision is recall, not reading. Close the answer, say it aloud, then check. A fact you can say in your own words under a timer is a fact you own.</p></div>
+
+<div class="tip"><p>Version-sensitive facts on this page are phrased carefully, for example "in recent Next.js versions". In the interview say which version you used at work. "In the version I used, the behaviour was X" is always a safe and honest sentence.</p></div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Pick a role first. It decides your must sections.</li>
+  <li>Answer aloud before you open an answer. Write down what you missed.</li>
+  <li>Run at least one timed mock set before the real interview.</li>
+  <li>Use Revision mode for the last pass: only facts, key ideas and traps stay visible.</li>
+  <li>Every surprising fact has a link to the page that teaches it. Follow it instead of memorising blindly.</li>
+  <li>Stop revising one hour before the interview. Use that hour for setup and your two spoken openers.</li>
+</ul></div>
+
+<h2>Rapid-fire quiz and mock interview runner</h2>
+<p>Two machines for active recall. The quiz fires short questions from a built-in bank of more than 120 pairs across all tracks. The mock runner builds an interview for your role from the question blocks on this page and times each question.</p>
+
+<div class="lab" id="lab-rapid">
+  <div class="viz-head"><span>Rapid-fire quiz machine</span><span class="sp"></span><span data-score style="font-size:12.5px;margin-right:10px">0 right · 0 wrong</span><button class="btn" data-restart>Restart</button></div>
+  <div class="lab-body">
+    <div class="lab-row">
+      <label>Track <select data-track></select></label>
+      <label><input type="checkbox" data-shuffle checked> Shuffle</label>
+      <span data-pos style="font-size:13px"></span>
+    </div>
+    <div class="lab-out" data-q style="font-size:15px">Press Restart to begin.</div>
+    <div class="lab-row">
+      <button class="btn pri" data-reveal>Reveal answer</button>
+      <button class="btn" data-right disabled>I was right</button>
+      <button class="btn" data-wrong disabled>I was wrong</button>
+      <button class="btn" data-skip>Skip</button>
+    </div>
+    <div class="lab-out" data-a>Say your answer aloud, then reveal.</div>
+    <div class="lab-out" data-sum style="margin-top:10px">Session summary appears when the round ends.</div>
+  </div>
+</div>
+<script type="application/json" id="rapid-data">
+[
+["JavaScript","What is a closure?","A function plus the variables of the scope where it was created. It keeps access to them after the outer function returns."],
+["JavaScript","Output of typeof null?","'object'. A historical bug that cannot be fixed without breaking the web."],
+["JavaScript","What is the temporal dead zone?","The time between entering a scope and the let/const declaration line. Reading the variable there throws ReferenceError."],
+["JavaScript","Order: sync code, setTimeout 0, Promise.then?","Sync code first, then all microtasks (promise callbacks), then one macrotask (the timer)."],
+["JavaScript","What does 'this' refer to in an arrow function?","The 'this' of the surrounding scope at definition time. Arrow functions have no own this, and call/apply/bind cannot change it."],
+["JavaScript","Promise.all vs Promise.allSettled?","all rejects as soon as one rejects. allSettled waits for all and returns status objects, never rejects."],
+["JavaScript","What is event delegation?","One listener on a parent handles events from children through bubbling, using event.target to find the source."],
+["JavaScript","Shallow copy vs deep copy?","Shallow copies one level and shares nested objects. Deep copies everything. structuredClone does a deep copy of cloneable data."],
+["JavaScript","What is hoisting?","Declarations are registered before code runs. var is initialised to undefined, function declarations fully, let/const stay uninitialised (TDZ)."],
+["TypeScript","interface vs type?","Both describe shapes. interface can be merged and extended. type can also name unions, intersections, tuples and mapped types."],
+["TypeScript","any vs unknown?","any turns off checking. unknown accepts any value but you must narrow it before you use it."],
+["TypeScript","What does Partial<T> do?","Makes every property of T optional."],
+["TypeScript","What is a discriminated union?","A union of object types that share a literal field such as kind. Checking that field narrows the type."],
+["TypeScript","Does TypeScript check types at runtime?","No. Types are erased at compile time. Validate external data at runtime with a schema library or manual checks."],
+["TypeScript","What is 'never'?","The type with no values. Used for functions that never return and for exhaustiveness checks."],
+["Web","What does CORS protect?","It relaxes the same-origin policy: the server tells the browser which other origins may read its responses. The browser enforces it, not the server."],
+["Web","Three cookie flags for a session cookie?","HttpOnly (no JS access), Secure (HTTPS only), SameSite=Lax or Strict (limits cross-site sending)."],
+["Web","401 vs 403?","401: not authenticated, log in. 403: authenticated but not allowed."],
+["Web","Which HTTP methods are idempotent?","GET, HEAD, PUT, DELETE, OPTIONS. POST and PATCH are not guaranteed to be."],
+["Web","Three Core Web Vitals?","LCP (loading), INP (responsiveness), CLS (visual stability)."],
+["Web","defer vs async on a script tag?","Both download in parallel. defer runs in order after parsing. async runs as soon as it arrives, order not guaranteed."],
+["Web","What triggers a CORS preflight?","A cross-origin request that is not 'simple': methods like PUT or DELETE, custom headers, or Content-Type application/json."],
+["HTML and CSS","Order of the box model from inside out?","Content, padding, border, margin."],
+["HTML and CSS","What does box-sizing: border-box do?","width and height include padding and border, so the box does not grow when you add padding."],
+["HTML and CSS","Specificity order?","Inline style, then ids, then classes/attributes/pseudo-classes, then elements. !important overrides within its origin and layer."],
+["HTML and CSS","Flexbox vs Grid in one line?","Flexbox lays out in one dimension (row or column). Grid lays out in two (rows and columns)."],
+["HTML and CSS","position: absolute is relative to what?","The nearest ancestor with a position other than static, else the initial containing block."],
+["HTML and CSS","rem vs em?","rem is relative to the root font size. em is relative to the font size of the element itself (or parent for font-size)."],
+["React","Why do lists need keys?","Keys give each item an identity so React can match old and new items, keep state on the right item and avoid needless remounts."],
+["React","When does a component re-render?","When its state changes, its parent re-renders, or a context it reads changes."],
+["React","useEffect vs useLayoutEffect?","useEffect runs after paint. useLayoutEffect runs after DOM mutation and before paint, and blocks painting."],
+["React","useMemo vs useCallback?","useMemo caches a computed value. useCallback caches a function reference. useCallback(fn, d) equals useMemo(() => fn, d)."],
+["React","Why must state not be mutated?","React compares references. A mutated object has the same reference, so React may skip the update and memoised children will not see the change."],
+["React","What does the cleanup function of useEffect do?","Runs before the effect re-runs and on unmount. It removes subscriptions, timers and aborts requests."],
+["React","What is a controlled input?","An input whose value comes from React state and changes through onChange. React is the single source of truth."],
+["React","Two rules of hooks?","Call hooks only at the top level, and only from React function components or custom hooks."],
+["React","What does React.memo do?","Skips re-rendering a component when its props are shallowly equal to the previous props."],
+["Next.js","Server component vs client component?","Server components run only on the server, can fetch data directly and send no JS. Client components ('use client') hydrate and can use state, effects and events."],
+["Next.js","SSG vs SSR vs ISR?","SSG: HTML at build time. SSR: HTML on every request. ISR: static HTML regenerated in the background after a revalidate period."],
+["Next.js","What is hydration?","React attaches event handlers and state to server-rendered HTML in the browser. The first client render must match the server HTML."],
+["Next.js","What is a Server Action?","An async function marked 'use server' that the client can call like a function. It runs on the server through a POST request."],
+["Next.js","Where do you read cookies in the App Router?","On the server with cookies() from next/headers, in server components, route handlers and server actions. In recent versions it is async."],
+["Next.js","What file creates a route in the App Router?","A page file inside a folder under app/. layout wraps it, loading and error add Suspense and error boundaries."],
+["Vue and Nuxt","ref vs reactive?","ref wraps any value and you use .value in script. reactive makes a deep proxy of an object and loses reactivity when destructured."],
+["Vue and Nuxt","computed vs watch?","computed derives a cached value with no side effects. watch runs side effects when a source changes."],
+["Vue and Nuxt","v-if vs v-show?","v-if adds and removes the element. v-show toggles CSS display. Use v-show for frequent toggles."],
+["Vue and Nuxt","useFetch vs $fetch in Nuxt?","useFetch is SSR-aware: it fetches once on the server and passes the data in the payload. $fetch is a plain request and would run again on the client if used in setup."],
+["Vue and Nuxt","How does Vue 3 track reactivity?","With JavaScript Proxy: reads track dependencies, writes trigger the effects that depend on them."],
+["Vue and Nuxt","Where does shared state go in Nuxt?","useState for simple SSR-safe shared state, Pinia for larger stores."],
+["Node.js","Is Node.js single-threaded?","Your JavaScript runs on one thread. libuv has a thread pool (default 4) for file system, DNS lookup and crypto work, and the OS handles network I/O asynchronously."],
+["Node.js","process.nextTick vs setImmediate?","nextTick runs right after the current operation, before promise microtasks. setImmediate runs in the check phase, after poll."],
+["Node.js","What is backpressure?","A fast producer outruns a slow consumer. Streams signal it when write() returns false, and pipeline() handles it for you."],
+["Node.js","cluster vs worker_threads?","cluster forks processes that share a port, for scaling I/O across cores. worker_threads run JS in threads in one process, for CPU-heavy work."],
+["Node.js","What blocks the event loop?","Long synchronous work: big JSON.parse, sync fs or crypto calls, heavy loops, catastrophic regex."],
+["Node.js","CommonJS vs ES modules?","CommonJS uses require, loads synchronously, exports a value copy object. ESM uses import/export, is static and async, has live bindings."],
+["API design","PUT vs PATCH?","PUT replaces the whole resource and is idempotent. PATCH changes some fields."],
+["API design","Status for successful create?","201 Created, usually with a Location header."],
+["API design","Offset vs cursor pagination?","Offset is simple but slow on deep pages and unstable when rows change. Cursor uses a stable sort key and stays fast."],
+["API design","What is an idempotency key?","A client-generated unique id sent with a write. The server stores the result under it and returns the same result on a retry."],
+["API design","Where does an Express error handler go?","After all routes, as a middleware with four arguments (err, req, res, next)."],
+["API design","Status for rate limiting?","429 Too Many Requests, with a Retry-After header."],
+["MongoDB","Embed or reference?","Embed when data is read together, bounded in size and owned by the parent. Reference when it is large, unbounded or shared."],
+["MongoDB","What is the ESR rule?","Order compound index fields: Equality, then Sort, then Range."],
+["MongoDB","Maximum document size?","16 MB for one BSON document."],
+["MongoDB","What does $lookup do?","A left outer join to another collection inside an aggregation pipeline."],
+["MongoDB","How do you see if a query uses an index?","explain('executionStats'): look for IXSCAN vs COLLSCAN and compare totalDocsExamined with nReturned."],
+["MongoDB","What gives high availability in MongoDB?","A replica set: one primary takes writes, secondaries replicate the oplog, and an election picks a new primary on failure."],
+["SQL","WHERE vs HAVING?","WHERE filters rows before grouping. HAVING filters groups after aggregation."],
+["SQL","INNER JOIN vs LEFT JOIN?","INNER returns only matching rows. LEFT returns all left rows and NULLs where the right side has no match."],
+["SQL","What does ACID stand for?","Atomicity, Consistency, Isolation, Durability."],
+["SQL","Default isolation level in PostgreSQL?","Read Committed."],
+["SQL","What does MVCC mean in practice?","Each write creates a new row version, so readers do not block writers and writers do not block readers. VACUUM removes dead versions."],
+["SQL","How do you find the second highest salary?","SELECT MAX(salary) FROM emp WHERE salary < (SELECT MAX(salary) FROM emp), or DENSE_RANK() = 2 in a subquery."],
+["SQL","Why is an index not used?","Function on the column, type mismatch, leading wildcard LIKE, low selectivity, wrong column order in a composite index, or stale statistics."],
+["SQL","UNION vs UNION ALL?","UNION removes duplicates (extra sort or hash). UNION ALL keeps all rows and is faster."],
+["Redis","Why is Redis fast?","Data in memory, simple data structures, and commands executed on one thread with I/O multiplexing, so no lock contention."],
+["Redis","Describe cache-aside.","Read cache, on miss read the database and fill the cache with a TTL. On write, update the database and delete the key."],
+["Redis","RDB vs AOF?","RDB is a periodic snapshot: compact, fast restart, more data loss. AOF logs every write: less loss, bigger file."],
+["Redis","What is a cache stampede?","Many requests miss the same expired hot key together and all hit the database. Fix with a lock, stale-while-revalidate and TTL jitter."],
+["Redis","Which structure for a leaderboard?","A sorted set: ZADD to score, ZREVRANGE or ZRANGE with REV for the top N."],
+["Redis","Does Redis Pub/Sub store messages?","No. A subscriber that is offline misses them. Use Streams for durable delivery."],
+["System design","First step in a system design answer?","Clarify requirements: functional, non-functional (scale, latency, consistency) and what is out of scope."],
+["System design","Vertical vs horizontal scaling?","Vertical: a bigger machine. Horizontal: more machines behind a load balancer, which needs stateless servers."],
+["System design","What does the CAP theorem say?","During a network partition a distributed system must choose between consistency and availability."],
+["System design","Replication vs sharding?","Replication copies the same data for availability and read scaling. Sharding splits data across nodes for write and size scaling."],
+["System design","What is a CDN for?","Serving static and cacheable content from locations near the user to cut latency and origin load."],
+["System design","How much downtime is 99.9 percent per year?","About 8.8 hours."],
+["Auth","Authentication vs authorization?","Authentication proves who you are. Authorization decides what you may do."],
+["Auth","Three parts of a JWT?","Header, payload, signature, base64url-encoded and joined by dots. The payload is readable, not encrypted."],
+["Auth","How do you store passwords?","Hashed with a slow, salted algorithm such as argon2id or bcrypt. Never plain, never a fast hash like SHA-256 alone."],
+["Auth","XSS vs CSRF?","XSS runs attacker script in your page. CSRF makes the user's browser send an unwanted authenticated request from another site."],
+["Auth","How do you prevent SQL injection?","Parameterized queries or prepared statements. Never build SQL by joining user input into a string."],
+["Auth","Why a short access token plus a refresh token?","A stolen access token expires quickly. The refresh token is stored more safely, can be rotated and can be revoked on the server."],
+["Queues","Why put a queue between services?","To decouple them, absorb spikes, retry failures and do slow work outside the request."],
+["Queues","At-least-once delivery means what for consumers?","A message can arrive more than once, so the consumer must be idempotent."],
+["Queues","What is a dead letter queue?","A queue for messages that failed after the allowed retries, kept for inspection and replay."],
+["Queues","How does Kafka keep order?","Only within one partition. Messages with the same key go to the same partition."],
+["Queues","Kafka vs RabbitMQ in one line?","Kafka is a durable replayable log pulled by consumer groups. RabbitMQ is a broker that routes messages to queues and removes them on ack."],
+["Queues","What is the outbox pattern?","Write the event to an outbox table in the same database transaction as the data change. A relay publishes it later, so they cannot disagree."],
+["DevOps","git merge vs git rebase?","Merge joins histories with a merge commit. Rebase replays your commits on a new base for a linear history, rewriting them."],
+["DevOps","git reset vs git revert?","reset moves the branch pointer and can drop commits. revert adds a new commit that undoes an old one, safe for shared branches."],
+["DevOps","Image vs container?","An image is a read-only template of layers. A container is a running instance of an image with a writable layer."],
+["DevOps","Container vs virtual machine?","Containers share the host kernel and isolate processes. VMs run a full guest OS on a hypervisor."],
+["DevOps","Why a multi-stage Docker build?","Build with full tooling in one stage and copy only the output into a small runtime image."],
+["DevOps","Blue-green vs canary?","Blue-green switches all traffic between two full environments. Canary sends a small share to the new version first."],
+["GenAI","What is a token?","A piece of text, often a word part, that the model reads and writes. Cost and context limits are counted in tokens."],
+["GenAI","What does temperature do?","It scales randomness in sampling. Low is more focused and repeatable, high is more varied."],
+["GenAI","What is a hallucination?","Fluent output that is not supported by the facts or the given context."],
+["GenAI","Fine-tuning vs RAG?","Fine-tuning changes model weights for style or skill. RAG adds fresh or private knowledge to the prompt at query time."],
+["GenAI","What is prompt injection?","Text in user input or retrieved content that tries to override the instructions of the system."],
+["GenAI","Why stream LLM responses?","The total time is the same, but the user sees the first tokens quickly, so perceived latency drops."],
+["RAG","Steps of a RAG pipeline?","Ingest: load, chunk, embed, store. Query: embed the question, retrieve, optionally rerank, build the prompt, generate with citations."],
+["RAG","What is an embedding?","A vector of numbers that represents the meaning of text, so similar meanings are close together."],
+["RAG","Why overlap chunks?","So a sentence cut at a chunk border still appears whole in one of the chunks."],
+["RAG","What is hybrid search?","Combining keyword search (such as BM25) with vector search, then merging the results, often with reciprocal rank fusion."],
+["RAG","What does a reranker do?","It rescores the top retrieved chunks against the query with a more accurate model and keeps the best few."],
+["RAG","First thing to check when RAG answers are wrong?","Whether the right chunk was retrieved. If not, it is a retrieval problem, not a generation problem."],
+["Agents","What is an agent?","An LLM in a loop that chooses tools, sees the results and decides the next step until the goal is met or a limit stops it."],
+["Agents","Workflow vs agent?","A workflow follows steps fixed in code. An agent lets the model decide the steps at run time."],
+["Agents","What is function calling?","The model returns a structured request (tool name and JSON arguments). Your code runs the tool and sends the result back."],
+["Agents","What is MCP?","Model Context Protocol: an open standard for connecting AI apps to tools, resources and prompts through servers."],
+["Agents","How do you stop an agent from looping forever?","A maximum step count, a token or cost budget, a time limit and detection of repeated identical calls."],
+["Agents","How do you make a destructive tool safe?","Least privilege, a dry run or preview, human approval before execution, idempotency and an audit log."],
+["DSA","Time to look up a key in a hash map?","O(1) on average, O(n) in the worst case."],
+["DSA","When does binary search apply?","On sorted data, or on any search space where the answer is monotonic."],
+["DSA","BFS vs DFS?","BFS uses a queue and finds the shortest path in an unweighted graph. DFS uses a stack or recursion and goes deep first."],
+["DSA","Time complexity of a good comparison sort?","O(n log n)."],
+["DSA","Which pattern for 'longest substring without repeats'?","Sliding window with a set or a map of last positions."],
+["DSA","Memoization vs tabulation?","Memoization is top-down recursion with a cache. Tabulation is bottom-up and fills a table in order."],
+["Behavioral","What does STAR stand for?","Situation, Task, Action, Result. Add what you learned."],
+["Behavioral","Structure of 'tell me about yourself'?","Present (role and stack), past (one or two wins with numbers), future (why this role)."],
+["Behavioral","How do you answer a weakness question?","A real but not role-critical weakness, the concrete action you take and evidence that it is improving."],
+["Behavioral","What do you say when you do not know?","Say so, state what you do know that is close, reason aloud to a likely answer and say how you would confirm it."],
+["Behavioral","Why are you leaving your job?","Talk about what you move toward: scope, learning, product. Never attack your current employer."],
+["Behavioral","What should every STAR result have?","A number or an observable outcome, and your own part in it stated with 'I'."]
+]
+</script>
+<script>
+(() => {
+  const root = document.getElementById('lab-rapid');
+  const dataEl = document.getElementById('rapid-data');
+  if (!root || !dataEl) return;
+  let BANK = [];
+  try { BANK = JSON.parse(dataEl.textContent); } catch (e) { BANK = []; }
+  const $ = s => root.querySelector(s);
+  const sel = $('[data-track]'), qEl = $('[data-q]'), aEl = $('[data-a]'), sumEl = $('[data-sum]');
+  const posEl = $('[data-pos]'), scoreEl = $('[data-score]'), shuf = $('[data-shuffle]');
+  const bReveal = $('[data-reveal]'), bRight = $('[data-right]'), bWrong = $('[data-wrong]'), bSkip = $('[data-skip]');
+  const tracks = [];
+  BANK.forEach(r => { if (tracks.indexOf(r[0]) < 0) tracks.push(r[0]); });
+  ['All tracks'].concat(tracks).forEach(t => {
+    const o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o);
+  });
+  let deck = [], i = 0, right = 0, wrong = 0, skipped = 0, missed = [], by = {};
+
+  function shuffle(a) {
+    for (let k = a.length - 1; k > 0; k--) {
+      const j = Math.floor(Math.random() * (k + 1)); const t = a[k]; a[k] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function start() {
+    deck = BANK.filter(r => sel.value === 'All tracks' || r[0] === sel.value);
+    if (shuf.checked) shuffle(deck);
+    i = 0; right = 0; wrong = 0; skipped = 0; missed = []; by = {};
+    sumEl.textContent = 'Session summary appears when the round ends.';
+    show();
+  }
+  function show() {
+    scoreEl.textContent = right + ' right · ' + wrong + ' wrong';
+    if (i >= deck.length) return finish();
+    const r = deck[i];
+    posEl.textContent = 'Question ' + (i + 1) + ' of ' + deck.length;
+    qEl.textContent = '[' + r[0] + ']  ' + r[1];
+    aEl.textContent = 'Say your answer aloud, then reveal.';
+    bReveal.disabled = false; bSkip.disabled = false; bRight.disabled = true; bWrong.disabled = true;
+  }
+  function mark(ok) {
+    const r = deck[i]; if (!r) return;
+    by[r[0]] = by[r[0]] || { ok: 0, bad: 0 };
+    if (ok) { right++; by[r[0]].ok++; } else { wrong++; by[r[0]].bad++; missed.push(r); }
+    i++; show();
+  }
+  function finish() {
+    posEl.textContent = 'Round finished';
+    qEl.textContent = 'Done. Read the summary, then restart with the weakest track selected.';
+    aEl.textContent = '';
+    bReveal.disabled = true; bSkip.disabled = true; bRight.disabled = true; bWrong.disabled = true;
+    const total = right + wrong;
+    const pct = total ? Math.round(right * 100 / total) : 0;
+    const lines = ['Score: ' + right + ' / ' + total + ' (' + pct + '%), skipped ' + skipped, ''];
+    Object.keys(by).forEach(t => { lines.push(t + ': ' + by[t].ok + ' right, ' + by[t].bad + ' wrong'); });
+    if (missed.length) {
+      lines.push('', 'Revise these:');
+      missed.forEach(r => lines.push('- [' + r[0] + '] ' + r[1] + '  ->  ' + r[2]));
+    } else if (total) lines.push('', 'No misses. Try another track or a mock set.');
+    sumEl.textContent = lines.join('\n');
+  }
+  bReveal.addEventListener('click', () => {
+    const r = deck[i]; if (!r) return;
+    aEl.textContent = r[2];
+    bReveal.disabled = true; bRight.disabled = false; bWrong.disabled = false;
+  });
+  bRight.addEventListener('click', () => mark(true));
+  bWrong.addEventListener('click', () => mark(false));
+  bSkip.addEventListener('click', () => { if (i < deck.length) { skipped++; i++; show(); } });
+  $('[data-restart]').addEventListener('click', start);
+  sel.addEventListener('change', start);
+  start();
+})();
+</script>
+
+<p>The mock runner below reads the question blocks from the track sections of this page, so it never runs out of material. Choose a role and a duration. It gives each question a countdown. When the time is up, or when you finish speaking, reveal the model answer and give yourself 0, 1 or 2 points.</p>
+
+<div class="lab" id="lab-mock">
+  <div class="viz-head"><span>Mock interview runner</span><span class="sp"></span><span data-clock style="font:600 14px var(--mono);margin-right:10px">0:00</span><button class="btn" data-stop>End now</button></div>
+  <div class="lab-body">
+    <div class="lab-row">
+      <label>Role <select data-role>
+        <option value="frontend">Frontend</option>
+        <option value="backend">Backend</option>
+        <option value="fullstack">Full-stack</option>
+        <option value="ai">AI engineer</option>
+        <option value="behavioral">Behavioral only</option>
+      </select></label>
+      <label>Duration <select data-dur>
+        <option value="15">15 minutes</option>
+        <option value="30" selected>30 minutes</option>
+        <option value="45">45 minutes</option>
+        <option value="60">60 minutes</option>
+      </select></label>
+      <label>Per question <select data-per>
+        <option value="120">2 minutes</option>
+        <option value="180" selected>3 minutes</option>
+        <option value="240">4 minutes</option>
+      </select></label>
+      <button class="btn pri" data-start>Start mock</button>
+    </div>
+    <div class="lab-row" data-plan></div>
+    <div class="lab-out" data-q style="font-size:15px">Choose a role and press Start mock.</div>
+    <div class="lab-row">
+      <button class="btn pri" data-reveal disabled>Reveal model answer</button>
+      <span style="font-size:13px">Score yourself:</span>
+      <button class="btn" data-s="0" disabled>0 missed</button>
+      <button class="btn" data-s="1" disabled>1 partial</button>
+      <button class="btn" data-s="2" disabled>2 strong</button>
+    </div>
+    <div data-ans style="font-size:14.5px"></div>
+    <div class="lab-out" data-sum style="margin-top:10px">0 = could not answer. 1 = right idea, missed depth or the follow-up. 2 = clear, correct, with a trade-off.</div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-mock');
+  if (!root) return;
+  const $ = s => root.querySelector(s);
+  const ROLES = {
+    frontend: ['JavaScript core', 'TypeScript', 'Browser, HTTP', 'HTML and CSS', 'React', 'Next.js', 'Vue and Nuxt', 'DSA', 'Behavioral'],
+    backend: ['JavaScript core', 'Node.js', 'Express and API', 'MongoDB', 'PostgreSQL', 'Redis', 'System design', 'Auth and security', 'Queues, Kafka', 'Behavioral'],
+    fullstack: ['JavaScript core', 'React', 'Next.js', 'Node.js', 'Express and API', 'PostgreSQL', 'Redis', 'Auth and security', 'System design', 'Git, Docker', 'Behavioral'],
+    ai: ['Generative AI', 'RAG', 'AI agents', 'Node.js', 'Express and API', 'PostgreSQL', 'System design', 'Behavioral'],
+    behavioral: ['Behavioral']
+  };
+  const qEl = $('[data-q]'), ansEl = $('[data-ans]'), sumEl = $('[data-sum]'), planEl = $('[data-plan]'), clock = $('[data-clock]');
+  const bReveal = $('[data-reveal]'), bStart = $('[data-start]'), sBtns = Array.prototype.slice.call(root.querySelectorAll('[data-s]'));
+  let plan = [], idx = -1, left = 0, timer = null, scores = [], per = 180;
+
+  function shuffle(a) {
+    for (let k = a.length - 1; k > 0; k--) {
+      const j = Math.floor(Math.random() * (k + 1)); const t = a[k]; a[k] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function fmt(s) { const m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
+  function collect(keys) {
+    const main = document.querySelector('main.doc');
+    const groups = [];
+    if (!main) return groups;
+    let cur = null;
+    Array.prototype.forEach.call(main.children, el => {
+      if (el.tagName === 'H2') {
+        const text = el.textContent;
+        const key = keys.filter(k => text.indexOf(k) >= 0)[0];
+        cur = key ? { name: key, qs: [] } : null;
+        if (cur) groups.push(cur);
+      } else if (cur && el.tagName === 'DETAILS' && el.classList.contains('qa')) cur.qs.push(el);
+    });
+    return groups.filter(g => g.qs.length);
+  }
+  function qText(d) {
+    const s = d.querySelector('summary'); if (!s) return '';
+    const c = s.cloneNode(true);
+    Array.prototype.forEach.call(c.querySelectorAll('.lvl'), n => n.remove());
+    return c.textContent.trim();
+  }
+  function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+  function setButtons(reveal, score) {
+    bReveal.disabled = !reveal;
+    sBtns.forEach(b => { b.disabled = !score; });
+  }
+  function start() {
+    stopTimer();
+    const groups = collect(ROLES[$('[data-role]').value] || []);
+    per = parseInt($('[data-per]').value, 10) || 180;
+    const n = Math.max(1, Math.floor(parseInt($('[data-dur]').value, 10) * 60 / per));
+    groups.forEach(g => shuffle(g.qs));
+    plan = [];
+    let round = 0, added = true;
+    while (plan.length < n && added) {
+      added = false;
+      for (let g = 0; g < groups.length && plan.length < n; g++) {
+        if (groups[g].qs[round]) { plan.push({ sec: groups[g].name, el: groups[g].qs[round] }); added = true; }
+      }
+      round++;
+    }
+    scores = []; idx = -1;
+    if (!plan.length) { qEl.textContent = 'No question blocks found for this role.'; return; }
+    planEl.textContent = '';
+    plan.forEach((p, k) => {
+      const s = document.createElement('span'); s.className = 'pill'; s.textContent = (k + 1) + ' ' + p.sec; planEl.appendChild(s);
+    });
+    sumEl.textContent = plan.length + ' questions, ' + fmt(per) + ' each. Speak your answer aloud.';
+    next();
+  }
+  function next() {
+    stopTimer();
+    idx++;
+    ansEl.textContent = '';
+    Array.prototype.forEach.call(planEl.children, (c, k) => c.classList.toggle('hot', k === idx));
+    if (idx >= plan.length) return finish();
+    const p = plan[idx];
+    qEl.textContent = 'Q' + (idx + 1) + ' of ' + plan.length + '  [' + p.sec + ']\n' + qText(p.el);
+    left = per; clock.textContent = fmt(left);
+    setButtons(true, false);
+    timer = setInterval(() => {
+      left--; clock.textContent = fmt(Math.max(left, 0));
+      if (left <= 0) { stopTimer(); reveal(); }
+    }, 1000);
+  }
+  function reveal() {
+    if (idx < 0 || idx >= plan.length) return;
+    stopTimer();
+    ansEl.textContent = '';
+    const src = plan[idx].el;
+    Array.prototype.forEach.call(src.children, ch => {
+      if (ch.tagName === 'SUMMARY') return;
+      const c = ch.cloneNode(true);
+      if (c.tagName === 'DETAILS') { c.open = true; c.removeAttribute('id'); }
+      ansEl.appendChild(c);
+    });
+    setButtons(false, true);
+  }
+  function finish() {
+    stopTimer(); setButtons(false, false);
+    clock.textContent = '0:00';
+    const total = scores.reduce((a, s) => a + s.pts, 0), max = scores.length * 2;
+    const by = {};
+    scores.forEach(s => { by[s.sec] = by[s.sec] || { p: 0, m: 0 }; by[s.sec].p += s.pts; by[s.sec].m += 2; });
+    const pct = max ? Math.round(total * 100 / max) : 0;
+    const lines = ['Final self-score: ' + total + ' / ' + max + ' (' + pct + '%)', ''];
+    Object.keys(by).forEach(k => lines.push(k + ': ' + by[k].p + ' / ' + by[k].m));
+    lines.push('', pct >= 75 ? 'Ready. Keep the weak sections warm.' : pct >= 50 ? 'Close. Revise the sections under half and run again.' : 'Not yet. Go back to the linked teaching pages for the weak sections.');
+    const weak = scores.filter(s => s.pts === 0).map(s => '- ' + s.q);
+    if (weak.length) lines.push('', 'Missed questions:', weak.join('\n'));
+    qEl.textContent = scores.length ? 'Mock finished.' : 'Mock ended before any question was scored.';
+    sumEl.textContent = lines.join('\n');
+  }
+  bStart.addEventListener('click', start);
+  bReveal.addEventListener('click', reveal);
+  sBtns.forEach(b => b.addEventListener('click', () => {
+    if (idx < 0 || idx >= plan.length) return;
+    scores.push({ sec: plan[idx].sec, pts: parseInt(b.dataset.s, 10) || 0, q: qText(plan[idx].el) });
+    next();
+  }));
+  $('[data-stop]').addEventListener('click', () => { if (plan.length) { idx = plan.length; finish(); } });
+})();
+</script>
+
+<div class="note"><p>Both machines store nothing. A refresh clears the score. Write your misses on paper: that list is your real revision plan.</p></div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Quiz: filter to one track, shuffle, answer aloud, reveal, mark honestly.</li>
+  <li>The summary lists every miss with its answer. Revise those first.</li>
+  <li>Mock runner: pick the role from the job description, not the role you wish it was.</li>
+  <li>Score 2 only if you gave the trade-off and could answer the follow-up.</li>
+  <li>Below 50 percent in a section means read its teaching page again, not this sheet.</li>
+</ul></div>
+
+<h2>JavaScript core and async</h2>
+<p>Every round starts here: scope, closures, <code>this</code>, prototypes, the event loop and promises. Full teaching: <a href="../js/01-js-core.html">JS Core</a>, <a href="../js/02-async-event-loop.html">Async JS and the Event Loop</a> and <a href="../js/03-modern-js-patterns.html">Modern JS, Patterns and Polyfills</a>.</p>
+
+<table>
+  <tr><th>Topic</th><th>What to remember</th></tr>
+  <tr><td>Types</td><td>7 primitives: string, number, bigint, boolean, undefined, null, symbol. Everything else is an object. <code>typeof null</code> is <code>'object'</code>, <code>typeof function</code> is <code>'function'</code>.</td></tr>
+  <tr><td>Declarations</td><td><code>var</code>: function scope, hoisted as <code>undefined</code>. <code>let</code>/<code>const</code>: block scope, temporal dead zone. <code>const</code> fixes the binding, not the object.</td></tr>
+  <tr><td>Equality</td><td><code>===</code> no coercion. <code>==</code> coerces. <code>NaN !== NaN</code>. <code>Object.is(NaN, NaN)</code> is true, <code>Object.is(0, -0)</code> is false.</td></tr>
+  <tr><td>Falsy values</td><td><code>false</code>, <code>0</code>, <code>-0</code>, <code>0n</code>, <code>''</code>, <code>null</code>, <code>undefined</code>, <code>NaN</code>. <code>[]</code> and <code>{}</code> are truthy.</td></tr>
+  <tr><td><code>this</code> rules, by priority</td><td><code>new</code>, then explicit (<code>call</code>/<code>apply</code>/<code>bind</code>), then implicit (object before the dot), then default (<code>undefined</code> in strict mode). Arrow functions take <code>this</code> from the enclosing scope.</td></tr>
+  <tr><td>Prototype chain</td><td>Property lookup walks <code>obj</code>, then <code>Object.getPrototypeOf(obj)</code>, up to <code>null</code>. <code>class</code> is syntax over prototypes.</td></tr>
+  <tr><td>Event loop order</td><td>Run the current task to the end, drain all microtasks, maybe render, take the next task.</td></tr>
+  <tr><td>Microtasks</td><td>Promise callbacks, <code>await</code> continuations, <code>queueMicrotask</code>, <code>MutationObserver</code>.</td></tr>
+  <tr><td>Macrotasks (tasks)</td><td><code>setTimeout</code>, <code>setInterval</code>, I/O, UI events, <code>MessageChannel</code>.</td></tr>
+  <tr><td>Promise combinators</td><td><code>all</code>: first rejection wins. <code>allSettled</code>: never rejects. <code>race</code>: first to settle. <code>any</code>: first to fulfil, else <code>AggregateError</code>.</td></tr>
+  <tr><td>Copying</td><td>Spread and <code>Object.assign</code> are shallow. <code>structuredClone</code> is deep but cannot clone functions.</td></tr>
+  <tr><td>Modules</td><td>ES modules: static, live bindings, strict mode by default, evaluated once.</td></tr>
+</table>
+
+<details class="qa" data-level="basic">
+  <summary>What is a closure and where do you use it?</summary>
+  <p>A closure is a function together with the variables of the scope where it was created. The engine keeps that scope alive as long as the function is reachable, so the function can read and change those variables after the outer function has returned. You use it for private state, function factories, memoization, event handlers and every React hook. The cost is memory: whatever the closure captures cannot be garbage collected.</p>
+  <details class="cross"><summary>How can a closure cause a memory leak?</summary><p>A long-lived function, such as a listener or a timer that is never removed, keeps its whole captured scope alive. If that scope holds a large array or a DOM node, it stays in memory. The fix is to remove the listener or clear the timer, and to capture only what you need.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Explain var, let and const.</summary>
+  <p><code>var</code> is function scoped, hoisted and initialised to <code>undefined</code>, and can be redeclared. <code>let</code> and <code>const</code> are block scoped and sit in the temporal dead zone until their line runs. <code>const</code> cannot be reassigned, but an object it points to can still be changed. Default to <code>const</code>, use <code>let</code> when you reassign, avoid <code>var</code>.</p>
+  <details class="cross"><summary>Why does a loop with var and setTimeout print the same number each time?</summary><p>With <code>var</code> there is one variable for the whole function, and the callbacks run after the loop has finished, so all of them read the final value. <code>let</code> creates a new binding for each iteration, so each callback closes over its own value.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Explain the event loop.</summary>
+  <p>JavaScript runs one thing at a time on a call stack. When the stack is empty, the event loop takes one task from the task queue and runs it to completion. After each task it drains the whole microtask queue, including microtasks added while draining. Then the browser may render, and the loop repeats. This is why a promise callback always runs before a <code>setTimeout(fn, 0)</code> scheduled at the same time.</p>
+  <pre><code class="lang-js">console.log('A');
+setTimeout(() =&gt; console.log('B'), 0);
+Promise.resolve().then(() =&gt; console.log('C'));
+console.log('D');
+// A D C B</code></pre>
+  <details class="cross"><summary>What happens if a microtask keeps scheduling another microtask?</summary><p>The microtask queue never becomes empty, so the loop never reaches the next task or a render. The page freezes. Timers do not have this problem because each timer callback is a separate task and rendering can happen between tasks.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How is this decided in JavaScript?</summary>
+  <p><code>this</code> depends on how a function is called, not where it is written. Called with <code>new</code>, it is the new object. Called with <code>call</code>, <code>apply</code> or <code>bind</code>, it is the given object. Called as <code>obj.fn()</code>, it is <code>obj</code>. Called plainly, it is <code>undefined</code> in strict mode. Arrow functions are the exception: they have no own <code>this</code> and use the one from the surrounding scope.</p>
+  <details class="cross"><summary>You pass obj.method as a callback and this is lost. Why and how do you fix it?</summary><p>Passing <code>obj.method</code> copies only the function reference, so the later call is a plain call with no object before the dot. Fix it with <code>obj.method.bind(obj)</code>, with a wrapper arrow <code>() =&gt; obj.method()</code>, or by defining the method as an arrow class field.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between a promise and async/await?</summary>
+  <p>A promise is an object for a value that arrives later, with three states: pending, fulfilled, rejected. <code>async</code>/<code>await</code> is syntax on top of promises. An <code>async</code> function always returns a promise, and <code>await</code> pauses that function and schedules the rest as a microtask when the awaited promise settles. Errors become rejections and you catch them with <code>try</code>/<code>catch</code>.</p>
+  <details class="cross"><summary>Three independent requests are awaited one after another. What is wrong?</summary><p>They run in sequence, so the total time is the sum of all three. Start them together and wait once: <code>const [a, b, c] = await Promise.all([fa(), fb(), fc()])</code>. Use <code>Promise.allSettled</code> when one failure should not cancel the others.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Debounce vs throttle: explain and write debounce.</summary>
+  <p>Debounce waits until calls stop for a given time and then runs once. It fits search boxes and resize end. Throttle runs at most once per interval while calls continue. It fits scroll and drag handlers.</p>
+  <pre><code class="lang-js">function debounce(fn, wait) {
+  let timer;
+  return function (...args) {
+    clearTimeout(timer);
+    timer = setTimeout(() =&gt; fn.apply(this, args), wait);
+  };
+}</code></pre>
+  <details class="cross"><summary>Why fn.apply(this, args) and not fn(...args)?</summary><p>So the debounced function keeps the <code>this</code> of the call site, for example when it is used as an object method. The inner arrow function takes <code>this</code> from the returned regular function.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between == and ===?</summary>
+  <p><code>===</code> compares type and value with no conversion. <code>==</code> converts the operands to a common type first, which gives results such as <code>'' == 0</code> being true. Use <code>===</code> everywhere. The one accepted use of <code>==</code> is <code>x == null</code>, which is true for both <code>null</code> and <code>undefined</code>.</p>
+  <details class="cross"><summary>Why is [] == ![] true?</summary><p><code>![]</code> is <code>false</code> because an array is truthy. Then <code>[] == false</code> converts both sides to numbers: <code>[]</code> becomes <code>''</code> and then <code>0</code>, and <code>false</code> becomes <code>0</code>. So <code>0 == 0</code> is true.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How does prototypal inheritance work?</summary>
+  <p>Every object has a hidden link to another object called its prototype. When you read a property that the object does not own, the engine looks at the prototype, then at its prototype, until it reaches <code>null</code>. Methods of a <code>class</code> live on <code>ClassName.prototype</code> and are shared by all instances. Writing a property always writes on the object itself, never on the prototype.</p>
+  <details class="cross"><summary>What is the difference between __proto__ and prototype?</summary><p><code>prototype</code> is a property of constructor functions: the object that becomes the prototype of instances made with <code>new</code>. <code>__proto__</code> is an old accessor for the actual prototype link of any object. Use <code>Object.getPrototypeOf</code> instead.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Implement Promise.all.</summary>
+  <p>Return a new promise. Resolve each input with <code>Promise.resolve</code> so plain values work, store each result at its own index, and resolve when the count reaches the input length. Reject on the first rejection.</p>
+  <pre><code class="lang-js">function promiseAll(items) {
+  return new Promise((resolve, reject) =&gt; {
+    const list = Array.from(items);
+    const out = new Array(list.length);
+    let done = 0;
+    if (list.length === 0) return resolve(out);
+    list.forEach((item, i) =&gt; {
+      Promise.resolve(item).then(value =&gt; {
+        out[i] = value;
+        done += 1;
+        if (done === list.length) resolve(out);
+      }, reject);
+    });
+  });
+}</code></pre>
+  <details class="cross"><summary>Why a counter instead of checking out.length?</summary><p>Assigning <code>out[2]</code> first makes the length 3 while two slots are still empty. Results arrive in any order, so only a counter tells you that all of them finished.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How does garbage collection work and what leaks memory in JavaScript?</summary>
+  <p>The engine uses mark and sweep: it starts from roots such as globals and the current stack, marks everything reachable and frees the rest. A leak is memory that is still reachable but no longer needed. Common causes are forgotten timers and listeners, growing caches and maps without a limit, closures that capture large objects, and detached DOM nodes still referenced from JavaScript.</p>
+  <details class="cross"><summary>How would you find a leak in the browser?</summary><p>Take a heap snapshot in the DevTools Memory panel, repeat the suspect action several times, take a second snapshot and compare. Objects that grow with each repeat are the leak. The retainers view shows which reference keeps them alive. <code>WeakMap</code> and <code>WeakRef</code> help when a cache should not keep its keys alive.</p></details>
+</details>
+
+<div class="trap"><p><b>"setTimeout(fn, 0) runs immediately."</b> No. It queues a task that runs after the current code and after all microtasks. The delay is a minimum, not a guarantee.</p></div>
+<div class="trap"><p><b>"const makes the value immutable."</b> No. It only stops reassignment. <code>const a = []; a.push(1)</code> works. Use <code>Object.freeze</code> for a shallow freeze.</p></div>
+<div class="trap"><p><b>"await blocks the thread."</b> No. It pauses only the current <code>async</code> function. The call stack is free and other code runs.</p></div>
+<div class="trap"><p><b>"forEach waits for async callbacks."</b> No. <code>forEach</code> ignores returned promises. Use <code>for...of</code> with <code>await</code> for sequence, or <code>Promise.all(items.map(fn))</code> for parallel.</p></div>
+<div class="trap"><p><b><code>0.1 + 0.2 === 0.3</code> is false.</b> Numbers are 64-bit floats. Compare with a tolerance, or store money as integer minor units.</p></div>
+
+<div class="revise"><h4>Highest-yield facts: JavaScript core and async</h4><ul>
+  <li>Closure = function + its creation scope. It gives private state and it holds memory.</li>
+  <li><code>var</code> is function scoped and hoisted as <code>undefined</code>. <code>let</code>/<code>const</code> are block scoped with a temporal dead zone.</li>
+  <li>Function declarations are hoisted with their body. Function expressions and arrows are not.</li>
+  <li><code>this</code> priority: <code>new</code>, explicit bind, object before the dot, default. Arrows use the outer <code>this</code>.</li>
+  <li><code>call(thisArg, a, b)</code>, <code>apply(thisArg, [a, b])</code>, <code>bind</code> returns a new function and does not call it.</li>
+  <li>Event loop: one task, then all microtasks, then maybe render.</li>
+  <li>Promise callbacks are microtasks. Timers, I/O and UI events are tasks.</li>
+  <li>An <code>async</code> function always returns a promise. A thrown error becomes a rejection.</li>
+  <li><code>Promise.all</code> fails fast. <code>allSettled</code> never rejects. <code>any</code> needs one success. <code>race</code> takes the first settled.</li>
+  <li>Unhandled rejections crash a Node.js process by default in current versions.</li>
+  <li><code>==</code> coerces, <code>===</code> does not. <code>null == undefined</code> is true, <code>null === undefined</code> is false.</li>
+  <li><code>typeof null === 'object'</code>, <code>typeof NaN === 'number'</code>, <code>Array.isArray</code> to detect arrays.</li>
+  <li>Spread is a shallow copy. <code>structuredClone</code> is a deep copy.</li>
+  <li><code>map</code>, <code>filter</code>, <code>reduce</code> do not mutate. <code>sort</code>, <code>reverse</code>, <code>splice</code> mutate. <code>toSorted</code>, <code>toReversed</code>, <code>toSpliced</code> return copies.</li>
+  <li>Default <code>sort()</code> compares as strings: pass <code>(a, b) =&gt; a - b</code> for numbers.</li>
+  <li>Debounce: run after calls stop. Throttle: run at most once per interval.</li>
+  <li><code>??</code> falls back only on <code>null</code>/<code>undefined</code>. <code>||</code> falls back on any falsy value.</li>
+  <li>Event flow: capture down, target, bubble up. <code>stopPropagation</code> stops travel, <code>preventDefault</code> stops the default action.</li>
+</ul></div>
+
+<h2>TypeScript</h2>
+<p>Interviewers test whether you can model data with types and narrow safely, not whether you know every utility. Full teaching: <a href="../js/04-typescript.html">TypeScript</a>.</p>
+
+<table>
+  <tr><th>Tool</th><th>What it does</th><th>Example</th></tr>
+  <tr><td>Union</td><td>One of several types</td><td><code>string | number</code></td></tr>
+  <tr><td>Intersection</td><td>All of several types at once</td><td><code>User &amp; Timestamps</code></td></tr>
+  <tr><td>Literal type</td><td>An exact value as a type</td><td><code>'asc' | 'desc'</code></td></tr>
+  <tr><td>Generic</td><td>A type parameter filled in by the caller</td><td><code>function first&lt;T&gt;(a: T[]): T | undefined</code></td></tr>
+  <tr><td><code>keyof</code></td><td>Union of the keys of a type</td><td><code>keyof User</code> is <code>'id' | 'name'</code></td></tr>
+  <tr><td><code>typeof</code> (type position)</td><td>Type of a value</td><td><code>type Cfg = typeof config</code></td></tr>
+  <tr><td>Indexed access</td><td>Type of a property</td><td><code>User['id']</code></td></tr>
+  <tr><td>Mapped type</td><td>Builds a type by looping over keys</td><td><code>{ [K in keyof T]?: T[K] }</code></td></tr>
+  <tr><td>Conditional type</td><td>Type-level if</td><td><code>T extends string ? 'text' : 'other'</code></td></tr>
+  <tr><td><code>infer</code></td><td>Captures a type inside a conditional type</td><td><code>T extends Promise&lt;infer U&gt; ? U : T</code></td></tr>
+  <tr><td><code>as const</code></td><td>Makes literals readonly and narrow</td><td><code>['a', 'b'] as const</code></td></tr>
+  <tr><td><code>satisfies</code></td><td>Checks against a type, keeps the inferred type</td><td><code>const c = {...} satisfies Config</code></td></tr>
+  <tr><td>Utility types</td><td colspan="2"><code>Partial</code>, <code>Required</code>, <code>Readonly</code>, <code>Pick</code>, <code>Omit</code>, <code>Record</code>, <code>Exclude</code>, <code>Extract</code>, <code>NonNullable</code>, <code>ReturnType</code>, <code>Parameters</code>, <code>Awaited</code></td></tr>
+</table>
+
+<details class="qa" data-level="basic">
+  <summary>Why use TypeScript at all?</summary>
+  <p>TypeScript adds a static type checker on top of JavaScript. It reads your code before it runs and reports wrong property names, missing cases and wrong argument types. Types are removed at build time, so there is no runtime cost. The price is build setup and the time spent modelling types, and it gives no protection against bad data arriving at runtime.</p>
+  <details class="cross"><summary>If types are erased, how do you trust an API response?</summary><p>You do not. Parse it at the boundary with a runtime schema, for example a Zod schema or a hand-written type guard, and derive the static type from that schema. Writing <code>as User</code> on a response is only a promise to the compiler, not a check.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between interface and type?</summary>
+  <p>Both can describe an object shape. An <code>interface</code> can be extended and can be declared twice, in which case the declarations merge. A <code>type</code> alias can name anything: unions, intersections, tuples, primitives, mapped and conditional types. A common rule is <code>interface</code> for object contracts and <code>type</code> for unions and everything else. Pick one rule and keep it across the code base.</p>
+  <details class="cross"><summary>When does declaration merging matter?</summary><p>When you add fields to a type you do not own, for example adding <code>user</code> to the Express <code>Request</code> interface or extending a global <code>Window</code>. Only interfaces and namespaces merge, a <code>type</code> alias cannot be reopened.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>any vs unknown vs never?</summary>
+  <p><code>any</code> switches the checker off for that value: anything is allowed and errors move to runtime. <code>unknown</code> also accepts any value, but you must narrow it before use, so it is the safe choice for untrusted input. <code>never</code> is the type with no values: the return type of a function that always throws, and what remains when every union member has been handled.</p>
+  <details class="cross"><summary>How do you use never for an exhaustiveness check?</summary><p>In the <code>default</code> branch of a switch over a union, assign the value to a variable of type <code>never</code>. If someone adds a new member to the union and forgets a case, that assignment fails to compile and points at the missing case.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What are generics and when do you constrain them?</summary>
+  <p>A generic is a type parameter, so one function or type works with many types and keeps the relation between input and output. A constraint with <code>extends</code> limits what the caller may pass, which lets you use properties of it safely.</p>
+  <pre><code class="lang-ts">function pluck&lt;T, K extends keyof T&gt;(items: T[], key: K): T[K][] {
+  return items.map(item =&gt; item[key]);
+}
+const names = pluck([{ id: 1, name: 'Asha' }], 'name'); // string[]</code></pre>
+  <details class="cross"><summary>Why not just type the parameter as any[]?</summary><p>With <code>any</code> the return type is also <code>any</code>, so the compiler cannot catch a wrong key or a wrong use of the result. The generic version rejects <code>pluck(users, 'nmae')</code> at compile time and knows that the result is <code>string[]</code>.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is type narrowing?</summary>
+  <p>Narrowing is how the compiler reduces a wide type to a specific one inside a branch. It follows <code>typeof</code>, <code>instanceof</code>, <code>in</code>, equality checks, truthiness checks and checks on a discriminant field. You can also write your own type guard, a function that returns <code>value is Type</code>.</p>
+  <pre><code class="lang-ts">type Result =
+  | { status: 'ok'; data: string[] }
+  | { status: 'error'; message: string };
+
+function show(r: Result) {
+  if (r.status === 'ok') return r.data.length; // r is the ok member
+  return r.message;                            // r is the error member
+}</code></pre>
+  <details class="cross"><summary>What is the risk of a custom type guard?</summary><p>The compiler trusts it without checking the body. If the function returns true for a value that is not really that type, every caller gets a wrong type silently. Keep guards small and test them.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Explain Partial, Pick, Omit and Record.</summary>
+  <p><code>Partial&lt;T&gt;</code> makes every property optional, useful for update payloads. <code>Pick&lt;T, K&gt;</code> keeps only the listed keys. <code>Omit&lt;T, K&gt;</code> removes the listed keys. <code>Record&lt;K, V&gt;</code> is an object type with keys <code>K</code> and values <code>V</code>. They are all built from mapped types, so you can write your own.</p>
+  <pre><code class="lang-ts">type MyPartial&lt;T&gt; = { [K in keyof T]?: T[K] };
+type MyPick&lt;T, K extends keyof T&gt; = { [P in K]: T[P] };</code></pre>
+  <details class="cross"><summary>How would you write a DeepPartial?</summary><p>Recurse in the mapped type: <code>type DeepPartial&lt;T&gt; = T extends object ? { [K in keyof T]?: DeepPartial&lt;T[K]&gt; } : T</code>. In real code you usually also special-case arrays and functions.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What does strict mode turn on, and which flag matters most?</summary>
+  <p><code>"strict": true</code> enables a family of checks, including <code>noImplicitAny</code> and <code>strictNullChecks</code>. <code>strictNullChecks</code> matters most: without it <code>null</code> and <code>undefined</code> are allowed in every type, so the compiler cannot warn you about the most common runtime error. New projects should start strict. Old projects can turn flags on one at a time.</p>
+  <details class="cross"><summary>What is the non-null assertion and when is it acceptable?</summary><p><code>value!</code> tells the compiler that the value is not null or undefined, with no runtime check. It is acceptable only when you know something the compiler cannot, such as an element that always exists in your HTML. A real check or optional chaining is safer.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>enum vs union of string literals?</summary>
+  <p>A string literal union such as <code>'admin' | 'user'</code> exists only in the type system and produces no JavaScript. A regular <code>enum</code> produces a runtime object. Unions are simpler, tree-shake fully and work with plain JSON. A common pattern is an <code>as const</code> object plus a type derived from it, which gives both a runtime list and a type.</p>
+  <pre><code class="lang-ts">const ROLES = ['admin', 'editor', 'viewer'] as const;
+type Role = (typeof ROLES)[number]; // 'admin' | 'editor' | 'viewer'</code></pre>
+  <details class="cross"><summary>Why do some build setups forbid enums?</summary><p>Tools that strip types file by file without a full type check cannot handle every enum form, for example <code>const enum</code> across files. Projects that use such tools, or the "erasable syntax only" style, prefer unions and <code>as const</code> objects.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What is structural typing and where does it surprise people?</summary>
+  <p>TypeScript compares types by shape, not by name. If a value has all the required properties with compatible types, it is accepted, even if it was declared as a different type. The surprise is that two concepts with the same shape, such as <code>UserId</code> and <code>OrderId</code> both being <code>string</code>, can be mixed up freely.</p>
+  <details class="cross"><summary>How do you stop UserId and OrderId from being mixed?</summary><p>Use a branded type: <code>type UserId = string &amp; { readonly __brand: 'UserId' }</code>. Plain strings are no longer assignable to it, so you must create the value through one validated function. The brand exists only at compile time.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you type a React component's props, state and events?</summary>
+  <p>Type props with an interface or type and let the function infer its return type. <code>useState</code> infers from the initial value, so give a type argument when the initial value is <code>null</code> or an empty array. Events use React's types such as <code>React.ChangeEvent&lt;HTMLInputElement&gt;</code>. For "children" use <code>React.ReactNode</code>.</p>
+  <pre><code class="lang-tsx">interface ButtonProps extends React.ComponentProps&lt;'button'&gt; {
+  variant?: 'primary' | 'ghost';
+}
+function Button({ variant = 'primary', ...rest }: ButtonProps) {
+  return &lt;button data-variant={variant} {...rest} /&gt;;
+}</code></pre>
+  <details class="cross"><summary>How do you make a component generic, for example a typed list?</summary><p>Declare a type parameter on the function: <code>function List&lt;T&gt;(props: { items: T[]; render: (item: T) =&gt; React.ReactNode })</code>. The item type is inferred from the <code>items</code> prop, so the <code>render</code> callback is typed correctly.</p></details>
+</details>
+
+<div class="trap"><p><b>"TypeScript validates my API data."</b> No. Types are erased. A wrong response shape passes at runtime unless you validate it.</p></div>
+<div class="trap"><p><b><code>as</code> is not a conversion.</b> <code>value as number</code> changes nothing at runtime. It only silences the checker.</p></div>
+<div class="trap"><p><b>Excess property checks apply only to fresh object literals.</b> Assign the same object through a variable first and extra properties are accepted, because typing is structural.</p></div>
+<div class="trap"><p><b><code>object</code>, <code>Object</code> and <code>{}</code> are different.</b> <code>{}</code> accepts every value except <code>null</code> and <code>undefined</code>, including numbers and strings. Use <code>Record&lt;string, unknown&gt;</code> for "some object".</p></div>
+
+<div class="revise"><h4>Highest-yield facts: TypeScript</h4><ul>
+  <li>Types exist only at compile time. Validate external data at runtime.</li>
+  <li><code>unknown</code> is the safe <code>any</code>: narrow before use.</li>
+  <li><code>never</code> = no possible value. Use it for exhaustiveness checks.</li>
+  <li>Interfaces merge and extend. Type aliases name unions, tuples and computed types.</li>
+  <li>Typing is structural: shape matters, names do not.</li>
+  <li>Discriminated union: shared literal field + switch gives safe narrowing.</li>
+  <li>Generics keep the link between input and output types. Constrain with <code>extends</code>.</li>
+  <li><code>keyof T</code> gives the keys. <code>T[K]</code> gives a property type. Mapped types loop over keys.</li>
+  <li><code>Partial</code>, <code>Required</code>, <code>Readonly</code>, <code>Pick</code>, <code>Omit</code>, <code>Record</code>, <code>ReturnType</code>, <code>Awaited</code> are the utilities to know.</li>
+  <li><code>as const</code> makes literal, readonly types. <code>satisfies</code> checks without widening.</li>
+  <li><code>strictNullChecks</code> is the single most valuable flag.</li>
+  <li>Optional property <code>a?: T</code> means the key may be missing. <code>a: T | undefined</code> means the key is required.</li>
+  <li>Function overloads: several signatures, one implementation.</li>
+  <li>Prefer string literal unions to enums in most application code.</li>
+  <li><code>readonly</code> and <code>private</code> are compile-time only. <code>#field</code> is private at runtime.</li>
+</ul></div>
+
+<h2>Browser, HTTP and web platform</h2>
+<p>This is the "what happens when you type a URL" round: networking, HTTP, caching, storage, rendering and security headers. Full teaching: <a href="../js/05-browser-web-platform.html">Browser, HTTP and Web Platform</a>.</p>
+
+<table>
+  <tr><th>Topic</th><th>What to remember</th></tr>
+  <tr><td>URL to page</td><td>DNS lookup, TCP connect, TLS handshake, HTTP request, response, parse HTML, build DOM and CSSOM, layout, paint, composite.</td></tr>
+  <tr><td>Critical rendering path</td><td>CSS blocks rendering. A plain <code>&lt;script&gt;</code> blocks HTML parsing. Use <code>defer</code>, or <code>type="module"</code> which defers by default.</td></tr>
+  <tr><td>Reflow vs repaint</td><td>Reflow (layout) recalculates geometry and is expensive. Repaint redraws pixels. <code>transform</code> and <code>opacity</code> changes can run on the compositor only.</td></tr>
+  <tr><td>Cache-Control</td><td><code>max-age</code> (fresh time), <code>no-cache</code> (store but revalidate), <code>no-store</code> (never store), <code>private</code> / <code>public</code>, <code>immutable</code>, <code>stale-while-revalidate</code>.</td></tr>
+  <tr><td>Validation</td><td><code>ETag</code> with <code>If-None-Match</code>, or <code>Last-Modified</code> with <code>If-Modified-Since</code>. Unchanged gives <code>304</code> with no body.</td></tr>
+  <tr><td>Storage</td><td>Cookies (sent with requests, about 4 KB), <code>localStorage</code> (persistent, sync, about 5 MB per origin), <code>sessionStorage</code> (per tab), IndexedDB (large, async), Cache API (responses, for service workers).</td></tr>
+  <tr><td>Same-origin policy</td><td>Origin = scheme + host + port. Scripts cannot read responses from another origin unless that server allows it with CORS headers.</td></tr>
+  <tr><td>CORS headers</td><td><code>Access-Control-Allow-Origin</code>, <code>-Allow-Methods</code>, <code>-Allow-Headers</code>, <code>-Allow-Credentials</code>, <code>-Max-Age</code>.</td></tr>
+  <tr><td>Real time</td><td>Polling, long polling, Server-Sent Events (server to client over HTTP), WebSocket (two-way).</td></tr>
+  <tr><td>Core Web Vitals</td><td>LCP good at 2.5 s or less, INP good at 200 ms or less, CLS good at 0.1 or less.</td></tr>
+  <tr><td>Workers</td><td>Web Worker: background thread, no DOM. Service Worker: network proxy for offline and caching, needs HTTPS.</td></tr>
+  <tr><td>HTTP versions</td><td>1.1: one request at a time per connection. 2: multiplexed streams on one TCP connection. 3: QUIC over UDP, no TCP head-of-line blocking.</td></tr>
+</table>
+
+<details class="qa" data-level="basic">
+  <summary>What happens when you type a URL and press Enter?</summary>
+  <p>The browser checks its caches, then resolves the domain to an IP address with DNS. It opens a TCP connection and does a TLS handshake for HTTPS (or uses QUIC for HTTP/3). It sends the HTTP request, and the server returns HTML. The browser parses HTML into the DOM and CSS into the CSSOM, combines them into a render tree, calculates layout, paints and composites layers. Scripts run during this and can change the DOM. A strong answer also names where caching, a CDN and a load balancer sit on that path.</p>
+  <details class="cross"><summary>Where on that path would you look first if the page feels slow?</summary><p>Split it into network and rendering. In the Network panel check time to first byte (server and network) and the size and number of resources. In the Performance panel check long tasks and layout work. TTFB high means a server, database or CDN issue. TTFB low but slow paint means render-blocking resources or heavy JavaScript.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is CORS and why does my request fail only in the browser?</summary>
+  <p>The same-origin policy stops a script on one origin from reading responses from another origin. CORS (Cross-Origin Resource Sharing) is how a server opts in: it returns <code>Access-Control-Allow-Origin</code> with the caller's origin. The browser enforces it. Tools such as curl and server-to-server calls have no same-origin policy, so the same request works there.</p>
+  <details class="cross"><summary>What is a preflight and when is it sent?</summary><p>For a request that is not "simple", for example a JSON <code>POST</code>, a <code>PUT</code>, or one with an <code>Authorization</code> header, the browser first sends an <code>OPTIONS</code> request asking whether the method and headers are allowed. Only if the response allows them does it send the real request. <code>Access-Control-Max-Age</code> lets the browser cache that answer.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Cookies vs localStorage vs sessionStorage?</summary>
+  <p>Cookies are small, are sent automatically with every matching request and can be hidden from JavaScript with <code>HttpOnly</code>. <code>localStorage</code> stays until cleared, is shared by all tabs of the origin and is readable by any script on the page. <code>sessionStorage</code> is the same API but lives for one tab only. Storage is synchronous and stores strings.</p>
+  <details class="cross"><summary>Where would you store an auth token and why?</summary><p>In an <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite</code> cookie, because an XSS bug cannot read it. A token in <code>localStorage</code> can be stolen by any injected script. The cookie approach then needs CSRF protection, which <code>SameSite</code> plus a CSRF token or origin check provides.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How does HTTP caching work?</summary>
+  <p>The server sends <code>Cache-Control</code>. While a response is fresh (<code>max-age</code>), the browser or CDN reuses it with no request. When it is stale, the cache revalidates with <code>If-None-Match</code> and the stored <code>ETag</code>. If nothing changed, the server replies <code>304 Not Modified</code> and the stored body is reused. Files with a content hash in the name get a long <code>max-age</code> with <code>immutable</code>. HTML gets <code>no-cache</code> so users see new deploys.</p>
+  <details class="cross"><summary>What is the difference between no-cache and no-store?</summary><p><code>no-cache</code> allows storing but forces a revalidation before each reuse. <code>no-store</code> forbids storing at all and is for sensitive data. People often write <code>no-cache</code> when they mean <code>no-store</code>.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What are the Core Web Vitals and how do you improve each?</summary>
+  <p>LCP (Largest Contentful Paint) measures when the main content appears: improve it with faster server response, a preloaded and well-sized hero image and less render-blocking CSS and JS. INP (Interaction to Next Paint) measures the delay between an interaction and the next frame: improve it by breaking long tasks, doing less work in handlers and deferring non-urgent updates. CLS (Cumulative Layout Shift) measures unexpected movement: reserve space for images, ads and late content.</p>
+  <details class="cross"><summary>Lab score is good but field data is bad. Why?</summary><p>Lab tools run on one fast device with one network profile and no real interaction. Field data comes from real users on slow phones, with third-party scripts, logged-in states and long sessions. Trust field data, and reproduce with CPU and network throttling.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>WebSocket vs Server-Sent Events vs polling?</summary>
+  <p>Polling asks again and again: simple, wasteful. SSE is one long HTTP response on which the server pushes text events. It is one-way, reconnects by itself and works with normal HTTP infrastructure. WebSocket upgrades the connection to a two-way channel for text and binary. Use SSE for feeds, notifications and LLM token streaming. Use WebSocket for chat, collaboration and games.</p>
+  <details class="cross"><summary>What makes WebSockets harder to scale?</summary><p>Each connection is long-lived and stateful, so a server holds memory per client and a load balancer must keep the connection on one instance. To send a message to a user connected to another instance you need a shared pub/sub layer such as Redis. Deploys must drain connections and clients must reconnect.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What are reflow and repaint, and how do you avoid layout thrashing?</summary>
+  <p>Reflow recalculates positions and sizes. Repaint redraws pixels without changing geometry. Layout thrashing happens when code writes a style and then reads a layout value such as <code>offsetHeight</code> in a loop, which forces a synchronous reflow on every pass. Batch all reads first, then all writes, and animate <code>transform</code> and <code>opacity</code> instead of <code>top</code> or <code>width</code>.</p>
+  <details class="cross"><summary>How do you render a list of 50,000 rows?</summary><p>Do not put them all in the DOM. Use virtualization (windowing): render only the rows in the viewport plus a small buffer and position them inside a tall container. Add pagination or infinite loading on the data side.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What changed from HTTP/1.1 to HTTP/2 to HTTP/3?</summary>
+  <p>HTTP/1.1 handles one request at a time per connection, so browsers open several connections. HTTP/2 multiplexes many streams over one TCP connection, with binary framing and header compression. But one lost TCP packet stalls all streams. HTTP/3 runs on QUIC over UDP, where streams are independent and the connection setup includes TLS 1.3, so handshakes are faster.</p>
+  <details class="cross"><summary>Does bundling everything into one file still make sense with HTTP/2?</summary><p>Less than before. Many small requests are cheap, so code splitting by route is the better default. Bundling still helps compression and avoids request waterfalls, so the practical answer is a moderate number of chunks, not one file and not thousands.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How does HTTPS work at a high level?</summary>
+  <p>TLS gives encryption, integrity and server identity. In the handshake the server presents a certificate signed by a certificate authority that the browser trusts. Client and server use an asymmetric key exchange to agree on a shared secret, then switch to fast symmetric encryption for the data. TLS 1.3 needs one round trip for a new connection.</p>
+  <details class="cross"><summary>What does HSTS add?</summary><p>The <code>Strict-Transport-Security</code> header tells the browser to use HTTPS for this host for a given time, even if the user types <code>http://</code>. It prevents downgrade attacks on later visits.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Which security headers should a web app send?</summary>
+  <p><code>Content-Security-Policy</code> limits where scripts and other resources can load from and is the main defence in depth against XSS. <code>Strict-Transport-Security</code> forces HTTPS. <code>X-Content-Type-Options: nosniff</code> stops MIME sniffing. <code>frame-ancestors</code> in CSP (or <code>X-Frame-Options</code>) blocks clickjacking. <code>Referrer-Policy</code> limits what the referrer leaks. Cookies get <code>HttpOnly</code>, <code>Secure</code> and <code>SameSite</code>.</p>
+  <details class="cross"><summary>Why is a CSP with 'unsafe-inline' weak?</summary><p>Because injected inline scripts are exactly what XSS produces, and that keyword allows them. A strong policy uses nonces or hashes for the scripts you trust and blocks all other inline code.</p></details>
+</details>
+
+<div class="trap"><p><b>"CORS is a server-side security feature."</b> The server only sends headers. The browser enforces them. CORS does not protect your API from non-browser clients, so you still need authentication.</p></div>
+<div class="trap"><p><b><code>Access-Control-Allow-Origin: *</code> with credentials does not work.</b> With cookies or auth the server must echo a specific origin and send <code>Access-Control-Allow-Credentials: true</code>.</p></div>
+<div class="trap"><p><b>"localStorage is safe for tokens because it is same-origin."</b> Any script running on your page, including an injected one, can read it.</p></div>
+<div class="trap"><p><b>FID is no longer a Core Web Vital.</b> INP replaced it in 2024. INP looks at all interactions, not only the first.</p></div>
+
+<div class="revise"><h4>Highest-yield facts: Browser, HTTP and web platform</h4><ul>
+  <li>URL flow: DNS, TCP, TLS, HTTP, parse, DOM + CSSOM, layout, paint, composite.</li>
+  <li>Origin = scheme + host + port. Same-origin policy blocks reading cross-origin responses.</li>
+  <li>CORS is enforced by the browser from headers sent by the server.</li>
+  <li>Preflight = <code>OPTIONS</code> request before non-simple cross-origin requests.</li>
+  <li>Safe methods: GET, HEAD, OPTIONS. Idempotent: those plus PUT and DELETE.</li>
+  <li>Status families: 2xx success, 3xx redirect, 4xx client error, 5xx server error.</li>
+  <li>301 permanent, 302 temporary, 304 not modified, 307/308 keep the method.</li>
+  <li>400 bad input, 401 not authenticated, 403 not allowed, 404 not found, 409 conflict, 422 validation, 429 rate limited.</li>
+  <li>500 server bug, 502 bad gateway, 503 unavailable, 504 gateway timeout.</li>
+  <li><code>no-cache</code> = revalidate. <code>no-store</code> = never store. Hashed assets: long <code>max-age</code>, <code>immutable</code>.</li>
+  <li>Cookie flags: <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite</code> (Lax is the usual browser default).</li>
+  <li><code>defer</code> keeps order and waits for parsing. <code>async</code> runs when ready.</li>
+  <li>LCP 2.5 s, INP 200 ms, CLS 0.1 are the "good" thresholds.</li>
+  <li>Animate <code>transform</code> and <code>opacity</code>. Avoid read-write-read layout loops.</li>
+  <li>SSE: one-way over HTTP with auto reconnect. WebSocket: two-way, stateful.</li>
+  <li>HTTP/2 multiplexes on TCP. HTTP/3 uses QUIC on UDP.</li>
+  <li>Service workers need HTTPS and act as a programmable network proxy.</li>
+</ul></div>
+
+<h2>HTML and CSS</h2>
+<p>Frontend rounds check semantics, accessibility, layout and specificity, often with a small "build this layout" task. Full teaching: <a href="../js/06-html-css.html">HTML and CSS</a>.</p>
+
+<table>
+  <tr><th>Topic</th><th>What to remember</th></tr>
+  <tr><td>Semantic elements</td><td><code>header</code>, <code>nav</code>, <code>main</code>, <code>article</code>, <code>section</code>, <code>aside</code>, <code>footer</code>, <code>button</code>, <code>label</code>. They give meaning to assistive technology and search engines.</td></tr>
+  <tr><td>Box model</td><td>Content, padding, border, margin. <code>box-sizing: border-box</code> makes width include padding and border.</td></tr>
+  <tr><td>Display</td><td><code>block</code> takes the full row. <code>inline</code> ignores width and height. <code>inline-block</code> flows inline but accepts size. <code>none</code> removes from layout.</td></tr>
+  <tr><td>Position</td><td><code>static</code> default, <code>relative</code> offsets itself, <code>absolute</code> relative to nearest positioned ancestor, <code>fixed</code> relative to viewport, <code>sticky</code> switches at a scroll threshold.</td></tr>
+  <tr><td>Specificity</td><td>(ids, classes/attributes/pseudo-classes, elements). Inline styles beat selectors. Later rule wins a tie.</td></tr>
+  <tr><td>Flexbox</td><td>One axis. <code>justify-content</code> = main axis, <code>align-items</code> = cross axis, <code>flex: 1</code> = grow and shrink from a zero basis, <code>gap</code>.</td></tr>
+  <tr><td>Grid</td><td>Two axes. <code>grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))</code> gives a responsive grid with no media query.</td></tr>
+  <tr><td>Centre anything</td><td><code>display: grid; place-items: center;</code> or flex with <code>justify-content</code> and <code>align-items</code> set to <code>center</code>.</td></tr>
+  <tr><td>Units</td><td><code>px</code> fixed, <code>em</code> relative to own font size, <code>rem</code> to root, <code>%</code> to parent, <code>vw</code>/<code>vh</code> to viewport, <code>dvh</code> handles mobile browser bars.</td></tr>
+  <tr><td>Responsive</td><td>Mobile first with <code>min-width</code> media queries, fluid sizes with <code>clamp()</code>, container queries for component-level rules.</td></tr>
+  <tr><td>Stacking</td><td><code>z-index</code> works on positioned and flex/grid items, and only inside its stacking context.</td></tr>
+  <tr><td>Accessibility</td><td>Native elements first, labels for inputs, <code>alt</code> text, visible focus, keyboard support, contrast, ARIA only when native HTML cannot express it.</td></tr>
+</table>
+
+<details class="qa" data-level="basic">
+  <summary>What is semantic HTML and why does it matter?</summary>
+  <p>Semantic HTML means choosing elements for their meaning, not their look: <code>button</code> for actions, <code>a</code> for navigation, <code>nav</code>, <code>main</code>, headings in order. Browsers give these elements built-in behaviour such as focus, keyboard activation and a role in the accessibility tree. Screen readers and search engines rely on that. A <code>div</code> with a click handler has none of it.</p>
+  <details class="cross"><summary>What do you have to add to make a div behave like a button?</summary><p><code>role="button"</code>, <code>tabindex="0"</code>, key handlers for Enter and Space, a focus style and disabled handling. That is why the correct answer is to use <code>&lt;button&gt;</code>.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Explain the box model and box-sizing.</summary>
+  <p>Every element is a box made of content, padding, border and margin. By default (<code>content-box</code>) <code>width</code> sets only the content, so padding and border make the box larger. With <code>border-box</code> the declared width includes padding and border, which makes layouts predictable. Most projects set <code>box-sizing: border-box</code> on everything.</p>
+  <details class="cross"><summary>What is margin collapsing?</summary><p>Vertical margins of adjacent block elements, and of a parent and its first or last child, combine into one margin equal to the larger of the two. It does not happen inside flex or grid containers, or when padding or a border separates the margins.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How is CSS specificity calculated?</summary>
+  <p>Count ids, then classes, attributes and pseudo-classes, then element names. Compare the three counts from left to right: one id beats any number of classes. Inline styles beat selectors. If specificity is equal, the rule that comes later wins. <code>!important</code> jumps above normal rules and should be a last resort.</p>
+  <details class="cross"><summary>How do you keep specificity under control in a large code base?</summary><p>Keep selectors flat, usually one class. Use a naming convention, CSS Modules, utility classes or scoped styles so selectors do not collide. Cascade layers (<code>@layer</code>) let you order groups of styles, and <code>:where()</code> adds zero specificity.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Flexbox vs Grid: when do you use each?</summary>
+  <p>Flexbox arranges items along one axis and lets content decide the sizes. It fits navbars, button rows and centring. Grid defines rows and columns first and places items into them. It fits page layouts and card grids. They combine well: Grid for the page, Flexbox inside the components.</p>
+  <pre><code class="lang-css">.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}</code></pre>
+  <details class="cross"><summary>What does flex: 1 expand to?</summary><p><code>flex-grow: 1; flex-shrink: 1; flex-basis: 0%</code>. Items start from zero and share the free space equally. A flex item also has <code>min-width: auto</code>, so long content can refuse to shrink until you set <code>min-width: 0</code>.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Explain the position values.</summary>
+  <p><code>static</code> is normal flow. <code>relative</code> keeps its space and moves visually by the offsets, and becomes the reference for absolute children. <code>absolute</code> leaves the flow and positions against the nearest positioned ancestor. <code>fixed</code> positions against the viewport. <code>sticky</code> acts like relative until its scroll threshold, then sticks inside its scrolling container.</p>
+  <details class="cross"><summary>Why does position: sticky sometimes not work?</summary><p>Common causes: no <code>top</code> (or other inset) value, an ancestor with <code>overflow: hidden</code>, <code>auto</code> or <code>scroll</code> that becomes the scroll container, or a parent that is no taller than the sticky element so there is no room to stick.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>My z-index: 9999 element is still behind another element. Why?</summary>
+  <p><code>z-index</code> only compares elements inside the same stacking context. A stacking context is created by, among others, a positioned element with a <code>z-index</code>, <code>opacity</code> below 1, <code>transform</code>, <code>filter</code> and <code>isolation: isolate</code>. If your element sits inside a context that is itself below another context, no number can lift it out.</p>
+  <details class="cross"><summary>How do you fix it for modals?</summary><p>Render the modal at the top of the document, for example with a React portal or Vue <code>Teleport</code>, or use the native <code>&lt;dialog&gt;</code> element or the popover API, which display in the browser's top layer above all stacking contexts.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you make a site responsive?</summary>
+  <p>Start with the viewport meta tag and a mobile-first base style. Use fluid layout with flex, grid and relative units, then add <code>min-width</code> media queries where the design breaks. Use <code>clamp()</code> for fluid type, responsive images with <code>srcset</code> and <code>sizes</code>, and container queries when a component must adapt to its own width instead of the screen.</p>
+  <details class="cross"><summary>Media query vs container query?</summary><p>A media query looks at the viewport or device. A container query looks at the size of an ancestor marked with <code>container-type</code>. A card that sits in a narrow sidebar on a wide screen needs a container query.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What are the basics of web accessibility you apply?</summary>
+  <p>Use native elements, a logical heading order and landmarks. Every input has a label, every meaningful image has <code>alt</code> text. Everything works with a keyboard and has a visible focus style. Colour contrast meets WCAG AA, which is 4.5 to 1 for normal text. Dynamic changes are announced with live regions, and focus is managed when a dialog opens and closes.</p>
+  <details class="cross"><summary>How do you test accessibility?</summary><p>Tab through the page with no mouse, run an automated checker such as Lighthouse or axe for the easy issues, and test the main flows with a screen reader. Automated tools find only part of the problems, so the manual pass matters.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>display: none vs visibility: hidden vs opacity: 0?</summary>
+  <p><code>display: none</code> removes the element from layout and from the accessibility tree. <code>visibility: hidden</code> hides it but keeps its space, and it cannot be clicked. <code>opacity: 0</code> makes it transparent, it keeps its space and still receives clicks and focus.</p>
+  <details class="cross"><summary>How do you hide text visually but keep it for screen readers?</summary><p>Use a "visually hidden" class that clips the element to one pixel with <code>position: absolute</code>, <code>clip-path</code> or <code>clip</code>, and <code>overflow: hidden</code>. Do not use <code>display: none</code>, because screen readers skip it.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you organise CSS in a large application?</summary>
+  <p>Choose one scoping strategy and keep it: CSS Modules, utility-first classes, scoped styles in Vue, or a zero-runtime CSS-in-JS tool. Put design tokens in custom properties so themes and dark mode are one variable switch. Keep global CSS to resets and tokens. The trade-off is between runtime cost, bundle size, and how easily a designer or new developer can change things.</p>
+  <details class="cross"><summary>Why did many teams move away from runtime CSS-in-JS?</summary><p>It generates styles in JavaScript during render, which costs CPU on every render and does not fit React Server Components, which do not run component code in the browser. Build-time solutions and plain CSS avoid both problems.</p></details>
+</details>
+
+<div class="trap"><p><b>"z-index works on any element."</b> It needs a positioned element or a flex or grid item, and it is local to a stacking context.</p></div>
+<div class="trap"><p><b>Percent padding and margin, even top and bottom, are based on the parent's width</b>, not its height.</p></div>
+<div class="trap"><p><b><code>height: 100%</code> does nothing if the parent has no defined height.</b> Use <code>min-height: 100dvh</code> or a flex or grid parent.</p></div>
+<div class="trap"><p><b>ARIA does not add behaviour.</b> <code>role="button"</code> changes what is announced, not what the keyboard does. The first rule of ARIA is to prefer native HTML.</p></div>
+
+<div class="revise"><h4>Highest-yield facts: HTML and CSS</h4><ul>
+  <li>Semantic elements give free keyboard support, roles and SEO meaning.</li>
+  <li>Box model: content, padding, border, margin. Use <code>border-box</code>.</li>
+  <li>Vertical margins of blocks collapse. Not inside flex or grid.</li>
+  <li>Specificity: inline, id, class, element. Ties go to the later rule.</li>
+  <li><code>absolute</code> is relative to the nearest positioned ancestor.</li>
+  <li><code>sticky</code> needs an inset value and no clipping overflow ancestor.</li>
+  <li>Flexbox: one axis. Grid: two axes. <code>gap</code> works in both.</li>
+  <li><code>justify-content</code> = main axis. <code>align-items</code> = cross axis.</li>
+  <li><code>flex: 1</code> = <code>1 1 0%</code>. Add <code>min-width: 0</code> to let content shrink.</li>
+  <li><code>repeat(auto-fit, minmax(220px, 1fr))</code> = responsive grid without media queries.</li>
+  <li><code>rem</code> follows the root font size. <code>em</code> compounds through nesting.</li>
+  <li>Stacking context is created by z-index on positioned elements, opacity, transform, filter.</li>
+  <li>Pseudo-class <code>:hover</code> selects a state. Pseudo-element <code>::before</code> creates a part.</li>
+  <li><code>display: none</code> removes from layout and accessibility tree. <code>visibility: hidden</code> keeps space.</li>
+  <li>Images: <code>alt</code>, width and height to prevent layout shift, <code>loading="lazy"</code> below the fold.</li>
+  <li>WCAG AA contrast: 4.5 to 1 for normal text, 3 to 1 for large text.</li>
+</ul></div>
+
+<h2>React</h2>
+<p>Expect questions on rendering, state, hooks, keys, performance and what React 19 changed. Full teaching: <a href="../react/01-fundamentals.html">Fundamentals</a>, <a href="../react/02-hooks.html">Hooks</a>, <a href="../react/03-intermediate.html">Intermediate React</a>, <a href="../react/04-advanced.html">Advanced React</a>, <a href="../react/05-production.html">Production React</a> and <a href="../react/06-interview.html">Interview Prep</a>.</p>
+
+<table>
+  <tr><th>Hook or API</th><th>Use it for</th><th>Remember</th></tr>
+  <tr><td><code>useState</code></td><td>Local state</td><td>Setter schedules a re-render. Use the updater form <code>set(c =&gt; c + 1)</code> when the next value depends on the previous.</td></tr>
+  <tr><td><code>useReducer</code></td><td>State with many related transitions</td><td>Pure reducer <code>(state, action) =&gt; newState</code>.</td></tr>
+  <tr><td><code>useEffect</code></td><td>Sync with something outside React</td><td>Runs after paint. Cleanup runs before the next run and on unmount.</td></tr>
+  <tr><td><code>useLayoutEffect</code></td><td>Measure or change the DOM before the user sees it</td><td>Runs before paint and blocks it.</td></tr>
+  <tr><td><code>useRef</code></td><td>DOM nodes, mutable values that do not render</td><td>Changing <code>.current</code> does not re-render.</td></tr>
+  <tr><td><code>useMemo</code> / <code>useCallback</code></td><td>Cache a value / a function between renders</td><td>Only useful with a memoised child or an expensive calculation.</td></tr>
+  <tr><td><code>useContext</code></td><td>Read a context value</td><td>Every consumer re-renders when the value changes.</td></tr>
+  <tr><td><code>useTransition</code></td><td>Mark an update as non-urgent</td><td>Keeps input responsive, gives <code>isPending</code>.</td></tr>
+  <tr><td><code>useDeferredValue</code></td><td>Let a value lag behind urgent updates</td><td>Good for a slow list under a fast input.</td></tr>
+  <tr><td><code>useId</code></td><td>Stable ids that match on server and client</td><td>Not for list keys.</td></tr>
+  <tr><td><code>useSyncExternalStore</code></td><td>Subscribe to an external store safely</td><td>What state libraries use underneath.</td></tr>
+  <tr><td><code>use</code> (React 19)</td><td>Read a promise or context during render</td><td>Can be called in conditions. Works with Suspense.</td></tr>
+  <tr><td><code>useActionState</code>, <code>useOptimistic</code>, <code>useFormStatus</code> (React 19)</td><td>Form actions, optimistic UI, pending state of a parent form</td><td>Part of the Actions model.</td></tr>
+  <tr><td><code>React.memo</code></td><td>Skip a re-render when props are shallowly equal</td><td>Broken by new object or function props on each render.</td></tr>
+</table>
+
+<details class="qa" data-level="basic">
+  <summary>What is the virtual DOM and how does reconciliation work?</summary>
+  <p>When state changes, React calls your components again and gets a new tree of plain objects that describe the UI. Reconciliation compares this tree with the previous one. If the element type at a position is the same, React keeps the DOM node and component state and updates what changed. If the type differs, it removes the old subtree and builds a new one. Then it applies the minimal DOM changes in the commit phase. This is not faster than hand-written DOM updates. Its value is that you describe the UI as a function of state and React does the bookkeeping.</p>
+  <details class="cross"><summary>What is Fiber?</summary><p>Fiber is React's internal data structure and algorithm for rendering: one fiber node per component instance, linked as a tree. It lets React split render work into units, pause, resume and prioritise it. That is what makes transitions and Suspense possible. The commit phase is still synchronous.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Why do we need keys, and why is the index a bad key?</summary>
+  <p>A key tells React which list item is which between renders. With stable keys, React moves and keeps the right DOM nodes and state. With the index as key, deleting or inserting at the top shifts every key, so state such as input text stays at the old position and attaches to the wrong item. Index keys are acceptable only for static lists that never reorder.</p>
+  <details class="cross"><summary>How can a key be used to reset a component?</summary><p>Changing the key makes React treat the component as a new one, so it unmounts the old instance and mounts a fresh one with initial state. For example <code>&lt;ProfileForm key={userId} /&gt;</code> resets the form when the user changes, with no effect needed.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What causes a re-render and how do you avoid unnecessary ones?</summary>
+  <p>A component re-renders when its state changes, when its parent re-renders, or when a context value it reads changes. A re-render is only a function call and is often cheap. To cut real waste: keep state close to where it is used, split components so that fast-changing state has few children, pass children as props, memoise with <code>React.memo</code> plus stable props, and split large contexts. Measure with the React DevTools Profiler first.</p>
+  <details class="cross"><summary>Does the React Compiler make useMemo and useCallback obsolete?</summary><p>The React Compiler memoises components and values automatically at build time when your code follows the rules of React, so in a project that has it enabled you write far fewer manual memo hooks. It is opt-in, existing manual memoisation keeps working, and you still need to understand re-renders to debug the cases it skips.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Explain useEffect, its dependency array and cleanup.</summary>
+  <p><code>useEffect</code> runs code after React has updated the screen, to synchronise with something outside React: a subscription, a timer, the network, a browser API. With no array it runs after every render. With <code>[]</code> it runs once after mount. With dependencies it runs when one of them changed, compared with <code>Object.is</code>. The returned cleanup runs before the next run and on unmount.</p>
+  <pre><code class="lang-jsx">useEffect(() =&gt; {
+  const controller = new AbortController();
+  fetch(`/api/users/${id}`, { signal: controller.signal })
+    .then(r =&gt; r.json())
+    .then(setUser)
+    .catch(err =&gt; { if (err.name !== 'AbortError') setError(err); });
+  return () =&gt; controller.abort();
+}, [id]);</code></pre>
+  <details class="cross"><summary>Why does my effect run twice in development?</summary><p>Strict Mode mounts, unmounts and mounts each component again in development to reveal effects with a missing cleanup. It does not happen in production. If the double run breaks something, the effect is missing a cleanup or is doing work that does not belong in an effect.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is a stale closure in a hook?</summary>
+  <p>Each render has its own props and state. A callback created in one render keeps reading the values of that render. If an effect or a timer is created once and never recreated, it keeps the old values forever.</p>
+  <pre><code class="lang-jsx">useEffect(() =&gt; {
+  const id = setInterval(() =&gt; setCount(c =&gt; c + 1), 1000); // updater: no stale read
+  return () =&gt; clearInterval(id);
+}, []);</code></pre>
+  <p>Fix it by listing the value in the dependencies, by using the updater form of the setter, or by reading the latest value from a ref.</p>
+  <details class="cross"><summary>Why not just disable the exhaustive-deps lint rule?</summary><p>The rule points at exactly this bug. Silencing it hides a stale value that will show up later as a wrong UI state. Restructure instead: move the function inside the effect, use the updater form, or remove the dependency by deriving the value during render.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When should you not use useEffect?</summary>
+  <p>Do not use it to derive state from props or other state: compute it during render, with <code>useMemo</code> if it is expensive. Do not use it to react to a user action: put that logic in the event handler. Do not use it to reset state when a prop changes: use a <code>key</code>. Effects are for synchronising with external systems. Extra effects cause extra renders and bugs with ordering.</p>
+  <details class="cross"><summary>Is fetching data in useEffect wrong?</summary><p>It works, but you must handle race conditions, caching, deduplication, loading and error states yourself, and it starts only after render, which creates waterfalls. A data library such as TanStack Query, or the framework's own data loading (server components in Next.js), solves these for you.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Controlled vs uncontrolled components?</summary>
+  <p>A controlled input gets its value from React state and reports changes through <code>onChange</code>, so React is the source of truth and you can validate or format on every keystroke. An uncontrolled input keeps its own value in the DOM and you read it with a ref or from <code>FormData</code> on submit. Controlled gives control, uncontrolled gives less code and fewer renders. Large forms often use a form library that is uncontrolled underneath.</p>
+  <details class="cross"><summary>What does the warning "changing an uncontrolled input to be controlled" mean?</summary><p>The <code>value</code> prop was <code>undefined</code> on the first render and a string later. Start the state with an empty string instead of <code>undefined</code> so the input is controlled from the beginning.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Context vs a state library such as Redux Toolkit or Zustand?</summary>
+  <p>Context passes a value down the tree without prop drilling. It is not a state manager: when the value changes, every consumer re-renders, and it has no selectors. It fits low-frequency values such as theme, locale and the current user. A store library keeps state outside React and lets a component subscribe to a slice, so only components that use the changed slice re-render. Server data belongs in a cache library, not in either of them.</p>
+  <details class="cross"><summary>How do you reduce re-renders caused by Context?</summary><p>Split one big context into several by concern, memoise the provider value so it does not change identity on every render, separate state and dispatch into two contexts, and move fast-changing state into a store with selectors.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What did React 18 and React 19 add that you should know?</summary>
+  <p>React 18 added concurrent rendering: automatic batching of all state updates, <code>useTransition</code>, <code>useDeferredValue</code>, streaming server rendering with Suspense and <code>createRoot</code>. React 19 added Actions: async functions passed to forms and transitions, with <code>useActionState</code>, <code>useFormStatus</code> and <code>useOptimistic</code>. It added the <code>use</code> API to read promises and context in render, made <code>ref</code> a normal prop so <code>forwardRef</code> is no longer needed in new code, supports document metadata tags in components, and made Server Components and Server Functions stable for frameworks.</p>
+  <details class="cross"><summary>How is use different from a normal hook?</summary><p><code>use</code> can be called inside conditions and loops, which normal hooks cannot. Given a promise, it suspends the component until the promise resolves and lets the nearest Suspense boundary show a fallback. The promise should come from a cache or from a server component, not be created fresh on every render.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do Suspense and error boundaries work together?</summary>
+  <p>A Suspense boundary shows a fallback while something below it is not ready: lazy code, data read with <code>use</code>, or streamed server content. An error boundary is a class component with <code>getDerivedStateFromError</code> or <code>componentDidCatch</code> that catches errors thrown during rendering below it and shows a fallback. Together they give declarative loading and error states per region of the page.</p>
+  <details class="cross"><summary>What does an error boundary not catch?</summary><p>Errors in event handlers, in asynchronous code such as timers and promise callbacks, during server rendering, and in the boundary itself. Handle those with <code>try</code>/<code>catch</code> and state, or report them through a global error handler.</p></details>
+</details>
+
+<div class="trap"><p><b>"setState is synchronous."</b> No. It schedules a render. Reading the state variable on the next line still gives the old value, because the variable belongs to the current render.</p></div>
+<div class="trap"><p><b>"React.memo stops all re-renders."</b> It compares props shallowly. A new inline object, array or function prop breaks it. State and context changes inside the component still re-render it.</p></div>
+<div class="trap"><p><b>"useEffect with [] is componentDidMount."</b> Close but not equal: it runs after paint, it captures the first render's values, and in Strict Mode development it runs twice.</p></div>
+<div class="trap"><p><b><code>{count &amp;&amp; &lt;List /&gt;}</code> renders <code>0</code> when count is 0.</b> Use <code>count &gt; 0 &amp;&amp;</code> or a ternary.</p></div>
+<div class="trap"><p><b>Do not copy props into state.</b> The copy does not update when the prop changes. Derive during render, or use a <code>key</code> to reset.</p></div>
+
+<div class="revise"><h4>Highest-yield facts: React</h4><ul>
+  <li>UI = f(state). Render phase computes, commit phase touches the DOM.</li>
+  <li>Render must be pure: no side effects, no mutation of props or state.</li>
+  <li>Re-render causes: own state, parent render, consumed context.</li>
+  <li>State updates are batched and applied on the next render. Use the updater form for sequences.</li>
+  <li>Never mutate state. Create new objects and arrays.</li>
+  <li>Keys must be stable and unique among siblings. A changed key remounts.</li>
+  <li>Same type at the same position keeps state. A different type resets it.</li>
+  <li>Rules of hooks: top level only, React functions only.</li>
+  <li><code>useEffect</code>: after paint. <code>useLayoutEffect</code>: before paint. Always clean up.</li>
+  <li>Dependencies are compared with <code>Object.is</code>. Objects created in render change every time.</li>
+  <li><code>useRef</code> changes do not render. Do not read or write refs during render.</li>
+  <li><code>useMemo</code> caches a value, <code>useCallback</code> a function, <code>React.memo</code> a component render.</li>
+  <li>Context is transport, not state management. All consumers re-render on change.</li>
+  <li>Lift state up to the nearest common parent. Keep it as local as possible.</li>
+  <li>Code split with <code>React.lazy</code> + Suspense. Virtualise long lists.</li>
+  <li>Error boundaries catch render errors only, not handlers or async code.</li>
+  <li>React 18: automatic batching, transitions, streaming SSR. React 19: Actions, <code>use</code>, <code>useOptimistic</code>, ref as a prop.</li>
+  <li>Hydration attaches handlers to server HTML. Server and first client render must match.</li>
+</ul></div>
+
+<h2>Next.js</h2>
+<p>Next.js behaviour differs between versions, mainly around caching. Know the model, then say which version you used. Full teaching: <a href="../nextjs/01-fundamentals-routing.html">Fundamentals and Routing</a>, <a href="../nextjs/02-rendering-data.html">Rendering, Data and Caching</a>, <a href="../nextjs/03-production.html">Production Next.js</a> and <a href="../nextjs/04-interview.html">Interview Prep</a>.</p>
+
+<table>
+  <tr><th>Strategy</th><th>HTML is built</th><th>Good for</th><th>Cost</th></tr>
+  <tr><td>CSR (client-side rendering)</td><td>In the browser</td><td>Private dashboards behind login</td><td>Slow first content, weak SEO</td></tr>
+  <tr><td>SSR (dynamic rendering)</td><td>On every request</td><td>Personalised or always-fresh pages</td><td>Server work per request, higher TTFB</td></tr>
+  <tr><td>SSG (static rendering)</td><td>At build time</td><td>Marketing, docs, blogs</td><td>Stale until the next build or revalidation</td></tr>
+  <tr><td>ISR (revalidation)</td><td>At build, then again in the background after a time or on demand</td><td>Catalogues, listings</td><td>Some users see slightly old data</td></tr>
+  <tr><td>Streaming</td><td>Shell first, slow parts later through Suspense</td><td>Pages with one slow data source</td><td>More complex loading states</td></tr>
+  <tr><td>Partial prerendering</td><td>Static shell at build + dynamic holes streamed per request</td><td>Mostly static pages with a personal part</td><td>Newer feature: check your version</td></tr>
+</table>
+
+<table>
+  <tr><th>File in <code>app/</code></th><th>Role</th></tr>
+  <tr><td><code>page</code></td><td>The UI of a route. Makes the folder a public URL.</td></tr>
+  <tr><td><code>layout</code></td><td>Shared UI that wraps children and keeps state across navigation.</td></tr>
+  <tr><td><code>loading</code></td><td>Suspense fallback for the segment.</td></tr>
+  <tr><td><code>error</code></td><td>Error boundary for the segment. Must be a client component.</td></tr>
+  <tr><td><code>not-found</code></td><td>UI for <code>notFound()</code>.</td></tr>
+  <tr><td><code>route</code></td><td>Route handler: an HTTP endpoint with <code>GET</code>, <code>POST</code> and so on.</td></tr>
+  <tr><td><code>[id]</code>, <code>[...slug]</code>, <code>(group)</code></td><td>Dynamic segment, catch-all segment, route group that does not affect the URL.</td></tr>
+</table>
+
+<details class="qa" data-level="basic">
+  <summary>Why use Next.js instead of plain React?</summary>
+  <p>React is a UI library. Next.js is a framework around it that adds file-based routing, server rendering and static generation, server components, data fetching and caching, API endpoints, image and font optimisation and a production build. You get fast first load and SEO without building that yourself. The trade-off is framework rules, a server to run for dynamic features and behaviour that changes between major versions.</p>
+  <details class="cross"><summary>When would you choose a plain React SPA instead?</summary><p>For an internal tool or dashboard behind login where SEO and first-load speed matter less, where a separate backend already exists and the team wants simple static hosting. A Vite SPA is easier to reason about in that case.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Explain CSR, SSR, SSG and ISR.</summary>
+  <p>CSR sends an almost empty HTML page and JavaScript builds the UI in the browser. SSR builds the HTML on the server for every request. SSG builds the HTML once at build time and serves it from a CDN. ISR is SSG plus regeneration: a page is rebuilt in the background after a time window or when you trigger it. Choose per page: static where possible, dynamic where the content depends on the request.</p>
+  <details class="cross"><summary>How does the App Router decide between static and dynamic rendering?</summary><p>A route is static unless it uses something that is known only at request time, such as <code>cookies()</code>, <code>headers()</code>, the <code>searchParams</code> prop or uncached data. You can also set it explicitly with route segment configuration. The build output shows which routes ended up static or dynamic, so check it.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Server components vs client components?</summary>
+  <p>In the App Router every component is a server component by default. It runs only on the server, can be <code>async</code>, can read the database or secrets directly and sends no JavaScript to the browser. A file that starts with <code>'use client'</code> marks a client component and everything it imports: these are prerendered on the server and then hydrated, and they can use state, effects, event handlers and browser APIs. Keep client components small and at the leaves.</p>
+  <pre><code class="lang-tsx">// app/products/page.tsx  (server component)
+import { AddToCart } from './add-to-cart'; // a 'use client' file
+
+export default async function Page() {
+  const products = await getProducts(); // direct data access on the server
+  return products.map(p =&gt; (
+    &lt;div key={p.id}&gt;{p.name} &lt;AddToCart id={p.id} /&gt;&lt;/div&gt;
+  ));
+}</code></pre>
+  <details class="cross"><summary>Can a client component render a server component?</summary><p>It cannot import one, because imports inside a client file become client code. But a server component can pass server components to a client component as <code>children</code> or another prop. The props that cross the boundary must be serialisable, so no functions except Server Actions.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is hydration and what causes a hydration mismatch?</summary>
+  <p>Hydration is React attaching event handlers and state to HTML that the server already rendered. React expects the first client render to produce the same output. A mismatch happens when the output depends on something that differs between server and browser: <code>Date.now()</code>, <code>Math.random()</code>, time zone and locale formatting, <code>window</code> or <code>localStorage</code> checks during render, invalid HTML nesting such as a <code>div</code> inside a <code>p</code>, or a browser extension changing the DOM.</p>
+  <details class="cross"><summary>How do you fix a value that must differ on the client?</summary><p>Render a stable placeholder first and set the real value in <code>useEffect</code>, which runs only in the browser. Or load that component with client-only rendering. <code>suppressHydrationWarning</code> is for a single known-different text node such as a timestamp, not a general fix.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How does caching work in the App Router?</summary>
+  <p>Think in four places. Request memoisation deduplicates the same fetch inside one render. The data cache stores fetched data across requests on the server. The full route cache stores the rendered output of static routes. The client router cache keeps visited segments in the browser for fast back and forward navigation. You control freshness with time-based revalidation, with tags and <code>revalidateTag</code>, with <code>revalidatePath</code>, or by opting a route into dynamic rendering.</p>
+  <details class="cross"><summary>Is fetch cached by default?</summary><p>It depends on the version. In Next.js 14 <code>fetch</code> in server components was cached by default. From Next.js 15 it is not cached unless you opt in. Newer versions add an explicit opt-in caching model with a <code>'use cache'</code> directive. The safe interview answer: state the version you used, and say that you always set the caching behaviour explicitly instead of relying on defaults.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What are Server Actions and how do you secure them?</summary>
+  <p>A Server Action is an async function marked with <code>'use server'</code>. You pass it to a form's <code>action</code> prop or call it from a client component. Next.js turns the call into a POST request to the server. It removes the need for a hand-written API route for mutations and works with <code>useActionState</code> and revalidation.</p>
+  <pre><code class="lang-ts">'use server';
+import { revalidatePath } from 'next/cache';
+
+export async function renameProject(id: string, formData: FormData) {
+  const user = await requireUser();                    // authenticate
+  const name = String(formData.get('name') ?? '').trim();
+  if (name.length &lt; 2) return { error: 'Name is too short' };
+  await db.project.update({ where: { id, ownerId: user.id }, data: { name } }); // authorize
+  revalidatePath('/projects');
+  return { error: null };
+}</code></pre>
+  <details class="cross"><summary>Why must you validate and authorize inside the action?</summary><p>A Server Action is a public HTTP endpoint. Anyone can call it with any arguments, even if your UI hides the button. Treat it exactly like an API route: check the session, check that this user may touch this record and validate every input.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is middleware used for?</summary>
+  <p>Middleware is code that runs before a request reaches a route. Typical uses are redirects, rewrites, locale detection, setting headers and a quick check that a session cookie exists. It should stay small and fast because it runs on many requests. In the newest Next.js versions this file convention is named <code>proxy</code>, so check the version of the project.</p>
+  <details class="cross"><summary>Is a middleware check enough to protect a page?</summary><p>No. Use it for an early redirect, and verify the session again close to the data: in the server component, route handler or Server Action that reads or writes. Authorisation belongs next to the data access, so a routing mistake cannot expose data.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do next/image, next/font and next/link help performance?</summary>
+  <p><code>next/image</code> serves resized images in modern formats, lazy loads them and reserves space to prevent layout shift. <code>next/font</code> self-hosts fonts and removes the layout shift from late font loading. <code>next/link</code> does client-side navigation and prefetches linked routes when they enter the viewport. Together they improve LCP and CLS with little effort.</p>
+  <details class="cross"><summary>What do you set on the LCP image?</summary><p>Mark the above-the-fold hero image as high priority so it is not lazy loaded and is fetched early, and give correct <code>sizes</code> so the browser picks a file that is not larger than needed. The exact prop name for priority has changed between versions, so follow the docs of your version.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How does streaming with Suspense improve a slow page?</summary>
+  <p>Without streaming, the server waits for all data before it sends any HTML. With streaming, it sends the layout and the ready parts immediately and keeps the response open. Each slow part sits inside a Suspense boundary with a fallback and is sent later as an HTML chunk that replaces the fallback. Time to first byte and first paint improve, and hydration can also happen in pieces.</p>
+  <details class="cross"><summary>How do you avoid a data waterfall in server components?</summary><p>Start independent requests together and await them with <code>Promise.all</code>, or give each slow component its own Suspense boundary so they load in parallel. A waterfall appears when a parent awaits its data before rendering a child that then starts its own request.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you handle authentication in a Next.js app?</summary>
+  <p>Store the session in an <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite</code> cookie, either a session id or a signed token. Read it on the server with <code>cookies()</code>. Do an optimistic redirect in middleware, and do the real check in a small data access layer that every server component, route handler and Server Action calls before touching data. Never trust a role sent from the client.</p>
+  <details class="cross"><summary>What breaks if you read cookies in a layout to protect child pages?</summary><p>Layouts do not re-render on every navigation between their child routes, so the check may not run again. A page or an action could also be reached directly. Check at each page and each data access instead of only in the layout.</p></details>
+</details>
+
+<div class="trap"><p><b>"'use client' means the component renders only in the browser."</b> No. Client components are still prerendered to HTML on the server, then hydrated. Browser-only code must be inside effects or event handlers.</p></div>
+<div class="trap"><p><b>"Server components can use useState or onClick."</b> No. They have no state, no effects and no event handlers. Move the interactive part into a client component.</p></div>
+<div class="trap"><p><b>"fetch is always cached in Next.js."</b> The default changed between major versions. Say which version, and set caching explicitly.</p></div>
+<div class="trap"><p><b><code>NEXT_PUBLIC_</code> variables are public.</b> They are inlined into the browser bundle at build time. Never put a secret in one.</p></div>
+<div class="trap"><p><b>In recent versions <code>params</code>, <code>searchParams</code>, <code>cookies()</code> and <code>headers()</code> are asynchronous.</b> Code written for older versions reads them synchronously and needs an <code>await</code> after upgrade.</p></div>
+
+<div class="revise"><h4>Highest-yield facts: Next.js</h4><ul>
+  <li>App Router lives in <code>app/</code>. A folder with a <code>page</code> file is a route.</li>
+  <li>Components are server components by default. <code>'use client'</code> marks the client boundary.</li>
+  <li>Server components: async, direct data access, zero client JS, no hooks or handlers.</li>
+  <li>Client components are prerendered on the server and hydrated in the browser.</li>
+  <li>Props across the server to client boundary must be serialisable.</li>
+  <li>Static rendering is the default until a request-time API or uncached data makes the route dynamic.</li>
+  <li>SSG = build time. SSR = each request. ISR = static + revalidation. Streaming = shell first.</li>
+  <li>Caching layers: request memoisation, data cache, full route cache, client router cache.</li>
+  <li>Fetch caching default differs by version: 14 cached, 15 and later not. Be explicit.</li>
+  <li>Invalidate with <code>revalidatePath</code> and <code>revalidateTag</code> after a mutation.</li>
+  <li>Server Actions are POST endpoints: validate and authorize every one.</li>
+  <li>Route handlers (<code>route</code> files) are the App Router's API endpoints.</li>
+  <li><code>generateStaticParams</code> prebuilds dynamic routes. <code>generateMetadata</code> sets SEO tags.</li>
+  <li><code>loading</code> = Suspense fallback. <code>error</code> = error boundary and must be a client component.</li>
+  <li>Layouts keep state across navigation and do not re-render for sibling page changes.</li>
+  <li>Hydration mismatch = server HTML differs from the first client render.</li>
+  <li>Only <code>NEXT_PUBLIC_</code> variables reach the browser, and they are baked in at build time.</li>
+  <li>Pages Router equivalents: <code>getStaticProps</code>, <code>getServerSideProps</code>, <code>getStaticPaths</code>, <code>pages/api</code>.</li>
+</ul></div>
+

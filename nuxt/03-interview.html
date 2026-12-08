@@ -1,0 +1,2219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vue and Nuxt Interview Preparation · Vue &amp; Nuxt · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">Vue &amp; Nuxt</span>
+  <h1>Vue and Nuxt Interview Preparation</h1>
+  <p class="lead">A drill page. Questions with the follow-ups interviewers really ask, output prediction, scenario debugging, machine coding with full solutions, comparison tables and a final revision sheet.</p>
+  <div class="meta"><span>⏱ 4 sessions</span><span>Level: basic → senior</span><span>Prereq: Vue 3 Essentials, Nuxt Core</span></div>
+</header>
+
+<p>This page assumes you have read <a href="01-vue-essentials.html">Vue 3 Essentials</a> and <a href="02-nuxt-core.html">Nuxt Core</a>. It does not teach from zero; it trains you to <b>say</b> what you know under pressure. If you claim one to two years of Nuxt, expect the interviewer to go deep on four things: reactivity, the server and client lifecycle, data fetching, and state on the server.</p>
+
+<h3>What you will be able to do</h3>
+<ul>
+  <li>Answer the common Vue and Nuxt questions in a clear three-part shape.</li>
+  <li>Survive four or five levels of follow-up on the core topics.</li>
+  <li>Predict the output of tricky reactivity and SSR snippets.</li>
+  <li>Talk through production scenarios with a method, not guesses.</li>
+  <li>Finish the usual machine-coding tasks in Vue and Nuxt.</li>
+</ul>
+
+<div class="flow" data-title="How to use this page">
+  <div class="step">Learn the shape<p>Read "How to answer" once. Every answer on this page follows it.</p></div>
+  <div class="step">Drill questions<p>Cover the answer, say yours aloud, then compare. Open the follow-ups one by one.</p></div>
+  <div class="step">Predict<p>Write your predicted output before opening each solution.</p></div>
+  <div class="step">Chains<p>Practise the eight deep chains until you can reach the last level without notes.</p></div>
+  <div class="step">Build<p>Code each machine-coding task with a timer, then read the solution.</p></div>
+  <div class="step">Mock and revise<p>Use the mock interview tool, then the rapid-fire table and revision sheet the day before.</p></div>
+</div>
+
+<h2>How to answer</h2>
+
+<p>Interviewers do not grade facts only. They grade whether you understand <b>why</b> and whether you have used the thing in real work. A reliable shape for any "what is X" or "X against Y" question:</p>
+
+<div class="flow" data-title="The shape of a strong answer (30 to 60 seconds)">
+  <div class="step">One line<p>What it is, in plain words. "useState is an SSR-safe shared ref."</p></div>
+  <div class="step">How it works<p>The mechanism underneath. "It stores the value on the per-request Nuxt app under a key and serialises it into the payload."</p></div>
+  <div class="step">When and trade-off<p>When you use it, when you do not. "For small shared values. For rich state with actions I use Pinia."</p></div>
+  <div class="step">Proof<p>One short real example. "We had a user leak from a module-level ref; moving it to useState fixed it."</p></div>
+</div>
+
+<h3>Rules for the conversation</h3>
+<ul>
+  <li><b>Answer the question first, then expand.</b> Do not start with history.</li>
+  <li><b>Use precise words:</b> "track on get, trigger on set", "payload", "hydration", "per-request app instance". Vague words such as "it automatically updates" invite hard follow-ups.</li>
+  <li><b>Offer the trade-off before you are asked.</b> It shows seniority and steers the follow-up to ground you chose.</li>
+  <li><b>If you do not know, say what you do know and reason.</b> "I have not used Vapor mode. I know it compiles templates to direct DOM updates without a virtual DOM, so I would expect less memory per component."</li>
+  <li><b>For debugging questions, give a method:</b> reproduce, narrow down, form a hypothesis, prove it, fix, prevent.</li>
+  <li><b>For coding rounds, talk while you type:</b> state the requirements, name the edge cases, build the simple version first.</li>
+</ul>
+
+<div class="trap"><p><b>Claiming more than you have done.</b> If your CV says "two years of Nuxt", expect "show me how you fetched data" and "what broke in production". Prepare two real stories: one bug you fixed (hydration mismatch, double fetch, state leak, slow page) and one decision you made (rendering mode, store design). Real detail beats a perfect definition.</p></div>
+
+<div class="say"><p>"I have worked with Nuxt for about two years, mostly on a server-rendered product site with a logged-in area. Public pages use SWR route rules, the account area is client-rendered. I use useFetch for page data, Pinia for the cart and session, and Nitro routes as a backend-for-frontend that holds the cookie session. The two problems I learned most from were a hydration mismatch caused by date formatting in different time zones, and a double API call from using $fetch directly in setup."</p></div>
+
+<h3>Mock interview</h3>
+<div class="lab" id="lab-mock">
+  <div class="viz-head"><span>Mock interview randomizer</span><span class="sp"></span><button class="btn pri" data-act="next">Next question</button></div>
+  <div class="lab-body">
+    <div class="lab-row">
+      <label>Level <select data-level><option value="all">All</option><option value="basic">Basic</option><option value="mid">Mid</option><option value="senior">Senior</option></select></label>
+      <label>Time per answer <select data-secs><option value="60">60 s</option><option value="90" selected>90 s</option><option value="120">120 s</option></select></label>
+      <span class="pill" data-t>0:00</span>
+    </div>
+    <p data-q><b>Press "Next question". A random question from this page appears. Answer it aloud before the timer ends.</b></p>
+    <div class="lab-row">
+      <button class="btn" data-act="follow">Ask a follow-up</button>
+      <button class="btn" data-act="reveal">Reveal answer</button>
+      <button class="btn" data-act="stop">Stop timer</button>
+    </div>
+    <div class="lab-out">The tool reads every question block on this page. Nothing is sent anywhere.</div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-mock');
+  if (!root) return;
+  const qEl = root.querySelector('[data-q]');
+  const tEl = root.querySelector('[data-t]');
+  const out = root.querySelector('.lab-out');
+  const levelSel = root.querySelector('[data-level]');
+  const secsSel = root.querySelector('[data-secs]');
+  let current = null, timer = null, left = 0, asked = 0, crossIndex = 0;
+  const seen = [];
+  const fmt = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  const text = el => { const s = el && el.querySelector('summary'); return s ? s.textContent.trim() : ''; };
+  const pool = () => Array.prototype.slice.call(document.querySelectorAll('main.doc details.qa'))
+    .filter(d => levelSel.value === 'all' || d.getAttribute('data-level') === levelSel.value);
+  const stop = () => { if (timer) clearInterval(timer); timer = null; };
+  const start = () => {
+    stop();
+    left = Number(secsSel.value) || 90;
+    tEl.textContent = fmt(left);
+    tEl.classList.remove('hot');
+    timer = setInterval(() => {
+      left -= 1;
+      tEl.textContent = fmt(Math.max(left, 0));
+      if (left <= 0) {
+        stop();
+        tEl.classList.add('hot');
+        out.textContent += '\nTime is up. Finish your sentence, then reveal the answer.';
+      }
+    }, 1000);
+  };
+  const next = () => {
+    const all = pool();
+    if (!all.length) { qEl.textContent = 'No questions found for this level.'; return; }
+    let fresh = all.filter(d => seen.indexOf(d) === -1);
+    if (!fresh.length) { seen.length = 0; fresh = all; }
+    current = fresh[Math.floor(Math.random() * fresh.length)];
+    seen.push(current);
+    asked += 1;
+    crossIndex = 0;
+    qEl.textContent = text(current);
+    const followUps = current.querySelectorAll('details.cross').length;
+    out.textContent = 'Question ' + asked + ' (pool of ' + all.length + ') | level: ' +
+      (current.getAttribute('data-level') || 'n/a') + ' | follow-ups available: ' + followUps +
+      '\nSay: one line, how it works, when not to use it.';
+    start();
+  };
+  const follow = () => {
+    if (!current) { out.textContent = 'Pick a question first.'; return; }
+    const crosses = current.querySelectorAll('details.cross');
+    if (crossIndex >= crosses.length) { out.textContent += '\nNo more follow-ups for this question.'; return; }
+    const c = crosses[crossIndex];
+    crossIndex += 1;
+    qEl.textContent = 'Follow-up: ' + text(c);
+    out.textContent += '\nFollow-up ' + crossIndex + ' of ' + crosses.length + ' asked.';
+    start();
+  };
+  const reveal = () => {
+    if (!current) { out.textContent = 'Pick a question first.'; return; }
+    stop();
+    current.open = true;
+    Array.prototype.forEach.call(current.querySelectorAll('details.cross'), (c, i) => { if (i < crossIndex) c.open = true; });
+    if (current.scrollIntoView) current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  root.addEventListener('click', e => {
+    const btn = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!btn) return;
+    const act = btn.getAttribute('data-act');
+    if (act === 'next') next();
+    if (act === 'follow') follow();
+    if (act === 'reveal') reveal();
+    if (act === 'stop') stop();
+  });
+})();
+</script>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Shape: one line, mechanism, trade-off, real example.</li>
+  <li>Answer first, expand second. Use exact terms.</li>
+  <li>Give the trade-off before being asked.</li>
+  <li>Debugging = reproduce, narrow, hypothesis, prove, fix, prevent.</li>
+  <li>Prepare two real stories: one bug, one decision.</li>
+  <li>Unknown topic: say what you know and reason from it.</li>
+</ul></div>
+
+<h2>Vue basic questions</h2>
+
+<details class="qa" data-level="basic">
+  <summary>What is Vue, in one minute?</summary>
+  <p>Vue is a JavaScript framework for building user interfaces from components. Each component has state, a template and logic. Templates are compiled to render functions, and a reactivity system tracks which state each component reads, so when state changes only the affected components re-render and Vue patches the DOM. It is progressive: usable for one widget or, with the router, Pinia and Nuxt, for a full application.</p>
+  <details class="cross"><summary>What is the main difference from React in how updates happen?</summary><p>React re-runs the component function on state change and diffs the output; children re-render unless memoized. Vue runs <code>setup</code> once, tracks dependencies at run time, and re-runs only the render effects that read the changed state. So Vue needs no dependency arrays and no memo for normal cases.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the Composition API and what is script setup?</summary>
+  <p>The Composition API is a set of functions (<code>ref</code>, <code>computed</code>, <code>watch</code>, lifecycle hooks) used inside a <code>setup</code> function to build component logic, grouped by feature instead of by option type. <code>&lt;script setup&gt;</code> is compile-time sugar for it: top-level variables and imports are available in the template, and macros such as <code>defineProps</code> declare the component's interface.</p>
+  <details class="cross"><summary>How many times does setup run?</summary><p>Once per component instance, when it is created. Updates re-run the render function, not setup. That is why closures in setup are never stale: they read live refs.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>ref against reactive?</summary>
+  <p><code>ref</code> wraps any value and is read through <code>.value</code> (auto-unwrapped in templates). <code>reactive</code> returns a Proxy of an object, used without <code>.value</code>, but it cannot hold primitives, cannot be reassigned, and loses reactivity when destructured. I use <code>ref</code> by default and <code>reactive</code> for a grouped object such as a form.</p>
+  <details class="cross"><summary>Is a ref holding an object deep?</summary><p>Yes. The object is converted with <code>reactive</code>, so nested mutation triggers updates. Use <code>shallowRef</code> to track only replacement of <code>.value</code>.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is a computed property?</summary>
+  <p>A value derived from other reactive state. It is lazy (calculated on first read) and cached until a dependency changes. It must be pure: no side effects and no async. I use it for anything the template shows that can be calculated from state: filtered lists, totals, flags.</p>
+  <details class="cross"><summary>Computed against a method?</summary><p>A method called in the template runs on every render. A computed runs only when its dependencies change. Methods are for event handlers and for calculations that need an argument.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is a watcher and when do you use one?</summary>
+  <p>A watcher runs a callback when a reactive source changes. It is for side effects: calling an API, writing to storage, working with a non-Vue library. <code>watch</code> takes an explicit source and gives new and old values. <code>watchEffect</code> runs immediately and tracks whatever it reads.</p>
+  <details class="cross"><summary>What is wrong with using a watcher to keep one ref equal to a function of another?</summary><p>That is derived state, so a computed is correct. The watcher version needs an extra render pass, can be out of sync for a moment, and is easier to break.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>v-if against v-show?</summary>
+  <p><code>v-if</code> creates and destroys the element and its child components. <code>v-show</code> always renders and toggles CSS <code>display</code>. <code>v-if</code> is cheaper when the content is usually hidden; <code>v-show</code> is cheaper when toggled often and keeps component state.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Why is key needed in v-for?</summary>
+  <p>The key gives each item an identity so that the diff can match old and new nodes and move them, instead of reusing them by position. Without a stable key, DOM state and child component state stay at the old position after insert, delete or sort. Use an id from the data, not the index.</p>
+  <details class="cross"><summary>Can v-if and v-for be on the same element?</summary><p>Avoid it. In Vue 3 <code>v-if</code> runs first and cannot see the loop variable. Filter in a computed, or put <code>v-for</code> on a <code>&lt;template&gt;</code> and <code>v-if</code> inside.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How do components communicate?</summary>
+  <p>Parent to child with props. Child to parent with emitted events. Both together with <code>v-model</code>. Parent markup into a child with slots, and child data back into that markup with scoped slots. Across many levels with provide and inject. Across the app with Pinia.</p>
+  <details class="cross"><summary>Why are props read-only?</summary><p>One-way data flow: the parent owns the data. If children changed it, changes would be hard to trace and would be overwritten on the parent's next render. The child emits an event and the owner changes the state.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How does v-model work?</summary>
+  <p>On an input it is a value binding plus an input listener. On a component it is a <code>modelValue</code> prop plus an <code>update:modelValue</code> event; <code>defineModel()</code> declares both and returns a ref. Named models (<code>v-model:title</code>) allow several per component. Modifiers: <code>.lazy</code>, <code>.number</code>, <code>.trim</code>.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What are slots?</summary>
+  <p>Placeholders in a child template filled by the parent. Default slot for the main content, named slots (<code>#header</code>) for several areas, scoped slots when the child passes data to the slot content (<code>#item="{ row }"</code>). Slot content is compiled in the parent's scope.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Name the lifecycle hooks in order.</summary>
+  <p><code>setup</code>, <code>onBeforeMount</code>, <code>onMounted</code>, then for each update <code>onBeforeUpdate</code> and <code>onUpdated</code>, then <code>onBeforeUnmount</code> and <code>onUnmounted</code>. KeepAlive adds <code>onActivated</code> and <code>onDeactivated</code>. <code>onErrorCaptured</code> catches errors from descendants.</p>
+  <details class="cross"><summary>Parent and child: whose onMounted runs first?</summary><p>The child's. A parent is mounted only when all its children are in the DOM.</p></details>
+  <details class="cross"><summary>Which hooks run on the server?</summary><p>Only <code>setup</code> (and <code>onServerPrefetch</code>). No mount, update or unmount hooks.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is a composable?</summary>
+  <p>A function named <code>useX</code> that uses reactive state and lifecycle hooks to package reusable stateful logic, like a React custom hook. It is called synchronously in setup and returns refs and functions. Examples: <code>useMouse</code>, <code>useDebounce</code>, <code>useLocalStorage</code>.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What does nextTick do?</summary>
+  <p>It returns a promise that resolves after Vue has applied pending state changes to the DOM. Vue batches DOM updates in a microtask, so right after changing state the DOM is still old. Use <code>await nextTick()</code> before focusing, measuring or scrolling to something that just rendered.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What are directives? Name the built-in ones.</summary>
+  <p>Special template attributes starting with <code>v-</code> that apply reactive behaviour to elements: <code>v-if</code>, <code>v-else</code>, <code>v-show</code>, <code>v-for</code>, <code>v-bind</code> (<code>:</code>), <code>v-on</code> (<code>@</code>), <code>v-model</code>, <code>v-slot</code> (<code>#</code>), <code>v-html</code>, <code>v-text</code>, <code>v-once</code>, <code>v-memo</code>, <code>v-pre</code>, <code>v-cloak</code>. Custom directives are objects with hooks such as <code>mounted</code> and <code>updated</code>.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Is v-html safe?</summary>
+  <p>Only with trusted or sanitised content. It sets <code>innerHTML</code>, so user-supplied HTML can run scripts through event attributes: an XSS hole. Interpolation with <code>{{ }}</code> is escaped and safe.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What are template refs?</summary>
+  <p>A way to get the DOM element or child component instance: add <code>ref="name"</code> in the template and read it with <code>useTemplateRef('name')</code> (or a same-named ref before Vue 3.5). It is filled after mount, so use it in <code>onMounted</code> or event handlers. A child using <code>&lt;script setup&gt;</code> exposes nothing unless it calls <code>defineExpose</code>.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is Pinia?</summary>
+  <p>The official Vue store. <code>defineStore</code> creates a store with state, getters (computed) and actions (functions, sync or async). Components call <code>useXStore()</code> and all get the same instance. Use <code>storeToRefs</code> to destructure state reactively. It replaced Vuex: no mutations, flat stores, strong types.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is Vue Router and what are navigation guards?</summary>
+  <p>The official router: it maps URLs to components and handles history. Guards are functions that run during navigation and can allow, cancel or redirect: global (<code>beforeEach</code>), per-route (<code>beforeEnter</code>) and in-component (<code>onBeforeRouteLeave</code>, <code>onBeforeRouteUpdate</code>).</p>
+  <details class="cross"><summary>Are guards a security feature?</summary><p>No. They run in the browser. The server must check access on every API call.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is a Single File Component?</summary>
+  <p>A <code>.vue</code> file with <code>&lt;script&gt;</code>, <code>&lt;template&gt;</code> and <code>&lt;style&gt;</code> for one component. It is compiled at build time into a JavaScript module. <code>&lt;style scoped&gt;</code> limits CSS to the component by adding a unique data attribute to its elements and selectors.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How do you handle events and what are event modifiers?</summary>
+  <p><code>@click="handler"</code> or an inline expression; <code>$event</code> gives the native event. Modifiers remove boilerplate: <code>.prevent</code>, <code>.stop</code>, <code>.once</code>, <code>.self</code>, <code>.capture</code>, <code>.passive</code>, and key modifiers such as <code>@keyup.enter</code>.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What are Teleport and KeepAlive?</summary>
+  <p><code>&lt;Teleport to="body"&gt;</code> renders its content elsewhere in the DOM while keeping it a logical child; used for modals and toasts. <code>&lt;KeepAlive&gt;</code> caches inactive dynamic components instead of destroying them, so their state survives; they get <code>onActivated</code> and <code>onDeactivated</code>.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How do you lazy load a component or a route?</summary>
+  <p>A component: <code>defineAsyncComponent(() =&gt; import('./Heavy.vue'))</code>. A route: <code>component: () =&gt; import('./Page.vue')</code>. The bundler creates a separate chunk that is downloaded on first use. In Nuxt, pages are lazy by default and any component can be prefixed with <code>Lazy</code>.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>setup runs once; render re-runs. ref by default.</li>
+  <li>computed = cached value; watch = side effect.</li>
+  <li>v-if removes; v-show hides. key = identity.</li>
+  <li>Props down, events up, slots for content, provide/inject for depth, Pinia for global.</li>
+  <li>Hooks: setup, mounted, updated, unmounted. Child mounts first. Server runs setup only.</li>
+  <li>nextTick waits for the DOM. v-html is an XSS risk.</li>
+</ul></div>
+
+<h2>Vue intermediate and advanced questions</h2>
+
+<details class="qa" data-level="mid">
+  <summary>How does Vue 3 reactivity work internally?</summary>
+  <p>Reactive objects are Proxies; refs use a getter and setter on <code>.value</code>. Every read calls <code>track(target, key)</code>, which records the currently running effect as a subscriber of that property in a <code>WeakMap → Map → Set</code> structure. Every write calls <code>trigger(target, key)</code>, which schedules those subscribers. Effects are component render functions, computed getters and watchers. Each effect re-collects its dependencies on every run, so the graph always matches the code path actually taken.</p>
+  <details class="cross"><summary>Why Proxy instead of Object.defineProperty?</summary><p>A Proxy intercepts all operations on an object, including adding and deleting properties, array indexes, <code>in</code> and iteration, and supports Map and Set. Vue 2's <code>defineProperty</code> worked per existing property, missed additions and index writes, and had to walk the whole object up front. Proxies also wrap nested objects lazily.</p></details>
+  <details class="cross"><summary>Why does the dependency store use a WeakMap?</summary><p>So that targets no longer referenced by the app can be garbage collected together with their dependency data.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why does destructuring a reactive object lose reactivity?</summary>
+  <p>Tracking happens when a property is read from the proxy. Destructuring reads once and copies the value into a plain variable. Later reads of that variable do not touch the proxy, and writes to the proxy do not change the copy. Use <code>toRefs</code>, <code>toRef</code>, <code>storeToRefs</code>, or keep using <code>state.x</code>.</p>
+  <details class="cross"><summary>Is destructuring props reactive?</summary><p>From Vue 3.5, yes in <code>&lt;script setup&gt;</code>: the compiler rewrites the variable to <code>props.x</code>. For <code>watch</code> or when passing to a composable you still wrap it in a getter.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Explain the difference between watch and watchEffect, including timing.</summary>
+  <p><code>watch(source, cb)</code>: explicit source, lazy (first run only on change unless <code>immediate</code>), gives old and new values. <code>watchEffect(fn)</code>: runs at once, tracks every reactive read made synchronously, no old value. Both batch: by default the callback runs before the component re-renders (<code>flush: 'pre'</code>); <code>'post'</code> runs after the DOM update and <code>'sync'</code> runs on every write.</p>
+  <details class="cross"><summary>What is not tracked in an async watchEffect?</summary><p>Anything read after the first <code>await</code>. Tracking only covers the synchronous part of the function.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How does the update queue work, and why are updates asynchronous?</summary>
+  <p>A reactive write does not render immediately. It puts the component's render job in a queue, skipping it if already queued, and the queue is flushed once in a microtask. Jobs are sorted so parents render before children. This batches many writes into one render and avoids rendering intermediate states. <code>nextTick</code> resolves after the flush.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What compiler optimizations does Vue 3 do?</summary>
+  <p>Static hoisting: static vnodes are created once outside the render function. Patch flags: each dynamic vnode is marked with what can change (text, class, props) so the diff checks only that. Block tree: a flat list of dynamic nodes per stable region, so the diff skips static structure. Cached inline event handlers. Together the update cost is close to the number of dynamic bindings.</p>
+  <details class="cross"><summary>What is Vapor mode?</summary><p>An opt-in compile strategy from the Vue 3.6 line that turns a component into direct DOM operations driven by reactivity, with no virtual DOM for that component. Same SFC syntax, lower memory and update cost. I would check its current stability before using it in production.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>shallowRef, shallowReactive, markRaw, toRaw: when?</summary>
+  <p><code>shallowRef</code>: large data replaced as a whole, or external instances (charts, maps). <code>shallowReactive</code>: only root keys reactive. <code>markRaw</code>: never proxy this object, for example a component definition stored in state. <code>toRaw</code>: get the original object out of a proxy, to pass to a library or to read without tracking.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is provide/inject and is it reactive?</summary>
+  <p>Dependency injection for a subtree: an ancestor calls <code>provide(key, value)</code>, any descendant calls <code>inject(key)</code>. It avoids prop drilling. The value is reactive only if a ref or reactive object is provided. Good practice: a typed <code>InjectionKey</code>, provide a readonly ref plus functions to change it.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What are fallthrough attributes?</summary>
+  <p>Attributes and listeners passed to a component that are not declared as props or emits. They are applied to the root element automatically; <code>class</code> and <code>style</code> merge. For multi-root components or wrapper inputs, set <code>inheritAttrs: false</code> with <code>defineOptions</code> and bind <code>v-bind="$attrs"</code> where you want them.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you make a composable accept a ref, a getter or a plain value?</summary>
+  <p>Type the argument as <code>MaybeRefOrGetter&lt;T&gt;</code> and read it with <code>toValue()</code> inside a watcher or computed, so that refs and getters are tracked and plain values just work.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you cancel stale async work in a watcher?</summary>
+  <p>With the cleanup callback: <code>watch(src, (v, old, onCleanup) =&gt; { const c = new AbortController(); onCleanup(() =&gt; c.abort()); ... })</code>. Vue calls it before the next run and on stop. Vue 3.5 also has <code>onWatcherCleanup</code>.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What problems do mixins have, and what replaced them?</summary>
+  <p>Unclear origin of properties, silent name collisions, and hidden coupling without parameters. Composables replaced them: explicit imports, explicit arguments and return values, renaming on destructure, full type inference.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you handle errors in Vue components?</summary>
+  <p><code>onErrorCaptured</code> in an ancestor builds an error boundary: store the error, render a fallback, return false to stop propagation. <code>app.config.errorHandler</code> is the global catch for reporting. Async code outside Vue's call stack (timers, unawaited promises) needs its own <code>try/catch</code> and a global <code>unhandledrejection</code> listener.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between a setup store and an option store in Pinia?</summary>
+  <p>Option store: an object with <code>state</code>, <code>getters</code>, <code>actions</code>; simple, built-in <code>$reset</code>. Setup store: a function using <code>ref</code>, <code>computed</code> and functions; more flexible (watchers, composables, private helpers) but you must return all state for devtools and SSR, and write your own reset.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do scoped styles work and how do you style a child's inner element?</summary>
+  <p>The compiler adds a unique <code>data-v-xxxx</code> attribute to the component's elements and to its selectors. Child component roots get the parent's attribute too; deeper elements do not, so use <code>:deep(.class)</code>. Slot content is styled with <code>:slotted()</code>. Dynamic values can be bound with <code>v-bind()</code> in CSS.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How is computed implemented, and what does "computed stability" mean?</summary>
+  <p>A computed is a lazy effect with a dirty flag. A dependency change marks it dirty and notifies its subscribers without recomputing. The getter runs on the next read. Since Vue 3.4, when subscribers re-check, the computed is evaluated and they re-run only if its value actually changed, so a computed that returns the same primitive stops the chain. A computed returning a new object each time never looks equal, so it does not get this benefit.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How does the keyed diff algorithm for lists work?</summary>
+  <p>Compare from the start while keys match, then from the end. If only new nodes remain, mount them; if only old remain, unmount them. For the unknown middle, map keys to new indexes, patch matches, remove missing, then compute the longest increasing subsequence of the new index order: those nodes stay, the rest are moved or mounted. The result is the minimum number of DOM moves.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What are the costs and limits of Vue's reactivity?</summary>
+  <p>Memory and CPU for proxies and dependency sets, significant for very large deep data (use <code>shallowRef</code>). Identity: the proxy is not equal to the raw object. Tracking only works for synchronous reads on reactive objects, so destructured values, values passed as arguments and reads after <code>await</code> are not tracked. Non-reactive sources such as <code>Date.now()</code> or browser globals never trigger. Class instances with private fields and some third-party objects break when proxied (use <code>markRaw</code>).</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How would you structure a large Vue application?</summary>
+  <p>By feature, not by file type: each feature folder holds its components, composables, store and API functions. Shared UI in a design-system folder. Server data through one data layer (in Nuxt, <code>useFetch</code> wrappers), client state in small Pinia stores per domain. Rules: components get data by props or composables, not by reaching into many stores; route-level code splitting; typed props and API responses; lint rules that forbid cross-feature imports except through a public index.</p>
+  <details class="cross"><summary>What goes in a store and what does not?</summary><p>In: state shared across distant parts or across navigation (session, cart, preferences). Out: form state, toggles, and server data that belongs to one page, which stays in the component or the fetching layer. Over-centralising makes every component depend on global state and hurts code splitting.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you find and fix unnecessary re-renders in Vue?</summary>
+  <p>Use Vue Devtools' performance timeline and the <code>onRenderTriggered</code> hook to see which key caused a render. Common fixes: pass narrow, stable props (a boolean per row instead of the selected id to every row); do not pass new inline objects or arrays as props; split big components so each reads less state; use computed for derived data; <code>v-memo</code> on huge lists; <code>shallowRef</code> for large data.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What is Suspense and what are its limits?</summary>
+  <p><code>&lt;Suspense&gt;</code> shows a fallback while async dependencies in its subtree resolve: components with top-level <code>await</code> in setup and async components. It coordinates one loading state for a subtree. Limits: still marked experimental, no built-in error slot (use <code>onErrorCaptured</code>), and nested async work makes the whole boundary wait. Nuxt wraps pages in it, which is why <code>await useFetch</code> works in setup.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you test Vue components and composables?</summary>
+  <p>Vitest with Vue Test Utils or Testing Library. Mount the component, interact as a user would, assert on rendered output and emitted events, not on internals. Await DOM updates (<code>await trigger</code>, <code>nextTick</code>, <code>flushPromises</code>). Test composables by calling them inside a small host component or an effect scope. Use a fresh Pinia per test. Mock the network at the boundary.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What breaks when a Vue component is rendered on the server?</summary>
+  <p>Anything that assumes a browser: <code>window</code>, <code>document</code>, <code>localStorage</code> in setup; timers and listeners that are never cleaned up because unmount hooks do not run; module-level state shared across requests; non-deterministic output (time, random) that causes hydration mismatches; and libraries that touch the DOM on import. The rules: browser work in <code>onMounted</code>, per-request state, deterministic rendering.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>get → track, set → trigger. WeakMap → Map → Set of effects.</li>
+  <li>Destructure = copy. toRefs, storeToRefs, getters.</li>
+  <li>Updates batch in a microtask. flush: pre, post, sync.</li>
+  <li>Compiler: hoisting, patch flags, block tree.</li>
+  <li>computed = lazy effect + dirty flag; stable when the value is unchanged.</li>
+  <li>List diff: sync ends, key map, longest increasing subsequence.</li>
+  <li>SSR: no browser APIs in setup, no module state, deterministic output.</li>
+</ul></div>
+
+<h2>Nuxt questions, basic to senior</h2>
+
+<details class="qa" data-level="basic">
+  <summary>What is Nuxt?</summary>
+  <p>A full-stack framework on top of Vue. It adds file-based routing, server-side rendering with hydration, data-fetching composables, auto-imports, a module system and the Nitro server for API routes and deployment to many hosts.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is SSR and why use it?</summary>
+  <p>Server-side rendering builds the page's HTML on the server for each request. Benefits: crawlers and link previews see content, and users see content before JavaScript loads. Costs: server work per request and code that must run in two environments.</p>
+  <details class="cross"><summary>When is SSR the wrong choice?</summary><p>For private, highly interactive apps behind a login with no SEO need, where it adds server cost and hydration complexity for little gain. Use <code>ssr: false</code> there.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is hydration?</summary>
+  <p>The browser step that makes server HTML interactive: Vue runs the app, matches its virtual DOM to the existing DOM and attaches listeners and reactivity, using the payload for data instead of refetching.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How does file-based routing work?</summary>
+  <p>Files in <code>pages/</code> become routes. <code>[id].vue</code> is a dynamic segment, <code>[...slug].vue</code> a catch-all, a same-named file and folder a nested route whose parent renders <code>&lt;NuxtPage /&gt;</code>. Page options go in <code>definePageMeta</code>.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What are auto-imports?</summary>
+  <p>Nuxt inserts import statements at build time for Vue APIs, Nuxt composables, and your <code>components/</code>, <code>composables/</code> and <code>utils/</code>. They are real imports, so they are tree-shaken and typed.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>useFetch, useAsyncData or $fetch?</summary>
+  <p><code>useFetch(url)</code> for loading one endpoint in setup. <code>useAsyncData(key, fn)</code> for any async work in setup. Both run during SSR and pass the result to the client in the payload. <code>$fetch</code> is a plain request helper for event handlers, store actions and server routes.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is a layout?</summary>
+  <p>A wrapper component in <code>layouts/</code> with a <code>&lt;slot /&gt;</code> for the page. <code>default.vue</code> applies automatically; pages choose another with <code>definePageMeta({ layout: 'name' })</code>.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the server directory for?</summary>
+  <p>Nitro code that runs only on the server: <code>server/api</code> for API endpoints, <code>server/routes</code> for routes without the <code>/api</code> prefix, <code>server/middleware</code> for code on every request, <code>server/utils</code> for helpers, <code>server/plugins</code> for server start-up code.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between public and private runtime config?</summary>
+  <p>Top-level <code>runtimeConfig</code> keys are server-only, for secrets. Keys under <code>public</code> are also sent to the browser. Both are overridden at run time by <code>NUXT_</code> and <code>NUXT_PUBLIC_</code> environment variables.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How do you set page titles and meta tags?</summary>
+  <p><code>useSeoMeta</code> for title, description and social tags; <code>useHead</code> for anything else in the head; <code>app.head</code> in the config for defaults. They render into the server HTML.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is new in Nuxt 4 compared with Nuxt 3?</summary>
+  <p>Mainly organisation and defaults, not new concepts. Application code moves into an <code>app/</code> directory with <code>server/</code> beside it, and there is a <code>shared/</code> folder for code used by both. Data fetching defaults are tightened: <code>data</code> from <code>useFetch</code> is a shallow ref and empty values are <code>undefined</code>, and calls with the same key share state. The composables you use daily are the same, and Nuxt 4 still accepts the Nuxt 3 folder layout.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Explain the double-fetch problem.</summary>
+  <p>Code in setup runs on the server and again in the browser during hydration. A bare <code>$fetch</code> there calls the API twice and can produce different data on each side, causing a mismatch. <code>useFetch</code> and <code>useAsyncData</code> store the server result in the payload by key, and the client reads it instead of fetching.</p>
+  <details class="cross"><summary>You use useFetch and still see two calls. Why?</summary><p>A key that differs between server and client, a reactive input changed after hydration, an extra fetch in <code>onMounted</code> or a watcher, a wrapper called twice without a shared key, or a store action called on both sides.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is useState and why not a module-level ref?</summary>
+  <p><code>useState(key, init)</code> is a shared ref stored on the per-request Nuxt app and serialised to the client. A module-level ref on the server is one object shared by all requests, so users can see each other's data and it never gets freed. That is cross-request state pollution.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What rendering modes exist and how do you choose per route?</summary>
+  <p>SSR (default), client-only (<code>ssr: false</code>), prerender at build, and cached rendering with <code>swr</code> or <code>isr</code>. I set them in <code>routeRules</code>: prerender static pages, SWR or ISR for public content that changes sometimes, SSR for request-dependent pages, client-only for private dashboards.</p>
+  <details class="cross"><summary>What must never be in a cached page?</summary><p>Anything personal. The cached HTML is served to everyone.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Route middleware against server middleware?</summary>
+  <p>Route middleware belongs to the Vue app and runs before page navigation: on the server for the first load, again at hydration, and in the browser afterwards. Kinds: named, global (<code>.global</code>), inline. Server middleware belongs to Nitro and runs on every HTTP request before any route. Route middleware steers the UI; API protection must be in the server handlers.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is a plugin and how is it different from a module?</summary>
+  <p>A plugin runs when the Vue app is created (per request on the server, once in the browser) to register things or provide helpers. A module runs at build time and extends Nuxt itself: config, components, plugins, routes.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What do lazy and server: false do in useFetch?</summary>
+  <p><code>lazy: true</code> does not block client navigation; you render a pending state. <code>server: false</code> skips the request during SSR and starts it in the browser after hydration. Use them for secondary, slow or personal data, not for the main SEO content.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What causes hydration mismatches?</summary>
+  <p>Different output on server and client: dates, random values, browser-only data such as <code>localStorage</code> or window size, locale and time zone formatting, invalid HTML nesting, different data on each side, <code>v-if</code> on <code>import.meta.client</code>, extensions or CDN rewriting. Fixes: <code>useState</code> for values computed once, <code>onMounted</code> or <code>&lt;ClientOnly&gt;</code> for browser-only parts, cookies for values the server needs.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you write an API route with validation?</summary>
+  <p>A file such as <code>server/api/items.post.ts</code> exporting <code>defineEventHandler</code>. Read input with <code>readValidatedBody(event, schema.parse)</code> or <code>getValidatedQuery</code> using a Zod schema, check the session, do the work, return an object. Throw <code>createError({ statusCode, statusMessage })</code> for failures.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How does authentication work with SSR?</summary>
+  <p>A session in an httpOnly, secure, sameSite cookie, set by a login route. The cookie comes with the first page request, so the server resolves the user, stores it in <code>useState</code> or Pinia, and renders the right HTML. Middleware redirects; API routes verify the session.</p>
+  <details class="cross"><summary>Why not localStorage?</summary><p>The server cannot read it, so the first render is logged out and flickers, and scripts can steal the token through XSS.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the key in useAsyncData for?</summary>
+  <p>It names the data in the payload and cache. The client uses it to find the server result, calls with the same key share state, and <code>refreshNuxtData(key)</code> targets it. It must be unique and include every input, for example the slug.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you handle errors in Nuxt?</summary>
+  <p><code>createError</code> everywhere. API routes throw it for HTTP errors. Pages read <code>error</code> from <code>useFetch</code> and throw a fatal error for cases such as 404. <code>error.vue</code> renders full-page errors; <code>&lt;NuxtErrorBoundary&gt;</code> isolates a failing section; <code>clearError({ redirect })</code> recovers.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you run code only on the client or only on the server?</summary>
+  <p><code>onMounted</code> for browser-only work in components. <code>import.meta.client</code> and <code>import.meta.server</code> for branches. <code>.client</code> and <code>.server</code> suffixes for plugins and components. <code>&lt;ClientOnly&gt;</code> in templates. Server-only logic lives in <code>server/</code>.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What does NuxtLink do beyond an anchor tag?</summary>
+  <p>Client-side navigation without a reload, automatic prefetch of the target page's code when the link is visible, active-link classes, and correct handling of external links.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you forward the user's cookies in a server-side fetch?</summary>
+  <p><code>useFetch</code> to an internal route forwards them. For <code>$fetch</code> inside <code>useAsyncData</code>, a plugin or a store, use <code>useRequestFetch()</code> or pass <code>headers: useRequestHeaders(['cookie'])</code>.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Describe everything that happens from the request to an interactive page.</summary>
+  <p>Server: Nitro receives the request, runs server middleware, creates a Nuxt app for this request, runs plugins and route middleware, runs page setup and awaits data composables, renders HTML, serialises the payload, responds. Browser: paints the HTML, loads JavaScript, runs plugins and middleware again, runs setup for every component using payload data, hydrates the DOM, runs <code>onMounted</code>. After that, navigation is client-side: middleware, setup and fetches run in the browser.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do swr and isr work and what do they need in production?</summary>
+  <p>Both render on first request and cache the response with a time to live; after expiry the stale response is served while a new one is generated. <code>swr</code> caches in Nitro storage; <code>isr</code> caches on the platform CDN. In production they need a shared cache store when there are several instances, an invalidation path for urgent content changes, and pages free of personal data.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How does Nitro caching work for API routes?</summary>
+  <p><code>defineCachedEventHandler</code> and <code>defineCachedFunction</code> store results in the <code>cache</code> storage mount under a key, with <code>maxAge</code> and optional SWR. The key must include every input that changes the result. The default store is memory per instance; mount Redis or a platform store to share. Never cache per-user responses under a shared key.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you reduce JavaScript and hydration cost in Nuxt?</summary>
+  <p>Lazy components (<code>Lazy</code> prefix) for things not shown at first; lazy hydration for server-rendered sections that do not need immediate interactivity; client-only rendering for heavy widgets; smaller payloads with <code>pick</code>; removing or deferring third-party scripts; bundle analysis to replace heavy libraries; and prerender or cache to remove server time.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What are the security concerns specific to SSR apps?</summary>
+  <p>State leaking between requests through module-level variables. Secrets leaking into the payload or public config. Personal pages being cached and served to others. XSS through <code>v-html</code> or unescaped data in head tags and inline JSON. CSRF because authentication is cookie-based. Open redirects from an unchecked <code>redirect</code> query. Server-side request forgery if a server route fetches a URL supplied by the user. And API routes trusted because "the page checks it", when only the route itself can enforce access.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How would you deploy Nuxt to serverless or edge, and what changes?</summary>
+  <p>Choose the preset for the platform; Nitro builds a function or worker bundle. Changes: no memory between invocations, so sessions and cache move to external stores; cold starts; connection-limited databases need pooling or HTTP drivers; edge runtimes lack parts of Node; ISR uses the platform CDN. The application code stays the same.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you share logic and UI between several Nuxt apps?</summary>
+  <p>Layers: a base Nuxt project with components, composables, config and pages that other apps extend with <code>extends</code>. For build-time behaviour, a custom module. For plain utilities and types, a package in a monorepo. Layers keep conventions (auto-imports, routing) working across apps.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you monitor a Nuxt app in production?</summary>
+  <p>Error tracking on both sides: a plugin hooking <code>vue:error</code> in the browser and a Nitro plugin hooking server errors, tagged with a request id. Server metrics: response time per route, cache hit rate, memory, restarts. Real-user Core Web Vitals. Logs for slow upstream calls. Alerts on error rate and memory growth. And synthetic checks that load key pages and assert no hydration warnings.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Nuxt = Vue + routing + SSR + data + auto-imports + Nitro.</li>
+  <li>Load with useFetch or useAsyncData; act with $fetch.</li>
+  <li>useState or Pinia for shared state; never module-level refs.</li>
+  <li>routeRules: prerender, swr, isr, ssr false. No personal cached HTML.</li>
+  <li>Route middleware = UI; server handlers = security.</li>
+  <li>Plugin = run time; module = build time.</li>
+  <li>Cookie session for SSR auth.</li>
+</ul></div>
+
+<h2>Predict the output</h2>
+
+<p>Write your answer before opening each solution. These are the traps interviewers use most: lost reactivity, ref unwrapping, watcher timing, caching, and code that runs on both server and client.</p>
+
+<div class="predict">
+  <pre><code class="lang-js">import { reactive, toRefs } from 'vue'
+
+const state = reactive({ a: 1, b: 2 })
+const { a } = toRefs(state)
+let { b } = state
+
+a.value = 10
+b = 20
+console.log(state.a, state.b)
+state.a = 100
+console.log(a.value)</code></pre>
+  <details><summary>Show output and why</summary><p><code>10 2</code> then <code>100</code>. <code>a</code> from <code>toRefs</code> is a ref linked to <code>state.a</code> in both directions. <code>b</code> is a plain number copied out of the proxy; changing it changes nothing else.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">import { ref, reactive, isRef } from 'vue'
+
+const count = ref(1)
+const obj = reactive({ count })
+const arr = reactive([count])
+const map = reactive(new Map([['c', count]]))
+
+obj.count++
+console.log(count.value, obj.count, isRef(arr[0]), isRef(map.get('c')))
+
+obj.count = ref(10)
+console.log(count.value, obj.count)</code></pre>
+  <details><summary>Show output and why</summary><p><code>2 2 true true</code> then <code>2 10</code>. A ref inside a reactive <b>object</b> is unwrapped, and <code>obj.count++</code> writes through to the same ref. Refs inside reactive <b>arrays</b> and <b>Maps</b> are not unwrapped. Assigning a new ref to the property replaces the old ref, so the original <code>count</code> is disconnected and stays 2.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">import { ref, watch, watchEffect } from 'vue'
+
+const n = ref(0)
+watchEffect(() =&gt; console.log('effect', n.value))
+watch(n, (v, o) =&gt; console.log('watch', o, '-&gt;', v))
+watch(n, (v) =&gt; console.log('immediate', v), { immediate: true })
+console.log('sync end')
+n.value++
+console.log('after write')</code></pre>
+  <details><summary>Show output and why</summary><p><code>effect 0</code>, <code>immediate 0</code>, <code>sync end</code>, <code>after write</code>, then in the flush: <code>effect 1</code>, <code>watch 0 -&gt; 1</code>, <code>immediate 1</code>. <code>watchEffect</code> and <code>immediate</code> watchers run synchronously at creation. A plain <code>watch</code> is lazy. After the write nothing runs until the microtask flush, which is why <code>after write</code> comes first.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-vue">&lt;script setup&gt;
+import { ref, nextTick } from 'vue'
+const items = ref([1, 2, 3])
+async function add() {
+  items.value.push(4)
+  const ul = document.querySelector('ul')
+  console.log(items.value.length, ul.children.length)
+  await nextTick()
+  console.log(ul.children.length)
+}
+&lt;/script&gt;
+&lt;template&gt;
+  &lt;ul&gt;&lt;li v-for="i in items" :key="i"&gt;{{ i }}&lt;/li&gt;&lt;/ul&gt;
+  &lt;button @click="add"&gt;Add&lt;/button&gt;
+&lt;/template&gt;</code></pre>
+  <details><summary>Show the logs after one click</summary><p><code>4 3</code> then <code>4</code>. State changes synchronously. The DOM is patched later in a microtask; <code>nextTick</code> waits for it.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">import { ref, computed } from 'vue'
+
+const price = ref(10)
+let calls = 0
+const withTax = computed(() =&gt; { calls++; return price.value * 1.1 })
+const label = computed(() =&gt; { calls++; return 'Rs ' + withTax.value.toFixed(0) })
+
+console.log(calls)
+label.value; label.value
+console.log(calls)
+price.value = 10
+label.value
+console.log(calls)
+price.value = 20
+console.log(calls)
+console.log(label.value, calls)</code></pre>
+  <details><summary>Show output and why</summary><p><code>0</code>, <code>2</code>, <code>2</code>, <code>2</code>, <code>Rs 22 4</code>. Computeds are lazy: nothing runs until the first read, which runs both getters once. The second read is cached. Setting the same value triggers nothing. Setting 20 only marks them dirty; no getter runs until someone reads. The final read recomputes both.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-vue">&lt;script setup&gt;
+import { ref } from 'vue'
+const todos = ref([{ id: 1, text: 'a', done: true }, { id: 2, text: 'b', done: false }])
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;li v-for="t in todos" v-if="!t.done" :key="t.id"&gt;{{ t.text }}&lt;/li&gt;
+&lt;/template&gt;</code></pre>
+  <details><summary>What is rendered in Vue 3?</summary><p>Nothing: it throws. <code>v-if</code> has higher priority than <code>v-for</code> on the same element in Vue 3, so <code>t</code> does not exist when <code>!t.done</code> is evaluated. Vue warns that <code>t</code> is not defined on the instance and the render fails reading <code>done</code> of undefined. Use a computed <code>todos.filter(t =&gt; !t.done)</code>.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">import { reactive, watch } from 'vue'
+
+const state = reactive({ count: 0 })
+watch(state.count, () =&gt; console.log('A fired'))
+watch(() =&gt; state.count, (v) =&gt; console.log('B fired', v))
+state.count++</code></pre>
+  <details><summary>Show output and why</summary><p>A warning "Invalid watch source: 0" at creation, then <code>B fired 1</code>. <code>state.count</code> is the number 0, not something reactive, so watcher A watches nothing. A source must be a ref, a reactive object or a getter.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">import { reactive, watchEffect, nextTick } from 'vue'
+
+let state = reactive({ n: 0 })
+watchEffect(() =&gt; console.log('n is', state.n))
+
+state = reactive({ n: 1 })
+state.n = 2
+await nextTick()
+console.log('done')</code></pre>
+  <details><summary>Show output and why</summary><p><code>n is 0</code> then <code>done</code>. The effect subscribed to property <code>n</code> of the <b>first</b> proxy. Reassigning the variable creates a new, unrelated proxy; nothing ever writes to the old one, so the effect never runs again. This is why you cannot replace a <code>reactive</code> object; use a <code>ref</code> and assign <code>.value</code>, or <code>Object.assign(state, next)</code>.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">import { reactive, watch } from 'vue'
+
+const form = reactive({ user: { name: 'A' } })
+watch(form, (n, o) =&gt; console.log(n === o, o.user.name))
+watch(() =&gt; ({ ...form.user }), (n, o) =&gt; console.log(n === o, o.name, n.name))
+
+form.user.name = 'B'</code></pre>
+  <details><summary>Show output and why</summary><p><code>true B</code> then <code>false A B</code>. A deep watcher on a mutated object receives the same object as new and old value, so the "old" name is already B. The second watcher's getter returns a fresh copy on each run, so the previous copy still holds A.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">import { ref, watch, nextTick } from 'vue'
+
+const list = ref([])
+let pre = 0, sync = 0
+watch(list, () =&gt; pre++, { deep: true })
+watch(list, () =&gt; sync++, { deep: true, flush: 'sync' })
+
+for (let i = 0; i &lt; 3; i++) list.value.push(i)
+console.log(pre, sync)
+await nextTick()
+console.log(pre, sync)</code></pre>
+  <details><summary>Show output and why</summary><p><code>0 3</code> then <code>1 3</code>. The sync watcher runs inside every write. The default watcher is batched: three pushes, one callback, in the next flush.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">import { shallowRef, watchEffect, triggerRef, nextTick } from 'vue'
+
+const s = shallowRef({ n: 0 })
+watchEffect(() =&gt; console.log('n =', s.value.n))
+
+s.value.n = 1
+await nextTick()
+console.log('after mutate')
+triggerRef(s)
+await nextTick()
+s.value = { n: 2 }
+await nextTick()</code></pre>
+  <details><summary>Show output and why</summary><p><code>n = 0</code>, <code>after mutate</code>, <code>n = 1</code>, <code>n = 2</code>. A shallow ref tracks only <code>.value</code> itself. The inner mutation is invisible until <code>triggerRef</code> forces subscribers to run. Replacing the value triggers normally.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">import { ref, watchEffect } from 'vue'
+
+const a = ref(1), b = ref(1)
+watchEffect(async () =&gt; {
+  const x = a.value
+  await Promise.resolve()
+  console.log('run', x, b.value)
+})
+// later, one at a time, with time in between:
+// b.value = 2
+// a.value = 2</code></pre>
+  <details><summary>How many times does it log, and what?</summary><p>Twice: <code>run 1 1</code>, then after <code>a.value = 2</code>: <code>run 2 2</code>. Changing <code>b</code> does nothing, because <code>b.value</code> is read after the <code>await</code>, outside the tracked synchronous part. The second log shows 2 for <code>b</code> only because it reads the current value when it runs.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">import { ref, computed, watch, nextTick } from 'vue'
+
+const n = ref(0)
+const even = computed(() =&gt; n.value % 2 === 0)
+watch(even, (v) =&gt; console.log('even changed', v))
+
+n.value = 2; await nextTick()
+n.value = 4; await nextTick()
+n.value = 5; await nextTick()</code></pre>
+  <details><summary>Show output and why (Vue 3.4+)</summary><p>Only <code>even changed false</code>. For 2 and 4 the computed is re-evaluated, its value is still <code>true</code>, so its watchers are not called. Only the change to 5 flips the value.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">// stores/counter.js: state count = 0, getter double, action increment()
+import { storeToRefs } from 'pinia'
+
+const store = useCounterStore()
+const { count, double } = store
+const { count: liveCount } = storeToRefs(store)
+const { increment } = store
+
+increment()
+console.log(count, double, liveCount.value, store.count)</code></pre>
+  <details><summary>Show output and why</summary><p><code>0 0 1 1</code>. Destructuring state and getters from the store copies the current values. <code>storeToRefs</code> gives linked refs. Actions can be destructured safely because they are bound to the store.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-vue">&lt;!-- Nuxt page, SSR on. /api/now returns { t: Date.now() } --&gt;
+&lt;script setup&gt;
+const direct = await $fetch('/api/now')
+const { data } = await useFetch('/api/now')
+onMounted(async () =&gt; { await $fetch('/api/now') })
+&lt;/script&gt;
+
+&lt;template&gt;&lt;p&gt;{{ direct.t }} {{ data.t }}&lt;/p&gt;&lt;/template&gt;</code></pre>
+  <details><summary>On a first load, how many requests reach /api/now, and from where?</summary><p>Four handler calls. On the server: <code>$fetch</code> (1) and <code>useFetch</code> (2), both as direct internal calls. In the browser: <code>$fetch</code> runs again during hydration (3), <code>useFetch</code> reads the payload and does not call, and <code>onMounted</code> calls once (4). The network tab shows two requests. <code>direct.t</code> differs between server and client, which gives a hydration mismatch.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-ts">// app/composables/useRecent.ts
+const recent: string[] = []
+export function useRecent() {
+  const add = (term: string) =&gt; { recent.push(term) }
+  return { recent, add }
+}
+
+// app/pages/search.vue (SSR)
+// const { recent, add } = useRecent()
+// add(String(useRoute().query.q))
+// template: {{ recent.join(', ') }}</code></pre>
+  <details><summary>User A opens /search?q=salary. Then user B opens /search?q=shoes. What does B's HTML contain?</summary><p><code>salary, shoes</code>. The array lives at module scope, so on the server it is shared by all requests and grows forever: a privacy leak and a memory leak. In B's browser the module is new, hydration computes <code>shoes</code> only, and there is a mismatch. Fix: <code>useState&lt;string[]&gt;('recent', () =&gt; [])</code>.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-vue">&lt;!-- Nuxt page, SSR on --&gt;
+&lt;script setup&gt;
+const a = useState('n', () =&gt; { console.log('init A'); return 1 })
+const b = useState('n', () =&gt; { console.log('init B'); return 2 })
+a.value++
+&lt;/script&gt;
+
+&lt;template&gt;&lt;p&gt;{{ a }} {{ b }}&lt;/p&gt;&lt;/template&gt;</code></pre>
+  <details><summary>What is in the server HTML, what is logged, and what happens in the browser?</summary><p>Server logs <code>init A</code> only: the key already has a value when the second call runs, and both variables are the same ref. After <code>a.value++</code> the HTML is <code>2 2</code> and the payload holds 2. In the browser no init runs (the value comes from the payload), but <code>a.value++</code> runs <b>again</b>, giving 3: the client renders <code>3 3</code> against HTML <code>2 2</code>, a hydration mismatch. Mutations in setup run on both sides; put the initial logic in the init function.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-vue">&lt;!-- Nuxt page, SSR on. Server runs in UTC, user is in India (UTC+5:30) --&gt;
+&lt;script setup&gt;
+const { data: order } = await useFetch('/api/orders/1')   // { placedAt: '2026-03-01T20:00:00Z' }
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;p&gt;Placed on {{ new Date(order.placedAt).toLocaleDateString('en-GB') }}&lt;/p&gt;
+&lt;/template&gt;</code></pre>
+  <details><summary>What does the user see?</summary><p>The server renders <code>01/03/2026</code> (UTC). In India 20:00 UTC is 01:30 the next day, so the client computes <code>02/03/2026</code>: a hydration text mismatch, and the date flips after load. The data is the same; the formatting environment differs. Fix: format with an explicit <code>timeZone</code> option (for example the user's zone from a cookie, or UTC), or render the date in <code>&lt;ClientOnly&gt;</code> or after mount.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Destructured primitives are copies. <code>toRefs</code> and <code>storeToRefs</code> keep the link.</li>
+  <li>Refs unwrap in reactive objects, not in arrays or Maps.</li>
+  <li><code>watchEffect</code> and <code>immediate</code> run at once; other watchers batch after sync code.</li>
+  <li>Computeds are lazy and cached; writes only mark dirty.</li>
+  <li>Reassigning a reactive variable breaks subscribers.</li>
+  <li>Reads after <code>await</code> are not tracked.</li>
+  <li>Setup runs on server and client: <code>$fetch</code>, mutations and formatting happen twice.</li>
+  <li>Module-level state on the server is shared by everyone.</li>
+</ul></div>
+
+<h2>Cross-question chains</h2>
+
+<p>An interviewer who senses real knowledge keeps asking "why" until you reach the bottom. Each chain below goes five or six levels deep. Open one level at a time and answer aloud first.</p>
+
+<details class="qa" data-level="mid">
+  <summary>Chain 1. What is the difference between ref and reactive?</summary>
+  <p><code>ref</code> holds any value behind <code>.value</code>. <code>reactive</code> makes an object reactive through a Proxy. <code>ref</code> is the default because it works with primitives, can be reassigned and survives being passed around.</p>
+  <details class="cross"><summary>Why does ref need .value?</summary>
+    <p>JavaScript cannot intercept reads or writes of a plain variable. Interception needs a property access, so the value lives in an object property with a getter and setter.</p>
+    <details class="cross"><summary>Then how can the template use it without .value?</summary>
+      <p>The compiler knows the bindings from <code>&lt;script setup&gt;</code> and generates <code>.value</code> access (or wraps with <code>unref</code>) in the render function. Only top-level refs are unwrapped this way.</p>
+      <details class="cross"><summary>Why does destructuring a reactive object break, but destructuring the return of a composable works?</summary>
+        <p>Destructuring copies property values. From a reactive object those are plain primitives with no link. A composable returns a plain object whose properties are refs; copying a ref copies the reference to the same ref object, so reactivity is kept.</p>
+        <details class="cross"><summary>How does toRefs keep the link to the reactive object?</summary>
+          <p>For each key it creates an object whose <code>.value</code> getter returns <code>source[key]</code> and whose setter assigns <code>source[key] = v</code>. Reads go through the proxy, so they are tracked; writes go through the proxy, so they trigger.</p>
+          <details class="cross"><summary>When would ref be the wrong tool and you pick shallowRef?</summary>
+            <p>When the value is large or is a foreign object: a 50,000-row response, a chart instance, a map SDK object. <code>ref</code> would deep-proxy it on access, costing memory and sometimes breaking the object. <code>shallowRef</code> tracks only replacement, which is all you need if you treat the data as immutable.</p>
+          </details>
+        </details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Chain 2. When do you use computed and when watch?</summary>
+  <p>Computed for a value derived from state. Watch for a side effect that should happen when state changes.</p>
+  <details class="cross"><summary>How does computed caching work?</summary>
+    <p>The getter runs inside an effect that records its dependencies. The result is stored with a dirty flag. A dependency change sets the flag; the next read recomputes. Reads while clean return the stored value.</p>
+    <details class="cross"><summary>What if I put an API call or a state mutation inside a computed?</summary>
+      <p>It breaks the contract. A computed runs when it is read, maybe never, maybe many times, and Vue may re-evaluate it to check whether it changed. Side effects there run at unpredictable times, and an async getter returns a promise, not the data. Side effects belong in a watcher or an action.</p>
+      <details class="cross"><summary>A computed returns a filtered array and a child with that prop re-renders every time anything changes. Why?</summary>
+        <p><code>filter</code> creates a new array on each recompute, so the prop's identity changes even if the content is the same, and the child must re-render. The recompute itself happens only when one of the computed's dependencies changes, so first check it does not read more state than needed. Then keep identity stable: return the previous array when the content is equal, or pass primitives.</p>
+        <details class="cross"><summary>In a watch callback you read the DOM and it is stale. Why?</summary>
+          <p>Default flush is <code>pre</code>: the callback runs before the component re-renders. Use <code>flush: 'post'</code> or <code>await nextTick()</code>.</p>
+          <details class="cross"><summary>The watcher fetches on every keystroke and results arrive out of order. Fix it.</summary>
+            <p>Debounce the source, and use the cleanup callback to abort the previous request (<code>AbortController</code>) or to mark it cancelled, so only the latest response can write state.</p>
+          </details>
+        </details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Chain 3. What is the difference between useFetch and $fetch?</summary>
+  <p><code>$fetch</code> makes a request and returns a promise. <code>useFetch</code> is a composable for setup: it runs during SSR, transfers the result to the client, and returns reactive <code>data</code>, <code>status</code>, <code>error</code>.</p>
+  <details class="cross"><summary>How exactly does the client avoid fetching again?</summary>
+    <p>The server stores the result in the Nuxt payload under the call's key and embeds the payload in the HTML. During hydration, <code>useFetch</code> looks up the key and, if present, uses that data instead of calling the handler.</p>
+    <details class="cross"><summary>Where does the key come from, and what if two components use the same one?</summary>
+      <p><code>useFetch</code> derives it from the URL and options; <code>useAsyncData</code> takes it as the first argument (or generates one from the call's location). Two calls with the same key share the same data, status and error refs, which is useful for one logical resource and a bug for two different ones.</p>
+      <details class="cross"><summary>The user navigates away and back. Is the data fetched again?</summary>
+        <p>By default yes: payload data is only used for hydration. To reuse it, provide <code>getCachedData</code> that returns the entry from <code>nuxtApp.payload.data</code> (and decides when it is too old). For shared long-lived client data, a store or a dedicated query library is another option.</p>
+        <details class="cross"><summary>The endpoint needs the user's cookie. Does it work during SSR?</summary>
+          <p>With <code>useFetch</code> to an internal route, yes: Nuxt forwards the incoming request's cookies. A bare <code>$fetch</code> on the server does not; use <code>useRequestFetch()</code> or pass headers from <code>useRequestHeaders(['cookie'])</code>. If the API sets cookies, forward the <code>set-cookie</code> header to the page response.</p>
+          <details class="cross"><summary>When is useFetch the wrong tool?</summary>
+            <p>Inside event handlers, store actions or utility functions: it needs setup context and creates persistent watchers and cache entries. Use <code>$fetch</code> there. Also on the server side in <code>server/api</code>, where only <code>$fetch</code> makes sense.</p>
+          </details>
+        </details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Chain 4. Explain SSR and hydration in Nuxt.</summary>
+  <p>The server runs the Vue app for the requested URL, renders HTML and sends it with a data payload. The browser shows it, then runs the same app to attach interactivity to the existing DOM.</p>
+  <div class="seq" data-actors="Browser|Nitro|Data source" data-title="Recap: one SSR page load">
+    <div class="msg" data-from="0" data-to="1">GET /page (with cookies)</div>
+    <div class="msg" data-from="1" data-to="2">data composables fetch</div>
+    <div class="msg ret" data-from="2" data-to="1">data</div>
+    <div class="msg ret" data-from="1" data-to="0">HTML + payload</div>
+    <div class="msg" data-from="0">paint, load JS</div>
+    <div class="msg" data-from="0">setup again, hydrate from payload</div>
+    <div class="msg" data-from="0">onMounted: interactive</div>
+  </div>
+  <details class="cross"><summary>Why must setup run again in the browser?</summary>
+    <p>HTML carries no behaviour. Component instances, closures, watchers and event handlers are live objects that cannot be serialised. The client must create them by running the code. Only data and DOM creation are saved.</p>
+    <details class="cross"><summary>What is a hydration mismatch, concretely?</summary>
+      <p>While walking the server DOM, Vue finds a node that differs from what its render produced: other text, another element or component, a missing node. Typical sources are time, randomness, browser-only data, locale and invalid HTML.</p>
+      <details class="cross"><summary>What does Vue do about it in production?</summary>
+        <p>It recovers where it can: fixes text, or discards and re-creates the mismatched subtree on the client. That costs time, can cause visible flicker or lost focus, and not every attribute difference is repaired. So mismatches are bugs, not warnings to ignore.</p>
+        <details class="cross"><summary>Hydration of a long page blocks the main thread. What can you do?</summary>
+          <p>Hydrate less and later: lazy hydration on below-the-fold components (on visible, idle or interaction), <code>Lazy</code> components for hidden UI, client-only for heavy widgets with a sized fallback, fewer and lighter components, and smaller payloads.</p>
+          <details class="cross"><summary>How does that compare with React Server Components?</summary>
+            <p>Nuxt still ships every component's code and decides when to hydrate. Server Components never ship or hydrate at all for server-only parts; only client components do. Nuxt's model is uniform and simpler; the React model can send less JavaScript but splits components into two kinds with rules between them.</p>
+          </details>
+        </details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Chain 5. useState or Pinia?</summary>
+  <p><code>useState</code> for small shared values; Pinia for larger state with actions, getters, devtools and plugins. Both are SSR-safe.</p>
+  <details class="cross"><summary>Why can I not just export a ref from a file?</summary>
+    <p>On the server that file is loaded once for all requests, so the ref is shared between users: data leaks and unbounded memory. In the browser it is harmless, which is why the bug hides in development.</p>
+    <details class="cross"><summary>How do useState and Pinia avoid that?</summary>
+      <p>Nuxt creates a new app instance per request. <code>useState</code> stores values in that instance's payload under a key; the Pinia module creates a Pinia instance per app. Composables find the current instance through the async context of the request, so each request sees only its own state.</p>
+      <details class="cross"><summary>What are the limits on what you can store?</summary>
+        <p>It must survive serialisation into the payload: plain data, plus a set of built-in types. Functions, class instances with methods, DOM nodes and sockets cannot cross. Also everything stored is visible in the page source, so no secrets, and size matters because it is sent with every page.</p>
+        <details class="cross"><summary>How do you persist a store across reloads without hydration problems?</summary>
+          <p>If the server needs the value to render (theme, locale, auth), keep it in a cookie, which the server can read. If it is browser-only convenience (draft text, last filters), restore from <code>localStorage</code> after mount and accept that the first render uses defaults, or render that part client-only. Restoring before hydration makes the client differ from the server HTML.</p>
+          <details class="cross"><summary>Where should server data such as a product list live: store or useFetch?</summary>
+            <p>Usually <code>useFetch</code> or <code>useAsyncData</code>: it handles SSR transfer, status, errors and refetching, and is scoped to the pages that use it. Copying server data into a store duplicates it and you must keep it fresh yourself. Put it in a store only when many distant components mutate and share it.</p>
+          </details>
+        </details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Chain 6. What kinds of middleware does Nuxt have?</summary>
+  <p>Route middleware in the Vue app (named, global, inline) and server middleware in Nitro.</p>
+  <details class="cross"><summary>Where does route middleware run?</summary>
+    <p>On the server for the first request, again in the browser during hydration, and only in the browser for later client-side navigation.</p>
+    <details class="cross"><summary>So does an auth route middleware protect my data?</summary>
+      <p>No. It protects the page from being shown. On client navigation it runs in the user's browser, and API endpoints can be called directly. Each API handler must check the session.</p>
+      <details class="cross"><summary>In what order do middleware run?</summary>
+        <p>Server middleware first, on the HTTP request. Then, in the app: global route middleware alphabetically by file name, then the page's middleware in array order. A redirect stops the chain and starts a new navigation.</p>
+        <details class="cross"><summary>Your global auth middleware causes a redirect loop. Why?</summary>
+          <p>It also runs for the login route and redirects there again. Exclude public routes, or check <code>to.path</code>. Another cause is user state missing on the client during the hydration run because it was not transferred in the payload.</p>
+          <details class="cross"><summary>What happens if a server middleware returns a value?</summary>
+            <p>The value becomes the response and the request ends there: no route handler and no page render. That is right only for deliberate short-circuits such as a maintenance response. Normally server middleware returns nothing and only reads headers, sets <code>event.context</code> or logs.</p>
+          </details>
+        </details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Chain 7. What are routeRules and when would you use ISR?</summary>
+  <p><code>routeRules</code> configure rendering and caching per URL pattern. ISR or SWR fits public pages that change sometimes: rendered once, served from cache, regenerated in the background after a time to live.</p>
+  <details class="cross"><summary>What is the difference between swr and isr?</summary>
+    <p>Same behaviour, different cache location. <code>swr</code> uses Nitro's server cache and works on any host with a server. <code>isr</code> stores the response on the hosting platform's CDN and needs a platform that supports it.</p>
+    <details class="cross"><summary>You run four instances. What changes for swr?</summary>
+      <p>The default cache is each process's memory, so instances disagree and restarts clear it. Mount a shared storage driver for the cache, or cache at a CDN or reverse proxy in front.</p>
+      <details class="cross"><summary>The page header shows the user's name. Can the page still be cached?</summary>
+        <p>Only if the cached HTML is the same for everyone. Render the header's personal part on the client after hydration from a small uncached API call, with reserved space to avoid layout shift. Never let the cached render read the session.</p>
+        <details class="cross"><summary>A price was wrong and must be fixed now, but the TTL is one hour. Options?</summary>
+          <p>On-demand invalidation: a protected endpoint that deletes the cache entry or calls the platform's purge API, triggered by the CMS or admin action. Without that, redeploy or wait. For data where staleness is unacceptable, fetch it separately with a short TTL or on the client.</p>
+          <details class="cross"><summary>Could you do all this on static hosting?</summary>
+            <p>No. Static hosting has no runtime to regenerate pages. You can prerender and rebuild on a webhook, and load fresh data on the client, but background regeneration and SSR need a server or functions.</p>
+          </details>
+        </details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Chain 8. Compare Vue and React.</summary>
+  <p>Both are component libraries with a virtual DOM. Vue uses templates and automatic fine-grained reactivity with mutable state. React uses JSX and re-renders component functions on state change with immutable updates.</p>
+  <details class="cross"><summary>Why does Vue not need dependency arrays?</summary>
+    <p>Dependencies are recorded at run time: each reactive read during an effect subscribes that effect. React hooks cannot observe reads of plain values, so you list dependencies by hand (or use the React Compiler).</p>
+    <details class="cross"><summary>What does Vue's approach cost?</summary>
+      <p>Proxy and tracking overhead in memory and CPU, the <code>.value</code> ceremony, and rules about not breaking the reactive link (destructuring, passing primitives). Debugging "why did this not update" replaces debugging "why did this re-render".</p>
+      <details class="cross"><summary>If Vue tracks precisely, why keep a virtual DOM?</summary>
+        <p>Tracking is per component. Inside the component Vue still diffs vnodes, but the compiler marks static and dynamic parts so the diff is small. Vapor mode removes the virtual DOM for components that opt in.</p>
+        <details class="cross"><summary>How do the meta-frameworks differ?</summary>
+          <p>Nuxt: universal rendering, <code>useFetch</code> with payload transfer, auto-imports, Nitro with deployment presets, route rules for hybrid rendering. Next: Server Components and Client Components, async components for data, Server Actions for mutations, its own caching layers.</p>
+          <details class="cross"><summary>Which would you choose for a new project?</summary>
+            <p>It depends on the team and ecosystem more than on raw capability. Vue and Nuxt: gentler learning curve, less manual optimisation, strong conventions. React and Next: the largest ecosystem and hiring pool, Server Components for content-heavy apps. I would pick what the team knows and what the needed libraries support, and I can explain the rendering and data model of either.</p>
+          </details>
+        </details>
+      </details>
+    </details>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>ref chain: property interception → compiler unwrap → copy on destructure → toRefs forwarding → shallowRef.</li>
+  <li>computed chain: dirty flag → no side effects → identity of results → flush → cleanup.</li>
+  <li>useFetch chain: payload by key → shared keys → getCachedData → cookie forwarding → not in handlers.</li>
+  <li>SSR chain: setup twice → mismatch → recovery cost → lazy hydration → Server Components.</li>
+  <li>State chain: module ref leak → per-request app → serialisable → cookies for persisted SSR values.</li>
+  <li>Middleware chain: where it runs → not security → order → loops → server middleware returns.</li>
+  <li>ISR chain: cache location → shared store → no personal HTML → invalidation → needs a runtime.</li>
+</ul></div>
+
+<h2>Scenario questions</h2>
+
+<p>Scenario questions test method. Use the same steps every time.</p>
+
+<div class="flow" data-title="A method for any production scenario">
+  <div class="step">Clarify<p>Who is affected, since when, what changed (deploy, traffic, data, config)?</p></div>
+  <div class="step">Reproduce<p>Same build, same data, same conditions. A production build locally behaves differently from the dev server.</p></div>
+  <div class="step">Locate<p>Server or browser? First load or client navigation? One route or all? Use logs, network tab, view source.</p></div>
+  <div class="step">Hypothesis<p>State one likely cause and the observation that would confirm or kill it.</p></div>
+  <div class="step">Fix<p>Smallest change that removes the cause, not the symptom.</p></div>
+  <div class="step">Prevent<p>Test, lint rule, monitor or alert so it cannot return silently.</p></div>
+</div>
+
+<div class="scenario">
+  <h4>Hydration mismatch that appears only in production</h4>
+  <p><b>Situation:</b> No warnings in development. In production some pages flicker after load and the console shows hydration errors. <b>How to investigate:</b> List what differs in production: server time zone and locale, CDN caching and HTML rewriting, cached pages rendered for another state, environment variables, third-party scripts. Fetch the raw HTML from the command line and compare it with the hydrated DOM. Run a production build locally with the server's time zone. Bypass the CDN. <b>Fix:</b> Usually date or number formatting with an explicit time zone and locale; or a page cached with <code>swr</code> that contains state-dependent markup, which moves to client-only; or CDN minification turned off. <b>What to say:</b> "A mismatch means server and client rendered different things, so I look for inputs that differ between the two environments, starting with time zone, cache and anything the CDN changes."</p>
+</div>
+
+<div class="scenario">
+  <h4>A page is slow to load</h4>
+  <p><b>Situation:</b> The product page takes four seconds to show content. <b>How to investigate:</b> Split the time. High time to first byte means the server render waits: check for sequential awaited fetches, slow upstream APIs, heavy plugins, no caching. Fast response but late content means big images, blocking fonts or a huge HTML payload. Late interactivity means too much JavaScript. Use the Network and Performance panels, server timing logs and <code>nuxt analyze</code>. <b>Fix:</b> Parallel fetches in one <code>useAsyncData</code>, <code>swr</code> on the route, cached API handlers, lazy secondary data, <code>pick</code> to shrink the payload, <code>NuxtImg</code> with sizes, lazy components and lazy hydration. <b>What to say:</b> "I first find which phase is slow, server, network or main thread, because each has different fixes."</p>
+</div>
+
+<div class="scenario">
+  <h4>Memory of the server keeps growing</h4>
+  <p><b>Situation:</b> The Node container restarts every few hours with out-of-memory. <b>How to investigate:</b> Confirm memory follows request count with a load test. Take heap snapshots a few thousand requests apart and compare. Search the code for module-level Maps, arrays or refs; timers or listeners started in <code>setup</code> or plugins on the server; unbounded caches with unique keys. <b>Fix:</b> Move browser-only side effects to <code>onMounted</code>; per-request state on the Nuxt app with <code>useState</code>; bounded caches with TTL or an external store. <b>What to say:</b> "On the server nothing unmounts, so anything started in setup and anything stored at module level lives forever. I look there first."</p>
+</div>
+
+<div class="scenario">
+  <h4>SEO for an existing SPA</h4>
+  <p><b>Situation:</b> A Vue SPA has good content but poor search ranking and blank link previews. <b>How to investigate:</b> View source: the HTML is an empty shell. Check titles, descriptions, status codes, sitemap. <b>Fix:</b> Server-render or prerender public routes. Migrating to Nuxt lets you keep components and choose per route: prerender or SWR for content, <code>ssr: false</code> for the app area. Add <code>useSeoMeta</code> per page, canonical links, real 404s, a sitemap, and remove browser-only code from setup. <b>What to say:</b> "Crawlers and preview bots read the first HTML, so the content and meta tags must be in it. I would move public pages to SSR or prerendering and leave the private app client-rendered."</p>
+</div>
+
+<div class="scenario">
+  <h4>Auth flicker: logged-out UI shows for a moment</h4>
+  <p><b>Situation:</b> Logged-in users see "Sign in" briefly before their avatar appears. <b>How to investigate:</b> View source: the HTML contains the logged-out header, so the server did not know the user. Check where the session is read: <code>localStorage</code>, <code>onMounted</code>, a client plugin; whether the cookie is forwarded in the server-side call; whether the page is cached. <b>Fix:</b> Session in an httpOnly cookie; resolve the user on the server in a plugin into <code>useState</code>; forward cookies with <code>useRequestFetch</code>. For cached pages, render the user area on the client with a fixed-size placeholder. <b>What to say:</b> "The server rendered without knowing the user. I make the session available at request time through a cookie."</p>
+</div>
+
+<div class="scenario">
+  <h4>An API is called twice on page load</h4>
+  <p><b>Situation:</b> Backend logs show two identical requests per page view. <b>How to investigate:</b> See where each comes from: one server and one browser, or two from the browser. Look for <code>$fetch</code> in setup, a fetch in <code>onMounted</code> or an immediate watcher beside <code>useFetch</code>, keys that differ between server and client, inputs changed right after hydration, a store action run on both sides. <b>Fix:</b> <code>useFetch</code> or <code>useAsyncData</code> with a stable key; remove duplicate triggers; <code>callOnce</code> for store loading. <b>What to say:</b> "Setup runs on both sides, so anything not transferred through the payload repeats. I check how the data is fetched and whether the key is stable."</p>
+</div>
+
+<div class="scenario">
+  <h4>Sharing state across pages</h4>
+  <p><b>Situation:</b> Filters chosen on a list page must still be set when the user comes back from a detail page. <b>How to investigate:</b> Decide what kind of state it is. Should it survive reload and be shareable? Then it belongs in the URL query. Only in this session? <code>useState</code> or a Pinia store. Across visits? A cookie or storage. <b>Fix:</b> Filters in the query string as the source of truth, read with <code>useRoute</code> and used as reactive <code>useFetch</code> inputs; scroll position through the router's scroll behaviour or <code>keepalive</code>. <b>What to say:</b> "I pick the storage by lifetime: URL for shareable view state, app state for the session, cookie for values the server needs, and I never use module-level variables in SSR."</p>
+</div>
+
+<div class="scenario">
+  <h4>Migrating Nuxt 2 to Nuxt 3 or 4</h4>
+  <p><b>Situation:</b> A three-year-old Nuxt 2 app must move. <b>How to investigate:</b> Inventory modules (which have current versions), Vuex usage, <code>asyncData</code> and <code>fetch</code> hooks, use of the context object, server middleware, Vue 2-only patterns (filters, event bus, <code>this.$set</code>). <b>Fix:</b> Plan it as a migration project: tests first; replace Vuex with Pinia and adopt the Composition API while still on Nuxt 2 where possible; then move to a new Nuxt project page by page, or run both behind a proxy and switch routes gradually. Map <code>asyncData</code> to <code>useAsyncData</code>, context helpers to composables, <code>static/</code> to <code>public/</code>, server middleware to <code>server/</code>. <b>What to say:</b> "It is a framework rewrite underneath, so I reduce risk with an inventory, tests and an incremental route-by-route switch."</p>
+</div>
+
+<div class="scenario">
+  <h4>Migrating from Options API to Composition API</h4>
+  <p><b>Situation:</b> A large codebase uses the Options API and mixins; the team wants composables and better types. <b>How to investigate:</b> Find the components with the most mixins and the most bugs; check test coverage. <b>Fix:</b> Do not rewrite everything. Both APIs work together. New code uses <code>&lt;script setup&gt;</code>. Convert mixins to composables first, since they give the most value, and use them from Options components through <code>setup()</code>. Convert components when they are touched for other work. Watch for forgotten <code>.value</code>, destructured props, and <code>watch</code> sources that need getters. <b>What to say:</b> "I migrate incrementally, starting with shared logic, and keep behaviour locked with tests."</p>
+</div>
+
+<div class="scenario">
+  <h4>A list of 20,000 rows freezes the page</h4>
+  <p><b>Situation:</b> An admin table becomes unresponsive when filtering. <b>How to investigate:</b> Profile: is time spent in script (vnode creation, reactivity) or in layout and paint (DOM size)? Check whether the whole array is deep-reactive and whether filtering runs on every keystroke. <b>Fix:</b> Server-side pagination and filtering if possible. Otherwise: <code>shallowRef</code> for the data, debounced input, computed for the filtered result, a virtual list so only visible rows exist, stable keys, narrow row props. <b>What to say:</b> "The DOM is the limit. I render only what is visible and keep the data out of deep reactivity."</p>
+</div>
+
+<div class="scenario">
+  <h4>Adding internationalisation</h4>
+  <p><b>Situation:</b> The site must launch in three languages, one right-to-left. <b>How to investigate:</b> Decide the URL strategy, where translations live, which content comes from the API, and how the language is detected. <b>Fix:</b> The i18n module with locale-prefixed routes, lazy-loaded message files, <code>hreflang</code> and <code>lang</code> attributes, cookie-based redirect from the root, <code>Intl</code> for dates and numbers with a fixed time zone to avoid mismatches, <code>dir="rtl"</code> and logical CSS properties, API requests with the locale. Cache rules must include the locale in the URL, which prefixes give for free. <b>What to say:</b> "Each language gets its own URL for SEO and caching, the server must know the locale at render time, and formatting must be identical on server and client."</p>
+</div>
+
+<div class="scenario">
+  <h4>Deploying hybrid rendering</h4>
+  <p><b>Situation:</b> Marketing pages are prerendered, the catalogue uses SWR, checkout is SSR, the account area is client-only. Where and how do you deploy? <b>How to investigate:</b> The most demanding rule decides: SWR and SSR need a runtime, so pure static hosting is out. Count instances and decide where the cache lives. <b>Fix:</b> A Node container or a serverless platform with the right preset; static assets on a CDN; shared cache storage or platform ISR; CDN rules that do not cache SSR HTML for logged-in users; environment variables at run time; an invalidation endpoint; post-deploy checks of response headers per rule type. <b>What to say:</b> "I map each rule to what it needs at run time, choose a host that supports all of them, and make sure no cache layer can serve personal HTML."</p>
+</div>
+
+<div class="scenario">
+  <h4>One user sees another user's data</h4>
+  <p><b>Situation:</b> Support reports that a customer saw someone else's name in the header for one page view. <b>How to investigate:</b> Treat it as a security incident. Two classic causes: cross-request state pollution (module-level ref, store or cache keyed without the user) and a cached personal response (<code>swr</code>, <code>isr</code>, a cached handler or a CDN rule on a page or API that depends on the session). Reproduce with parallel requests from two sessions; inspect response cache headers. <b>Fix:</b> Per-request state only; remove caching from personal routes or key by user; add <code>cache-control: private, no-store</code> for personal responses; add a concurrent-session test. <b>What to say:</b> "On a server, shared memory and shared caches are the two ways one user's data reaches another. I check both and add a test with concurrent users."</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Method: clarify, reproduce, locate, hypothesis, fix, prevent.</li>
+  <li>Mismatch in production: time zone, cache, CDN rewriting.</li>
+  <li>Slow page: split into server, content paint, interactivity.</li>
+  <li>Server leak: module state, timers in setup, unbounded caches.</li>
+  <li>Auth flicker: server did not know the user; use a cookie.</li>
+  <li>Double call: not transferred by payload, or unstable key.</li>
+  <li>Data leak: shared memory or shared cache.</li>
+</ul></div>
+
+<h2>Machine coding</h2>
+
+<p>In a machine-coding round you build a small feature in 30 to 60 minutes while the interviewer watches. They grade correctness, structure, edge cases and how you communicate.</p>
+
+<div class="flow" data-title="How to run a machine-coding round">
+  <div class="step">Restate<p>Say the requirements back in two sentences. Ask about edge cases: empty, loading, error, keyboard, mobile.</p></div>
+  <div class="step">Shape the data<p>Decide the state and its type first: what is stored, what is derived with computed.</p></div>
+  <div class="step">Skeleton<p>Template with static markup and the component API (props, emits, slots).</p></div>
+  <div class="step">Happy path<p>Make the main flow work end to end before polishing.</p></div>
+  <div class="step">Edge cases<p>Loading, error, empty, stale responses, cleanup, accessibility basics.</p></div>
+  <div class="step">Review aloud<p>Say what you would add with more time: tests, virtualisation, caching.</p></div>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>1. Todo app with Pinia</h4>
+  <p>Add, toggle, edit and delete todos. Filter: all, active, completed. Show the remaining count. "Clear completed" button. State in a Pinia store.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-ts">// stores/todos.ts
+import { defineStore } from 'pinia'
+import { ref, computed } from 'vue'
+
+export interface Todo { id: string; text: string; done: boolean }
+export type Filter = 'all' | 'active' | 'completed'
+
+export const useTodoStore = defineStore('todos', () =&gt; {
+  const todos = ref&lt;Todo[]&gt;([])
+  const filter = ref&lt;Filter&gt;('all')
+
+  const visible = computed(() =&gt; {
+    if (filter.value === 'active') return todos.value.filter((t) =&gt; !t.done)
+    if (filter.value === 'completed') return todos.value.filter((t) =&gt; t.done)
+    return todos.value
+  })
+  const remaining = computed(() =&gt; todos.value.filter((t) =&gt; !t.done).length)
+
+  function add(text: string) {
+    const clean = text.trim()
+    if (!clean) return
+    todos.value.push({ id: crypto.randomUUID(), text: clean, done: false })
+  }
+  function toggle(id: string) {
+    const todo = todos.value.find((t) =&gt; t.id === id)
+    if (todo) todo.done = !todo.done
+  }
+  function rename(id: string, text: string) {
+    const clean = text.trim()
+    if (!clean) return remove(id)                 // empty text deletes
+    const todo = todos.value.find((t) =&gt; t.id === id)
+    if (todo) todo.text = clean
+  }
+  function remove(id: string) {
+    todos.value = todos.value.filter((t) =&gt; t.id !== id)
+  }
+  function clearCompleted() {
+    todos.value = todos.value.filter((t) =&gt; !t.done)
+  }
+  return { todos, filter, visible, remaining, add, toggle, rename, remove, clearCompleted }
+})</code></pre>
+    <pre><code class="lang-vue">&lt;!-- TodoApp.vue --&gt;
+&lt;script setup lang="ts"&gt;
+import { ref, nextTick } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useTodoStore, type Filter } from '@/stores/todos'
+
+const store = useTodoStore()
+const { visible, remaining, filter, todos } = storeToRefs(store)
+const filters: Filter[] = ['all', 'active', 'completed']
+
+const draft = ref('')
+function submit() {
+  store.add(draft.value)
+  draft.value = ''
+}
+
+const editingId = ref&lt;string | null&gt;(null)
+const editText = ref('')
+async function startEdit(id: string, text: string) {
+  editingId.value = id
+  editText.value = text
+  await nextTick()
+  document.querySelector&lt;HTMLInputElement&gt;('.edit')?.focus()
+}
+function commitEdit() {
+  if (editingId.value) store.rename(editingId.value, editText.value)
+  editingId.value = null
+}
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;form @submit.prevent="submit"&gt;
+    &lt;input v-model="draft" placeholder="What needs doing?" aria-label="New todo" /&gt;
+    &lt;button :disabled="!draft.trim()"&gt;Add&lt;/button&gt;
+  &lt;/form&gt;
+
+  &lt;ul&gt;
+    &lt;li v-for="t in visible" :key="t.id"&gt;
+      &lt;input type="checkbox" :checked="t.done" @change="store.toggle(t.id)" /&gt;
+      &lt;input v-if="editingId === t.id" v-model="editText" class="edit"
+             @keyup.enter="commitEdit" @keyup.esc="editingId = null" @blur="commitEdit" /&gt;
+      &lt;span v-else :class="{ done: t.done }" @dblclick="startEdit(t.id, t.text)"&gt;
+        {{ t.text }}
+      &lt;/span&gt;
+      &lt;button aria-label="Delete" @click="store.remove(t.id)"&gt;x&lt;/button&gt;
+    &lt;/li&gt;
+  &lt;/ul&gt;
+  &lt;p v-if="!visible.length"&gt;Nothing here.&lt;/p&gt;
+
+  &lt;footer v-if="todos.length"&gt;
+    &lt;span&gt;{{ remaining }} left&lt;/span&gt;
+    &lt;button v-for="f in filters" :key="f" :aria-pressed="filter === f" @click="filter = f"&gt;
+      {{ f }}
+    &lt;/button&gt;
+    &lt;button @click="store.clearCompleted()"&gt;Clear completed&lt;/button&gt;
+  &lt;/footer&gt;
+&lt;/template&gt;
+
+&lt;style scoped&gt;
+.done { text-decoration: line-through; opacity: .6; }
+&lt;/style&gt;</code></pre>
+    <p>State is minimal (<code>todos</code>, <code>filter</code>); everything else is computed. <code>storeToRefs</code> keeps reactivity; assigning to the <code>filter</code> ref writes to the store. Stable ids as keys. Expected follow-ups: persistence (a plugin with <code>$subscribe</code>, or a cookie in Nuxt), why <code>crypto.randomUUID</code> instead of the index, and how this store behaves under SSR (safe, because Pinia is per request).</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>2. Debounced autocomplete composable</h4>
+  <p>Write <code>useAutocomplete(query, searchFn)</code>: debounce 300 ms, minimum 2 characters, cancel stale requests, cache by term, expose <code>results</code>, <code>loading</code>, <code>error</code>. Build an input with keyboard navigation on top.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-ts">// composables/useAutocomplete.ts
+import { ref, shallowRef, watch, toValue, onScopeDispose } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
+
+export function useAutocomplete&lt;T&gt;(
+  query: MaybeRefOrGetter&lt;string&gt;,
+  search: (term: string, signal: AbortSignal) =&gt; Promise&lt;T[]&gt;,
+  { delay = 300, minLength = 2 } = {}
+) {
+  const results = shallowRef&lt;T[]&gt;([])
+  const loading = ref(false)
+  const error = ref&lt;Error | null&gt;(null)
+  const cache = new Map&lt;string, T[]&gt;()
+
+  let timer: ReturnType&lt;typeof setTimeout&gt; | undefined
+  let controller: AbortController | null = null
+
+  function cancel() {
+    clearTimeout(timer)
+    controller?.abort()
+    controller = null
+  }
+
+  watch(() =&gt; toValue(query).trim().toLowerCase(), (term) =&gt; {
+    cancel()                                   // debounce + drop stale request
+    error.value = null
+
+    if (term.length &lt; minLength) {
+      results.value = []
+      loading.value = false
+      return
+    }
+    const cached = cache.get(term)
+    if (cached) {
+      results.value = cached
+      loading.value = false
+      return
+    }
+
+    loading.value = true
+    timer = setTimeout(async () =&gt; {
+      const current = new AbortController()
+      controller = current
+      try {
+        const data = await search(term, current.signal)
+        if (current.signal.aborted) return     // a newer term took over
+        cache.set(term, data)
+        results.value = data
+      } catch (e) {
+        if (!current.signal.aborted) error.value = e as Error
+      } finally {
+        if (!current.signal.aborted) loading.value = false
+      }
+    }, delay)
+  })
+
+  onScopeDispose(cancel)
+  return { results, loading, error }
+}</code></pre>
+    <pre><code class="lang-vue">&lt;!-- CityAutocomplete.vue --&gt;
+&lt;script setup lang="ts"&gt;
+import { ref, watch } from 'vue'
+import { useAutocomplete } from '@/composables/useAutocomplete'
+
+interface City { id: number; name: string }
+const emit = defineEmits&lt;{ select: [city: City] }&gt;()
+
+const query = ref('')
+const open = ref(false)
+const active = ref(-1)
+
+const { results, loading, error } = useAutocomplete&lt;City&gt;(query, async (term, signal) =&gt; {
+  const res = await fetch(`/api/cities?q=${encodeURIComponent(term)}`, { signal })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return res.json()
+})
+
+watch(results, () =&gt; { active.value = -1 })
+
+function move(step: number) {
+  if (!results.value.length) return
+  open.value = true
+  active.value = (active.value + step + results.value.length) % results.value.length
+}
+function choose(city: City | undefined) {
+  if (!city) return
+  query.value = city.name
+  open.value = false
+  emit('select', city)
+}
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;div class="ac"&gt;
+    &lt;input v-model="query" role="combobox" aria-autocomplete="list"
+           :aria-expanded="open" aria-controls="ac-list" placeholder="City"
+           @focus="open = true" @input="open = true"
+           @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"
+           @keydown.enter.prevent="choose(results[active])"
+           @keydown.esc="open = false" @blur="open = false" /&gt;
+
+    &lt;ul v-if="open &amp;&amp; query.trim().length &gt;= 2" id="ac-list" role="listbox"&gt;
+      &lt;li v-if="loading"&gt;Searching...&lt;/li&gt;
+      &lt;li v-else-if="error" role="alert"&gt;Could not search.&lt;/li&gt;
+      &lt;li v-else-if="!results.length"&gt;No matches.&lt;/li&gt;
+      &lt;li v-for="(city, i) in results" v-else :key="city.id" role="option"
+          :aria-selected="i === active" :class="{ active: i === active }"
+          @mousedown.prevent="choose(city)" @mouseenter="active = i"&gt;
+        {{ city.name }}
+      &lt;/li&gt;
+    &lt;/ul&gt;
+  &lt;/div&gt;
+&lt;/template&gt;</code></pre>
+    <p>One <code>cancel()</code> handles both problems: clearing the timer is the debounce, aborting the controller removes stale responses. The cache makes backspacing instant. <code>mousedown.prevent</code> on options stops the input from blurring before the click registers. Follow-ups: cache size limit, highlighting the matched text safely (no <code>v-html</code> with user input), and in Nuxt, <code>$fetch</code> with the same signal.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>3. Infinite scroll</h4>
+  <p>Load pages of 20 items from <code>/api/items?cursor=&amp;limit=</code> (returns <code>{ items, nextCursor }</code>, with <code>nextCursor</code> null at the end) when the user nears the bottom. No duplicate requests. Show loading, error with retry, and end states.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-vue">&lt;script setup lang="ts"&gt;
+import { ref, nextTick, onMounted, onBeforeUnmount, useTemplateRef } from 'vue'
+
+interface Item { id: number; title: string }
+interface Page { items: Item[]; nextCursor: number | null }
+
+const items = ref&lt;Item[]&gt;([])
+const cursor = ref&lt;number | null&gt;(0)        // null means no more pages
+const loading = ref(false)
+const failed = ref(false)
+
+const sentinel = useTemplateRef&lt;HTMLDivElement&gt;('sentinel')
+let observer: IntersectionObserver | undefined
+
+async function loadMore() {
+  if (loading.value || cursor.value === null) return   // guard: one request at a time
+  loading.value = true
+  failed.value = false
+  try {
+    const res = await fetch(`/api/items?cursor=${cursor.value}&amp;limit=20`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const page: Page = await res.json()
+    items.value.push(...page.items)
+    cursor.value = page.nextCursor
+  } catch {
+    failed.value = true
+  } finally {
+    loading.value = false
+  }
+  if (failed.value || cursor.value === null) return
+
+  // If the sentinel is still on screen (short page, tall window), the observer
+  // will not fire again by itself. Re-observing forces a fresh check.
+  await nextTick()
+  if (observer &amp;&amp; sentinel.value) {
+    observer.unobserve(sentinel.value)
+    observer.observe(sentinel.value)
+  }
+}
+
+onMounted(() =&gt; {
+  observer = new IntersectionObserver(
+    ([entry]) =&gt; { if (entry.isIntersecting) loadMore() },
+    { rootMargin: '300px' }                  // start before the user hits the end
+  )
+  if (sentinel.value) observer.observe(sentinel.value)
+})
+onBeforeUnmount(() =&gt; observer?.disconnect())
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;ul&gt;
+    &lt;li v-for="item in items" :key="item.id"&gt;{{ item.title }}&lt;/li&gt;
+  &lt;/ul&gt;
+
+  &lt;p v-if="loading" aria-live="polite"&gt;Loading...&lt;/p&gt;
+  &lt;p v-else-if="failed" role="alert"&gt;
+    Could not load more. &lt;button @click="loadMore"&gt;Retry&lt;/button&gt;
+  &lt;/p&gt;
+  &lt;p v-else-if="cursor === null"&gt;You have reached the end.&lt;/p&gt;
+
+  &lt;div ref="sentinel" style="height: 1px"&gt;&lt;/div&gt;
+&lt;/template&gt;</code></pre>
+    <p><code>IntersectionObserver</code> is cheaper than a scroll listener: the browser calls back only when the sentinel enters the margin. The <code>loading</code> guard prevents parallel requests. Cursor pagination avoids duplicates and gaps when items are added while scrolling, which offset pagination suffers from. After an error the observer is not re-armed, so there is no retry storm; the user retries. Follow-ups: virtualise once thousands of rows are loaded, restore scroll position on back navigation, and server-render the first page in Nuxt with <code>useFetch</code> then continue on the client.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>4. Modal with Teleport</h4>
+  <p>A reusable <code>BaseModal</code> with <code>v-model</code>, a title, default and footer slots. Close on Escape and backdrop click. Trap focus, restore focus on close, lock page scroll. Accessible roles.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-vue">&lt;!-- BaseModal.vue --&gt;
+&lt;script setup lang="ts"&gt;
+import { watch, nextTick, onBeforeUnmount, useTemplateRef, useId } from 'vue'
+
+const open = defineModel&lt;boolean&gt;({ default: false })
+defineProps&lt;{ title: string }&gt;()
+
+const panel = useTemplateRef&lt;HTMLDivElement&gt;('panel')
+const titleId = useId()
+let lastFocused: HTMLElement | null = null
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
+
+function close() {
+  open.value = false
+}
+
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') return close()
+  if (e.key !== 'Tab' || !panel.value) return
+
+  const nodes = panel.value.querySelectorAll&lt;HTMLElement&gt;(FOCUSABLE)
+  if (!nodes.length) return e.preventDefault()
+  const first = nodes[0]
+  const last = nodes[nodes.length - 1]
+  if (e.shiftKey &amp;&amp; (document.activeElement === first || document.activeElement === panel.value)) {
+    e.preventDefault()
+    last.focus()
+  } else if (!e.shiftKey &amp;&amp; document.activeElement === last) {
+    e.preventDefault()
+    first.focus()
+  }
+}
+
+watch(open, async (isOpen) =&gt; {
+  if (isOpen) {
+    lastFocused = document.activeElement as HTMLElement | null
+    document.body.style.overflow = 'hidden'
+    await nextTick()                    // wait until the panel is in the DOM
+    panel.value?.focus()
+  } else {
+    document.body.style.overflow = ''
+    lastFocused?.focus()
+  }
+})
+
+onBeforeUnmount(() =&gt; { document.body.style.overflow = '' })
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;Teleport to="body"&gt;
+    &lt;Transition name="modal"&gt;
+      &lt;div v-if="open" class="backdrop" @click.self="close" @keydown="onKeydown"&gt;
+        &lt;div ref="panel" class="panel" role="dialog" aria-modal="true"
+             :aria-labelledby="titleId" tabindex="-1"&gt;
+          &lt;header&gt;
+            &lt;h2 :id="titleId"&gt;{{ title }}&lt;/h2&gt;
+            &lt;button aria-label="Close" @click="close"&gt;x&lt;/button&gt;
+          &lt;/header&gt;
+          &lt;slot /&gt;
+          &lt;footer&gt;&lt;slot name="footer" :close="close" /&gt;&lt;/footer&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/Transition&gt;
+  &lt;/Teleport&gt;
+&lt;/template&gt;
+
+&lt;style scoped&gt;
+.backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / .5);
+            display: grid; place-items: center; }
+.panel { background: #fff; color: #111; padding: 1rem; border-radius: 8px;
+         min-width: 320px; max-width: 90vw; }
+.modal-enter-active, .modal-leave-active { transition: opacity .15s; }
+.modal-enter-from, .modal-leave-to { opacity: 0; }
+&lt;/style&gt;
+
+&lt;!-- Usage
+&lt;button @click="show = true"&gt;Delete account&lt;/button&gt;
+&lt;BaseModal v-model="show" title="Are you sure?"&gt;
+  &lt;p&gt;This cannot be undone.&lt;/p&gt;
+  &lt;template #footer="{ close }"&gt;
+    &lt;button @click="close"&gt;Cancel&lt;/button&gt;
+    &lt;button @click="confirmDelete"&gt;Delete&lt;/button&gt;
+  &lt;/template&gt;
+&lt;/BaseModal&gt;
+--&gt;</code></pre>
+    <p><code>Teleport</code> moves the DOM to <code>body</code> so no ancestor's <code>overflow</code>, <code>transform</code> or stacking context can clip it, while props, events and slots still work as a normal child. <code>v-if</code> means the content does not exist when closed. Focus goes in on open and back to the trigger on close; Tab cycles inside. All <code>document</code> access is inside the watcher callback or handlers, so the component is safe to server-render when closed. Follow-ups: stacked modals, the native <code>dialog</code> element as an alternative, and scroll-lock layout shift from the disappearing scrollbar.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>5. Form with validation</h4>
+  <p>Signup form: name, email, password, confirm password. Validate on blur and on submit, then live for touched fields. Disable submit while sending. Write a small reusable <code>useForm</code> composable.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-js">// composables/useForm.js
+import { reactive, ref, watch } from 'vue'
+
+// A rule is (value, allValues) =&gt; true | 'error message'
+export const required = (msg = 'Required') =&gt; (v) =&gt;
+  (v !== undefined &amp;&amp; v !== null &amp;&amp; String(v).trim() !== '') || msg
+export const email = (msg = 'Invalid email') =&gt; (v) =&gt; /^\S+@\S+\.\S+$/.test(v) || msg
+export const minLength = (n, msg = `At least ${n} characters`) =&gt; (v) =&gt;
+  String(v).length &gt;= n || msg
+export const sameAs = (field, msg = 'Does not match') =&gt; (v, all) =&gt; v === all[field] || msg
+
+export function useForm(initial, rules) {
+  const values = reactive({ ...initial })
+  const errors = reactive({})
+  const touched = reactive({})
+  const submitting = ref(false)
+  const fields = Object.keys(initial)
+
+  function validateField(name) {
+    for (const rule of rules[name] || []) {
+      const result = rule(values[name], values)
+      if (result !== true) {
+        errors[name] = result
+        return false
+      }
+    }
+    delete errors[name]
+    return true
+  }
+
+  function validateAll() {
+    return fields.map(validateField).every(Boolean)   // run all, no short circuit
+  }
+
+  function onBlur(name) {
+    touched[name] = true
+    validateField(name)
+  }
+
+  // live validation, only for fields the user has already left once
+  watch(values, () =&gt; {
+    for (const name of fields) if (touched[name]) validateField(name)
+  })
+
+  function handleSubmit(onValid) {
+    return async () =&gt; {
+      for (const name of fields) touched[name] = true
+      if (!validateAll() || submitting.value) return
+      submitting.value = true
+      try {
+        await onValid({ ...values })
+      } finally {
+        submitting.value = false
+      }
+    }
+  }
+
+  function setErrors(serverErrors) {                  // e.g. { email: 'Already used' }
+    Object.assign(errors, serverErrors)
+  }
+
+  function reset() {
+    Object.assign(values, initial)
+    for (const name of fields) { delete errors[name]; delete touched[name] }
+  }
+
+  return { values, errors, touched, submitting, onBlur, handleSubmit, setErrors, reset }
+}</code></pre>
+    <pre><code class="lang-vue">&lt;!-- SignupForm.vue --&gt;
+&lt;script setup&gt;
+import { ref } from 'vue'
+import { useForm, required, email, minLength, sameAs } from '@/composables/useForm'
+
+const done = ref(false)
+const { values, errors, submitting, onBlur, handleSubmit, setErrors } = useForm(
+  { name: '', email: '', password: '', confirm: '' },
+  {
+    name: [required()],
+    email: [required(), email()],
+    password: [required(), minLength(8)],
+    confirm: [required(), sameAs('password', 'Passwords do not match')]
+  }
+)
+
+const submit = handleSubmit(async (data) =&gt; {
+  const res = await fetch('/api/signup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: data.name, email: data.email, password: data.password })
+  })
+  if (res.status === 422) return setErrors((await res.json()).errors)
+  if (!res.ok) return setErrors({ form: 'Something went wrong. Try again.' })
+  done.value = true
+})
+
+const fields = [
+  { name: 'name', label: 'Name', type: 'text', auto: 'name' },
+  { name: 'email', label: 'Email', type: 'email', auto: 'email' },
+  { name: 'password', label: 'Password', type: 'password', auto: 'new-password' },
+  { name: 'confirm', label: 'Confirm password', type: 'password', auto: 'new-password' }
+]
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;p v-if="done"&gt;Account created.&lt;/p&gt;
+  &lt;form v-else novalidate @submit.prevent="submit"&gt;
+    &lt;div v-for="f in fields" :key="f.name"&gt;
+      &lt;label :for="f.name"&gt;{{ f.label }}&lt;/label&gt;
+      &lt;input :id="f.name" v-model="values[f.name]" :type="f.type" :autocomplete="f.auto"
+             :aria-invalid="!!errors[f.name]" :aria-describedby="`${f.name}-error`"
+             @blur="onBlur(f.name)" /&gt;
+      &lt;p v-if="errors[f.name]" :id="`${f.name}-error`" role="alert"&gt;{{ errors[f.name] }}&lt;/p&gt;
+    &lt;/div&gt;
+    &lt;p v-if="errors.form" role="alert"&gt;{{ errors.form }}&lt;/p&gt;
+    &lt;button :disabled="submitting"&gt;{{ submitting ? 'Creating...' : 'Sign up' }}&lt;/button&gt;
+  &lt;/form&gt;
+&lt;/template&gt;</code></pre>
+    <p>Rules are plain functions, so they are easy to test and compose. Errors appear only after blur or submit, then update live. The <code>submitting</code> guard stops double submits. Server errors are mapped back to fields with <code>setErrors</code>. Follow-ups: when the password changes, the confirm field must be re-validated (the deep watcher does that once confirm is touched), async rules such as "email already used", and replacing the hand-written rules with a Zod schema shared with the API.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>6. Tabs with slots</h4>
+  <p>Build <code>BaseTabs</code>: tabs come from a prop, panels come from named slots that match the tab name, the active tab is a <code>v-model</code>, a tab's label can be customised through a slot, and arrow keys move between tabs.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-vue">&lt;!-- BaseTabs.vue --&gt;
+&lt;script setup lang="ts"&gt;
+import { nextTick, useId } from 'vue'
+
+interface TabDef { name: string; label: string; disabled?: boolean }
+
+const props = defineProps&lt;{ tabs: TabDef[] }&gt;()
+const active = defineModel&lt;string&gt;({ required: true })
+const uid = useId()
+
+async function onKeydown(e: KeyboardEvent) {
+  const enabled = props.tabs.filter((t) =&gt; !t.disabled)
+  const i = enabled.findIndex((t) =&gt; t.name === active.value)
+  let next = i
+  if (e.key === 'ArrowRight') next = (i + 1) % enabled.length
+  else if (e.key === 'ArrowLeft') next = (i - 1 + enabled.length) % enabled.length
+  else if (e.key === 'Home') next = 0
+  else if (e.key === 'End') next = enabled.length - 1
+  else return
+
+  e.preventDefault()
+  active.value = enabled[next].name
+  await nextTick()
+  document.getElementById(`${uid}-tab-${enabled[next].name}`)?.focus()
+}
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;div role="tablist" @keydown="onKeydown"&gt;
+    &lt;button v-for="t in tabs" :id="`${uid}-tab-${t.name}`" :key="t.name" role="tab"
+            :aria-selected="t.name === active" :aria-controls="`${uid}-panel-${t.name}`"
+            :tabindex="t.name === active ? 0 : -1" :disabled="t.disabled"
+            @click="active = t.name"&gt;
+      &lt;slot :name="`tab-${t.name}`" :tab="t" :active="t.name === active"&gt;
+        {{ t.label }}
+      &lt;/slot&gt;
+    &lt;/button&gt;
+  &lt;/div&gt;
+
+  &lt;template v-for="t in tabs" :key="t.name"&gt;
+    &lt;div v-if="t.name === active" :id="`${uid}-panel-${t.name}`" role="tabpanel"
+         :aria-labelledby="`${uid}-tab-${t.name}`" tabindex="0"&gt;
+      &lt;slot :name="t.name" :tab="t" /&gt;
+    &lt;/div&gt;
+  &lt;/template&gt;
+&lt;/template&gt;</code></pre>
+    <pre><code class="lang-vue">&lt;!-- Usage --&gt;
+&lt;script setup lang="ts"&gt;
+import { ref } from 'vue'
+import BaseTabs from './BaseTabs.vue'
+
+const tab = ref('details')
+const tabs = [
+  { name: 'details', label: 'Details' },
+  { name: 'reviews', label: 'Reviews' },
+  { name: 'shipping', label: 'Shipping', disabled: true }
+]
+const reviewCount = ref(12)
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;BaseTabs v-model="tab" :tabs="tabs"&gt;
+    &lt;template #tab-reviews="{ tab: t }"&gt;{{ t.label }} ({{ reviewCount }})&lt;/template&gt;
+
+    &lt;template #details&gt;&lt;p&gt;Product details...&lt;/p&gt;&lt;/template&gt;
+    &lt;template #reviews&gt;&lt;p&gt;{{ reviewCount }} reviews...&lt;/p&gt;&lt;/template&gt;
+    &lt;template #shipping&gt;&lt;p&gt;Shipping options...&lt;/p&gt;&lt;/template&gt;
+  &lt;/BaseTabs&gt;
+&lt;/template&gt;</code></pre>
+    <p>Dynamic slot names (<code>:name="t.name"</code>) connect each tab to its panel without child registration. Scoped slot props let the parent customise a tab label with the tab's data. <code>v-if</code> renders only the active panel (lazy, state resets on switch); wrap the panel in <code>&lt;KeepAlive&gt;</code> with components, or use <code>v-show</code>, to keep state. Roving <code>tabindex</code> and arrow keys follow the standard tabs keyboard pattern. Follow-ups: syncing the active tab to the URL query, and the compound-component alternative with provide and inject.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>7. Data table with sort and pagination</h4>
+  <p>A generic <code>DataTable</code>: columns from a prop, click a sortable header to sort ascending, again for descending, client-side pagination, custom cell rendering through scoped slots, an empty state.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-vue">&lt;!-- DataTable.vue --&gt;
+&lt;script setup lang="ts" generic="T extends Record&lt;string, any&gt;"&gt;
+import { ref, computed, watch } from 'vue'
+
+interface Column { key: string; label: string; sortable?: boolean }
+
+const { rows, columns, pageSize = 10, rowKey = 'id' } = defineProps&lt;{
+  rows: T[]
+  columns: Column[]
+  pageSize?: number
+  rowKey?: string
+}&gt;()
+
+const sortKey = ref&lt;string | null&gt;(null)
+const sortDir = ref&lt;'asc' | 'desc'&gt;('asc')
+const page = ref(1)
+
+function toggleSort(col: Column) {
+  if (!col.sortable) return
+  if (sortKey.value === col.key) {
+    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortKey.value = col.key
+    sortDir.value = 'asc'
+  }
+  page.value = 1
+}
+
+const sorted = computed(() =&gt; {
+  const key = sortKey.value
+  if (!key) return rows
+  const dir = sortDir.value === 'asc' ? 1 : -1
+  return [...rows].sort((a, b) =&gt; {            // copy: never mutate a prop
+    const x = a[key]
+    const y = b[key]
+    if (x == null &amp;&amp; y == null) return 0
+    if (x == null) return 1                      // empty values always last
+    if (y == null) return -1
+    if (typeof x === 'number' &amp;&amp; typeof y === 'number') return (x - y) * dir
+    return String(x).localeCompare(String(y), undefined, { numeric: true }) * dir
+  })
+})
+
+const pageCount = computed(() =&gt; Math.max(1, Math.ceil(sorted.value.length / pageSize)))
+const visible = computed(() =&gt;
+  sorted.value.slice((page.value - 1) * pageSize, page.value * pageSize))
+
+// rows can shrink (filtering in the parent): keep the page in range
+watch(pageCount, (count) =&gt; { if (page.value &gt; count) page.value = count })
+
+function ariaSort(col: Column) {
+  if (sortKey.value !== col.key) return 'none'
+  return sortDir.value === 'asc' ? 'ascending' : 'descending'
+}
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;table&gt;
+    &lt;thead&gt;
+      &lt;tr&gt;
+        &lt;th v-for="col in columns" :key="col.key" scope="col"
+            :aria-sort="col.sortable ? ariaSort(col) : undefined"&gt;
+          &lt;button v-if="col.sortable" type="button" @click="toggleSort(col)"&gt;
+            {{ col.label }}
+            &lt;span v-if="sortKey === col.key"&gt;{{ sortDir === 'asc' ? '▲' : '▼' }}&lt;/span&gt;
+          &lt;/button&gt;
+          &lt;template v-else&gt;{{ col.label }}&lt;/template&gt;
+        &lt;/th&gt;
+      &lt;/tr&gt;
+    &lt;/thead&gt;
+    &lt;tbody&gt;
+      &lt;tr v-for="row in visible" :key="row[rowKey]"&gt;
+        &lt;td v-for="col in columns" :key="col.key"&gt;
+          &lt;slot :name="`cell-${col.key}`" :row="row" :value="row[col.key]"&gt;
+            {{ row[col.key] }}
+          &lt;/slot&gt;
+        &lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr v-if="!visible.length"&gt;
+        &lt;td :colspan="columns.length"&gt;&lt;slot name="empty"&gt;No data&lt;/slot&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/tbody&gt;
+  &lt;/table&gt;
+
+  &lt;nav v-if="pageCount &gt; 1" aria-label="Pagination"&gt;
+    &lt;button :disabled="page === 1" @click="page--"&gt;Previous&lt;/button&gt;
+    &lt;span&gt;Page {{ page }} of {{ pageCount }}&lt;/span&gt;
+    &lt;button :disabled="page === pageCount" @click="page++"&gt;Next&lt;/button&gt;
+  &lt;/nav&gt;
+&lt;/template&gt;
+
+&lt;!-- Usage
+&lt;DataTable :rows="users" :page-size="5"
+           :columns="[{ key: 'name', label: 'Name', sortable: true },
+                      { key: 'age', label: 'Age', sortable: true },
+                      { key: 'role', label: 'Role' }]"&gt;
+  &lt;template #cell-role="{ value }"&gt;&lt;strong&gt;{{ value }}&lt;/strong&gt;&lt;/template&gt;
+&lt;/DataTable&gt;
+--&gt;</code></pre>
+    <p>The pipeline is three computeds: sorted, then paged. Each recalculates only when its inputs change. Sorting copies the array because props must not be mutated. Numbers compare numerically, strings with <code>localeCompare</code> (numeric option so "item 10" follows "item 9"). Scoped slots named <code>cell-key</code> let the parent render any cell. Follow-ups: server-side sorting and pagination (emit <code>update:sort</code> and <code>update:page</code> and let the parent fetch), multi-column sort, and virtual rows for big pages.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>8. Nuxt CRUD with server routes</h4>
+  <p>A notes page in Nuxt: list (server-rendered), create, toggle done, delete. API under <code>server/api/notes</code> with validation and proper status codes. Optimistic updates with rollback on failure.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-ts">// server/utils/notes.ts  : an in-memory "database" for the exercise
+export interface Note { id: number; text: string; done: boolean }
+
+let nextId = 3
+const notes: Note[] = [
+  { id: 1, text: 'Read the Nuxt docs', done: true },
+  { id: 2, text: 'Build a CRUD page', done: false }
+]
+
+export const notesDb = {
+  all: () =&gt; notes,
+  create(text: string) {
+    const note: Note = { id: nextId++, text, done: false }
+    notes.push(note)
+    return note
+  },
+  update(id: number, patch: Partial&lt;Omit&lt;Note, 'id'&gt;&gt;) {
+    const note = notes.find((n) =&gt; n.id === id)
+    if (!note) return null
+    Object.assign(note, patch)
+    return note
+  },
+  remove(id: number) {
+    const index = notes.findIndex((n) =&gt; n.id === id)
+    if (index === -1) return false
+    notes.splice(index, 1)
+    return true
+  }
+}
+
+export function parseId(raw: string | undefined) {
+  const id = Number(raw)
+  if (!Number.isInteger(id) || id &lt; 1) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid id' })
+  }
+  return id
+}</code></pre>
+    <pre><code class="lang-ts">// server/api/notes/index.get.ts
+export default defineEventHandler(() =&gt; notesDb.all())
+
+// server/api/notes/index.post.ts
+import { z } from 'zod'
+const createSchema = z.object({ text: z.string().trim().min(1).max(200) })
+
+export default defineEventHandler(async (event) =&gt; {
+  const { text } = await readValidatedBody(event, createSchema.parse)
+  setResponseStatus(event, 201)
+  return notesDb.create(text)
+})
+
+// server/api/notes/[id].put.ts
+import { z } from 'zod'
+const updateSchema = z.object({
+  text: z.string().trim().min(1).max(200).optional(),
+  done: z.boolean().optional()
+}).refine((v) =&gt; Object.keys(v).length &gt; 0, { message: 'Nothing to update' })
+
+export default defineEventHandler(async (event) =&gt; {
+  const id = parseId(getRouterParam(event, 'id'))
+  const patch = await readValidatedBody(event, updateSchema.parse)
+  const note = notesDb.update(id, patch)
+  if (!note) throw createError({ statusCode: 404, statusMessage: 'Note not found' })
+  return note
+})
+
+// server/api/notes/[id].delete.ts
+export default defineEventHandler((event) =&gt; {
+  const id = parseId(getRouterParam(event, 'id'))
+  if (!notesDb.remove(id)) {
+    throw createError({ statusCode: 404, statusMessage: 'Note not found' })
+  }
+  setResponseStatus(event, 204)
+  return null
+})</code></pre>
+    <pre><code class="lang-vue">&lt;!-- app/pages/notes.vue --&gt;
+&lt;script setup lang="ts"&gt;
+interface Note { id: number; text: string; done: boolean }
+
+// Load: runs on the server, HTML contains the list, client reuses the payload
+const { data: notes, status, error, refresh } = await useFetch&lt;Note[]&gt;('/api/notes', {
+  default: () =&gt; []
+})
+
+const text = ref('')
+const saving = ref(false)
+const message = ref('')
+
+// Mutations: $fetch in event handlers
+async function addNote() {
+  const value = text.value.trim()
+  if (!value || saving.value) return
+  saving.value = true
+  message.value = ''
+  try {
+    const created = await $fetch&lt;Note&gt;('/api/notes', { method: 'POST', body: { text: value } })
+    notes.value = [...notes.value, created]       // replace, do not mutate
+    text.value = ''
+  } catch (e: any) {
+    message.value = e?.data?.statusMessage || 'Could not add the note.'
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggle(note: Note) {
+  const before = notes.value
+  notes.value = before.map((n) =&gt; (n.id === note.id ? { ...n, done: !n.done } : n))
+  try {
+    await $fetch(`/api/notes/${note.id}`, { method: 'PUT', body: { done: !note.done } })
+  } catch {
+    notes.value = before                          // rollback
+    message.value = 'Could not update the note.'
+  }
+}
+
+async function removeNote(id: number) {
+  const before = notes.value
+  notes.value = before.filter((n) =&gt; n.id !== id)
+  try {
+    await $fetch(`/api/notes/${id}`, { method: 'DELETE' })
+  } catch {
+    notes.value = before
+    message.value = 'Could not delete the note.'
+  }
+}
+
+useSeoMeta({ title: 'Notes' })
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;h1&gt;Notes&lt;/h1&gt;
+
+  &lt;form @submit.prevent="addNote"&gt;
+    &lt;input v-model="text" maxlength="200" placeholder="New note" aria-label="New note" /&gt;
+    &lt;button :disabled="saving || !text.trim()"&gt;Add&lt;/button&gt;
+  &lt;/form&gt;
+  &lt;p v-if="message" role="alert"&gt;{{ message }}&lt;/p&gt;
+
+  &lt;p v-if="error"&gt;Could not load notes. &lt;button @click="refresh()"&gt;Retry&lt;/button&gt;&lt;/p&gt;
+  &lt;p v-else-if="status === 'pending'"&gt;Loading...&lt;/p&gt;
+  &lt;p v-else-if="!notes.length"&gt;No notes yet.&lt;/p&gt;
+
+  &lt;ul&gt;
+    &lt;li v-for="note in notes" :key="note.id"&gt;
+      &lt;label&gt;
+        &lt;input type="checkbox" :checked="note.done" @change="toggle(note)" /&gt;
+        &lt;span :style="{ textDecoration: note.done ? 'line-through' : 'none' }"&gt;
+          {{ note.text }}
+        &lt;/span&gt;
+      &lt;/label&gt;
+      &lt;button aria-label="Delete note" @click="removeNote(note.id)"&gt;x&lt;/button&gt;
+    &lt;/li&gt;
+  &lt;/ul&gt;
+&lt;/template&gt;</code></pre>
+    <p><b>Why it is built this way.</b> <code>useFetch</code> loads the list once on the server; mutations use <code>$fetch</code> from handlers. The list is replaced, never mutated in place, because in Nuxt 4 <code>data</code> is a shallow ref and because the old array is kept for rollback. Optimistic updates make the UI instant; the catch block restores the previous state. The API validates every input, returns 201 for create, 204 for delete, 400 and 404 where appropriate.</p>
+    <p><b>Expected follow-ups.</b> The module-level array here is deliberately shared: it plays the database. With a real database add ownership checks (<code>requireUser</code> and a <code>userId</code> filter) to every route. On serverless hosts memory does not persist between invocations, so this store would lose data. To resync after several mutations, call <code>refresh()</code>. For concurrent edits, add a version field and return 409 on conflict.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Restate, shape the state, skeleton, happy path, edge cases, review aloud.</li>
+  <li>Minimal state; derive the rest with computed.</li>
+  <li>Async UI always has loading, error, empty and stale-response handling.</li>
+  <li>Clean up timers, observers, listeners and aborted requests.</li>
+  <li>Stable keys, no prop mutation, slots for customisation.</li>
+  <li>Nuxt: <code>useFetch</code> to load, <code>$fetch</code> to mutate, validate on the server.</li>
+  <li>Mention accessibility: roles, labels, keyboard, focus.</li>
+</ul></div>
+
+<h2>Vue against React and Nuxt against Next</h2>
+
+<p>Almost every Vue interview asks for this comparison, often because the team uses or has used React. Be fair to both; interviewers dislike fan answers.</p>
+
+<table>
+  <tr><th>Aspect</th><th>Vue 3</th><th>React</th></tr>
+  <tr><td>View</td><td>Templates compiled to render functions</td><td>JSX</td></tr>
+  <tr><td>State</td><td><code>ref</code>, <code>reactive</code>; mutate directly</td><td><code>useState</code>, <code>useReducer</code>; immutable updates through setters</td></tr>
+  <tr><td>Change detection</td><td>Automatic dependency tracking (Proxy, getter/setter)</td><td>Re-run the component function, compare output</td></tr>
+  <tr><td>Component code runs</td><td>Setup once; render on change</td><td>Whole function on every render</td></tr>
+  <tr><td>Derived values</td><td><code>computed</code>, auto-cached</td><td><code>useMemo</code> with dependencies, or the React Compiler</td></tr>
+  <tr><td>Side effects</td><td><code>watch</code>, <code>watchEffect</code>, lifecycle hooks</td><td><code>useEffect</code> with dependency array</td></tr>
+  <tr><td>Child re-render</td><td>Only when used props or state change</td><td>With the parent unless memoized</td></tr>
+  <tr><td>Logic reuse</td><td>Composables (run once, no order rules)</td><td>Hooks (run every render, rules of hooks)</td></tr>
+  <tr><td>Two-way binding</td><td><code>v-model</code></td><td>Controlled inputs by hand</td></tr>
+  <tr><td>Content projection</td><td>Slots, scoped slots</td><td><code>children</code>, render props</td></tr>
+  <tr><td>Context</td><td><code>provide</code> / <code>inject</code></td><td>Context API</td></tr>
+  <tr><td>Styles</td><td>Scoped styles in the SFC</td><td>External choice</td></tr>
+  <tr><td>Store, router</td><td>Official: Pinia, Vue Router</td><td>Community: Redux Toolkit, Zustand, React Router</td></tr>
+  <tr><td>Typical bugs</td><td>Lost reactivity (destructuring, missing <code>.value</code>)</td><td>Stale closures, wrong dependency arrays, extra re-renders</td></tr>
+</table>
+
+<div class="say"><p>"Both are component frameworks with a virtual DOM. The core difference is the update model. React re-runs the component function when state changes and relies on immutability and dependency arrays; Vue runs setup once and tracks which reactive values each effect reads, so updates are targeted automatically and I mutate state directly. Vue gives me more out of the box: templates the compiler optimises, v-model, scoped styles, an official router and store. React has the larger ecosystem and job market and more flexibility through plain JavaScript. In Vue my bugs are usually lost reactivity; in React they are stale closures and unnecessary renders. I am productive in Vue and comfortable reading React."</p></div>
+
+<table>
+  <tr><th>Aspect</th><th>Nuxt 3 / 4</th><th>Next.js (App Router)</th></tr>
+  <tr><td>Built on</td><td>Vue, Vite, Nitro</td><td>React, its own bundler and server</td></tr>
+  <tr><td>Routing</td><td><code>pages/</code>: <code>[id].vue</code>, layouts by name</td><td><code>app/</code>: folders with <code>page</code>, <code>layout</code>, <code>loading</code>, <code>error</code> files</td></tr>
+  <tr><td>Component model</td><td>Universal: every component runs on server and client</td><td>Server Components by default; Client Components opt in</td></tr>
+  <tr><td>Data loading</td><td><code>useFetch</code>, <code>useAsyncData</code>; result sent in the payload</td><td><code>async</code> Server Components fetch directly; nothing to hydrate for them</td></tr>
+  <tr><td>Mutations</td><td><code>$fetch</code> to <code>server/api</code> routes</td><td>Server Actions or route handlers</td></tr>
+  <tr><td>Rendering per route</td><td><code>routeRules</code>: prerender, swr, isr, ssr false</td><td>Static or dynamic per route, with revalidation settings</td></tr>
+  <tr><td>Shared state on the server</td><td><code>useState</code>, Pinia (per request)</td><td>Fetch in server components; client state libraries for the browser</td></tr>
+  <tr><td>Middleware</td><td>Route middleware (many, per page) + server middleware</td><td>One request-level middleware file</td></tr>
+  <tr><td>API layer</td><td><code>server/api</code> with h3 handlers</td><td>Route handlers in <code>app/api</code></td></tr>
+  <tr><td>Imports</td><td>Auto-imports</td><td>Explicit</td></tr>
+  <tr><td>Deployment</td><td>Nitro presets for many hosts</td><td>Node server, static export, platform adapters</td></tr>
+  <tr><td>JavaScript sent</td><td>All rendered components (reduced with lazy hydration)</td><td>Only Client Components</td></tr>
+</table>
+
+<div class="say"><p>"Nuxt and Next solve the same problem for Vue and React: routing, server rendering, data and deployment. The main architectural difference is that Nuxt renders universally, so each component runs on the server and again in the browser, with data passed through a payload, while Next's App Router splits components into Server Components that never ship to the browser and Client Components that hydrate. Nuxt gives me one mental model, auto-imports, useFetch, per-route rendering through route rules and Nitro's deployment presets. Next can ship less JavaScript for content-heavy pages and has Server Actions for mutations. I would choose based on the team's framework, because both cover SSR, static, ISR and edge."</p></div>
+
+<details class="qa" data-level="mid">
+  <summary>You know Vue. How fast could you work in our React codebase?</summary>
+  <p>The concepts transfer: components, props, one-way data flow, derived state, effects, context, routing, SSR and hydration. What I would relearn is the update model: the function re-runs on every render, state is immutable, effects need correct dependencies, and closures can be stale. Mapping: <code>ref</code> to <code>useState</code>, <code>computed</code> to <code>useMemo</code>, <code>watch</code> to <code>useEffect</code>, composables to hooks, slots to <code>children</code>, <code>provide</code> to context, Pinia to a store library. I would be reading code on day one and contributing small changes in the first week.</p>
+  <details class="cross"><summary>What would you miss from Vue, and what would you gain?</summary><p>Miss: automatic dependency tracking, <code>v-model</code>, scoped styles, less manual memoization. Gain: one language for logic and view (JSX), a bigger ecosystem, and Server Components.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Why might a team pick Vue and Nuxt over React and Next, and the reverse?</summary>
+  <p>Vue and Nuxt: faster onboarding, fewer performance pitfalls by default, official router and store so fewer decisions, strong conventions, a deployment-agnostic server. React and Next: larger hiring pool and library ecosystem, React Native for mobile reuse, Server Components for content-heavy sites, more third-party integrations built first for React. Neither choice is wrong technically; team skills, existing code and required libraries decide.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Vue: track and trigger, setup once, mutate. React: re-render and diff, immutable.</li>
+  <li>computed ↔ useMemo, watch ↔ useEffect, composable ↔ hook, slot ↔ children.</li>
+  <li>Vue bugs: lost reactivity. React bugs: stale closures, extra renders.</li>
+  <li>Nuxt: universal rendering + payload. Next: Server and Client Components.</li>
+  <li>Nuxt: routeRules, auto-imports, Nitro presets. Next: Server Actions.</li>
+  <li>Be fair to both. Choose by team and ecosystem.</li>
+</ul></div>
+
+<h2>Rapid-fire one-liners</h2>
+
+<p>Forty questions an interviewer may fire in the last ten minutes. Cover the right column and answer each in one breath.</p>
+
+<table>
+  <tr><th>#</th><th>Question</th><th>One-line answer</th></tr>
+  <tr><td>1</td><td>ref or reactive by default?</td><td><code>ref</code>: any type, reassignable, safe to pass around.</td></tr>
+  <tr><td>2</td><td>What makes reactive reactive?</td><td>A Proxy: get calls track, set calls trigger.</td></tr>
+  <tr><td>3</td><td>How many times does setup run?</td><td>Once per component instance.</td></tr>
+  <tr><td>4</td><td>Is computed cached?</td><td>Yes, until a dependency changes; and it is lazy.</td></tr>
+  <tr><td>5</td><td>Does watch run immediately?</td><td>No, unless <code>immediate: true</code>. <code>watchEffect</code> does.</td></tr>
+  <tr><td>6</td><td>Default watcher flush?</td><td><code>pre</code>: before the component re-renders.</td></tr>
+  <tr><td>7</td><td>What does nextTick wait for?</td><td>The DOM update after pending state changes.</td></tr>
+  <tr><td>8</td><td>v-if or v-show for frequent toggles?</td><td><code>v-show</code>.</td></tr>
+  <tr><td>9</td><td>v-if and v-for on one element: who wins in Vue 3?</td><td><code>v-if</code>.</td></tr>
+  <tr><td>10</td><td>Why not index as key?</td><td>Identity changes on insert, delete, sort; state lands on the wrong row.</td></tr>
+  <tr><td>11</td><td>v-model on a component expands to?</td><td><code>modelValue</code> prop + <code>update:modelValue</code> event.</td></tr>
+  <tr><td>12</td><td>How to expose a method from script setup?</td><td><code>defineExpose</code>.</td></tr>
+  <tr><td>13</td><td>Scoped slot in one line?</td><td>A slot that receives data from the child.</td></tr>
+  <tr><td>14</td><td>Is inject reactive?</td><td>Only if a ref or reactive object was provided.</td></tr>
+  <tr><td>15</td><td>Keep reactivity when destructuring a store?</td><td><code>storeToRefs</code>.</td></tr>
+  <tr><td>16</td><td>Does Pinia have mutations?</td><td>No. Actions change state directly.</td></tr>
+  <tr><td>17</td><td>Which hooks run during SSR?</td><td><code>setup</code> and <code>onServerPrefetch</code> only.</td></tr>
+  <tr><td>18</td><td>Child or parent mounted first?</td><td>Child.</td></tr>
+  <tr><td>19</td><td>Hook for KeepAlive re-entry?</td><td><code>onActivated</code>.</td></tr>
+  <tr><td>20</td><td>What is a patch flag?</td><td>A compiler hint saying which parts of a vnode can change.</td></tr>
+  <tr><td>21</td><td>What does Teleport change?</td><td>Where the DOM is rendered, not the component tree.</td></tr>
+  <tr><td>22</td><td>shallowRef tracks what?</td><td>Only replacement of <code>.value</code>.</td></tr>
+  <tr><td>23</td><td>Read after await in watchEffect: tracked?</td><td>No.</td></tr>
+  <tr><td>24</td><td>Is v-html safe?</td><td>Only with trusted or sanitised HTML.</td></tr>
+  <tr><td>25</td><td>Nuxt default rendering mode?</td><td>Universal: SSR plus hydration.</td></tr>
+  <tr><td>26</td><td>What is the payload?</td><td>Serialised server data and state sent with the HTML.</td></tr>
+  <tr><td>27</td><td>useFetch in a click handler?</td><td>No. Use <code>$fetch</code>.</td></tr>
+  <tr><td>28</td><td>$fetch at the top of setup causes?</td><td>A double fetch: server and client.</td></tr>
+  <tr><td>29</td><td>lazy: true does what?</td><td>Does not block client navigation.</td></tr>
+  <tr><td>30</td><td>server: false does what?</td><td>Fetches only in the browser, after hydration.</td></tr>
+  <tr><td>31</td><td>Why useState instead of a module-level ref?</td><td>Per-request isolation and payload transfer.</td></tr>
+  <tr><td>32</td><td>Where does onMounted run in Nuxt?</td><td>Only in the browser.</td></tr>
+  <tr><td>33</td><td>Global route middleware file suffix?</td><td><code>.global</code>.</td></tr>
+  <tr><td>34</td><td>Does route middleware protect the API?</td><td>No. Server handlers must check.</td></tr>
+  <tr><td>35</td><td>Plugin or module at build time?</td><td>Module. Plugins run at run time.</td></tr>
+  <tr><td>36</td><td>Where do secrets go?</td><td>Private <code>runtimeConfig</code>, read only on the server.</td></tr>
+  <tr><td>37</td><td>Env variable for <code>runtimeConfig.public.apiBase</code>?</td><td><code>NUXT_PUBLIC_API_BASE</code>.</td></tr>
+  <tr><td>38</td><td>swr or isr?</td><td>Same idea; <code>swr</code> caches in Nitro, <code>isr</code> on the host's CDN.</td></tr>
+  <tr><td>39</td><td>Can you cache a page showing the user's name?</td><td>No. Cached HTML is shared by everyone.</td></tr>
+  <tr><td>40</td><td>build or generate?</td><td><code>build</code> makes a server; <code>generate</code> makes static files.</td></tr>
+</table>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>If you hesitate on a row, reread that topic on the Vue or Nuxt page.</li>
+  <li>Rows 1 to 24 are Vue; 25 to 40 are Nuxt.</li>
+  <li>The most asked: 1, 4, 5, 10, 17, 28, 31, 34, 39.</li>
+  <li>Answer in one line, then stop. Let the interviewer ask for more.</li>
+</ul></div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="stack3d" data-title="The layers you can be asked about">
+  <div class="layer"><b>Template</b><span>Directives, v-model, keys, slots. Compiled to render functions with patch flags and hoisting.</span></div>
+  <div class="layer"><b>Reactivity</b><span>ref, reactive, computed, watch. Track on get, trigger on set. Batched flush in a microtask.</span></div>
+  <div class="layer"><b>Components</b><span>Props down, events up, provide and inject, lifecycle hooks, composables.</span></div>
+  <div class="layer"><b>Router and store</b><span>Vue Router guards, Pinia stores, storeToRefs.</span></div>
+  <div class="layer"><b>Nuxt app</b><span>Pages, layouts, route middleware, plugins, useFetch, useState, payload, hydration.</span></div>
+  <div class="layer"><b>Nitro</b><span>API routes, validation, sessions, storage, caching, route rules.</span></div>
+  <div class="layer"><b>Host</b><span>Node server, serverless, edge or static files. Presets, environment variables, shared cache.</span></div>
+</div>
+
+<div class="flow" data-title="Decisions you must be able to make in ten seconds">
+  <div class="step">Derived value?<p><code>computed</code>. Not a watcher that assigns.</p></div>
+  <div class="step">Side effect?<p><code>watch</code> with a named source, cleanup for async work.</p></div>
+  <div class="step">Page data?<p><code>useFetch</code> or <code>useAsyncData</code> with a stable key.</p></div>
+  <div class="step">User action?<p><code>$fetch</code> in the handler, then update or refresh.</p></div>
+  <div class="step">Shared state?<p><code>useState</code> or Pinia. Never module scope on the server.</p></div>
+  <div class="step">Rendering?<p>Prerender, SWR or ISR, SSR, or client-only, by personal data, SEO and freshness.</p></div>
+</div>
+
+<div class="revise"><h4>Vue and Nuxt in 16 lines</h4><ul>
+  <li>Vue tracks reads and triggers on writes. Effects are renders, computeds and watchers.</li>
+  <li><code>ref</code> by default. Destructuring a reactive object copies values; use <code>toRefs</code> or <code>storeToRefs</code>.</li>
+  <li>Refs unwrap in templates and reactive objects, not in arrays or Maps.</li>
+  <li>computed is lazy, cached and pure. watch is for side effects; default flush is before render.</li>
+  <li>DOM updates are batched; <code>nextTick</code> waits for them.</li>
+  <li>setup runs once. Children mount before parents. The server runs setup only.</li>
+  <li>Props down, events up, <code>defineModel</code> for v-model, slots for content.</li>
+  <li>Composables are called synchronously in setup and return refs.</li>
+  <li>Keys are identity. <code>v-if</code> beats <code>v-for</code>. <code>v-html</code> is an XSS risk.</li>
+  <li>Nuxt first load: server render, payload, hydration. Then client navigation.</li>
+  <li><code>useFetch</code> and <code>useAsyncData</code> load once and transfer by key. <code>$fetch</code> in setup fetches twice.</li>
+  <li>No module-level mutable state on the server: use <code>useState</code> or Pinia.</li>
+  <li>Hydration needs identical renders: no time, random or browser APIs in the first render.</li>
+  <li>Route middleware guides navigation; server handlers enforce security.</li>
+  <li><code>routeRules</code> pick prerender, SWR, ISR, SSR or SPA per route. Never cache personal HTML.</li>
+  <li>Auth: httpOnly cookie session, user resolved on the server.</li>
+</ul></div>
+
+<table>
+  <tr><th>Symptom</th><th>First thing to check</th></tr>
+  <tr><td>Value changes but UI does not</td><td>Destructured reactive, missing <code>.value</code>, reassigned reactive object, shallowRef mutation</td></tr>
+  <tr><td>Watcher never fires</td><td>Source is a plain value; needs a getter. Or read happens after <code>await</code></td></tr>
+  <tr><td>DOM is old inside a callback</td><td><code>await nextTick()</code> or <code>flush: 'post'</code></td></tr>
+  <tr><td>Wrong row keeps the input text</td><td>Index used as key</td></tr>
+  <tr><td>Component not resetting</td><td>Instance reused; change <code>:key</code> or watch the param</td></tr>
+  <tr><td>window is not defined</td><td>Browser code in setup; move to <code>onMounted</code> or <code>&lt;ClientOnly&gt;</code></td></tr>
+  <tr><td>Hydration mismatch</td><td>Dates, random, storage, locale, invalid HTML, cached HTML, <code>$fetch</code> in setup</td></tr>
+  <tr><td>API called twice</td><td><code>$fetch</code> in setup, unstable key, extra fetch in <code>onMounted</code></td></tr>
+  <tr><td>Stale data after navigating to another id</td><td>Key without the id</td></tr>
+  <tr><td>User sees another user's data</td><td>Module-level state or a cached personal response</td></tr>
+  <tr><td>Logged-out flash</td><td>Session not available on the server; use a cookie</td></tr>
+  <tr><td>Redirect loop</td><td>Global middleware also runs on the login route</td></tr>
+  <tr><td>Server memory grows</td><td>Timers in setup, module-level caches, unbounded keys</td></tr>
+  <tr><td>Config change not applied</td><td>Static build, or key not declared in <code>runtimeConfig</code></td></tr>
+</table>
+
+<p>Related practice: <a href="../react/06-interview.html">React interview preparation</a> and <a href="../nextjs/04-interview.html">Next.js interview preparation</a> for the comparison questions, and <a href="../interview/02-projects-scenarios.html">Projects and full-stack scenarios</a> for telling your project stories.</p>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>
