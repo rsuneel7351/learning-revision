@@ -34,7 +34,7 @@
   <div class="step">Collections and symbols<p>Map, Set, the weak collections, Symbols and the iteration protocol.</p></div>
   <div class="step">Modules<p>ESM vs CommonJS, dynamic import, tree shaking, circular imports.</p></div>
   <div class="step">Functional style and errors<p>Immutability, pure functions, compose and pipe, custom errors with a cause.</p></div>
-  <div class="step">Machine coding<p>Four sections of utilities: function timing, data, async, and structures.</p></div>
+  <div class="step">Machine coding<p>Three sections of utilities: function helpers, data, then async and data structures.</p></div>
   <div class="step">Patterns and regex<p>Design patterns in JavaScript with Proxy and Reflect, then regular expressions.</p></div>
   <div class="step">Question bank and practice<p>Mixed questions, output puzzles and a revision sheet.</p></div>
 </div>
@@ -278,7 +278,46 @@ const byName = [...people].sort((a, b) =&gt; a.name.localeCompare(b.name)); // o
 
 <p>A <b>polyfill</b> is code that implements a feature for environments that lack it. Writing these three shows that you know the exact behaviour: the callback arguments, <code>thisArg</code>, skipped holes, and the special rule for <code>reduce</code> without an initial value.</p>
 
-<pre><code class="lang-js">@@mapfilterreduce@@</code></pre>
+<pre><code class="lang-js">Array.prototype.myMap = function (callback, thisArg) {
+  if (typeof callback !== 'function') throw new TypeError(callback + ' is not a function');
+  const arr = Object(this), len = arr.length >>> 0;
+  const result = new Array(len);
+  for (let i = 0; i &lt; len; i++) {
+    if (i in arr) result[i] = callback.call(thisArg, arr[i], i, arr); // skip holes
+  }
+  return result;
+};
+
+Array.prototype.myFilter = function (callback, thisArg) {
+  if (typeof callback !== 'function') throw new TypeError(callback + ' is not a function');
+  const arr = Object(this), len = arr.length >>> 0, result = [];
+  for (let i = 0; i &lt; len; i++) {
+    if (i in arr &amp;&amp; callback.call(thisArg, arr[i], i, arr)) result.push(arr[i]);
+  }
+  return result;
+};
+
+Array.prototype.myReduce = function (callback, initialValue) {
+  if (typeof callback !== 'function') throw new TypeError(callback + ' is not a function');
+  const arr = Object(this), len = arr.length >>> 0;
+  let i = 0, acc;
+  if (arguments.length >= 2) {
+    acc = initialValue;
+  } else {
+    while (i &lt; len &amp;&amp; !(i in arr)) i++;            // find the first real element
+    if (i >= len) throw new TypeError('Reduce of empty array with no initial value');
+    acc = arr[i++];
+  }
+  for (; i &lt; len; i++) {
+    if (i in arr) acc = callback(acc, arr[i], i, arr);
+  }
+  return acc;
+};
+
+[1, 2, 3].myMap(x => x * 2);                 // [2, 4, 6]
+[1, 2, 3, 4].myFilter(x => x % 2 === 0);     // [2, 4]
+[1, 2, 3].myReduce((sum, x) => sum + x, 0);  // 6
+[, 5, 7].myReduce((a, b) => a + b);          // 12: the hole is skipped</code></pre>
 
 <details class="qa" data-level="basic">
   <summary>What is the difference between <code>map</code>, <code>filter</code>, <code>reduce</code> and <code>forEach</code>?</summary>
@@ -968,3 +1007,2014 @@ console.log(g());</code></pre>
   <li><code>try...catch</code> sees async errors only through <code>await</code>.</li>
   <li>Global handlers report. They do not recover.</li>
 </ul></div>
+
+<h2>Machine coding: debounce, throttle and function helpers</h2>
+
+<div class="analogy"><p>Think of a lift door. <b>Debounce</b> is the door that waits until people stop walking in: every new person resets the timer, and the door closes only after a quiet moment. <b>Throttle</b> is a metro turnstile that lets one person through per second no matter how many push: the crowd is served at a steady rate. Both protect an expensive action from a flood of triggers.</p></div>
+
+<p>A <b>machine-coding round</b> is an interview where you write a small, working utility in 20 to 45 minutes. The interviewer checks three things: that it works for the normal case, that you know the edge cases (<code>this</code>, arguments, timers, errors), and that you can explain each line. This section covers the helpers that wrap a function and change <i>when</i> or <i>how often</i> it runs. All of them are <b>higher-order functions</b>: they take a function and return a new one, and keep their state in a <b>closure</b> (variables of the outer function that the returned function still remembers).</p>
+
+<figure class="fig">
+  <svg viewBox="0 0 680 230" width="680" role="img" aria-label="Raw events compared with debounced and throttled calls on a time line">
+    <text class="svg-txt" x="10" y="40">Raw events</text>
+    <path class="svg-line" d="M130 35 H670"/>
+    <rect class="svg-box" x="140" y="25" width="6" height="20"/><rect class="svg-box" x="160" y="25" width="6" height="20"/>
+    <rect class="svg-box" x="180" y="25" width="6" height="20"/><rect class="svg-box" x="200" y="25" width="6" height="20"/>
+    <rect class="svg-box" x="220" y="25" width="6" height="20"/><rect class="svg-box" x="240" y="25" width="6" height="20"/>
+    <rect class="svg-box" x="260" y="25" width="6" height="20"/><rect class="svg-box" x="280" y="25" width="6" height="20"/>
+    <rect class="svg-box" x="300" y="25" width="6" height="20"/><rect class="svg-box" x="320" y="25" width="6" height="20"/>
+    <rect class="svg-box" x="480" y="25" width="6" height="20"/><rect class="svg-box" x="500" y="25" width="6" height="20"/>
+    <text class="svg-txt" x="10" y="110">Debounce</text>
+    <path class="svg-line" d="M130 105 H670"/>
+    <rect class="svg-acc" x="420" y="95" width="8" height="20"/><rect class="svg-acc" x="600" y="95" width="8" height="20"/>
+    <text class="svg-dim" x="330" y="135">fires once the events stop for the wait time</text>
+    <text class="svg-txt" x="10" y="180">Throttle</text>
+    <path class="svg-line" d="M130 175 H670"/>
+    <rect class="svg-ok" x="140" y="165" width="8" height="20"/><rect class="svg-ok" x="240" y="165" width="8" height="20"/>
+    <rect class="svg-ok" x="340" y="165" width="8" height="20"/><rect class="svg-ok" x="480" y="165" width="8" height="20"/>
+    <rect class="svg-ok" x="580" y="165" width="8" height="20"/>
+    <text class="svg-dim" x="140" y="210">at most one call per window: first call at once, last call at the end of the window</text>
+  </svg>
+  <figcaption>Debounce fires after the burst ends. Throttle fires at a steady rate during the burst.</figcaption>
+</figure>
+
+<table>
+  <tr><th>Aspect</th><th>Debounce</th><th>Throttle</th></tr>
+  <tr><td>Rule</td><td>Run only after <code>wait</code> ms with no new calls</td><td>Run at most once every <code>wait</code> ms</td></tr>
+  <tr><td>During a long burst</td><td>Never runs (trailing mode)</td><td>Runs regularly</td></tr>
+  <tr><td>Typical uses</td><td>Search-as-you-type, autosave, window resize end, form validation</td><td>Scroll position, infinite scroll check, mouse move, drag, analytics pings</td></tr>
+  <tr><td>Main risk</td><td>The user waits; a burst that never stops never fires</td><td>The very last value can be lost without a trailing call</td></tr>
+</table>
+
+<div class="task" data-level="medium">
+  <h4>1. Debounce with leading, trailing, cancel and flush</h4>
+  <p>Write <code>debounce(fn, wait, { leading, trailing })</code>. Default is trailing only. With <code>leading</code> the first call of a burst runs at once. With both, the trailing call happens only if there were more calls after the leading one. Keep <code>this</code> and the latest arguments. Add <code>cancel()</code> and <code>flush()</code>.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function debounce(fn, wait, { leading = false, trailing = true } = {}) {
+  let timer = null;
+  let lastArgs, lastThis, result;
+
+  function invoke() {
+    const args = lastArgs, ctx = lastThis;
+    lastArgs = lastThis = undefined;      // mark "nothing pending"
+    result = fn.apply(ctx, args);
+  }
+
+  function debounced(...args) {
+    lastArgs = args;                      // always keep the newest call
+    lastThis = this;
+    const firstCallOfBurst = timer === null;
+    clearTimeout(timer);                  // every call restarts the quiet period
+    timer = setTimeout(() =&gt; {
+      timer = null;
+      if (trailing &amp;&amp; lastArgs) invoke();  // skip if the leading call already used them
+    }, wait);
+    if (leading &amp;&amp; firstCallOfBurst) invoke();
+    return result;                        // result of the last real invocation
+  }
+
+  debounced.cancel = () =&gt; {
+    clearTimeout(timer);
+    timer = null;
+    lastArgs = lastThis = undefined;
+  };
+  debounced.flush = () =&gt; {               // run the pending call now
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+      if (trailing &amp;&amp; lastArgs) invoke();
+    }
+    return result;
+  };
+  return debounced;
+}
+
+// Usage
+const search = debounce(q =&gt; console.log('search', q), 300);
+search('r'); search('re'); search('rea');   // one log after 300 ms: "search rea"</code></pre>
+    <p><b>Why it works:</b> the closure holds one timer. Each call clears it and starts a new one, so the timer only completes after <code>wait</code> ms of silence. <code>firstCallOfBurst</code> is true when no timer is running, which is exactly the start of a burst, so the leading call happens there. Clearing <code>lastArgs</code> inside <code>invoke</code> stops a single call from running twice when both edges are on. We use a normal <code>function</code> for <code>debounced</code> (not an arrow) so that <code>this</code> is the caller's object when it is used as a method. <b>Cost:</b> O(1) per call. <b>Next question:</b> "make it return a promise" or "add <code>maxWait</code>", which forces a call at least every <code>maxWait</code> ms during a never-ending burst (lodash builds <code>throttle</code> from <code>debounce</code> with <code>maxWait</code>).</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>2. Throttle with leading and trailing calls</h4>
+  <p>Write <code>throttle(fn, wait, { leading, trailing })</code>, both true by default. The first call runs at once, later calls inside the window are merged, and one trailing call runs with the latest arguments when the window ends.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function throttle(fn, wait, { leading = true, trailing = true } = {}) {
+  let lastCall = 0;                 // time of the last real invocation
+  let timer = null;
+  let lastArgs, lastThis;
+
+  function invoke(time) {
+    lastCall = time;
+    fn.apply(lastThis, lastArgs);
+    lastArgs = lastThis = undefined;
+  }
+
+  function throttled(...args) {
+    const now = Date.now();
+    if (!lastCall &amp;&amp; !leading) lastCall = now;    // start the window without calling
+    lastArgs = args;
+    lastThis = this;
+    const remaining = wait - (now - lastCall);
+    if (remaining &lt;= 0 || remaining &gt; wait) {      // window over (or system clock moved back)
+      if (timer) { clearTimeout(timer); timer = null; }
+      invoke(now);
+    } else if (!timer &amp;&amp; trailing) {
+      timer = setTimeout(() =&gt; {                   // one trailing call at the window end
+        timer = null;
+        if (lastArgs) invoke(leading ? Date.now() : 0);
+      }, remaining);
+    }
+  }
+
+  throttled.cancel = () =&gt; {
+    clearTimeout(timer);
+    timer = null;
+    lastCall = 0;
+    lastArgs = lastThis = undefined;
+  };
+  return throttled;
+}
+
+window.addEventListener('scroll', throttle(() =&gt; {
+  console.log('scrollY', window.scrollY);   // at most about 5 times per second
+}, 200));</code></pre>
+    <p><b>Why it works:</b> <code>remaining</code> is the time left in the current window. If it is used up, call now. Otherwise schedule exactly one timer for the end of the window, and let later calls only update <code>lastArgs</code>, so the trailing call sees the newest data. Setting <code>lastCall</code> to 0 after a trailing call in non-leading mode makes the next burst start a fresh window. A simpler version with only a timestamp (<code>if (now - last &gt;= wait)</code>) is fine as a first answer, but it drops the final event, so a scroll handler can end with a stale position. <b>Alternative:</b> for visual updates, throttle to the screen refresh with <code>requestAnimationFrame</code> instead of a fixed number of milliseconds.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>3. memoize, including an async version</h4>
+  <p>Cache results by arguments. Allow a custom key function. For async functions, share one in-flight promise and do not cache failures.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function memoize(fn, resolver = (...args) =&gt; JSON.stringify(args)) {
+  const cache = new Map();
+  function memoized(...args) {
+    const key = resolver(...args);
+    if (cache.has(key)) return cache.get(key);   // has() so cached undefined still counts
+    const value = fn.apply(this, args);
+    cache.set(key, value);
+    return value;
+  }
+  memoized.cache = cache;                        // lets callers clear it
+  return memoized;
+}
+
+function memoizeAsync(fn, resolver = (...args) =&gt; JSON.stringify(args)) {
+  const cache = new Map();
+  return function (...args) {
+    const key = resolver(...args);
+    if (!cache.has(key)) {
+      const promise = Promise.resolve()
+        .then(() =&gt; fn.apply(this, args))
+        .catch(err =&gt; { cache.delete(key); throw err; });  // allow a retry later
+      cache.set(key, promise);                  // stored before it settles: dedupes calls
+    }
+    return cache.get(key);
+  };
+}
+
+const slowSquare = n =&gt; { for (let i = 0; i &lt; 1e7; i++); return n * n; };
+const fastSquare = memoize(slowSquare);
+fastSquare(9); fastSquare(9);                   // second call is a Map lookup
+
+const getUser = memoizeAsync(id =&gt; fetch(`/api/users/${id}`).then(r =&gt; r.json()));
+getUser(1); getUser(1);                         // only one network request</code></pre>
+    <p><b>Why it works:</b> the <code>Map</code> lives in the closure and survives between calls. <code>JSON.stringify(args)</code> is a simple key for primitive arguments, but it fails for functions, cycles, <code>Map</code> and <code>Set</code>, and two equal-looking objects give one key even if they are different objects. Pass a <code>resolver</code> such as <code>user =&gt; user.id</code> in those cases. Only memoize <b>pure</b> functions, otherwise you return stale results. The cache grows without limit: in long-running apps bound it with an LRU cache (task 22) or use a <code>WeakMap</code> when the single argument is an object.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>4. once</h4>
+  <p><code>once(fn)</code> returns a function that runs <code>fn</code> only on the first call and returns that first result on every later call.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function once(fn) {
+  let called = false, result;
+  return function (...args) {
+    if (!called) {
+      called = true;               // set before calling: a re-entrant call will not run fn again
+      result = fn.apply(this, args);
+      fn = null;                   // let the original function be garbage collected
+    }
+    return result;
+  };
+}
+
+const init = once(() =&gt; { console.log('connecting'); return 42; });
+init(); init();                    // logs once, both calls return 42</code></pre>
+    <p>Decide with the interviewer what happens if <code>fn</code> throws. This version counts a failed call as "done" and returns <code>undefined</code> afterwards. To allow a retry, set <code>called = true</code> only after <code>fn</code> returns. For async setup code, cache the promise, so concurrent callers wait for the same work.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>5. Currying: by arity and the infinite <code>sum(1)(2)(3)()</code></h4>
+  <p>(a) <code>curry(fn)</code> collects arguments until it has <code>fn.length</code> of them, accepting any grouping. (b) <code>sum</code> adds numbers across any number of calls and returns the total on an empty call. (c) Make <code>+sum(1)(2)</code> work without the empty call.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">// (a) curry by arity
+function curry(fn) {
+  return function curried(...args) {
+    if (args.length &gt;= fn.length) return fn.apply(this, args);
+    return (...more) =&gt; curried.apply(this, [...args, ...more]);
+  };
+}
+const add3 = curry((a, b, c) =&gt; a + b + c);
+add3(1)(2)(3); add3(1, 2)(3); add3(1)(2, 3); add3(1, 2, 3);   // all 6
+
+// (b) infinite curry: an empty call ends the chain
+function sum(...nums) {
+  const total = nums.reduce((s, n) =&gt; s + n, 0);
+  return (...more) =&gt; (more.length === 0 ? total : sum(total, ...more));
+}
+sum(1)(2)(3)();        // 6
+sum(1, 2)(3, 4)();     // 10
+const add5 = sum(5);
+add5(1)(); add5(2)();  // 6 and 7: no shared mutable state
+
+// (c) no terminating call: convert to a number on demand
+function sumV(...nums) {
+  const total = nums.reduce((s, n) =&gt; s + n, 0);
+  const next = (...more) =&gt; sumV(total, ...more);
+  next.valueOf = () =&gt; total;     // used by +, -, == and comparisons
+  next.toString = () =&gt; String(total);
+  return next;
+}
++sumV(1)(2)(3);        // 6
+sumV(1)(2) == 3;       // true</code></pre>
+    <p><b>Why it works:</b> each call returns a new function that remembers what was collected so far. In (b) we pass the running total into a new <code>sum</code> call instead of mutating a shared variable, so a partially applied function such as <code>add5</code> can be reused. In (c) the engine calls <code>valueOf</code> when it needs a primitive. <b>Caveat:</b> <code>fn.length</code> does not count parameters with defaults or rest parameters, so <code>curry((a, b = 1) =&gt; ...)</code> sees length 1. Pass the arity explicitly in that case.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>6. compose and pipe that accept several first arguments, plus an async pipe</h4>
+  <p>The first function to run may take many arguments. The others take one. Also write <code>pipeAsync</code> where any step may return a promise.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">const compose = (...fns) =&gt;
+  fns.length === 0
+    ? x =&gt; x
+    : fns.reduce((f, g) =&gt; (...args) =&gt; f(g(...args)));
+const pipe = (...fns) =&gt; compose(...fns.reverse());
+
+const pipeAsync = (...fns) =&gt; input =&gt;
+  fns.reduce((promise, fn) =&gt; promise.then(fn), Promise.resolve(input));
+
+const fullName = (first, last) =&gt; `${first} ${last}`;
+const shout = s =&gt; s.toUpperCase() + '!';
+compose(shout, fullName)('ada', 'lovelace');   // 'ADA LOVELACE!'
+pipe(fullName, shout)('ada', 'lovelace');      // same
+
+const loadProfile = pipeAsync(
+  id =&gt; fetch(`/api/users/${id}`).then(r =&gt; r.json()),
+  user =&gt; ({ ...user, displayName: user.name.trim() })
+);</code></pre>
+    <p>Reducing without an initial value nests the functions: <code>compose(f, g, h)</code> becomes <code>(...args) =&gt; f(g(h(...args)))</code>, so only the innermost one receives all arguments. <code>fns.reverse()</code> mutates, but <code>fns</code> is a fresh rest array, so nothing outside changes. In <code>pipeAsync</code> each <code>.then</code> waits for the previous step, and a rejection skips the remaining steps.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>7. Polyfills for <code>call</code>, <code>apply</code> and <code>bind</code></h4>
+  <p>Implement <code>myCall</code>, <code>myApply</code> and <code>myBind</code> on <code>Function.prototype</code>. <code>myBind</code> must support preset arguments and must work with <code>new</code>.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">Function.prototype.myCall = function (ctx, ...args) {
+  if (typeof this !== 'function') throw new TypeError('myCall must be called on a function');
+  ctx = ctx == null ? globalThis : Object(ctx);  // sloppy-mode rule: box primitives
+  const key = Symbol('fn');                      // unique key, cannot clash with ctx's props
+  ctx[key] = this;                               // calling ctx[key]() sets this = ctx
+  try {
+    return ctx[key](...args);
+  } finally {
+    delete ctx[key];                             // clean up even if the call throws
+  }
+};
+
+Function.prototype.myApply = function (ctx, args) {
+  return this.myCall(ctx, ...(args ?? []));
+};
+
+Function.prototype.myBind = function (ctx, ...preset) {
+  const target = this;
+  if (typeof target !== 'function') throw new TypeError('myBind must be called on a function');
+  return function bound(...later) {
+    if (new.target) return new target(...preset, ...later); // with new, the bound this is ignored
+    return target.myApply(ctx, [...preset, ...later]);
+  };
+};
+
+function greet(greeting, mark) { return `${greeting}, ${this.name}${mark}`; }
+const user = { name: 'Asha' };
+greet.myCall(user, 'Hi', '!');          // 'Hi, Asha!'
+greet.myApply(user, ['Hello', '.']);    // 'Hello, Asha.'
+const hiAsha = greet.myBind(user, 'Hi');
+hiAsha('?');                            // 'Hi, Asha?'
+
+function Point(x, y) { this.x = x; this.y = y; }
+const P = Point.myBind(null, 1);
+const p = new P(2);                     // Point { x: 1, y: 2 }, p instanceof Point is true</code></pre>
+    <p><b>Why it works:</b> calling a function as a method, <code>obj.fn()</code>, sets <code>this</code> to <code>obj</code>. <code>myCall</code> borrows that rule by attaching the function to the context under a <code>Symbol</code> key, calling it and removing it. <code>myBind</code> returns a closure that remembers the context and preset arguments. <code>new.target</code> is defined only when the function is called with <code>new</code>, which is how we honour the rule that <code>new</code> beats a bound <code>this</code>. <b>Limits:</b> <code>myCall</code> cannot attach a property to a frozen object, and a real strict-mode call would pass primitives without boxing them. The native methods have neither problem because the engine sets <code>this</code> directly.</p>
+  </details>
+</div>
+
+<div class="key"><p>Every function helper follows one template: return a new function, keep state in a closure, forward <code>this</code> and all arguments with <code>fn.apply(this, args)</code>, and return the result. Say that template out loud before writing code.</p></div>
+
+<div class="trap"><p>"Throttle and debounce are the same with different numbers." They are not. With a continuous stream of events every 10 ms, a 300 ms debounce never fires until the stream stops, while a 300 ms throttle fires about three times per second. Also, writing <code>const d = debounce(fn, 300)</code> <b>inside</b> a React component body creates a new debounced function on every render, so each keystroke gets a fresh timer and nothing is debounced. Create it once, for example with <code>useMemo</code> or <code>useRef</code>, and cancel it on unmount.</p></div>
+
+<div class="say"><p>"Debounce waits for a pause: every call resets a timer and the function runs once after the user stops, which suits search boxes and autosave. Throttle guarantees a maximum rate: it runs at most once per interval while events keep coming, which suits scroll and mouse move. I keep the timer in a closure, forward <code>this</code> and the latest arguments, and add <code>cancel</code> so a component can clean up when it unmounts."</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between debounce and throttle, and which would you use for a search box?</summary>
+  <p>Debounce delays a function until calls have stopped for a given time. Throttle limits a function to at most one run per time window. Underneath, debounce clears and restarts one timer on every call, while throttle compares the current time with the time of the last run. For a search box use debounce (about 250 to 400 ms), because you want the final text, not intermediate prefixes, and you want fewer requests. Throttle would still send requests while the user is typing. The trade-off of debounce is latency: the user always waits at least the delay.</p>
+  <details class="cross"><summary>The debounced search still shows wrong results sometimes. Why?</summary><p>Debounce reduces the number of requests but does not order the responses. If the request for "rea" is slow and the request for "react" is fast, the old response can arrive last and overwrite the new one. Cancel the previous request with an <code>AbortController</code>, or tag each request with an increasing id and ignore responses that are not the latest.</p></details>
+  <details class="cross"><summary>How would you test a debounced function without waiting real time?</summary><p>Use fake timers: <code>vi.useFakeTimers()</code> in Vitest or <code>jest.useFakeTimers()</code> in Jest. Call the function several times, advance the clock with <code>advanceTimersByTime(299)</code> and assert that the spy was not called, then advance 1 ms more and assert exactly one call with the last arguments.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What do the leading and trailing options mean, and when would you use leading?</summary>
+  <p>They choose at which edge of a burst the function runs. Trailing runs it at the end, with the latest arguments. Leading runs it immediately on the first call and then ignores calls until a quiet period passes. Use leading when the first action matters and repeats are accidental: a "Pay" button that must react at once but must not submit twice on a double click. With both enabled, you get an instant response and also the final state, and the trailing call happens only if more calls arrived after the leading one. With both disabled, the function never runs.</p>
+  <details class="cross"><summary>Is a leading debounce enough to stop double payment submissions?</summary><p>No. It only protects one browser tab from fast clicks. A retry after a network timeout, a second tab or a replayed request still creates a duplicate. The real protection is on the server: an idempotency key sent with the request, so the server processes each key once. Disabling the button while the request is in flight is a good extra layer.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why must a debounce implementation use <code>fn.apply(this, args)</code> and a regular function?</summary>
+  <p>Because the wrapper replaces the original function wherever it is used, including as an object method or an event handler, where callers expect <code>this</code> to be the object or the element. An arrow function as the wrapper would capture <code>this</code> from where <code>debounce</code> was defined, not from the caller. So the returned wrapper is a normal <code>function</code>, it saves <code>this</code> and the arguments at call time, and <code>apply</code> passes both to the original later, inside the timer callback where <code>this</code> would otherwise be lost.</p>
+  <details class="cross"><summary>What breaks if you store only the first call's arguments?</summary><p>A debounced search would search for "r" instead of "react", and a throttled scroll handler would report an old position. Debounce and throttle must always run with the most recent arguments, so the code overwrites <code>lastArgs</code> on every call.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How does <code>bind</code> interact with <code>new</code>, and how does your polyfill handle it?</summary>
+  <p>When a bound function is called with <code>new</code>, the bound <code>this</code> is ignored: a fresh object is created with the target function's prototype, and the preset arguments are still applied. The polyfill detects construction with <code>new.target</code> and calls <code>new target(...preset, ...later)</code>, so the result is a real instance of the target and <code>instanceof</code> works. Older polyfills (before <code>new.target</code> existed) checked <code>this instanceof bound</code> and copied the prototype. A difference that remains: native bound functions have no <code>prototype</code> property and report a <code>name</code> of <code>"bound greet"</code>.</p>
+  <details class="cross"><summary>Can you re-bind a bound function to a different object?</summary><p>No. <code>f.bind(a).bind(b)</code> still uses <code>a</code>. The second bind wraps the first bound function, and the inner one ignores the <code>this</code> it receives. Only extra preset arguments from the second bind are added.</p></details>
+  <details class="cross"><summary>Why use a Symbol key in <code>myCall</code> instead of <code>ctx.fn</code>?</summary><p>The object may already have a property named <code>fn</code>, which the polyfill would overwrite and then delete, destroying user data. A new Symbol can never clash with an existing key, and it is not shown by <code>Object.keys</code> while the call runs.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When is memoization a bad idea?</summary>
+  <p>Memoization trades memory for time by storing results by their inputs. It is bad when the function is not pure (results depend on time, random values or outside state), when arguments rarely repeat (the cache only grows), when computing the key is as expensive as the work (stringifying a large object on every call), or when results are large and the cache never shrinks, which is a memory leak in a long-running server. Measure first. Bound the cache with LRU or a time to live, and prefer a <code>WeakMap</code> keyed by object arguments so entries disappear with the objects.</p>
+  <details class="cross"><summary>Your memoized selector recomputes on every call. What is the usual cause?</summary><p>The arguments are new objects each time, for example <code>select({ ...filters })</code> or an inline array. An identity-based cache misses every time. Pass stable references, or key the cache by the primitive values that matter.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Template: return a wrapper, keep state in a closure, forward with <code>fn.apply(this, args)</code>.</li>
+  <li>Debounce: clear and restart a timer per call. Runs after a quiet period.</li>
+  <li>Throttle: compare with the last run time. At most one run per window, plus a trailing call with the latest arguments.</li>
+  <li>Leading edge for instant first response, trailing for the final value.</li>
+  <li>memoize: Map cache by key. Only for pure functions. Bound the cache.</li>
+  <li>Infinite curry: return a new function per call, end on an empty call or <code>valueOf</code>.</li>
+  <li><code>myCall</code>: attach under a Symbol, call, delete. <code>myBind</code>: closure plus <code>new.target</code> check.</li>
+</ul></div>
+
+<h2>Machine coding: data utilities</h2>
+
+<div class="analogy"><p>Copying a folder of documents can mean two things. A shallow copy is a new folder that holds the <b>same</b> papers: write on one and the other folder sees it. A deep copy photocopies every page, and every page inside every sub-folder. Data utilities are the tools that walk through nested objects like a person walking through folders: copy them, compare them, flatten them, or read and write a value at a path.</p></div>
+
+<p>Most of these tasks are <b>recursive</b>: a function that calls itself on each nested value until it reaches a primitive (a string, number, boolean, <code>null</code>, <code>undefined</code>, symbol or bigint). The hard parts that interviewers look for are special objects (<code>Date</code>, <code>Map</code>, <code>Set</code>, <code>RegExp</code>), arrays versus objects, and <b>cycles</b>: an object that refers back to itself, which makes a naive recursion loop until the stack overflows.</p>
+
+<div class="flow" data-title="deepClone(value) with cycle protection">
+  <div class="step">Primitive?<p>Strings, numbers, <code>null</code> and functions are returned as they are. There is nothing to copy.</p></div>
+  <div class="step">Seen before?<p>Look the object up in a <code>WeakMap</code> of originals to copies. If it is there, return the existing copy. This handles cycles and shared references.</p></div>
+  <div class="step">Special type<p><code>Date</code>, <code>RegExp</code>, <code>Map</code> and <code>Set</code> need their own constructor, not a plain object.</p></div>
+  <div class="step">Register copy<p>Create the empty copy and store it in the <code>WeakMap</code> <b>before</b> recursing, so a child that points back finds it.</p></div>
+  <div class="step">Recurse<p>Copy every own key, including symbol keys, by calling <code>deepClone</code> on each value.</p></div>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>8. Deep clone that handles cycles</h4>
+  <p>Copy nested objects and arrays, keep the prototype, support <code>Date</code>, <code>RegExp</code>, <code>Map</code>, <code>Set</code> and symbol keys, and handle circular references.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function deepClone(value, seen = new WeakMap()) {
+  if (value === null || typeof value !== 'object') return value; // primitives and functions
+  if (seen.has(value)) return seen.get(value);                    // cycle or shared reference
+
+  if (value instanceof Date) return new Date(value.getTime());
+  if (value instanceof RegExp) return new RegExp(value.source, value.flags);
+
+  if (value instanceof Map) {
+    const copy = new Map();
+    seen.set(value, copy);
+    value.forEach((v, k) =&gt; copy.set(deepClone(k, seen), deepClone(v, seen)));
+    return copy;
+  }
+  if (value instanceof Set) {
+    const copy = new Set();
+    seen.set(value, copy);
+    value.forEach(v =&gt; copy.add(deepClone(v, seen)));
+    return copy;
+  }
+
+  const copy = Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value));
+  seen.set(value, copy);                         // register BEFORE recursing
+  for (const key of Reflect.ownKeys(value)) {    // string and symbol keys
+    const desc = Object.getOwnPropertyDescriptor(value, key);
+    if (desc.enumerable) copy[key] = deepClone(value[key], seen);
+  }
+  return copy;
+}
+
+const original = { name: 'Asha', born: new Date(2000, 0, 1), tags: new Set(['a']),
+                   address: { city: 'Pune' } };
+original.self = original;                        // a cycle
+const copy = deepClone(original);
+copy.self === copy;                              // true: the cycle points to the copy
+copy.address !== original.address;               // true: nested objects are new
+copy.born instanceof Date;                       // true</code></pre>
+    <p><b>Why it works:</b> the <code>WeakMap</code> remembers every object already copied. A cycle reaches an object that is still being copied, finds its copy in the map, and links to it instead of recursing again. <code>Reflect.ownKeys</code> lists string and symbol keys. Skipping non-enumerable keys skips an array's <code>length</code>. <b>Cost:</b> O(n) time and space for n reachable values. <b>Limits:</b> getters are read once and stored as plain values, class instances with <code>#private</code> fields cannot be copied this way, and very deep nesting can overflow the call stack. In real code, prefer the built-in <code>structuredClone(value)</code>, which handles cycles, <code>Date</code>, <code>Map</code>, <code>Set</code>, typed arrays and more, but throws on functions and DOM nodes and does not keep class prototypes.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>9. Deep equal</h4>
+  <p>Return true when two values have the same structure and content. <code>NaN</code> equals <code>NaN</code>. Compare dates by time, check prototypes, compare <code>Map</code> entries, and survive cycles.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function deepEqual(a, b, seen = new WeakMap()) {
+  if (a === b || (Number.isNaN(a) &amp;&amp; Number.isNaN(b))) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false; // [] vs {}, Date vs {}
+
+  if (seen.get(a) === b) return true;          // this pair is already being compared (cycle)
+  seen.set(a, b);
+
+  if (a instanceof Date) return a.getTime() === b.getTime();
+  if (a instanceof RegExp) return a.source === b.source &amp;&amp; a.flags === b.flags;
+  if (a instanceof Set) {
+    return a.size === b.size &amp;&amp; [...a].every(v =&gt; b.has(v));   // members by identity
+  }
+  if (a instanceof Map) {
+    if (a.size !== b.size) return false;
+    for (const [k, v] of a) if (!b.has(k) || !deepEqual(v, b.get(k), seen)) return false;
+    return true;
+  }
+
+  const keysA = Reflect.ownKeys(a), keysB = Reflect.ownKeys(b);
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every(k =&gt;
+    Object.prototype.hasOwnProperty.call(b, k) &amp;&amp; deepEqual(a[k], b[k], seen));
+}
+
+deepEqual({ a: [1, { b: NaN }] }, { a: [1, { b: NaN }] });   // true
+deepEqual([1, 2], { 0: 1, 1: 2, length: 2 });                // false: different prototypes
+deepEqual(new Date(0), new Date(0));                         // true
+deepEqual({ a: undefined }, { b: undefined });               // false: different keys</code></pre>
+    <p><b>Why it works:</b> it rejects early on the cheap checks (type, prototype, key count) and only then recurses. Checking that the key exists in <code>b</code> matters: <code>{ a: undefined }</code> and <code>{ b: undefined }</code> both read <code>undefined</code> for any key. For arrays the <code>length</code> key is also compared. <code>a === b</code> treats <code>0</code> and <code>-0</code> as equal, which is what most callers want; use <code>Object.is</code> if they must differ. <b>Limits:</b> <code>Set</code> members that are objects are compared by identity, because matching them deeply needs an O(n²) search.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>10. Flatten an array to a given depth, and an object to dotted keys</h4>
+  <p>(a) <code>flatten(arr, depth = Infinity)</code> without using <code>flat</code>, plus an iterative version. (b) <code>flattenObject({ a: { b: 1 } })</code> gives <code>{ 'a.b': 1 }</code>.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">// (a) recursive, with depth
+function flatten(arr, depth = Infinity) {
+  const out = [];
+  for (const item of arr) {
+    if (Array.isArray(item) &amp;&amp; depth &gt; 0) {
+      for (const inner of flatten(item, depth - 1)) out.push(inner);
+    } else {
+      out.push(item);
+    }
+  }
+  return out;
+}
+flatten([1, [2, [3, [4]]]], 1);       // [1, 2, [3, [4]]]
+flatten([1, [2, [3, [4]]]]);          // [1, 2, 3, 4]
+
+// (a) iterative, full depth: an explicit stack instead of the call stack
+function flattenDeep(arr) {
+  const stack = [...arr], out = [];
+  while (stack.length) {
+    const item = stack.pop();         // take from the end
+    if (Array.isArray(item)) stack.push(...item);
+    else out.push(item);
+  }
+  return out.reverse();               // we collected from the end, so reverse once
+}
+
+// (b) object to dotted paths
+function flattenObject(obj, prefix = '', out = {}) {
+  for (const [key, value] of Object.entries(obj)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    const isNested = value !== null &amp;&amp; typeof value === 'object'
+      &amp;&amp; !(value instanceof Date) &amp;&amp; Object.keys(value).length &gt; 0;
+    if (isNested) flattenObject(value, path, out);
+    else out[path] = value;
+  }
+  return out;
+}
+flattenObject({ a: 1, b: { c: 2, d: { e: 3 } }, f: [4, 5], g: {} });
+// { a: 1, 'b.c': 2, 'b.d.e': 3, 'f.0': 4, 'f.1': 5, g: {} }</code></pre>
+    <p>The recursive version is O(n) over all elements and nested arrays, and the depth counter decides when to stop opening arrays. The iterative version avoids stack overflow on extremely deep input. Empty objects are kept as values so no data disappears. Ask the interviewer whether arrays should become <code>f.0</code> or <code>f[0]</code>, and how to treat <code>null</code>.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>11. groupBy and chunk</h4>
+  <p><code>groupBy(items, keyOrFn)</code> returns an object of arrays. <code>chunk(arr, size)</code> splits an array into pieces of <code>size</code>.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function groupBy(items, keyOrFn) {
+  const keyFn = typeof keyOrFn === 'function' ? keyOrFn : item =&gt; item[keyOrFn];
+  const groups = Object.create(null);           // no inherited keys such as "constructor"
+  for (const item of items) {
+    const key = keyFn(item);
+    (groups[key] ??= []).push(item);
+  }
+  return groups;
+}
+groupBy([{ t: 'a', v: 1 }, { t: 'b', v: 2 }, { t: 'a', v: 3 }], 't');
+// { a: [{ t: 'a', v: 1 }, { t: 'a', v: 3 }], b: [{ t: 'b', v: 2 }] }
+groupBy([1.2, 1.8, 2.1], Math.floor);           // { 1: [1.2, 1.8], 2: [2.1] }
+
+function chunk(arr, size) {
+  if (!Number.isInteger(size) || size &lt; 1) throw new RangeError('size must be a positive integer');
+  const out = [];
+  for (let i = 0; i &lt; arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
+}
+chunk([1, 2, 3, 4, 5], 2);                      // [[1, 2], [3, 4], [5]]</code></pre>
+    <p>Both are a single O(n) pass. The built-in <code>Object.groupBy</code> also returns an object with a <code>null</code> prototype, and <code>Map.groupBy</code> keeps keys of any type. <code>chunk</code> is common for batching API calls: send 100 ids per request instead of 10,000 in one.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>12. lodash-style <code>get</code> and <code>set</code></h4>
+  <p><code>get(obj, 'a[0].b.c', defaultValue)</code> reads a nested value safely. <code>set(obj, 'a[0].b', value)</code> writes it, creating objects or arrays on the way. Block prototype pollution.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function toPath(path) {
+  if (Array.isArray(path)) return path;
+  return path.replace(/\[(\w+)\]/g, '.$1').split('.').filter(Boolean); // 'a[0].b' -&gt; ['a','0','b']
+}
+
+function get(obj, path, defaultValue) {
+  let cur = obj;
+  for (const key of toPath(path)) {
+    if (cur == null) return defaultValue;      // stop at null or undefined
+    cur = cur[key];
+  }
+  return cur === undefined ? defaultValue : cur;
+}
+
+const UNSAFE = new Set(['__proto__', 'constructor', 'prototype']);
+
+function set(obj, path, value) {
+  const keys = toPath(path);
+  let cur = obj;
+  keys.forEach((key, i) =&gt; {
+    if (UNSAFE.has(key)) throw new Error(`Unsafe key: ${key}`);
+    if (i === keys.length - 1) { cur[key] = value; return; }
+    if (cur[key] == null || typeof cur[key] !== 'object') {
+      cur[key] = /^\d+$/.test(keys[i + 1]) ? [] : {};   // next key is an index: make an array
+    }
+    cur = cur[key];
+  });
+  return obj;
+}
+
+const data = { a: [{ b: { c: 3 } }] };
+get(data, 'a[0].b.c');           // 3
+get(data, 'a[1].b.c', 'none');   // 'none'
+set({}, 'user.tags[0]', 'js');   // { user: { tags: ['js'] } }</code></pre>
+    <p><b>Why it works:</b> both normalise the path to an array of keys and walk one level at a time. <code>get</code> stops as soon as it meets <code>null</code> or <code>undefined</code>, which is what optional chaining does for a fixed path. <code>set</code> creates missing containers, choosing an array when the next key is a number. <b>Security:</b> without the <code>UNSAFE</code> check, <code>set({}, '__proto__.isAdmin', true)</code> writes to <code>Object.prototype</code>, and every object in the program suddenly has <code>isAdmin</code>. That bug, called <b>prototype pollution</b>, has shipped in several popular libraries.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>13. A simple <code>JSON.stringify</code></h4>
+  <p>Support primitives, arrays, plain objects, nested values, <code>toJSON</code>, and the rules for <code>undefined</code>, functions, symbols, <code>NaN</code> and <code>Infinity</code>. No indentation or replacer needed.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function stringify(value, stack = new Set()) {
+  if (value === null) return 'null';
+  const type = typeof value;
+  if (type === 'string') return quote(value);
+  if (type === 'number') return Number.isFinite(value) ? String(value) : 'null';
+  if (type === 'boolean') return String(value);
+  if (type === 'bigint') throw new TypeError('Do not know how to serialize a BigInt');
+  if (type === 'undefined' || type === 'function' || type === 'symbol') return undefined;
+
+  if (typeof value.toJSON === 'function') return stringify(value.toJSON(), stack); // Date
+  if (stack.has(value)) throw new TypeError('Converting circular structure to JSON');
+  stack.add(value);
+  let result;
+  if (Array.isArray(value)) {
+    // in arrays, unsupported values become null so positions do not shift
+    result = `[${value.map(v =&gt; stringify(v, stack) ?? 'null').join(',')}]`;
+  } else {
+    const parts = [];
+    for (const key of Object.keys(value)) {      // own enumerable string keys only
+      const v = stringify(value[key], stack);
+      if (v !== undefined) parts.push(`${quote(key)}:${v}`); // in objects they are skipped
+    }
+    result = `{${parts.join(',')}}`;
+  }
+  stack.delete(value);                           // a shared, non-circular object is fine
+  return result;
+}
+
+function quote(s) {
+  const named = { '"': '\\"', '\\': '\\\\', '\n': '\\n', '\r': '\\r', '\t': '\\t',
+                  '\b': '\\b', '\f': '\\f' };
+  return '"' + s
+    .replace(/["\\\n\r\t\b\f]/g, c =&gt; named[c])
+    .replace(/[\u0000-\u001f]/g, c =&gt; '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
+    + '"';
+}
+
+stringify({ a: 1, b: [undefined, () =&gt; 1, NaN], c: undefined, d: new Date(0), e: 'say "hi"' });
+// '{"a":1,"b":[null,null,null],"d":"1970-01-01T00:00:00.000Z","e":"say \"hi\""}'</code></pre>
+    <p><b>Rules to state out loud:</b> <code>undefined</code>, functions and symbols are dropped from objects but become <code>null</code> in arrays, and a top-level one returns <code>undefined</code> (not a string). <code>NaN</code> and <code>Infinity</code> become <code>null</code>. <code>toJSON</code> runs first, which is why a <code>Date</code> becomes an ISO string. Symbol keys and non-enumerable keys are ignored. <code>Map</code> and <code>Set</code> have no enumerable own keys, so they become <code>{}</code>. A <code>bigint</code> throws. The <code>stack</code> set holds only the objects on the current path, so a circular structure throws like the native method while an object used twice in different branches is fine.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>14. String template renderer</h4>
+  <p><code>render('Hi {{ user.name }}, you have {{count}} messages', data)</code> replaces each placeholder with the value at that path. Missing values become an empty string.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function render(template, data) {
+  return template.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (match, path) =&gt; {
+    const value = path.split('.').reduce((obj, key) =&gt; obj?.[key], data);
+    return value == null ? '' : String(value);
+  });
+}
+
+render('Hi {{ user.name }}, you have {{count}} new messages, {{missing}}!',
+       { user: { name: 'Asha' }, count: 3 });
+// 'Hi Asha, you have 3 new messages, !'
+
+// When the result goes into HTML, escape the values to prevent XSS
+const escapeHtml = s =&gt; s.replace(/[&amp;&lt;&gt;"']/g, c =&gt;
+  ({ '&amp;': '&amp;amp;', '&lt;': '&amp;lt;', '&gt;': '&amp;gt;', '"': '&amp;quot;', "'": '&amp;#39;' })[c]);</code></pre>
+    <p><b>Why it works:</b> <code>replace</code> with a global regex and a function calls the function once per match, passing the whole match and then each capture group. The group <code>([\w.]+)</code> captures the path, and <code>\s*</code> allows spaces inside the braces. The <code>reduce</code> with <code>?.</code> walks the path safely. The next question is usually security: values from users must be HTML-escaped before you insert the result with <code>innerHTML</code>.</p>
+  </details>
+</div>
+
+<div class="trap"><p>"<code>JSON.parse(JSON.stringify(obj))</code> is a deep clone." Only for plain JSON data. It turns <code>Date</code> into a string, drops <code>undefined</code>, functions and symbol keys, turns <code>NaN</code> and <code>Infinity</code> into <code>null</code>, turns <code>Map</code> and <code>Set</code> into <code>{}</code>, loses class prototypes and throws on cycles and <code>BigInt</code>. Use <code>structuredClone</code> for data, and your own function when you need to keep prototypes.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between a shallow copy and a deep copy, and how do you make each?</summary>
+  <p>A shallow copy creates a new top-level container but shares every nested object with the original. A deep copy recursively creates new copies of all nested objects, so the two are completely independent. Shallow: spread (<code>{ ...obj }</code>, <code>[...arr]</code>), <code>Object.assign</code>, <code>arr.slice()</code>, <code>Array.from</code>. Deep: <code>structuredClone(obj)</code> for data, a JSON round trip for simple JSON-safe data, or a custom recursive function. Deep copies cost time and memory proportional to the whole structure, so in state updates you usually copy only the path that changes.</p>
+  <details class="cross"><summary>What can <code>structuredClone</code> not copy?</summary><p>Functions, DOM nodes, symbols as values, and property descriptors such as getters. It throws <code>DataCloneError</code> for functions and DOM nodes. Class instances come back as plain objects, because the prototype is not kept. It does handle cycles, <code>Date</code>, <code>RegExp</code>, <code>Map</code>, <code>Set</code>, typed arrays, <code>ArrayBuffer</code>, <code>Blob</code> and errors.</p></details>
+  <details class="cross"><summary>Why does a deep clone need a WeakMap and not a Set?</summary><p>A Set would only tell you that you have seen an object. You also need the copy you made for it, so that the cycle in the copy points to the copied object, not the original. A WeakMap maps original to copy, and being weak it does not keep the originals alive after the clone finishes.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why does <code>deepEqual</code> need to compare prototypes and key presence, not just values?</summary>
+  <p>Because different things can look equal when you only compare values. An array <code>[1, 2]</code> and an object <code>{ 0: 1, 1: 2, length: 2 }</code> have the same keys and values, but they are different kinds of data. <code>{ a: undefined }</code> and <code>{ b: undefined }</code> return <code>undefined</code> for every key you read. And a <code>Date</code> has no own keys at all, so every two dates would compare equal by key count. Checking the prototype first, then special-casing built-ins, then checking that each key exists in both objects, removes these false positives.</p>
+  <details class="cross"><summary>Where is deep equality used in real frameworks, and why is it avoided in React?</summary><p>Test assertions (<code>toEqual</code>), form "is dirty" checks and some caching libraries use it. React compares props and dependencies by reference with <code>Object.is</code>, because deep comparison on every render costs O(size of the data) and can be slower than just rendering. Immutable updates make reference checks correct.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is prototype pollution and how does a <code>set</code> or merge utility cause it?</summary>
+  <p>Prototype pollution is when attacker-controlled keys write to <code>Object.prototype</code>, so every object in the program inherits the new property. It happens in functions that walk a path or deep-merge user JSON: a key of <code>__proto__</code> makes <code>obj['__proto__']</code> return the shared prototype, and the next assignment writes onto it. An attacker can then add flags like <code>isAdmin</code> or change options that other code reads. Defences: reject the keys <code>__proto__</code>, <code>constructor</code> and <code>prototype</code>; build lookup objects with <code>Object.create(null)</code> or use <code>Map</code>; validate input against a schema; and freeze <code>Object.prototype</code> in very sensitive services.</p>
+  <details class="cross"><summary>Does <code>JSON.parse('{"__proto__": {"x": 1}}')</code> pollute the prototype?</summary><p>No. <code>JSON.parse</code> creates an own property named <code>"__proto__"</code> on the result. The pollution happens later, when a merge function copies that key with a normal assignment like <code>target[key] = source[key]</code>.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>How do you safely read a deeply nested value today, and why does lodash <code>get</code> still exist?</summary>
+  <p>For a path known when you write the code, use optional chaining with a default: <code>data?.user?.address?.city ?? 'Unknown'</code>. A <code>get</code> helper is still useful when the path is dynamic, a string from configuration, a form field name such as <code>"items[2].price"</code>, or a column definition in a table component. It parses the string into keys and walks them, stopping at <code>null</code> or <code>undefined</code>.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Deep clone: primitives return as they are, WeakMap of original to copy, register before recursing, special-case Date, RegExp, Map, Set.</li>
+  <li>Prefer <code>structuredClone</code> for data. JSON round trip loses types.</li>
+  <li>Deep equal: cheap checks first (type, prototype, key count), then recurse. Check key presence.</li>
+  <li>Flatten: recurse with a depth counter, or use an explicit stack.</li>
+  <li>groupBy with <code>Object.create(null)</code>. chunk with <code>slice(i, i + size)</code>.</li>
+  <li>get and set: normalise the path, walk one key at a time, block <code>__proto__</code>.</li>
+  <li>JSON rules: undefined, function, symbol dropped in objects, null in arrays. NaN becomes null. toJSON first.</li>
+</ul></div>
+
+<h2>Machine coding: async utilities and data structures</h2>
+
+<div class="analogy"><p>A restaurant kitchen with four cooks is a <b>promise pool</b>: fifty orders arrive, but only four are cooked at a time, and each cook takes the next ticket as soon as a dish is done. A waiter who tries the kitchen door, finds it locked, and waits a bit longer before each new try is <b>retry with exponential backoff</b>. The order board where cooks shout "table 5 ready" and any waiter who cares listens is an <b>event emitter</b>.</p></div>
+
+<p>These utilities build on promises. A <b>promise</b> is an object that represents a value that will be ready later. It is <b>pending</b> first and then <b>settles</b> once: <b>fulfilled</b> with a value or <b>rejected</b> with a reason. Callbacks registered with <code>then</code> always run later as <b>microtasks</b>, after the current synchronous code finishes. The page on <a href="02-async-event-loop.html">async and the event loop</a> explains the queues in detail.</p>
+
+<div class="task" data-level="easy">
+  <h4>15. sleep, with cancellation</h4>
+  <p><code>await sleep(500)</code> waits half a second. Support an <code>AbortSignal</code> to cancel the wait.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function sleep(ms, { signal } = {}) {
+  return new Promise((resolve, reject) =&gt; {
+    if (signal?.aborted) return reject(signal.reason);
+    const id = setTimeout(() =&gt; {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    function onAbort() {
+      clearTimeout(id);
+      reject(signal.reason);                  // an AbortError DOMException by default
+    }
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+await sleep(200);
+const controller = new AbortController();
+setTimeout(() =&gt; controller.abort(), 50);
+await sleep(1000, { signal: controller.signal }).catch(err =&gt; console.log(err.name)); // AbortError</code></pre>
+    <p>The basic version is one line: <code>const sleep = ms =&gt; new Promise(r =&gt; setTimeout(r, ms))</code>. The signal version clears the timer and removes the listener in both paths, so nothing leaks. Node also ships <code>setTimeout</code> from <code>node:timers/promises</code> with the same idea.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>16. Promise polyfill outline</h4>
+  <p>Write a simplified <code>MyPromise</code> with the three states, an executor, <code>then</code> chaining, <code>catch</code>, <code>finally</code>, adoption of thenables and asynchronous callbacks.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">class MyPromise {
+  #state = 'pending';
+  #value;
+  #handlers = [];
+
+  constructor(executor) {
+    let called = false;                          // resolve and reject work only once
+    const resolve = v =&gt; { if (!called) { called = true; this.#resolveWith(v); } };
+    const reject = e =&gt; { if (!called) { called = true; this.#settle('rejected', e); } };
+    try { executor(resolve, reject); } catch (e) { reject(e); }
+  }
+
+  #resolveWith(v) {
+    if (v === this) return this.#settle('rejected', new TypeError('Chaining cycle'));
+    if (v !== null &amp;&amp; (typeof v === 'object' || typeof v === 'function')) {
+      let then;
+      try { then = v.then; } catch (e) { return this.#settle('rejected', e); }
+      if (typeof then === 'function') {          // a thenable: follow its result
+        let done = false;
+        try {
+          then.call(v,
+            y =&gt; { if (!done) { done = true; this.#resolveWith(y); } },
+            r =&gt; { if (!done) { done = true; this.#settle('rejected', r); } });
+        } catch (e) {
+          if (!done) { done = true; this.#settle('rejected', e); }
+        }
+        return;
+      }
+    }
+    this.#settle('fulfilled', v);
+  }
+
+  #settle(state, value) {
+    if (this.#state !== 'pending') return;
+    this.#state = state;
+    this.#value = value;
+    this.#handlers.forEach(h =&gt; this.#run(h));
+    this.#handlers = [];
+  }
+
+  #run({ onFulfilled, onRejected, resolve, reject }) {
+    queueMicrotask(() =&gt; {                      // callbacks never run synchronously
+      const cb = this.#state === 'fulfilled' ? onFulfilled : onRejected;
+      if (typeof cb !== 'function') {            // no handler: pass value or error through
+        return this.#state === 'fulfilled' ? resolve(this.#value) : reject(this.#value);
+      }
+      try { resolve(cb(this.#value)); } catch (e) { reject(e); }
+    });
+  }
+
+  then(onFulfilled, onRejected) {
+    return new MyPromise((resolve, reject) =&gt; { // then always returns a NEW promise
+      const handler = { onFulfilled, onRejected, resolve, reject };
+      if (this.#state === 'pending') this.#handlers.push(handler);
+      else this.#run(handler);
+    });
+  }
+  catch(onRejected) { return this.then(undefined, onRejected); }
+  finally(fn) {
+    return this.then(
+      v =&gt; MyPromise.resolve(fn()).then(() =&gt; v),
+      e =&gt; MyPromise.resolve(fn()).then(() =&gt; { throw e; }));
+  }
+  static resolve(v) { return v instanceof MyPromise ? v : new MyPromise(r =&gt; r(v)); }
+  static reject(e) { return new MyPromise((_, r) =&gt; r(e)); }
+}
+
+new MyPromise(r =&gt; setTimeout(() =&gt; r(2), 10))
+  .then(x =&gt; x * 10)
+  .then(x =&gt; { throw new Error(`got ${x}`); })
+  .catch(e =&gt; e.message)
+  .finally(() =&gt; console.log('cleanup'))
+  .then(console.log);                            // 'cleanup', then 'got 20'</code></pre>
+    <p><b>Key ideas to say:</b> state changes once, from pending to fulfilled or rejected. <code>then</code> returns a new promise, which is resolved with the callback's return value or rejected with what it throws, and that is how chaining works. A missing handler passes the value or error along, which is why one <code>catch</code> at the end catches errors from any earlier step. Resolving with another promise or thenable adopts its state. Callbacks run as microtasks even when the promise is already settled, so code after <code>then</code> always runs first. <b>Simplified on purpose:</b> the real algorithm adds an extra microtask before it calls a thenable's <code>then</code>, and it tracks unhandled rejections.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>17. <code>Promise.all</code>, <code>allSettled</code>, <code>race</code> and <code>any</code></h4>
+  <p>Implement the four combinators. They accept any iterable, including plain values.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function promiseAll(iterable) {
+  return new Promise((resolve, reject) =&gt; {
+    const items = [...iterable];
+    const results = new Array(items.length);
+    let remaining = items.length;
+    if (remaining === 0) return resolve(results);
+    items.forEach((item, i) =&gt; {
+      Promise.resolve(item).then(value =&gt; {
+        results[i] = value;                  // input order, not finish order
+        if (--remaining === 0) resolve(results);
+      }, reject);                            // first rejection rejects the whole thing
+    });
+  });
+}
+
+function promiseAllSettled(iterable) {
+  return promiseAll([...iterable].map(item =&gt;
+    Promise.resolve(item).then(
+      value =&gt; ({ status: 'fulfilled', value }),
+      reason =&gt; ({ status: 'rejected', reason }))));
+}
+
+function promiseRace(iterable) {
+  return new Promise((resolve, reject) =&gt; {
+    for (const item of iterable) Promise.resolve(item).then(resolve, reject); // first to settle
+  });
+}
+
+function promiseAny(iterable) {
+  return new Promise((resolve, reject) =&gt; {
+    const items = [...iterable];
+    const errors = new Array(items.length);
+    let remaining = items.length;
+    if (remaining === 0) return reject(new AggregateError([], 'All promises were rejected'));
+    items.forEach((item, i) =&gt; {
+      Promise.resolve(item).then(resolve, err =&gt; {   // first fulfilment wins
+        errors[i] = err;
+        if (--remaining === 0) reject(new AggregateError(errors, 'All promises were rejected'));
+      });
+    });
+  });
+}
+
+const wait = (ms, v, fail) =&gt; new Promise((ok, no) =&gt; setTimeout(() =&gt; (fail ? no(v) : ok(v)), ms));
+await promiseAll([wait(30, 'a'), 'b', wait(10, 'c')]);   // ['a', 'b', 'c']
+await promiseAny([wait(10, 'x', true), wait(20, 'y')]);  // 'y'</code></pre>
+    <table>
+      <tr><th>Combinator</th><th>Fulfils when</th><th>Rejects when</th><th>Empty input</th></tr>
+      <tr><td><code>all</code></td><td>All fulfil (array in input order)</td><td>The first one rejects</td><td>Fulfils with <code>[]</code></td></tr>
+      <tr><td><code>allSettled</code></td><td>All settle (array of status objects)</td><td>Never</td><td>Fulfils with <code>[]</code></td></tr>
+      <tr><td><code>race</code></td><td>The first to settle fulfils</td><td>The first to settle rejects</td><td>Stays pending for ever</td></tr>
+      <tr><td><code>any</code></td><td>The first one fulfils</td><td>All reject (<code>AggregateError</code>)</td><td>Rejects</td></tr>
+    </table>
+    <p><code>Promise.resolve(item)</code> lets plain values and thenables join in. The counter, not the index, decides when all are done, because results arrive in any order. None of these cancel the losers: after <code>race</code> settles, the other operations keep running unless you abort them with an <code>AbortController</code>.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>18. Retry with exponential backoff and jitter</h4>
+  <p><code>retry(task, { retries, baseDelay, maxDelay, shouldRetry })</code> calls an async task, and on failure waits longer before each new attempt. Do not retry errors that cannot succeed.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">async function retry(task, { retries = 3, baseDelay = 200, maxDelay = 5000,
+                             shouldRetry = () =&gt; true, signal } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await task(attempt);                 // await inside try, so rejections are caught
+    } catch (err) {
+      if (attempt &gt;= retries || !shouldRetry(err)) throw err;
+      const ceiling = Math.min(maxDelay, baseDelay * 2 ** attempt); // 200, 400, 800, 1600 ...
+      const delay = Math.random() * ceiling;      // "full jitter": spread clients apart
+      await sleep(delay, { signal });             // sleep from task 15
+    }
+  }
+}
+
+// Retry network errors, 5xx and 429. Never retry 400, 401, 403 or 404.
+const isRetryable = err =&gt; err.status === undefined || err.status &gt;= 500 || err.status === 429;
+const user = await retry(() =&gt; fetchJson('/api/user'), { retries: 4, shouldRetry: isRetryable });</code></pre>
+    <p><code>fetchJson</code> stands for your own wrapper that throws an error with a <code>status</code> field for non-2xx responses. <b>Why exponential:</b> a struggling server needs more breathing room after each failure, not a constant hammering. <b>Why jitter:</b> if 10,000 clients fail at the same moment and all wait exactly 400 ms, they all come back at the same moment again, a "thundering herd". Random delays spread them out. <b>Production rules:</b> cap the number of attempts and the total time, respect a <code>Retry-After</code> header, and only retry operations that are <b>idempotent</b> (safe to repeat), or send an idempotency key.</p>
+  </details>
+</div>
+
+<div class="flow" data-title="Promise pool: 6 tasks, limit 2">
+  <div class="step">Start 2 workers<p>Worker A takes task 0, worker B takes task 1. Tasks 2 to 5 wait.</p></div>
+  <div class="step">Task 1 finishes<p>Worker B is free and immediately takes task 2. Two tasks are still running.</p></div>
+  <div class="step">Task 0 finishes<p>Worker A takes task 3. Each worker loops: finish one, take the next index.</p></div>
+  <div class="step">Queue empty<p>When no index is left, a worker's loop ends. Its promise resolves.</p></div>
+  <div class="step">All workers done<p><code>Promise.all(workers)</code> resolves and the results array, in input order, is returned.</p></div>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>19. Promise pool: run async tasks with a concurrency limit</h4>
+  <p>(a) <code>promisePool(tasks, limit)</code> runs an array of task functions with at most <code>limit</code> running at once and returns the results in input order. (b) <code>createLimiter(limit)</code> returns a <code>limit(fn)</code> wrapper that can be used anywhere, like the <code>p-limit</code> package.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">// (a) workers pull from a shared index
+async function promisePool(tasks, limit) {
+  const results = new Array(tasks.length);
+  let next = 0;                                   // index of the next task to start
+  async function worker() {
+    while (next &lt; tasks.length) {
+      const i = next++;                           // read and increment with no await between
+      results[i] = await tasks[i]();
+    }
+  }
+  const workers = Array.from({ length: Math.min(limit, tasks.length) }, () =&gt; worker());
+  await Promise.all(workers);
+  return results;
+}
+
+const urls = Array.from({ length: 50 }, (_, i) =&gt; `/api/items/${i}`);
+const items = await promisePool(urls.map(u =&gt; () =&gt; fetch(u).then(r =&gt; r.json())), 5);
+
+// (b) a queue-based limiter
+function createLimiter(limit) {
+  let active = 0;
+  const queue = [];
+  const runNext = () =&gt; {
+    if (active &gt;= limit || queue.length === 0) return;
+    active++;
+    const { fn, resolve, reject } = queue.shift();
+    Promise.resolve()
+      .then(fn)                                   // also catches a synchronous throw
+      .then(resolve, reject)
+      .finally(() =&gt; { active--; runNext(); });
+  };
+  return fn =&gt; new Promise((resolve, reject) =&gt; {
+    queue.push({ fn, resolve, reject });
+    runNext();
+  });
+}
+
+const limit = createLimiter(3);
+const pages = await Promise.all(urls.map(u =&gt; limit(() =&gt; fetch(u))));</code></pre>
+    <p><b>Why it works:</b> JavaScript runs one piece of code at a time, so <code>const i = next++</code> is never interleaved between workers. Each worker starts the next task as soon as its current one finishes, which keeps exactly <code>limit</code> tasks in flight, better than splitting into fixed batches where the whole batch waits for its slowest task. <b>Errors:</b> in (a) the first rejection rejects the pool, but the other workers keep running. To collect every outcome, wrap each task in <code>try/catch</code> and store <code>{ status, value | reason }</code>. Note that tasks must be <b>functions</b>: an array of already-created promises has already started, so nothing can be limited.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>20. Async series and parallel</h4>
+  <p><code>series(tasks)</code> runs task functions one after another. <code>parallel(tasks)</code> starts them all at once. Also write the callback-style series used before promises.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">async function series(tasks) {               // total time = sum of all durations
+  const results = [];
+  for (const task of tasks) results.push(await task());
+  return results;
+}
+
+function parallel(tasks) {                   // total time = the slowest one
+  return Promise.all(tasks.map(task =&gt; task()));
+}
+
+// Callback style: each task receives next(err, value)
+function seriesCb(tasks, done) {
+  const results = [];
+  let i = 0;
+  (function next(err, value) {
+    if (err) return done(err);
+    if (i &gt; 0) results.push(value);          // the first call carries no value
+    if (i === tasks.length) return done(null, results);
+    tasks[i++](next);
+  })();
+}
+
+seriesCb([
+  cb =&gt; setTimeout(() =&gt; cb(null, 1), 20),
+  cb =&gt; setTimeout(() =&gt; cb(null, 2), 10)
+], (err, res) =&gt; console.log(err, res));    // null [1, 2]</code></pre>
+    <p>Use series when each step depends on the previous one or when the other side cannot take parallel load (database migrations, writes that must keep order). Use parallel for independent reads. A classic bug is <code>tasks.forEach(async t =&gt; await t())</code>, which looks like series but starts all tasks at once, because <code>forEach</code> ignores the returned promises.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>21. Event emitter</h4>
+  <p>Implement <code>on</code>, <code>off</code>, <code>once</code> and <code>emit</code>. <code>on</code> returns an unsubscribe function. A listener that removes itself during <code>emit</code> must not break the loop.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">class EventEmitter {
+  #events = new Map();                           // event name -&gt; array of listeners
+
+  on(name, listener) {
+    if (!this.#events.has(name)) this.#events.set(name, []);
+    this.#events.get(name).push(listener);
+    return () =&gt; this.off(name, listener);       // unsubscribe function
+  }
+
+  off(name, listener) {
+    const list = this.#events.get(name);
+    if (!list) return this;
+    const i = list.findIndex(l =&gt; l === listener || l.original === listener);
+    if (i !== -1) list.splice(i, 1);
+    if (list.length === 0) this.#events.delete(name);
+    return this;
+  }
+
+  once(name, listener) {
+    const wrapper = (...args) =&gt; {
+      this.off(name, wrapper);                   // remove first, then call
+      listener.apply(this, args);
+    };
+    wrapper.original = listener;                 // so off(name, listener) also works
+    return this.on(name, wrapper);
+  }
+
+  emit(name, ...args) {
+    const list = this.#events.get(name);
+    if (!list) return false;
+    for (const listener of [...list]) listener.apply(this, args); // copy: safe if list changes
+    return true;
+  }
+}
+
+const bus = new EventEmitter();
+const stop = bus.on('order', o =&gt; console.log('email for', o.id));
+bus.once('order', o =&gt; console.log('first order bonus', o.id));
+bus.emit('order', { id: 1 });   // both listeners run
+bus.emit('order', { id: 2 });   // only the email listener
+stop();
+bus.emit('order', { id: 3 });   // nothing, returns false</code></pre>
+    <p><b>Details that interviewers check:</b> emitting over a copy of the array, so <code>once</code> listeners that remove themselves do not make the loop skip the next listener; <code>off</code> finding a <code>once</code> wrapper through <code>original</code>; and deleting empty arrays so the map does not grow for ever. Node's built-in emitter also treats an <code>'error'</code> event with no listener as a thrown error, and warns when more than 10 listeners are added to one event, a common sign of a leak.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>22. LRU cache with O(1) get and put</h4>
+  <p>A <b>least recently used</b> (LRU) cache holds at most <code>capacity</code> entries. When it is full, adding a new key evicts the key that was used longest ago. Both reading and writing count as a use.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">class LRUCache {
+  #map = new Map();                     // Map keeps insertion order: oldest first
+  constructor(capacity) {
+    this.capacity = capacity;
+  }
+
+  get(key) {
+    if (!this.#map.has(key)) return -1; // LeetCode convention; use undefined in real code
+    const value = this.#map.get(key);
+    this.#map.delete(key);              // move to the newest position
+    this.#map.set(key, value);
+    return value;
+  }
+
+  put(key, value) {
+    if (this.#map.has(key)) this.#map.delete(key);
+    else if (this.#map.size &gt;= this.capacity) {
+      const oldest = this.#map.keys().next().value;   // first key = least recently used
+      this.#map.delete(oldest);
+    }
+    this.#map.set(key, value);
+  }
+
+  get size() { return this.#map.size; }
+}
+
+const cache = new LRUCache(2);
+cache.put('a', 1); cache.put('b', 2);
+cache.get('a');        // 1, and 'a' is now the newest
+cache.put('c', 3);     // full: evicts 'b', the least recently used
+cache.get('b');        // -1</code></pre>
+    <p><b>Why it is O(1):</b> a JavaScript <code>Map</code> is a hash table that also remembers insertion order. Deleting and re-inserting a key moves it to the end, and <code>keys().next()</code> gives the oldest key without scanning. In languages without an ordered map, the classic design is a hash map from key to node plus a <b>doubly linked list</b>: move a node to the head on use, and remove from the tail on eviction. Mention that too, because some interviewers ask for it explicitly. Real caches usually add a time to live per entry.</p>
+  </details>
+</div>
+
+<div class="key"><p>Async utilities are about control: how many things run at once (pool), in what order (series, parallel), what wins (race, any), and what happens on failure (all, allSettled, retry). Always ask "what happens to the other operations when one fails?" before you write code.</p></div>
+
+<div class="trap"><p>"<code>Promise.race</code> with a timeout cancels the slow request." It does not. The race just stops listening. The request keeps running, using a connection and possibly changing data on the server. Real cancellation needs an <code>AbortController</code> passed to <code>fetch</code>, or <code>AbortSignal.timeout(ms)</code>.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between <code>Promise.all</code>, <code>allSettled</code>, <code>race</code> and <code>any</code>?</summary>
+  <p>All four take an iterable of promises and return one promise. <code>all</code> fulfils with every value in input order, or rejects as soon as one rejects. <code>allSettled</code> waits for every promise and never rejects, giving <code>{ status, value }</code> or <code>{ status, reason }</code> objects. <code>race</code> settles like whichever promise settles first, fulfilment or rejection. <code>any</code> fulfils with the first fulfilment and rejects with an <code>AggregateError</code> only if all reject. Choose <code>all</code> when every result is required, <code>allSettled</code> for independent work where partial success is useful (a dashboard of widgets), <code>race</code> for timeouts and <code>any</code> for redundant sources (the fastest mirror).</p>
+  <details class="cross"><summary>If one promise in <code>Promise.all</code> rejects, what happens to the others?</summary><p>They keep running to completion. Their results or errors are ignored, and their later rejections do not count as unhandled, because <code>Promise.all</code> attached handlers to all of them. If they are requests, they still use the network and the server. Pass a shared <code>AbortController</code> and abort it in the catch block to stop them.</p></details>
+  <details class="cross"><summary>Are the promises in <code>Promise.all([a(), b()])</code> run in parallel?</summary><p>They run concurrently, but <code>Promise.all</code> does not start them. Calling <code>a()</code> and <code>b()</code> already started both operations before <code>Promise.all</code> received anything. <code>Promise.all</code> only waits. JavaScript itself is single-threaded; the waiting (network, timers, disk) happens in parallel in the browser or the operating system.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>You must call an API for 10,000 ids. Why not <code>Promise.all(ids.map(fetchOne))</code>, and what do you do instead?</summary>
+  <p>That starts 10,000 requests at once. The browser queues most of them anyway (it allows only a few connections per host over HTTP/1.1), memory grows with every pending request, the server sees a spike that may trigger rate limits (429) or overload it, and one failure rejects everything while the rest keep running. Use a concurrency limit: a promise pool or a limiter so that, say, 5 to 20 requests are in flight at a time, combined with retry with backoff for transient errors and <code>allSettled</code>-style result collection. Even better, ask whether the API has a batch endpoint, and send ids in chunks of 100.</p>
+  <details class="cross"><summary>How do you choose the concurrency limit?</summary><p>Start from the constraints: the API's documented rate limit, the database connection pool on the other side, and the client's memory. Then measure: increase the limit until throughput stops improving or error rates and latency rise. Make it configurable. An adaptive limiter lowers it when it sees 429 or 503 responses.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why add jitter to exponential backoff?</summary>
+  <p>Backoff alone makes every client wait the same sequence of delays. When a service fails for everyone at once, all clients retry at 200 ms, then all at 400 ms, then all at 800 ms: synchronized waves that hit the recovering server at the same instant and can knock it over again. Jitter picks a random delay up to the backoff ceiling, which spreads the retries evenly over time. The trade-off is that a single client's average delay becomes less predictable, which is almost always acceptable.</p>
+  <details class="cross"><summary>When should you not retry at all?</summary><p>For client errors that will fail again (400, 401, 403, 404, validation errors), for non-idempotent operations such as "charge card" without an idempotency key, and when the caller has already given up (the user left the page, or the request deadline passed). Retrying in every layer of a call chain also multiplies load: three layers with three retries each is 27 calls. Retry in one layer only.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How does a Map-based LRU cache achieve O(1), and what would you add for production use?</summary>
+  <p>A <code>Map</code> gives O(1) lookup and keeps keys in insertion order. On every read or write the key is deleted and set again, which moves it to the newest end. When the cache is full, the first key from <code>map.keys()</code> is the least recently used, so eviction is O(1) too. For production add a time to live per entry so stale data expires, a size measured in bytes rather than entries when values vary a lot, hit and miss counters, and "in-flight" deduplication so that ten concurrent misses for one key trigger one fetch, not ten.</p>
+  <details class="cross"><summary>How would you build it without an ordered Map?</summary><p>A hash map from key to a node in a doubly linked list. The list is ordered by use: the head is the most recent, the tail the least recent. <code>get</code> finds the node through the map and moves it to the head by changing four pointers. <code>put</code> inserts at the head and, when full, removes the tail node and its map entry. Sentinel head and tail nodes remove the null checks.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>An event emitter in a single-page app leaks memory. How do you find and prevent it?</summary>
+  <p>The usual cause is components that subscribe in their setup and never unsubscribe. Each listener closure keeps its component's data alive after the component is removed, and every remount adds another listener, so handlers also run several times. To find it, take heap snapshots before and after navigating away and back a few times, compare them, and look for growing listener arrays or detached DOM nodes retained by closures. Node prints a <code>MaxListenersExceededWarning</code> when one event gets more than 10 listeners. To prevent it, return an unsubscribe function from <code>on</code> and call it in the cleanup (<code>useEffect</code> return, <code>onUnmounted</code>), or pass an <code>AbortSignal</code> so one <code>abort()</code> removes every listener of a component.</p>
+  <details class="cross"><summary>Why does <code>emit</code> iterate over a copy of the listener array?</summary><p>If a listener removes itself (as every <code>once</code> listener does) while the loop is iterating the live array, <code>splice</code> shifts later elements left and the loop skips the next listener. Iterating a copy gives every listener that was registered at the moment of the emit exactly one call.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>sleep: <code>new Promise(r =&gt; setTimeout(r, ms))</code>. Clear the timer on abort.</li>
+  <li>Promise: settles once, <code>then</code> returns a new promise, callbacks run as microtasks, thenables are adopted.</li>
+  <li><code>all</code> fails fast, <code>allSettled</code> never rejects, <code>race</code> first to settle, <code>any</code> first to fulfil.</li>
+  <li>Retry: exponential ceiling, random jitter, cap attempts, retry only idempotent and transient failures.</li>
+  <li>Pool: N workers pull the next index. Tasks must be functions, not started promises.</li>
+  <li>Event emitter: Map of arrays, <code>once</code> wrapper with <code>original</code>, emit over a copy.</li>
+  <li>LRU: Map delete plus set to refresh, evict <code>keys().next().value</code>.</li>
+</ul></div>
+
+<h2>Design patterns in JavaScript, with Proxy and Reflect</h2>
+
+<div class="analogy"><p>A design pattern is a named recipe. Cooks say "make a roux" instead of describing flour and butter every time. Developers say "use an observer here" instead of describing a list of callbacks every time. The name saves explanation, and the recipe carries lessons other people already learned the hard way.</p></div>
+
+<p>A <b>design pattern</b> is a reusable solution shape for a problem that keeps coming back. Many classic patterns came from class-based languages. In JavaScript several become tiny, because functions are values and modules already give you privacy and single instances. Know each pattern's <b>intent</b>, a short JavaScript version, and where you have already used it in a framework.</p>
+
+<div class="cards">
+  <div class="card"><h4>Module</h4><p>Hide private state, expose a small public API. Today: an ES module file or a closure.</p></div>
+  <div class="card"><h4>Singleton</h4><p>Exactly one shared instance: a database pool, a logger, a config.</p></div>
+  <div class="card"><h4>Factory</h4><p>A function decides which object to create, so callers do not use <code>new</code> on concrete classes.</p></div>
+  <div class="card"><h4>Observer</h4><p>A subject keeps a list of subscribers and notifies them directly when it changes.</p></div>
+  <div class="card"><h4>Pub/sub</h4><p>Publishers and subscribers only know a channel name. A broker in the middle delivers messages.</p></div>
+  <div class="card"><h4>Strategy</h4><p>Swap an algorithm at run time by choosing a function from a map.</p></div>
+  <div class="card"><h4>Decorator</h4><p>Wrap an object or function to add behaviour without changing it.</p></div>
+  <div class="card"><h4>Proxy</h4><p>A stand-in object that intercepts operations on another object.</p></div>
+</div>
+
+<h3>Module and singleton</h3>
+
+<pre><code class="lang-js">// Module pattern with a closure (the pre-ESM way, still common in snippets)
+const counter = (() =&gt; {
+  let count = 0;                               // private: nothing outside can touch it
+  return {
+    increment: () =&gt; ++count,
+    get value() { return count; }
+  };
+})();
+counter.increment();
+counter.value;                                 // 1, and counter.count is undefined
+
+// Singleton with an ES module: a module is evaluated once per program,
+// so every importer gets the same instance
+// db.js
+let pool = null;
+export function getPool() {
+  pool ??= createPool({ max: 10 });            // created lazily on first use
+  return pool;
+}
+
+// Class form
+class Config {
+  static #instance;
+  static get instance() {
+    return (Config.#instance ??= new Config());
+  }
+  values = new Map();
+}
+Config.instance === Config.instance;           // true</code></pre>
+
+<h3>Factory and strategy</h3>
+
+<pre><code class="lang-js">// Factory: a registry instead of a growing switch
+const notifiers = {
+  email: opts =&gt; ({ send: msg =&gt; console.log(`mail to ${opts.to}: ${msg}`) }),
+  sms: opts =&gt; ({ send: msg =&gt; console.log(`sms to ${opts.phone}: ${msg}`) })
+};
+function createNotifier(type, opts) {
+  const make = notifiers[type];
+  if (!make) throw new Error(`Unknown notifier: ${type}`);
+  return make(opts);
+}
+createNotifier('email', { to: 'a@b.co' }).send('Welcome');
+
+// Strategy: pick the algorithm at run time, add new ones without editing old code
+const shippingCost = {
+  standard: order =&gt; 40 + order.weightKg * 10,
+  express: order =&gt; 120 + order.weightKg * 15,
+  pickup: () =&gt; 0
+};
+function priceOrder(order, method) {
+  const strategy = shippingCost[method];
+  if (!strategy) throw new Error(`Unknown shipping method: ${method}`);
+  return order.subtotal + strategy(order);
+}
+priceOrder({ subtotal: 500, weightKg: 2 }, 'express');   // 650</code></pre>
+
+<h3>Observer and pub/sub</h3>
+
+<pre><code class="lang-js">// Observer: the subject holds its subscribers and calls them directly
+class Store {
+  #state;
+  #listeners = new Set();
+  constructor(initial) { this.#state = initial; }
+  getState() { return this.#state; }
+  subscribe(fn) {
+    this.#listeners.add(fn);
+    return () =&gt; this.#listeners.delete(fn);
+  }
+  setState(update) {
+    this.#state = { ...this.#state, ...update };
+    this.#listeners.forEach(fn =&gt; fn(this.#state));
+  }
+}
+const store = new Store({ count: 0 });
+const unsubscribe = store.subscribe(s =&gt; console.log('count is', s.count));
+store.setState({ count: 1 });                  // count is 1
+
+// Pub/sub: both sides only know the topic name (EventEmitter from task 21)
+const bus = new EventEmitter();
+bus.on('cart:checkout', order =&gt; console.log('analytics', order.id));   // in module A
+bus.emit('cart:checkout', { id: 99 });                                  // in module B</code></pre>
+
+<div class="seq" data-actors="Publisher|Broker / channel|Subscriber A|Subscriber B" data-title="Pub/sub: the publisher never sees subscribers">
+  <div class="msg" data-from="2" data-to="1">subscribe('order:paid')</div>
+  <div class="msg" data-from="3" data-to="1">subscribe('order:paid')</div>
+  <div class="msg" data-from="0" data-to="1">publish('order:paid', order)</div>
+  <div class="msg" data-from="1" data-to="2">deliver order</div>
+  <div class="msg" data-from="1" data-to="3">deliver order</div>
+</div>
+
+<h3>Decorator</h3>
+
+<pre><code class="lang-js">// A function decorator: same signature, extra behaviour
+function withTiming(fn, label = fn.name) {
+  return async function (...args) {
+    const start = performance.now();
+    try {
+      return await fn.apply(this, args);
+    } finally {
+      console.log(`${label} took ${(performance.now() - start).toFixed(1)} ms`);
+    }
+  };
+}
+const loadUsers = withTiming(async () =&gt; (await fetch('/api/users')).json(), 'loadUsers');
+
+// Decorators stack: each one wraps the previous
+const safeLoad = withTiming(memoizeAsync(loadUsers), 'cachedLoadUsers');</code></pre>
+
+<p>Debounce, throttle, memoize and once from the previous sections are all decorators. There is also an <code>@decorator</code> syntax for classes and class members, supported by TypeScript and Babel and moving through standardisation. It applies the same idea at class definition time. Check your target runtime before using it without a compiler.</p>
+
+<h3>Proxy and Reflect</h3>
+
+<p>A <b>Proxy</b> wraps a target object and lets you intercept basic operations on it: reading a property (<code>get</code>), writing (<code>set</code>), checking with <code>in</code> (<code>has</code>), deleting (<code>deleteProperty</code>), listing keys (<code>ownKeys</code>), calling a function (<code>apply</code>) and <code>new</code> (<code>construct</code>). The functions that intercept are called <b>traps</b>, and the object that holds them is the <b>handler</b>. <b>Reflect</b> is a built-in object with one method per trap that performs the default behaviour, so a trap can add its logic and then forward the operation correctly.</p>
+
+<pre><code class="lang-js">// 1. Validation on write
+function validated(target, schema) {
+  return new Proxy(target, {
+    set(obj, key, value, receiver) {
+      const check = schema[key];
+      if (check &amp;&amp; !check(value)) throw new TypeError(`Invalid ${String(key)}: ${value}`);
+      return Reflect.set(obj, key, value, receiver);   // must return true on success
+    }
+  });
+}
+const user = validated({}, { age: v =&gt; Number.isInteger(v) &amp;&amp; v &gt;= 0 });
+user.age = 30;          // fine
+// user.age = -1;       // TypeError: Invalid age: -1
+
+// 2. Negative array indexes, Python style
+const letters = new Proxy(['a', 'b', 'c'], {
+  get(target, key, receiver) {
+    if (typeof key === 'string' &amp;&amp; /^-\d+$/.test(key)) key = String(target.length + Number(key));
+    return Reflect.get(target, key, receiver);
+  }
+});
+letters[-1];            // 'c'
+
+// 3. A deep read-only view
+const readonly = obj =&gt; new Proxy(obj, {
+  get(target, key, receiver) {
+    const value = Reflect.get(target, key, receiver);
+    return value !== null &amp;&amp; typeof value === 'object' ? readonly(value) : value;
+  },
+  set() { throw new TypeError('This object is read-only'); },
+  deleteProperty() { throw new TypeError('This object is read-only'); }
+});
+
+// 4. Change tracking: the core of Vue 3 and MobX style reactivity
+function reactive(obj, onChange) {
+  return new Proxy(obj, {
+    set(target, key, value, receiver) {
+      const old = target[key];
+      const ok = Reflect.set(target, key, value, receiver);
+      if (ok &amp;&amp; !Object.is(old, value)) onChange(key, value, old);
+      return ok;
+    }
+  });
+}
+const state = reactive({ count: 0 }, (k, v) =&gt; console.log(`${k} changed to ${v}`));
+state.count++;          // count changed to 1</code></pre>
+
+<h3>Why pass <code>receiver</code> to Reflect</h3>
+
+<pre><code class="lang-js">const base = { _n: 2, get double() { return this._n * 2; } };
+const seen = [];
+const tracked = new Proxy(base, {
+  get(target, key, receiver) {
+    seen.push(key);
+    return Reflect.get(target, key, receiver);  // the getter runs with this = proxy
+  }
+});
+tracked.double;         // 4
+seen;                   // ['double', '_n']  both reads were tracked
+// With "return target[key]" the getter would run with this = target,
+// and the read of _n would bypass the proxy: seen would be ['double'] only.</code></pre>
+
+<div class="key"><p>Patterns in JavaScript are mostly functions and closures: a module is a closure or a file, a strategy is an object of functions, a decorator is a function that returns a wrapped function, and observer is a <code>Set</code> of callbacks. Proxy is the one pattern with dedicated language support, and Reflect is how a trap performs the default action correctly.</p></div>
+
+<div class="trap"><p>"Observer and pub/sub are the same thing." In observer, the subject keeps a direct list of its observers and calls them, so the two sides know each other. In pub/sub, a broker or channel sits in the middle and publishers never know who listens, which decouples them further but makes the flow harder to trace. In practice many libraries blur the line, so explain the coupling difference rather than insisting on names.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is the strategy pattern and why is it better than a long if/else chain?</summary>
+  <p>Strategy puts each variant of an algorithm behind the same interface and picks one at run time. In JavaScript that is usually an object that maps a name to a function. Adding a new variant means adding one entry, without editing the function that uses it, and each strategy can be tested alone. A long <code>if/else</code> or <code>switch</code> grows with every case, mixes unrelated logic and is easy to break when edited. For two or three stable cases a <code>switch</code> is fine; the pattern pays off when cases grow or are plugged in by other modules.</p>
+  <details class="cross"><summary>Where have you used strategy without naming it?</summary><p>Comparators passed to <code>sort</code>, the authentication strategies in Passport.js, validation rule maps in form libraries, and payment providers chosen by country. Anything where you pass in "how to do it" as a function.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you make a singleton in JavaScript, and what problems do singletons cause?</summary>
+  <p>The simplest singleton is a value exported from an ES module, because each module is evaluated once and every importer receives the same binding. For lazy creation export a getter that creates the instance on first call. With classes, keep the instance in a static private field. The problems: a singleton is global state, so tests leak state into each other unless you can reset it; hidden dependencies make code harder to follow; and "one per module instance" is not always "one per app". Two copies of a package in <code>node_modules</code>, or server-side rendering where one process serves many users, can break the assumption. On the server, sharing a per-user singleton across requests leaks one user's data to another.</p>
+  <details class="cross"><summary>How do you make code that uses a singleton testable?</summary><p>Inject the dependency: pass the database or logger into the function or constructor, and let only the composition root (app start-up) read the singleton. Tests then pass a fake. If that is not possible, export a reset function for tests or use the test runner's module mocking.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Why did Vue 3 switch from <code>Object.defineProperty</code> to Proxy for reactivity?</summary>
+  <p><code>defineProperty</code> turns each existing property into a getter and setter. It cannot see properties added later or deleted (Vue 2 needed <code>Vue.set</code> and <code>Vue.delete</code>), it cannot detect array index assignment or <code>length</code> changes (Vue 2 patched array methods), and it must walk and convert the whole object up front. A Proxy intercepts operations on the object itself, so new keys, deletes, <code>in</code> checks, iteration and array indexes are all observed, and nested objects can be wrapped lazily when first read. The costs: Proxy cannot be polyfilled, so older browsers were dropped; the proxy is a different identity from the raw object, so comparing them with <code>===</code> fails; and every property access goes through a trap, which is slower than plain access.</p>
+  <details class="cross"><summary>What does <code>Reflect</code> add, if <code>target[key]</code> also works in a trap?</summary><p>Correctness. <code>Reflect.get(target, key, receiver)</code> runs getters with <code>this</code> set to the proxy, so reads inside getters are tracked too. <code>Reflect.set</code> returns a boolean instead of throwing, which is what a <code>set</code> trap must return, and it handles setters and inherited properties correctly. Every trap has a matching <code>Reflect</code> method with the same arguments, so forwarding is always one line.</p></details>
+  <details class="cross"><summary>Why does <code>new Proxy(new Map(), {}).get('a')</code> throw?</summary><p><code>Map.prototype.get</code> reads an internal slot that only real <code>Map</code> objects have. It is called with <code>this</code> set to the proxy, which has no such slot, so it throws a <code>TypeError</code>. The same happens with <code>Set</code>, <code>Date</code>, and classes with <code>#private</code> fields. The fix is a <code>get</code> trap that binds methods to the target, which is how Vue handles collections.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between the decorator pattern and inheritance for adding behaviour?</summary>
+  <p>Inheritance adds behaviour by creating a subclass, fixed when you write the code, and every combination needs its own class (a <code>LoggedCachedRetryingClient</code>). A decorator wraps an existing object or function at run time and keeps the same interface, so behaviours can be stacked in any order: <code>withLogging(withRetry(withCache(fetchUser)))</code>. Decorators keep each concern small and testable. The cost is that a deep stack of wrappers makes stack traces longer and the order matters: caching outside retry is different from retry outside caching.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When would you use a factory function instead of a class with <code>new</code>?</summary>
+  <p>Use a factory when the caller should not care which concrete type it gets (choose an implementation by configuration or environment), when creation needs logic or validation, when you want real privacy through closures, or when you want to return a cached or pooled instance instead of always a new one. A class is clearer when you need <code>instanceof</code>, inheritance, many instances sharing methods on a prototype, or when a framework expects classes. Factories that return object literals with closures create new method functions per object, which uses more memory than prototype methods when you make thousands of instances.</p>
+</details>
+
+<div class="task" data-level="medium">
+  <h4>23. A reactive store with Proxy and computed values</h4>
+  <p>Write <code>createStore(initial)</code> returning <code>{ state, watch }</code>. Writing <code>state.x = 1</code> must call every watcher registered for <code>x</code> with the new and old value. <code>watch</code> returns an unwatch function.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function createStore(initial) {
+  const watchers = new Map();                        // key -&gt; Set of callbacks
+  const state = new Proxy({ ...initial }, {
+    set(target, key, value, receiver) {
+      const old = target[key];
+      const ok = Reflect.set(target, key, value, receiver);
+      if (ok &amp;&amp; !Object.is(old, value)) {
+        watchers.get(key)?.forEach(fn =&gt; fn(value, old));
+      }
+      return ok;
+    },
+    deleteProperty(target, key) {
+      const old = target[key];
+      const ok = Reflect.deleteProperty(target, key);
+      if (ok) watchers.get(key)?.forEach(fn =&gt; fn(undefined, old));
+      return ok;
+    }
+  });
+  function watch(key, fn) {
+    if (!watchers.has(key)) watchers.set(key, new Set());
+    watchers.get(key).add(fn);
+    return () =&gt; watchers.get(key).delete(fn);
+  }
+  return { state, watch };
+}
+
+const { state, watch } = createStore({ count: 0 });
+const stop = watch('count', (now, before) =&gt; console.log(`count ${before} -&gt; ${now}`));
+state.count++;          // count 0 -&gt; 1
+state.count = 1;        // nothing: value did not change
+stop();
+state.count = 5;        // nothing: unwatched</code></pre>
+    <p>The store copies <code>initial</code> so outside code cannot change the target without going through the proxy. <code>Object.is</code> avoids notifying when the value is the same, and treats <code>NaN</code> as equal to itself. Follow-ups: nested objects (wrap values lazily in the <code>get</code> trap), batching several writes into one notification with <code>queueMicrotask</code>, and computed values that track which keys they read during a run, which is how Vue and Solid build automatic dependency tracking.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Module: closure or ES module file. Singleton: export one instance; a module runs once.</li>
+  <li>Factory: a function chooses what to create. Strategy: a map of interchangeable functions.</li>
+  <li>Observer: subject calls subscribers directly. Pub/sub: a broker in between, both sides know only the topic.</li>
+  <li>Decorator: wrap and keep the same interface. Debounce and memoize are decorators.</li>
+  <li>Proxy traps: <code>get</code>, <code>set</code>, <code>has</code>, <code>deleteProperty</code>, <code>ownKeys</code>, <code>apply</code>, <code>construct</code>.</li>
+  <li>Forward with <code>Reflect</code> and pass <code>receiver</code> so getters see the proxy.</li>
+  <li>Proxy cannot be polyfilled and breaks with internal slots (Map, Date, <code>#private</code>).</li>
+</ul></div>
+
+<h2>Regular expressions essentials</h2>
+
+<div class="analogy"><p>A regular expression is a stencil you slide along a line of text. Where the holes line up with the letters, you have a match. Simple stencils find a word. Clever stencils find "any date", "a word followed by a number" or "every price in a paragraph".</p></div>
+
+<p>A <b>regular expression</b> (regex) is a small pattern language for matching text. In JavaScript you write one as a literal, <code>/pattern/flags</code>, or build one from a string with <code>new RegExp(source, flags)</code> when the pattern is dynamic. The engine tries to match the pattern at each position of the string, from left to right, and backtracks to try other choices when a path fails.</p>
+
+<table>
+  <tr><th>Syntax</th><th>Meaning</th><th>Example</th></tr>
+  <tr><td><code>.</code></td><td>Any character except a line break (with flag <code>s</code>, line breaks too)</td><td><code>/a.c/</code> matches "abc"</td></tr>
+  <tr><td><code>\d \w \s</code></td><td>Digit, word character <code>[A-Za-z0-9_]</code>, whitespace. Capitals negate: <code>\D \W \S</code></td><td><code>/\d{3}/</code></td></tr>
+  <tr><td><code>[abc] [^abc] [a-z]</code></td><td>One character from a set, not from a set, or from a range</td><td><code>/[aeiou]/</code></td></tr>
+  <tr><td><code>^ $</code></td><td>Start and end of the string (of each line with flag <code>m</code>)</td><td><code>/^\d+$/</code> only digits</td></tr>
+  <tr><td><code>\b</code></td><td>Word boundary: between a word and a non-word character</td><td><code>/\bcat\b/</code> not "concat"</td></tr>
+  <tr><td><code>* + ? {n,m}</code></td><td>Zero or more, one or more, optional, between n and m times</td><td><code>/colou?r/</code></td></tr>
+  <tr><td><code>*? +?</code></td><td>Lazy versions: match as few as possible</td><td><code>/&lt;.+?&gt;/</code></td></tr>
+  <tr><td><code>( ) (?: ) (?&lt;name&gt; )</code></td><td>Capturing group, non-capturing group, named group</td><td><code>/(?&lt;year&gt;\d{4})/</code></td></tr>
+  <tr><td><code>a|b</code></td><td>Alternation: a or b</td><td><code>/jpe?g|png/</code></td></tr>
+  <tr><td><code>(?= ) (?! )</code></td><td>Lookahead: followed by, not followed by (consumes nothing)</td><td><code>/\d+(?=px)/</code></td></tr>
+  <tr><td><code>(?&lt;= ) (?&lt;! )</code></td><td>Lookbehind: preceded by, not preceded by</td><td><code>/(?&lt;=\$)\d+/</code></td></tr>
+  <tr><td><code>\1 \k&lt;name&gt;</code></td><td>Backreference: the same text a group matched</td><td><code>/(\w)\1/</code> double letter</td></tr>
+</table>
+
+<table>
+  <tr><th>Flag</th><th>Effect</th></tr>
+  <tr><td><code>g</code></td><td>Global: find all matches; makes the regex remember <code>lastIndex</code></td></tr>
+  <tr><td><code>i</code></td><td>Ignore case</td></tr>
+  <tr><td><code>m</code></td><td>Multiline: <code>^</code> and <code>$</code> match at line breaks</td></tr>
+  <tr><td><code>s</code></td><td>"dotAll": <code>.</code> also matches line breaks</td></tr>
+  <tr><td><code>u</code></td><td>Unicode mode: correct handling of emoji and other characters outside the basic plane, enables <code>\p{L}</code></td></tr>
+  <tr><td><code>v</code></td><td>Upgraded unicode mode with set operations inside classes</td></tr>
+  <tr><td><code>y</code></td><td>Sticky: match only at exactly <code>lastIndex</code> (used in tokenizers)</td></tr>
+  <tr><td><code>d</code></td><td>Adds start and end indices of each group to the match result</td></tr>
+</table>
+
+<div class="flow" data-title="How /\d+px/ is matched against 'w 12px'">
+  <div class="step">Index 0<p>"w" is not a digit. <code>\d+</code> fails here. Move the start one position right.</p></div>
+  <div class="step">Index 1<p>A space is not a digit. Fail again, move right.</p></div>
+  <div class="step">Index 2<p><code>\d+</code> is greedy: it takes "1", then "2", and stops at "p".</p></div>
+  <div class="step">Rest of pattern<p>"p" and "x" match the literal <code>px</code>. The pattern is complete.</p></div>
+  <div class="step">Result<p>Match "12px" at index 2. If <code>px</code> had failed, the engine would backtrack and let <code>\d+</code> give characters back before moving on.</p></div>
+</div>
+
+<pre><code class="lang-js">// Test and extract
+/^\d{6}$/.test('411001');                                   // true: a 6-digit postal code
+const m = '2026-12-09'.match(/(?&lt;year&gt;\d{4})-(?&lt;month&gt;\d{2})-(?&lt;day&gt;\d{2})/);
+m.groups.year;                                              // '2026'
+'2026-12-09'.replace(/(\d{4})-(\d{2})-(\d{2})/, '$3/$2/$1'); // '09/12/2026'
+
+// All matches with their groups
+for (const [, letter, digits] of 'a1 b22 c333'.matchAll(/([a-z])(\d+)/g)) {
+  console.log(letter, digits);                              // a 1, b 22, c 333
+}
+
+// Replace with a function
+'price 1200, tax 45'.replace(/\d+/g, n =&gt; String(Number(n) * 2));  // 'price 2400, tax 90'
+
+// Greedy versus lazy
+'&lt;b&gt;bold&lt;/b&gt;'.match(/&lt;.+&gt;/)[0];      // '&lt;b&gt;bold&lt;/b&gt;'  takes as much as possible
+'&lt;b&gt;bold&lt;/b&gt;'.match(/&lt;.+?&gt;/)[0];     // '&lt;b&gt;'          takes as little as possible
+
+// Lookahead: thousands separators
+'1234567'.replace(/\B(?=(\d{3})+(?!\d))/g, ',');           // '1,234,567'
+
+// Split on several separators
+'a, b;c  d'.split(/[,;\s]+/);                               // ['a', 'b', 'c', 'd']
+
+// Escape user input before building a regex from it
+const escapeRegExp = s =&gt; s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&amp;');
+new RegExp(escapeRegExp('1+1=2'), 'g');                     // matches the literal text</code></pre>
+
+<div class="warn"><p><b>The <code>lastIndex</code> trap.</b> A regex with the <code>g</code> or <code>y</code> flag is stateful: <code>test</code> and <code>exec</code> start searching at <code>re.lastIndex</code> and update it. Reusing one global regex across calls gives alternating results: <code>const re = /a/g; re.test('a'); re.test('a');</code> returns <code>true</code>, then <code>false</code>. Do not use the <code>g</code> flag with <code>test</code>, or create the regex inside the function.</p></div>
+
+<div class="trap"><p>"A regex can't hurt performance much." Nested quantifiers such as <code>/^(a+)+$/</code> can backtrack an exponential number of times on input like <code>"aaaaaaaaaaaaaaaaaaaaaaaaaaaa!"</code>, freezing the thread for seconds or longer. In Node this blocks every request on the server. This attack is called <b>ReDoS</b> (regular expression denial of service). Avoid nested and overlapping quantifiers, limit input length before matching, and never build a regex from raw user input.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between greedy and lazy quantifiers?</summary>
+  <p>A greedy quantifier (<code>*</code>, <code>+</code>, <code>{n,}</code>) first takes as many characters as it can and gives them back one by one only if the rest of the pattern fails. A lazy quantifier (<code>*?</code>, <code>+?</code>) first takes as few as possible and takes more only if needed. On <code>"&lt;b&gt;x&lt;/b&gt;"</code>, <code>/&lt;.+&gt;/</code> matches the whole string while <code>/&lt;.+?&gt;/</code> matches only <code>"&lt;b&gt;"</code>. Often a negated class is clearer and faster than lazy matching: <code>/&lt;[^&gt;]+&gt;/</code>. And for real HTML, use a parser such as <code>DOMParser</code>, not a regex.</p>
+  <details class="cross"><summary>Why is <code>[^&gt;]+</code> often faster than <code>.+?</code>?</summary><p>The negated class can never cross the closing character, so the engine never needs to try longer matches and back off. The lazy version checks the rest of the pattern after every single character, which means more steps.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between <code>match</code>, <code>matchAll</code>, <code>exec</code> and <code>test</code>?</summary>
+  <p><code>re.test(str)</code> returns a boolean. <code>str.match(re)</code> without <code>g</code> returns the first match with its groups, index and <code>groups</code> object; with <code>g</code> it returns an array of matched strings only, without groups. <code>str.matchAll(re)</code> requires <code>g</code> and returns an iterator of full match objects, one per match, including groups, which is the modern way to loop over matches. <code>re.exec(str)</code> returns one full match at a time and, with <code>g</code>, advances <code>lastIndex</code>; it was the old way to loop. All return <code>null</code> (or false) when nothing matches, so guard before reading <code>[0]</code>.</p>
+  <details class="cross"><summary>Why does <code>matchAll</code> throw without the <code>g</code> flag?</summary><p>Without <code>g</code> the regex can only find the first match, so a loop over "all matches" would either stop at one or, with the old <code>exec</code> loop, never advance and spin for ever. Throwing a <code>TypeError</code> makes the mistake visible at once.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What are lookahead and lookbehind, and when do you need them?</summary>
+  <p>They are assertions: they check that a pattern does or does not appear right after (lookahead) or before (lookbehind) the current position, without including it in the match. <code>/\d+(?=px)/</code> matches the number in "12px" but not the unit. <code>/(?&lt;=\$)\d+/</code> matches the amount after a dollar sign. <code>/^(?=.*\d)(?=.*[a-z]).{8,}$/</code> checks password rules, each lookahead testing one condition from the start. Use them when the context decides the match but should not be part of the result, or to combine several independent conditions.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>A log-processing service hits 100% CPU on a few requests and then times out. You suspect a regex. How do you confirm and fix it?</summary>
+  <p>Catastrophic backtracking shows a clear pattern: CPU pegged on one thread, the event loop blocked so health checks fail too, and the problem triggered by specific long inputs that almost match. Confirm it by taking a CPU profile (<code>node --cpu-prof</code> or the inspector) during an incident; the time will be inside the regex call. Then reproduce with the captured input and time the regex alone. Fix by rewriting the pattern so that no two quantifiers can match the same characters (replace <code>(\w+\s?)+</code> with something that cannot overlap), anchoring it, limiting input length before matching, or replacing it with simple string operations. Add the bad input as a test and run regex linting tools in CI that flag risky patterns.</p>
+  <details class="cross"><summary>Why does this affect every user, not just the one who sent the bad input?</summary><p>Node runs JavaScript on one main thread. While a regex backtracks, no other callback can run, so every other request, timer and health check waits. The fix must stop the slow match; adding servers only spreads the same failure.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">const re = /o/g;
+console.log(re.test('foo'), re.lastIndex, re.test('foo'), re.lastIndex, re.test('foo'));
+console.log('a-b_c d'.split(/[-_ ]/), 'aaa'.replace(/a*?/, 'X'), 'x1y22'.match(/\d+/g));</code></pre>
+  <details><summary>Show output and why</summary><p><code>true 2 true 3 false</code> then <code>['a', 'b', 'c', 'd'] Xaaa ['1', '22']</code>. With <code>g</code>, each <code>test</code> starts at <code>lastIndex</code>: the first finds the "o" at index 1 and sets <code>lastIndex</code> to 2, the second finds the "o" at index 2 and sets it to 3, the third finds nothing, returns false and resets <code>lastIndex</code> to 0. The lazy <code>a*?</code> matches the empty string at position 0, so <code>X</code> is inserted before the text. <code>match</code> with <code>g</code> returns all matched strings.</p></details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>24. Parse a query string with a regex</h4>
+  <p>Write <code>parseQuery('?a=1&amp;b=hello%20world&amp;a=2&amp;flag')</code> returning <code>{ a: ['1', '2'], b: 'hello world', flag: '' }</code>. Repeated keys become arrays.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function parseQuery(query) {
+  const result = {};
+  const decode = s =&gt; decodeURIComponent(s.replace(/\+/g, ' '));
+  for (const [, rawKey, rawValue = ''] of query.matchAll(/[?&amp;]?([^=&amp;]+)=?([^&amp;]*)/g)) {
+    const key = decode(rawKey), value = decode(rawValue);
+    if (key in result) result[key] = [].concat(result[key], value);
+    else result[key] = value;
+  }
+  return result;
+}
+parseQuery('?a=1&amp;b=hello%20world&amp;a=2&amp;flag');
+// { a: ['1', '2'], b: 'hello world', flag: '' }
+
+// In real code, use the built-in parser
+const params = new URLSearchParams('?a=1&amp;a=2');
+params.getAll('a');     // ['1', '2']</code></pre>
+    <p>The pattern skips an optional <code>?</code> or <code>&amp;</code>, captures the key up to <code>=</code> or <code>&amp;</code>, then an optional <code>=</code>, then the value up to the next <code>&amp;</code>. <code>+</code> means a space in form encoding, so it is replaced before decoding. In production prefer <code>URLSearchParams</code>, which already handles every encoding rule.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Building blocks: classes <code>\d \w \s [ ]</code>, anchors <code>^ $ \b</code>, quantifiers <code>* + ? {n,m}</code>.</li>
+  <li>Greedy takes most, lazy (<code>+?</code>) takes least. A negated class is often better.</li>
+  <li>Groups: <code>( )</code> capture, <code>(?: )</code> do not, <code>(?&lt;name&gt; )</code> named via <code>m.groups</code>.</li>
+  <li>Lookaround checks context without consuming it.</li>
+  <li><code>matchAll</code> with <code>g</code> for every match with groups.</li>
+  <li><code>g</code> makes <code>test</code> stateful through <code>lastIndex</code>.</li>
+  <li>ReDoS: nested quantifiers on near-miss input. Limit input, simplify the pattern.</li>
+</ul></div>
+
+<h2>Lab: debounce vs throttle visualizer</h2>
+
+<p>Reading about timers is not the same as seeing them. Move the mouse inside the box, press <b>Fire event</b> a few times, or press <b>Burst</b> to send 15 events 70 ms apart. The top line shows every raw event. The two lines below show when the debounced and the throttled function actually ran. Both use the same wait time, so you can compare them directly. The lines show the last 6 seconds, newest on the right.</p>
+
+<ol class="steps">
+  <li><b>Burst with 600 ms:</b> 15 raw events in about one second. Throttle runs 3 times (start, after 600 ms, and a trailing call at about 1200 ms). Debounce runs once, 600 ms after the burst ends.</li>
+  <li><b>Keep moving the mouse:</b> throttle keeps firing at a steady rate. Debounce fires nothing until you stop.</li>
+  <li><b>Switch to 1000 ms:</b> throttle fires less often, and debounce waits longer before its single call.</li>
+</ol>
+
+<div class="lab" id="lab-debounce-throttle">
+  <div class="viz-head"><span>Debounce vs throttle visualizer</span><span class="sp"></span><label style="font-size:13px">Wait <select data-wait><option value="300">300 ms</option><option value="600" selected>600 ms</option><option value="1000">1000 ms</option></select></label><button class="btn pri" data-fire>Fire event</button><button class="btn" data-burst>Burst</button><button class="btn" data-reset>Reset</button></div>
+  <div class="lab-body">
+    <div data-pad style="height:90px;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--dim);user-select:none;touch-action:none;font-size:14px">Move the mouse (or drag a finger) inside this box</div>
+    <div class="lab-row"><b style="min-width:150px">Raw events</b><span data-count="raw" style="font-size:13px"></span></div>
+    <div data-row="raw" style="position:relative;height:28px;border:1px dashed var(--line);border-radius:8px;overflow:hidden"></div>
+    <div class="lab-row"><b style="min-width:150px">Debounced calls</b><span data-count="deb" style="font-size:13px"></span></div>
+    <div data-row="deb" style="position:relative;height:28px;border:1px dashed var(--line);border-radius:8px;overflow:hidden"></div>
+    <div class="lab-row"><b style="min-width:150px">Throttled calls</b><span data-count="thr" style="font-size:13px"></span></div>
+    <div data-row="thr" style="position:relative;height:28px;border:1px dashed var(--line);border-radius:8px;overflow:hidden"></div>
+    <div class="lab-out" data-note style="margin-top:10px"></div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-debounce-throttle');
+  if (!root) return;
+  const WINDOW = 6000;
+  const q = s => root.querySelector(s);
+  const pad = q('[data-pad]'), note = q('[data-note]'), waitSel = q('[data-wait]');
+  const kinds = ['raw', 'deb', 'thr'];
+  const rows = {}, labels = {}, times = {}, totals = {};
+  kinds.forEach(k => {
+    rows[k] = q('[data-row="' + k + '"]');
+    labels[k] = q('[data-count="' + k + '"]');
+    times[k] = [];
+    totals[k] = 0;
+  });
+  let wait = Number(waitSel.value), deb = null, thr = null, raf = 0, burstTimer = 0;
+
+  function makeDebounce(fn, ms) {
+    let t = null;
+    const d = () => {
+      clearTimeout(t);
+      t = setTimeout(() => { t = null; fn(); }, ms);
+    };
+    d.pending = () => t !== null;
+    d.cancel = () => { clearTimeout(t); t = null; };
+    return d;
+  }
+
+  function makeThrottle(fn, ms) {
+    let last = -Infinity, t = null, pending = false;
+    const th = () => {
+      const now = performance.now();
+      const remaining = ms - (now - last);
+      if (remaining <= 0) {
+        if (t) { clearTimeout(t); t = null; }
+        pending = false;
+        last = now;
+        fn();
+      } else {
+        pending = true;
+        if (!t) {
+          t = setTimeout(() => {
+            t = null;
+            if (pending) { pending = false; last = performance.now(); fn(); }
+          }, remaining);
+        }
+      }
+    };
+    th.pending = () => t !== null;
+    th.cancel = () => { clearTimeout(t); t = null; pending = false; last = -Infinity; };
+    return th;
+  }
+
+  function mark(k) {
+    times[k].push(performance.now());
+    if (times[k].length > 600) times[k].shift();
+    totals[k]++;
+    start();
+  }
+
+  function build() {
+    if (deb) deb.cancel();
+    if (thr) thr.cancel();
+    deb = makeDebounce(() => mark('deb'), wait);
+    thr = makeThrottle(() => mark('thr'), wait);
+  }
+
+  function fire() { mark('raw'); deb(); thr(); }
+
+  function draw() {
+    const now = performance.now();
+    kinds.forEach(k => {
+      const list = times[k];
+      while (list.length && now - list[0] > WINDOW) list.shift();
+      const colour = k === 'raw' ? 'var(--dim)' : 'var(--accent)';
+      const width = k === 'raw' ? 2 : 5;
+      let html = '';
+      for (const t of list) {
+        const left = 100 - ((now - t) / WINDOW) * 100;
+        html += '<i style="position:absolute;top:4px;bottom:4px;width:' + width +
+          'px;border-radius:2px;left:' + left.toFixed(2) + '%;background:' + colour + '"></i>';
+      }
+      rows[k].innerHTML = html;
+      labels[k].textContent = totals[k] + (k === 'raw' ? ' event' : ' call') + (totals[k] === 1 ? '' : 's') + ' in total';
+    });
+    const parts = [];
+    parts.push(deb && deb.pending()
+      ? 'Debounce: timer running. It fires ' + wait + ' ms after the LAST event, and every new event restarts it.'
+      : 'Debounce: idle. Nothing is waiting.');
+    parts.push(thr && thr.pending()
+      ? 'Throttle: inside a window. One trailing call is scheduled with the latest event.'
+      : 'Throttle: window open. The next event runs at once.');
+    note.textContent = parts.join('\n');
+  }
+
+  function loop() {
+    draw();
+    const busy = kinds.some(k => times[k].length > 0) || deb.pending() || thr.pending();
+    raf = busy ? requestAnimationFrame(loop) : 0;
+  }
+  function start() { if (!raf) raf = requestAnimationFrame(loop); }
+
+  pad.addEventListener('pointermove', fire);
+  q('[data-fire]').addEventListener('click', fire);
+  q('[data-burst]').addEventListener('click', () => {
+    clearInterval(burstTimer);
+    let n = 0;
+    burstTimer = setInterval(() => {
+      fire();
+      if (++n >= 15) clearInterval(burstTimer);
+    }, 70);
+  });
+  q('[data-reset]').addEventListener('click', () => {
+    clearInterval(burstTimer);
+    kinds.forEach(k => { times[k] = []; totals[k] = 0; });
+    build();
+    draw();
+  });
+  waitSel.addEventListener('change', () => {
+    wait = Number(waitSel.value);
+    build();
+    draw();
+  });
+
+  build();
+  draw();
+})();
+</script>
+
+<div class="say"><p>"If I show the two on a timeline, debounce produces one mark after each burst, and throttle produces evenly spaced marks during the burst, plus one at the end with the latest value. So I pick debounce when only the final state matters and throttle when the user must see progress while the events continue."</p></div>
+
+<details class="qa" data-level="mid">
+  <summary>In the visualizer, why does throttle produce a call after the burst has already ended?</summary>
+  <p>That is the trailing call. While the window is closed, throttle records the newest arguments and schedules exactly one timer for the end of the window. When the timer fires, it runs the function with the last event, so the final position or value is not lost. Without the trailing call, a scroll handler could stop with the position from 200 ms before the user stopped, and a sticky header would sit in the wrong state.</p>
+  <details class="cross"><summary>How would the picture change with <code>requestAnimationFrame</code> throttling?</summary><p>Calls would line up with the screen refresh, about every 16.7 ms on a 60 Hz display, so at most one update per painted frame. It is ideal for visual work such as moving an element with the mouse, and it pauses automatically in background tabs. It is not a fit for network calls, where you want a much longer interval.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Debounce: one call after each burst, delayed by the wait time.</li>
+  <li>Throttle: steady calls during the burst, at most one per window, plus a trailing call.</li>
+  <li>Continuous events: debounce never fires until they stop.</li>
+  <li>Same wait value, very different call counts: choose by what the user needs to see.</li>
+  <li>For animation, throttle to frames with <code>requestAnimationFrame</code>.</li>
+</ul></div>
+
+<h2>Interview question bank</h2>
+
+<p>More questions across this page, mixed levels, in the order an interviewer might ask them. Answer out loud before opening each one.</p>
+
+<details class="qa" data-level="basic">
+  <summary>What is a polyfill, and how is it different from a transpiler?</summary>
+  <p>A polyfill is JavaScript that adds a missing built-in at run time, for example defining <code>Array.prototype.flat</code> if it does not exist. A transpiler such as Babel, TypeScript or SWC rewrites new <b>syntax</b> into older syntax at build time, for example optional chaining into explicit checks. Syntax cannot be polyfilled, because an old parser fails before any code runs, and some features cannot be emulated at all, such as <code>Proxy</code> and weak references. Polyfills are usually added automatically from a target browser list with core-js, so you ship only what your targets need.</p>
+  <details class="cross"><summary>Why should a polyfill check before defining the method?</summary><p>So that native implementations, which are faster and fully correct, are never overwritten. The standard shape is <code>if (!Array.prototype.flat) { Object.defineProperty(Array.prototype, 'flat', { value: ..., writable: true, configurable: true }) }</code>. Using <code>defineProperty</code> keeps the method non-enumerable, so it does not show up in <code>for...in</code> loops over arrays.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What do <code>Object.freeze</code>, <code>Object.seal</code> and <code>Object.preventExtensions</code> do?</summary>
+  <p><code>preventExtensions</code> blocks adding new properties. <code>seal</code> also blocks deleting and reconfiguring, but existing values can still change. <code>freeze</code> also makes every property read-only. All three are shallow: nested objects stay mutable unless you freeze them too. In strict mode (including ES modules and classes) a forbidden write throws a <code>TypeError</code>; in sloppy mode it fails silently.</p>
+  <details class="cross"><summary>Does <code>const</code> make an object immutable?</summary><p>No. <code>const</code> only stops you from re-assigning the variable to another value. The object it points to can still be changed: <code>const a = []; a.push(1)</code> works. Immutability of the content needs <code>Object.freeze</code> or a discipline of not mutating.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between <code>for...in</code>, <code>for...of</code>, <code>Object.keys</code> and <code>forEach</code>?</summary>
+  <p><code>for...in</code> loops over enumerable string keys, including inherited ones, and for arrays it gives indexes as strings, so avoid it for arrays. <code>for...of</code> loops over the values of any iterable (arrays, strings, Map, Set, generators) and supports <code>break</code>, <code>continue</code> and <code>await</code> inside an async function. <code>Object.keys</code>, <code>values</code> and <code>entries</code> return arrays of own enumerable string-keyed data. <code>forEach</code> is an array method that calls a callback for each element; it cannot be stopped early and does not wait for promises.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What does <code>Array.from</code> do that spread does not?</summary>
+  <p>Both turn an iterable into a new array. <code>Array.from</code> also accepts <b>array-like</b> objects, which have a <code>length</code> and indexed keys but no iterator, such as <code>{ length: 3 }</code> or old DOM collections, and it takes an optional map function: <code>Array.from({ length: 5 }, (_, i) =&gt; i * i)</code> builds <code>[0, 1, 4, 9, 16]</code> in one pass. Spread works only on iterables and throws on a plain array-like object.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Your autocomplete shows results for an older query after the user finished typing. Walk through the fix.</summary>
+  <p>The cause is a race between responses: requests for "re" and "react" were both sent, and the older one answered last. Debounce reduces requests but does not fix ordering. Fix: keep the <code>AbortController</code> of the current request, abort it when a new query starts, and ignore <code>AbortError</code> in the catch. If the API layer does not support abort, keep an incrementing request id and drop any response whose id is not the latest. Also handle the empty query (clear results without a request) and cache recent queries so going back is instant.</p>
+  <details class="cross"><summary>Does aborting the fetch stop the server from doing the work?</summary><p>Not necessarily. The browser closes the connection and the promise rejects, but the server may have already started the query. Some servers check if the client disconnected and stop early, many do not. Abort protects the UI and frees the connection; server-side cost is reduced only if the server cooperates.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why must <code>then</code> callbacks always run asynchronously, even for an already resolved promise?</summary>
+  <p>So that code behaves the same way every time. If callbacks ran synchronously when the promise was already settled and asynchronously otherwise, the order of statements around a <code>then</code> would depend on timing. That bug class is nicknamed "releasing Zalgo". Running every callback as a microtask guarantees that the code after <code>.then(...)</code> always runs first, then the callback, before any timer or rendering.</p>
+  <details class="cross"><summary>Why a microtask and not <code>setTimeout(cb, 0)</code>?</summary><p>A macrotask would let rendering, I/O and other timers run between each step of a promise chain, which is slow and makes ordering unpredictable. Microtasks run as soon as the current call stack is empty, before the next macrotask, so a chain of promise steps finishes in one go.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How would you write an <code>Array.prototype.flat</code> polyfill?</summary>
+  <p>Read the depth argument (default 1, converted to an integer), then walk the array: for each element that exists (skip holes), if it is an array and depth is above 0, recurse with depth minus 1 and push the results; otherwise push the element. Install it with <code>Object.defineProperty</code> only if the native method is missing. The whole thing is O(total number of elements). The same recursion appears in task 10.</p>
+  <pre><code class="lang-js">if (!Array.prototype.flat) {
+  Object.defineProperty(Array.prototype, 'flat', {
+    configurable: true, writable: true,
+    value: function flat(depth = 1) {
+      const d = Math.trunc(Number(depth)) || 0;
+      const out = [];
+      const walk = (arr, level) =&gt; {
+        for (let i = 0; i &lt; arr.length; i++) {
+          if (!(i in arr)) continue;                       // skip holes
+          const v = arr[i];
+          if (Array.isArray(v) &amp;&amp; level &gt; 0) walk(v, level - 1);
+          else out.push(v);
+        }
+      };
+      walk(this, d);
+      return out;
+    }
+  });
+}</code></pre>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is a generator, and how does it help with large or infinite data?</summary>
+  <p>A generator function (<code>function*</code>) returns an iterator that runs the function body only up to the next <code>yield</code> each time <code>next()</code> is called, and keeps its local state between calls. That makes values <b>lazy</b>: they are produced on demand. You can describe an infinite sequence (ids, pages of an API) and take only what you need, or stream a huge file line by line without loading it all. Async generators (<code>async function*</code> with <code>for await</code>) do the same for data that arrives over time, such as paginated API results.</p>
+  <pre><code class="lang-js">async function* fetchAllPages(url) {
+  while (url) {
+    const res = await fetch(url);
+    const { items, next } = await res.json();
+    yield* items;                 // hand out items one by one
+    url = next;                   // null on the last page ends the loop
+  }
+}
+for await (const item of fetchAllPages('/api/orders?page=1')) {
+  if (item.total &gt; 1000) { console.log(item.id); break; } // break stops further fetching
+}</code></pre>
+  <details class="cross"><summary>What happens to the generator when the loop breaks early?</summary><p><code>for...of</code> and <code>for await</code> call the iterator's <code>return()</code> method on <code>break</code>, <code>return</code> or a thrown error. The generator resumes as if a <code>return</code> statement were at the paused <code>yield</code>, runs any <code>finally</code> blocks (a place to close connections), and finishes. No more pages are fetched.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>A user double-clicks "Place order" and two orders are created. What do you change?</summary>
+  <p>Defend in layers. In the UI: disable the button and show progress as soon as the click is handled, or wrap the handler with <code>once</code> or a leading-edge debounce, and re-enable it only on failure. In the request: generate an idempotency key (a UUID) when the checkout form opens and send it with the request, including retries. On the server: store the key with the result and return the stored result for a repeated key instead of creating a second order, ideally enforced by a unique index in the database. Client-side measures help most users; only the server-side check is a guarantee.</p>
+  <details class="cross"><summary>Why generate the key when the form opens and not on each click?</summary><p>Every attempt at the same order must carry the same key; that is the whole point. A key generated per click would make the second click look like a new order. After a successful order, the form resets and gets a new key.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Design a client-side cache for API responses.</summary>
+  <p>Key each entry by method, URL and relevant parameters. Store the value with the time it was fetched. On a read: if the entry is fresh (within its time to live), return it; if it is stale, return it at once and refetch in the background ("stale-while-revalidate"); if it is missing, fetch. Keep a map of in-flight promises so concurrent requests for one key share a single fetch. Bound memory with an LRU limit. Invalidate on writes: after a POST or PUT, delete or update the affected keys. Never cache per-user data in a shared place on the server. This is exactly what libraries such as TanStack Query and SWR implement.</p>
+  <details class="cross"><summary>How do you avoid showing one user's cached data to another user on a shared computer?</summary><p>Clear the cache on logout, and include the user identity in cache keys for anything persisted (for example in IndexedDB). For HTTP caching, send <code>Cache-Control: private</code> or <code>no-store</code> on personal responses so shared proxies do not keep them.</p></details>
+  <details class="cross"><summary>What is the hardest part, and how do you keep it manageable?</summary><p>Invalidation: knowing which cached entries a mutation makes wrong. Group keys by resource with a structured key such as <code>['orders', { page }]</code>, so one call can invalidate everything under <code>'orders'</code>. Keep times to live short for data that changes often, and accept some staleness where the business allows it.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What are the limitations of Proxy that you must know before building on it?</summary>
+  <p>It cannot be polyfilled or transpiled. The proxy has a different identity from the target, so <code>proxy === target</code> is false and maps keyed by one miss the other. Built-ins that use internal slots (Map, Set, Date, typed arrays) and classes with <code>#private</code> fields throw when their methods run with the proxy as <code>this</code>. Every intercepted access costs more than a plain property read, which matters in hot loops. Traps must respect <b>invariants</b>: for example a <code>get</code> trap cannot report a different value for a non-writable, non-configurable property, or the engine throws. And a revocable proxy (<code>Proxy.revocable</code>) throws on every operation after revocation.</p>
+  <details class="cross"><summary>How do reactive frameworks keep identity sane when the same object is wrapped twice?</summary><p>They cache proxies in a <code>WeakMap</code> from raw object to proxy, so wrapping the same object again returns the same proxy, and they keep a hidden way to get the raw object back (Vue's <code>toRaw</code>). The WeakMap lets both be collected when the raw object is no longer used.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you make a long-running async operation cancellable?</summary>
+  <p>Accept an <code>AbortSignal</code> and respect it at every waiting point: pass it to <code>fetch</code>, to timers (clear them on <code>abort</code>), and to child operations; between steps check <code>signal.aborted</code> or call <code>signal.throwIfAborted()</code>. Clean up in <code>finally</code>. The caller creates one <code>AbortController</code> and can combine reasons with <code>AbortSignal.any([userSignal, AbortSignal.timeout(5000)])</code>. Cancellation is cooperative: code that never checks the signal cannot be stopped from outside, and CPU-heavy loops need to check it or move to a worker that can be terminated.</p>
+  <details class="cross"><summary>Why are promises themselves not cancellable?</summary><p>A promise represents a result, not the work that produces it, and many consumers can share one promise. If one consumer could cancel it, it would break the others. So cancellation is a separate signal that the producer accepts, which also lets one signal cancel many operations at once.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When does a closure-based utility like debounce or memoize leak memory?</summary>
+  <p>The closure keeps everything it references alive as long as the returned function is reachable. A memoize cache that is never cleared grows with every new key. A debounced function stores the last arguments, which may be a large object or a DOM event, until the timer fires. A pending debounce timer also keeps its closure alive after a component is gone, and then runs against unmounted state. Fixes: bound caches, use a <code>WeakMap</code> for object keys, call <code>cancel()</code> in cleanup, and clear references after use (as <code>once</code> does with <code>fn = null</code>).</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>A retry wrapper made an outage worse. What went wrong, and how do you design retries safely?</summary>
+  <p>Typical causes: retries without backoff or jitter, so every client hammered the service in synchronized waves; retries at several layers multiplying the traffic; retrying non-idempotent writes, which duplicated work; and no overall deadline, so requests piled up. A safe design: retry only transient errors, use capped exponential backoff with full jitter, honour <code>Retry-After</code>, retry in one layer only, set a total deadline, and add a <b>retry budget</b> (for example retries may add at most 10% extra traffic). For a dependency that is clearly down, a <b>circuit breaker</b> stops calls for a while and fails fast, then lets a few test requests through to check recovery.</p>
+  <details class="cross"><summary>How does a circuit breaker decide to open and close?</summary><p>It counts failures in a recent window. When the failure rate passes a threshold it opens and rejects calls immediately for a cool-down period. Then it goes half-open and allows a few trial calls: if they succeed it closes, if they fail it opens again. This protects both the caller's resources and the struggling service.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What does "machine coding" test, and how should you approach the first five minutes?</summary>
+  <p>It tests whether you can turn a vague request into working, readable code under time pressure. In the first minutes, repeat the problem in your own words, ask about inputs and edge cases (empty input, errors, <code>this</code>, cancellation, order of results), agree on the function signature, and write two or three example calls with expected output. Then write the simplest correct version, test it with your examples, and only then add options. Talking while you code shows your reasoning, and a correct simple version beats an unfinished clever one.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why is <code>new Promise(async (resolve, reject) =&gt; { ... })</code> considered an anti-pattern?</summary>
+  <p>If the async executor throws after an <code>await</code>, the error rejects the executor's own hidden promise, which nobody handles, instead of the promise you created. Your promise stays pending for ever and you also get an unhandled rejection. It is also unnecessary: an async function already returns a promise. Use the <code>new Promise</code> constructor only to wrap callback APIs, and keep the executor synchronous.</p>
+  <details class="cross"><summary>What is the "explicit promise construction" anti-pattern?</summary><p>Wrapping something that is already a promise: <code>new Promise((res, rej) =&gt; fetch(url).then(res, rej))</code>. It adds code and easily forgets to forward errors. Return <code>fetch(url)</code> directly or use <code>async</code> and <code>await</code>.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Polyfill adds built-ins at run time. Transpiler rewrites syntax at build time.</li>
+  <li>Freeze, seal and preventExtensions are shallow. <code>const</code> is not immutability.</li>
+  <li>Stale search results: abort the previous request or drop old responses by id.</li>
+  <li>Duplicate submissions: disable in UI plus idempotency key on the server.</li>
+  <li>Client cache: TTL, stale-while-revalidate, in-flight dedupe, LRU bound, invalidation.</li>
+  <li>Cancellation is cooperative: pass an <code>AbortSignal</code> everywhere.</li>
+  <li>Safe retries: transient only, jitter, one layer, deadline, budget, circuit breaker.</li>
+</ul></div>
+
+<h2>Practice set</h2>
+
+<div class="predict">
+  <pre><code class="lang-js">// debounce and throttle from tasks 1 and 2, defaults
+const d = debounce(x =&gt; console.log('deb', x), 100);
+const t = throttle(x =&gt; console.log('thr', x), 100);
+for (let i = 1; i &lt;= 5; i++) { d(i); t(i); }</code></pre>
+  <details><summary>Show output and why</summary><p><code>thr 1</code> at once, then after about 100 ms <code>thr 5</code> and <code>deb 5</code>. Throttle's leading edge runs on the first call synchronously. Calls 2 to 5 fall inside the window, so throttle schedules one trailing timer (during call 2) and keeps updating the arguments, so it runs with 5. Debounce restarts its timer on each call and runs once with the last value. The throttle timer was scheduled first with the same or shorter delay, so it fires first.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">const p = (v, ms, fail) =&gt;
+  new Promise((res, rej) =&gt; setTimeout(() =&gt; (fail ? rej(v) : res(v)), ms));
+Promise.race([p('a', 30), p('b', 10, true)]).then(console.log, e =&gt; console.log('race err', e));
+Promise.any([p('c', 30), p('d', 10, true)]).then(console.log);
+Promise.all([p('e', 20), 'f']).then(console.log);
+Promise.allSettled([p('g', 5, true)]).then(r =&gt; console.log(r[0].status));</code></pre>
+  <details><summary>Show output and why</summary><p><code>rejected</code>, <code>race err b</code>, <code>['e', 'f']</code>, <code>c</code>. At 5 ms the only promise in <code>allSettled</code> rejects, and allSettled reports it. At 10 ms "b" rejects and wins the race, because race takes the first settlement of either kind. "d" also rejects at 10 ms, but <code>any</code> ignores rejections while others may still fulfil. At 20 ms <code>all</code> has both values (the plain <code>'f'</code> counts as fulfilled). At 30 ms "c" fulfils and <code>any</code> resolves.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">const target = { a: 1 };
+const p = new Proxy(target, {
+  get: (t, k) =&gt; (k in t ? t[k] : `no ${String(k)}`)
+});
+p.b = 2;
+console.log(p.a, p.b, p.c, target.b, 'c' in p);</code></pre>
+  <details><summary>Show output and why</summary><p><code>1 2 no c 2 false</code>. There is no <code>set</code> trap, so <code>p.b = 2</code> is forwarded to the target, which is why <code>target.b</code> is 2. The <code>get</code> trap returns a fallback string for missing keys. There is no <code>has</code> trap, so <code>'c' in p</code> checks the target and is false: traps only change the operations they define.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">// memoize from task 3 (default key: JSON.stringify(args))
+const calls = [];
+const area = memoize(r =&gt; { calls.push(r); return { r, a: 3.14 * r * r }; });
+const x = area(2), y = area(2), z = area('2');
+console.log(calls.length, x === y, x === z);</code></pre>
+  <details><summary>Show output and why</summary><p><code>2 true false</code>. The keys are <code>"[2]"</code> and <code>'["2"]'</code>, so the number and the string are cached separately and the function runs twice. The second <code>area(2)</code> returns the same cached object, so <code>x === y</code>. Returning the same object from a cache also means a caller who mutates it changes the cached value for everyone.</p></details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>25. Add a timeout to any promise</h4>
+  <p><code>withTimeout(promise, ms)</code> rejects with an error if the promise does not settle in time. Clear the timer when it does.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function withTimeout(promise, ms, message = `Timed out after ${ms} ms`) {
+  let timer;
+  const timeout = new Promise((_, reject) =&gt; {
+    timer = setTimeout(() =&gt; reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() =&gt; clearTimeout(timer));
+}
+
+await withTimeout(fetch('/api/slow'), 3000).catch(err =&gt; console.log(err.message));
+
+// Better for fetch: real cancellation, not just giving up
+await fetch('/api/slow', { signal: AbortSignal.timeout(3000) });</code></pre>
+    <p>Clearing the timer in <code>finally</code> stops a pending timer from keeping a Node process alive or holding memory. As the trap in the async section says, the race only stops waiting; the original operation keeps running unless it accepts a signal.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>26. deepFreeze</h4>
+  <p>Freeze an object and everything nested inside it, safely with cycles.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function deepFreeze(obj, seen = new WeakSet()) {
+  if (obj === null || typeof obj !== 'object' || seen.has(obj)) return obj;
+  seen.add(obj);
+  for (const key of Reflect.ownKeys(obj)) deepFreeze(obj[key], seen);
+  return Object.freeze(obj);
+}
+
+const config = deepFreeze({ api: { url: '/v1', retries: 3 }, flags: ['beta'] });
+// In strict mode (modules, classes) these throw TypeError:
+// config.api.url = '/v2';
+// config.flags.push('x');</code></pre>
+    <p>It visits every own key, including symbols, freezes children first and then the parent. The <code>WeakSet</code> prevents infinite recursion on cycles. Typed arrays with elements cannot be frozen and throw, so skip them if your data contains binary buffers. Freezing has a cost, so many teams deep-freeze state only in development builds to catch accidental mutation.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>27. Latest-only async function</h4>
+  <p>Wrap an async function so that starting a new call aborts the previous one, and only the latest call's result is ever delivered. Combine it with debounce for a search box.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">function latestOnly(asyncFn) {
+  let controller = null;
+  return async function (...args) {
+    controller?.abort();                       // cancel the previous call
+    controller = new AbortController();
+    const { signal } = controller;
+    const result = await asyncFn(...args, signal);
+    signal.throwIfAborted();                   // a newer call started while we waited
+    return result;
+  };
+}
+
+const searchApi = latestOnly((q, signal) =&gt;
+  fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal }).then(r =&gt; r.json()));
+
+const onInput = debounce(async q =&gt; {
+  try {
+    render(await searchApi(q));
+  } catch (err) {
+    if (err.name !== 'AbortError') showError(err);   // aborts are expected, not failures
+  }
+}, 300);</code></pre>
+    <p>Debounce reduces how many requests start. <code>latestOnly</code> guarantees that a slow old response can never overwrite a newer one, because the older call is aborted and, even if its function ignores the signal, <code>throwIfAborted</code> stops its result from being returned. The two together solve both the load problem and the ordering problem.</p>
+  </details>
+</div>
+
+<div class="quiz">
+  <p>Events arrive every 50 ms for 10 seconds. A trailing debounce has a 200 ms wait. How many times does the function run during those 10 seconds?</p>
+  <ul><li data-correct>0</li><li>1</li><li>50</li><li>200</li></ul>
+  <p class="why">Each event restarts the 200 ms timer before it can finish, because 50 ms is shorter than 200 ms. The single call happens 200 ms after the events stop, which is after the 10 seconds.</p>
+</div>
+
+<div class="quiz">
+  <p>When does <code>Promise.allSettled</code> reject?</p>
+  <ul><li>When any input rejects</li><li>When all inputs reject</li><li data-correct>Never, for an iterable of promises</li><li>After a default timeout</li></ul>
+  <p class="why">It always fulfils with an array of <code>{ status, value }</code> or <code>{ status, reason }</code> objects once every input has settled. It can only reject if the argument itself is not iterable.</p>
+</div>
+
+<div class="quiz">
+  <p>In a Map-based LRU cache, how do you mark an existing key as most recently used?</p>
+  <ul><li><code>map.set(key, value)</code> on its own</li><li data-correct><code>map.delete(key)</code>, then <code>map.set(key, value)</code></li><li>Sort the map entries by time</li><li>Nothing: Map tracks reads automatically</li></ul>
+  <p class="why">Setting an existing key updates the value but keeps its original position. Only deleting and inserting again moves it to the end, the newest position.</p>
+</div>
+
+<div class="quiz">
+  <p>Why can calling <code>re.test(str)</code> twice with the same input give <code>true</code> then <code>false</code>?</p>
+  <ul><li>The regex is cached by the engine</li><li data-correct>The <code>g</code> flag makes <code>test</code> start at <code>lastIndex</code>, which the first call advanced</li><li>Strings are mutable</li><li>The <code>i</code> flag changes the case after the first match</li></ul>
+  <p class="why">Global and sticky regexes are stateful. Drop the <code>g</code> flag for <code>test</code>, or reset <code>re.lastIndex = 0</code>.</p>
+</div>
+
+<div class="quiz">
+  <p>What does <code>structuredClone(new User('Asha'))</code> return for a class instance?</p>
+  <ul><li>A User instance with the same methods</li><li data-correct>A plain object with the own data properties, without the User prototype</li><li>It throws for every class instance</li><li>The same object</li></ul>
+  <p class="why">The structured clone algorithm copies data, not prototypes, so methods defined on the class are lost. It throws only for things it cannot copy, such as functions stored as values or DOM nodes.</p>
+</div>
+
+<div class="quiz">
+  <p>Inside a Proxy <code>set</code> trap, why return <code>Reflect.set(target, key, value, receiver)</code>?</p>
+  <ul><li>It is faster than assignment</li><li>It freezes the property</li><li data-correct>It performs the default write, runs setters with the right <code>this</code>, and returns the boolean the trap must return</li><li>It is required to make the proxy iterable</li></ul>
+  <p class="why">A <code>set</code> trap must return true for success. In strict mode a falsy return throws a <code>TypeError</code>. <code>Reflect.set</code> gives exactly that boolean.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Throttle runs leading at once, trailing with the latest arguments. Debounce runs once after quiet.</li>
+  <li>race: first settle. any: first fulfil. all: fail fast. allSettled: never rejects.</li>
+  <li>Proxy traps only change the operations they define.</li>
+  <li>JSON keys make <code>2</code> and <code>'2'</code> different cache entries.</li>
+  <li>Timeout with race does not cancel. Use <code>AbortSignal.timeout</code> for fetch.</li>
+  <li>Latest-only plus debounce fixes both load and response order.</li>
+</ul></div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="revise"><h4>The whole page in 60 seconds</h4><ul>
+  <li><code>??</code> only for null and undefined. Destructuring defaults only for undefined. Spread is shallow.</li>
+  <li>Know which array methods mutate. Use <code>toSorted</code>, <code>with</code> and friends on shared data. Numbers need a comparator.</li>
+  <li>Map for dictionaries, Set for uniqueness, WeakMap for data attached to objects without leaks.</li>
+  <li>ESM is static with live bindings and enables tree shaking. CommonJS is dynamic and synchronous.</li>
+  <li>Pure functions plus immutable updates: copy only the changed path.</li>
+  <li>Throw Error objects, wrap with <code>{ cause }</code>, rethrow what you cannot handle.</li>
+  <li>Function helpers: closure state, <code>fn.apply(this, args)</code>, cancel in cleanup.</li>
+  <li>Data helpers: recurse, handle special types, WeakMap for cycles, block <code>__proto__</code>.</li>
+  <li>Async helpers: limit concurrency, retry with jitter, abort what you no longer need.</li>
+  <li>Patterns: closures and modules do most of the work. Proxy plus Reflect for interception.</li>
+  <li>Regex: greedy versus lazy, <code>matchAll</code>, beware <code>lastIndex</code> and ReDoS.</li>
+</ul></div>
+
+<table>
+  <tr><th>Topic</th><th>Must remember</th><th>Classic trap</th></tr>
+  <tr><td>ES6+ syntax</td><td>Destructuring, spread and rest, <code>?.</code>, <code>??</code>, logical assignment</td><td><code>||</code> replaces 0 and empty string</td></tr>
+  <tr><td>Arrays</td><td>map, filter, reduce with an initial value; copying methods</td><td><code>sort()</code> compares strings and mutates</td></tr>
+  <tr><td>Collections</td><td>SameValueZero keys, O(1) has, weak keys can be collected</td><td>Object keys become strings</td></tr>
+  <tr><td>Symbols and iterables</td><td><code>[Symbol.iterator]()</code> returning <code>next()</code>; generators</td><td>Symbols are hidden, not private</td></tr>
+  <tr><td>Modules</td><td>Static imports, live bindings, <code>import()</code> for code splitting</td><td>Circular imports and TDZ errors</td></tr>
+  <tr><td>Functional style</td><td>pipe left to right, compose right to left, curry</td><td>Nested state still shared after spread</td></tr>
+  <tr><td>Errors</td><td>Custom classes, <code>cause</code>, central handling</td><td><code>return</code> in <code>finally</code>; empty catch</td></tr>
+  <tr><td>Debounce and throttle</td><td>Restart timer vs rate limit; leading and trailing</td><td>Creating the debounced function on every render</td></tr>
+  <tr><td>Memoize and once</td><td>Map cache by key, cache promises, bound the size</td><td>Memoizing impure functions</td></tr>
+  <tr><td>call, apply, bind</td><td>Symbol key on context; <code>new.target</code> in bind</td><td><code>new</code> ignores the bound this</td></tr>
+  <tr><td>Deep clone and equal</td><td>WeakMap for cycles, prototype and key checks</td><td>JSON round trip loses types</td></tr>
+  <tr><td>get, set, flatten, groupBy, chunk</td><td>Normalise the path, recurse with depth, one pass</td><td>Prototype pollution through <code>__proto__</code></td></tr>
+  <tr><td>Promise and combinators</td><td>Settle once, then returns a new promise, microtasks</td><td>race does not cancel the losers</td></tr>
+  <tr><td>Retry and pool</td><td>Backoff with jitter; N workers on a shared index</td><td>Passing started promises to a pool</td></tr>
+  <tr><td>Event emitter and LRU</td><td>Emit over a copy; Map delete and set</td><td>Listeners never removed: memory leak</td></tr>
+  <tr><td>Design patterns</td><td>Module, singleton, factory, observer, pub/sub, strategy, decorator, proxy</td><td>Singletons leaking state between requests</td></tr>
+  <tr><td>Regex</td><td>Classes, anchors, groups, lookaround, flags</td><td><code>g</code> with <code>test</code>; catastrophic backtracking</td></tr>
+</table>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

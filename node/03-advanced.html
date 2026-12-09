@@ -2786,3 +2786,1338 @@ export const config = Object.freeze(parsed.data);     // import this, not proces
   <li>Feature flags and kill switches for changes that must not wait for a deploy.</li>
 </ul></div>
 
+
+<h2>Database concerns from the Node side</h2>
+
+<div class="analogy"><p>A bank has a fixed number of counters (database connections). Customers (requests) queue for a free counter. Opening a new counter for every customer is slow and the bank runs out of space. Too few counters and the queue grows. A transaction is a customer who must finish several steps at one counter, and nobody else may see the half-done result.</p></div>
+
+<p>This section covers what a Node developer must get right when talking to a database: the <b>connection pool</b>, <b>transactions</b>, <b>migrations</b> and the choice of <b>ORM</b> or query builder. SQL itself, indexes and isolation levels are covered in depth in <a href="../postgres/03-transactions-advanced.html">Transactions, MVCC and Advanced</a> and <a href="../mongodb/01-fundamentals-modeling.html">MongoDB Fundamentals</a>.</p>
+
+<h3>Connection pools</h3>
+<p>Opening a database connection is expensive: a TCP handshake, often TLS, authentication, and for PostgreSQL a new server process per connection. A <b>connection pool</b> opens a few connections once and lends them to requests. A request borrows a connection, runs its query and returns it. If every connection is busy, the request <b>waits</b> in the pool queue. That wait is invisible in database metrics and is a top cause of mysterious latency.</p>
+
+<div class="seq" data-actors="Request|Pool|PostgreSQL" data-title="Borrowing a connection from the pool">
+  <div class="msg" data-from="0" data-to="1">pool.connect()</div>
+  <div class="msg" data-from="1">all busy? wait in queue</div>
+  <div class="msg ret" data-from="1" data-to="0">client (idle connection)</div>
+  <div class="msg" data-from="0" data-to="2">SELECT ... (over that connection)</div>
+  <div class="msg ret" data-from="2" data-to="0">rows</div>
+  <div class="msg" data-from="0" data-to="1">client.release()</div>
+</div>
+
+<pre><code class="lang-js">// db.js with node-postgres (pg)
+import pg from 'pg';
+import { config } from './config.js';
+
+export const pool = new pg.Pool({
+  connectionString: config.DATABASE_URL,
+  max: config.DB_POOL_MAX,          // connections per process (pg default is 10)
+  idleTimeoutMillis: 30_000,        // close connections idle this long
+  connectionTimeoutMillis: 2_000,   // fail instead of waiting forever for a free one
+});
+
+// Simple queries: pool.query borrows and releases for you.
+export const findUser = (id) =&gt;
+  pool.query('SELECT id, email FROM users WHERE id = $1', [id]).then((r) =&gt; r.rows[0]);</code></pre>
+
+<h3>Sizing the pool</h3>
+<p>The database has a hard limit on connections (PostgreSQL <code>max_connections</code> is 100 by default). Every Node process has its own pool. So the real number of connections is:</p>
+<pre><code class="lang-text">total connections = replicas x processes per replica x pool max
+example: 6 pods x 4 cluster workers x pool max 10 = 240  (more than 100: errors)</code></pre>
+<ul>
+  <li><b>Bigger is not faster.</b> The database has a few CPU cores. Past a point, more parallel queries only add context switching and lock contention. A common starting point for the whole database is a small multiple of its CPU cores, then you measure.</li>
+  <li>Count every client: autoscaled replicas at their maximum, workers, cron jobs, migration jobs and admin tools.</li>
+  <li>When many small processes need connections (serverless, many pods), put a <b>connection pooler</b> such as PgBouncer (in transaction mode) or a cloud proxy in front. Many app connections then share few real ones.</li>
+  <li>Watch pool metrics: total, idle, and the number waiting. In <code>pg</code> these are <code>pool.totalCount</code>, <code>pool.idleCount</code> and <code>pool.waitingCount</code>.</li>
+</ul>
+
+<div class="warn"><p><b>Connection leak:</b> you call <code>pool.connect()</code>, an error is thrown before <code>client.release()</code>, and that connection is never returned. After ten such errors the pool is empty and every request hangs until <code>connectionTimeoutMillis</code>. Always release in <code>finally</code>.</p></div>
+
+<h3>Transactions</h3>
+<p>A <b>transaction</b> groups several statements so that either all of them take effect or none do (atomicity), and other sessions do not see a half-finished state. In Node the one rule that matters most: <b>every statement of a transaction must run on the same connection</b>. <code>pool.query</code> may pick a different connection each time, so <code>pool.query('BEGIN')</code> followed by <code>pool.query('UPDATE ...')</code> is a bug.</p>
+
+<pre><code class="lang-js">// Transfer money: both updates or neither.
+export async function transfer(fromId, toId, amount) {
+  const client = await pool.connect();              // one connection for the whole tx
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      'UPDATE accounts SET balance = balance - $1 WHERE id = $2 AND balance &gt;= $1 RETURNING id',
+      [amount, fromId],
+    );
+    if (rows.length === 0) throw new Error('Insufficient funds');
+    await client.query('UPDATE accounts SET balance = balance + $1 WHERE id = $2', [amount, toId]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();                               // always give it back
+  }
+}</code></pre>
+
+<div class="trap"><p><b>Bait:</b> "I call the payment provider inside the transaction so everything is atomic." An HTTP call cannot be rolled back, and while you wait 2 seconds for it the transaction holds row locks and a pool connection. Keep transactions short and database-only. Do the external call before or after, and make the steps idempotent, or use the outbox pattern.</p></div>
+
+<h3>Migrations</h3>
+<p>A <b>migration</b> is a versioned file that changes the schema (create table, add column, add index). The tool records which migrations have run in a table in the database, so every environment reaches the same schema by running the pending files in order. Rules from production:</p>
+<ul>
+  <li>Migrations live in git and run in CI and in deploy, never by hand in a console.</li>
+  <li>Run them as a separate release step (a job or init step), not inside every app replica on startup, or ten replicas race to run the same migration.</li>
+  <li>Never edit a migration that already ran somewhere. Write a new one.</li>
+  <li>Make changes backward compatible with the code that is still running. Use <b>expand and contract</b>.</li>
+</ul>
+
+<div class="flow" data-title="Expand and contract: rename a column with zero downtime">
+  <div class="step">Expand<p>Add the new column <code>full_name</code>. Old code ignores it. Nothing breaks.</p></div>
+  <div class="step">Dual write<p>Deploy code that writes both <code>name</code> and <code>full_name</code> and still reads <code>name</code>.</p></div>
+  <div class="step">Backfill<p>Copy old rows in small batches so you do not lock the table.</p></div>
+  <div class="step">Switch reads<p>Deploy code that reads <code>full_name</code>. Old column still written for safety.</p></div>
+  <div class="step">Contract<p>Stop writing <code>name</code>, then drop it in a later migration.</p></div>
+</div>
+
+<div class="tip"><p>On large PostgreSQL tables, create indexes with <code>CREATE INDEX CONCURRENTLY</code> so writes are not blocked. It cannot run inside a transaction, so many migration tools need a flag or a separate migration for it.</p></div>
+
+<h3>ORMs and query builders</h3>
+<p>An <b>ORM</b> (object relational mapper) maps tables to objects and writes SQL for you. A <b>query builder</b> gives you typed functions that look like SQL. A raw driver (<code>pg</code>, <code>mysql2</code>, the MongoDB driver) sends what you write. The main choices in Node:</p>
+
+<table>
+  <tr><th>Tool</th><th>Style</th><th>Strengths</th><th>Watch out for</th></tr>
+  <tr><td><b>Prisma</b></td><td>Schema file (<code>schema.prisma</code>) generates a typed client</td><td>Excellent type safety and autocomplete, readable migrations, good for teams</td><td>Its own query engine layer and generated client; complex SQL needs <code>$queryRaw</code>; check the generated queries for heavy reads</td></tr>
+  <tr><td><b>Drizzle</b></td><td>Schema in TypeScript, SQL-like query builder</td><td>Thin, close to SQL, types inferred from the schema, small footprint (good for serverless)</td><td>You still need to know SQL well; fewer magic relations</td></tr>
+  <tr><td><b>TypeORM</b></td><td>Classes with decorators, Active Record or Data Mapper</td><td>Familiar to Java/C# developers, common in older NestJS projects</td><td>Weaker type safety on queries, more runtime surprises, lazy relations can hide N+1</td></tr>
+  <tr><td><b>Mongoose</b></td><td>ODM for MongoDB: schemas, models, middleware</td><td>Validation, hooks and population on top of a schemaless database</td><td><code>populate</code> is extra queries (N+1 risk), use <code>.lean()</code> for read-only data, transactions need a replica set</td></tr>
+  <tr><td>Raw driver / Knex / Kysely</td><td>SQL or a thin builder</td><td>Full control, best for reports and complex queries</td><td>Mapping and types are on you</td></tr>
+</table>
+
+<pre><code class="lang-ts">// The same transfer in each tool, to see the transaction API shape.
+
+// Prisma: interactive transaction, tx is a client bound to one connection
+await prisma.$transaction(async (tx) =&gt; {
+  await tx.account.update({ where: { id: from }, data: { balance: { decrement: amount } } });
+  await tx.account.update({ where: { id: to }, data: { balance: { increment: amount } } });
+});
+
+// Drizzle
+await db.transaction(async (tx) =&gt; {
+  await tx.update(accounts).set({ balance: sql`${accounts.balance} - ${amount}` })
+    .where(eq(accounts.id, from));
+  await tx.update(accounts).set({ balance: sql`${accounts.balance} + ${amount}` })
+    .where(eq(accounts.id, to));
+});
+
+// TypeORM
+await dataSource.transaction(async (manager) =&gt; {
+  await manager.decrement(Account, { id: from }, 'balance', amount);
+  await manager.increment(Account, { id: to }, 'balance', amount);
+});
+
+// Mongoose (needs a replica set or sharded cluster)
+const session = await mongoose.startSession();
+try {
+  await session.withTransaction(async () =&gt; {
+    await Account.updateOne({ _id: from }, { $inc: { balance: -amount } }, { session });
+    await Account.updateOne({ _id: to }, { $inc: { balance: amount } }, { session });
+  });
+} finally {
+  await session.endSession();
+}</code></pre>
+
+<div class="key"><p>Whatever the tool: inside a transaction you must use the transaction handle (<code>tx</code>, <code>manager</code>, <code>{ session }</code>). If you call the global client by mistake, that statement runs outside the transaction and is not rolled back.</p></div>
+
+<div class="say"><p>"I pick the data layer by the team and the queries. For a TypeScript team with mostly CRUD I like Prisma or Drizzle for type safety, Drizzle when I want to stay close to SQL or run in serverless. For heavy reporting queries I drop to raw SQL even inside an ORM project. Whatever I use, I size the pool against the database limit, keep transactions short with no network calls inside, and ship schema changes as backward-compatible migrations."</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is a connection pool and why does a Node API need one?</summary>
+  <p>It is a set of open database connections that requests borrow and return. Opening a connection costs a network round trip, TLS and authentication, often several milliseconds or more, so doing it per request adds latency and can overload the database. The pool opens connections once and reuses them, and it caps how many run at once, which protects the database. The trade-off is queueing: when all connections are busy, requests wait in the pool, so you must size it and monitor the waiting count.</p>
+  <details class="cross"><summary>Node is single-threaded. Why does it need more than one connection?</summary><p>Because the thread is not busy while a query runs. Node sends a query, the event loop serves other requests, and many queries can be in flight at the same time. One connection can run only one query at a time, so with one connection all queries would line up behind each other. The pool lets several run in parallel on the database side.</p></details>
+  <details class="cross"><summary>Requests hang for exactly 2 seconds and then fail with a timeout acquiring a connection. What do you check?</summary><p>That is <code>connectionTimeoutMillis</code> expiring: the pool is exhausted. I check whether connections are leaked (borrowed with <code>connect()</code> and not released on an error path), held by long transactions or slow queries, or whether traffic simply needs more. Pool metrics (waiting count) and <code>pg_stat_activity</code> on the database (connections stuck in "idle in transaction") tell which.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you size the pool for a service with 8 replicas talking to PostgreSQL?</summary>
+  <p>Start from the database side, not the app side. The database has a connection limit and a fixed number of cores. I add up every client at peak: 8 replicas times processes per replica times pool max, plus workers, cron jobs and some headroom for admin and migrations, and keep the total under the limit. Then I set pool max per process small, often 5 to 20, and load test while watching database CPU, query latency and pool wait time. If wait time is high but the database is idle, the pool is too small. If the database CPU is saturated, a bigger pool will make it worse and I fix queries or add read replicas.</p>
+  <details class="cross"><summary>The service autoscales from 8 to 40 pods at peak. What breaks?</summary><p>The connection count multiplies by 5 and can pass <code>max_connections</code>, so new pods fail to connect exactly when traffic is highest. Fixes: size the pool for the maximum replica count, put PgBouncer or a managed proxy in front so app connections are multiplexed onto a few server connections, or cap autoscaling.</p></details>
+  <details class="cross"><summary>What do you lose with PgBouncer in transaction mode?</summary><p>A server connection is only yours for one transaction, so session-level features break: session <code>SET</code> commands, advisory locks held across transactions, <code>LISTEN/NOTIFY</code>, and historically named prepared statements (newer PgBouncer versions can support protocol-level prepared statements). Code must not rely on state staying on a connection between transactions.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why is <code>pool.query('BEGIN')</code> followed by <code>pool.query('UPDATE ...')</code> a bug?</summary>
+  <p>Each <code>pool.query</code> may run on a different connection. A transaction belongs to one connection, so the BEGIN opens a transaction on connection A, the UPDATE may run on connection B in autocommit mode, and the COMMIT may go to connection C. Nothing is atomic and connection A may be returned to the pool still inside an open transaction, which then confuses the next request that gets it. The fix is to borrow one client with <code>pool.connect()</code>, run BEGIN, the statements and COMMIT or ROLLBACK on it, and release it in <code>finally</code>, or use the ORM's transaction callback.</p>
+  <details class="cross"><summary>How would you make it impossible for teammates to make this mistake?</summary><p>Expose one helper, <code>withTransaction(async (tx) =&gt; ...)</code>, that borrows, begins, commits or rolls back, and releases. Repository functions take a <code>tx</code> or client parameter. Some teams also keep the active transaction in AsyncLocalStorage so repositories pick it up automatically, which is what several NestJS transaction libraries do.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you deploy a schema change that is not backward compatible, such as renaming a column, without downtime?</summary>
+  <p>I never do it in one step, because during a rolling deploy old and new code run together against the same schema. I use expand and contract: add the new column, deploy code that writes both and reads the old, backfill in batches, deploy code that reads the new column, then stop writing the old one and finally drop it. Each step is a separate deploy and each is safe to roll back. Migrations run as their own release step before the new code starts. Large backfills run as background jobs with small batches so they do not hold long locks or flood replication.</p>
+  <details class="cross"><summary>Adding a NOT NULL column with a default locked a big table for minutes. Why, and how do you avoid it?</summary><p>On older databases, or when the default is not a constant, adding the column rewrites every row while holding a heavy lock. Recent PostgreSQL versions store a constant default as metadata so it is instant, but a volatile default or adding a NOT NULL constraint to existing data still scans or rewrites. Safe pattern: add the column as nullable, backfill in batches, then add the constraint in a way that validates without a long lock (in PostgreSQL, a <code>CHECK ... NOT VALID</code> constraint, then <code>VALIDATE CONSTRAINT</code>). And set a <code>lock_timeout</code> on migrations so they fail fast instead of queueing behind traffic.</p></details>
+  <details class="cross"><summary>How do you roll back a migration that already ran in production?</summary><p>Usually by rolling forward: write a new migration that undoes or fixes it. Down migrations that drop data are dangerous, so with expand and contract the old column still exists and rolling back the code is enough. That is the main reason to split risky changes.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Prisma, Drizzle, TypeORM or Mongoose: how do you choose, and what problem do all ORMs share?</summary>
+  <p>MongoDB means Mongoose or the native driver. For SQL with TypeScript, Prisma gives the best developer experience from a schema file and generated client; Drizzle is thinner and closer to SQL with inferred types and suits serverless; TypeORM is common in older NestJS codebases but its query typing is weaker. The shared problem is that the ORM hides the SQL: lazy relations and loops over results cause N+1 queries, and convenient calls can fetch whole rows when you needed two columns. So I log or inspect generated SQL in development, select only needed fields, load relations in one query, and drop to raw SQL for reports.</p>
+  <details class="cross"><summary>What is <code>.lean()</code> in Mongoose and when do you use it?</summary><p>It returns plain JavaScript objects instead of full Mongoose documents with getters, setters, change tracking and methods. It is faster and uses less memory, so I use it for read-only paths like list endpoints. I do not use it when I need to modify and <code>save()</code> the document or rely on virtuals and getters (unless enabled through lean plugins).</p></details>
+</details>
+
+<div class="task" data-level="medium">
+  <h4>Write a withTransaction helper for pg</h4>
+  <p>Write <code>withTransaction(pool, fn)</code> that borrows one client, runs <code>BEGIN</code>, calls <code>await fn(client)</code>, commits and returns its result. On any error it rolls back and rethrows. The client is always released. If rollback itself fails, the connection must be destroyed instead of returned.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-js">export async function withTransaction(pool, fn) {
+  const client = await pool.connect();
+  let broken = false;
+  try {
+    await client.query('BEGIN');
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      broken = true;                 // connection state unknown, do not reuse it
+    }
+    throw err;
+  } finally {
+    client.release(broken);          // release(true) destroys the client in pg
+  }
+}
+
+// usage
+await withTransaction(pool, async (tx) =&gt; {
+  await tx.query('INSERT INTO orders (id, user_id) VALUES ($1, $2)', [orderId, userId]);
+  await tx.query('INSERT INTO outbox (topic, payload) VALUES ($1, $2)',
+    ['order.created', JSON.stringify({ orderId })]);
+});</code></pre>
+  <p>All statements share one connection, so they are in one transaction. <code>finally</code> guarantees no leak. Passing <code>true</code> to <code>release</code> tells <code>pg</code> to close that connection, because a connection whose rollback failed may still be inside a broken transaction. The usage example also shows the outbox pattern: the event row is written in the same transaction as the order, and a separate worker publishes it. Next question an interviewer asks: how to add retry on serialization failures (catch error code <code>40001</code> and rerun the whole function a few times).</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Pool = reused connections plus a queue. Waiting in the pool is hidden latency.</li>
+  <li>Total connections = replicas x processes x pool max. Keep it under the database limit. Use PgBouncer for many clients.</li>
+  <li>Release clients in <code>finally</code>. Set a connection timeout.</li>
+  <li>A transaction lives on one connection. Use the tx handle for every statement.</li>
+  <li>No network calls inside transactions. Keep them short.</li>
+  <li>Migrations in git, run once per release, never edited after running, expand and contract for breaking changes.</li>
+  <li>Prisma: typed client from schema. Drizzle: thin SQL-like TS. TypeORM: decorators. Mongoose: MongoDB ODM, <code>.lean()</code> for reads.</li>
+</ul></div>
+
+<h2>Testing strategy for backends</h2>
+
+<div class="analogy"><p>A car factory tests each bolt (unit tests), then the engine on a stand with real fuel (integration tests), then drives the finished car around a track (end-to-end tests), checks that the plug from a supplier fits the socket (contract tests), and finally runs the engine at full power for hours (load tests). Each test catches a different kind of fault at a different cost.</p></div>
+
+<p>A test strategy decides which kinds of test you write, how many of each, and what each one is allowed to fake. For a backend, the most valuable tests usually hit a real HTTP route and a real database, because most backend bugs live in queries, validation and wiring, not in pure functions.</p>
+
+<div class="stack3d" data-title="Kinds of backend test, from cheapest to most expensive">
+  <div class="layer"><b>Unit</b><span>One function or class with its dependencies faked. Milliseconds. Use for business rules, parsing, calculations, retry and backoff logic.</span></div>
+  <div class="layer"><b>Integration</b><span>Your route, service and a real database (in Docker or Testcontainers), called with Supertest. Seconds. The best value for most APIs.</span></div>
+  <div class="layer"><b>Contract</b><span>Checks that a provider still returns what a consumer expects (Pact style). Catches breaking API changes between services without running both.</span></div>
+  <div class="layer"><b>End-to-end</b><span>The deployed system through its public API or UI. Slow and flaky if overused. Keep a few for critical journeys: sign up, checkout.</span></div>
+  <div class="layer"><b>Load and performance</b><span>Many virtual users with k6 or autocannon. Finds latency limits, pool exhaustion, memory leaks under traffic.</span></div>
+</div>
+
+<h3>Test runners</h3>
+<p>Node has a built-in runner, <code>node:test</code>, with <code>describe</code>, <code>it</code>, mocks and <code>node --test</code>. <b>Vitest</b> and <b>Jest</b> are popular third-party runners with watch mode, snapshots and rich mocking. <b>Supertest</b> sends HTTP requests to an Express app without opening a real port. For outgoing HTTP, <b>nock</b> or <b>MSW</b> intercepts requests so tests do not call real third parties.</p>
+
+<h3>Unit test with node:test</h3>
+<pre><code class="lang-js">// price.test.js   run: node --test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { applyDiscount } from './price.js';
+
+test('applies percentage discount and rounds to cents', () =&gt; {
+  assert.equal(applyDiscount(1999, { type: 'percent', value: 10 }), 1799);
+});
+
+test('never goes below zero', () =&gt; {
+  assert.equal(applyDiscount(500, { type: 'fixed', value: 800 }), 0);
+});</code></pre>
+
+<h3>Integration test with Supertest and a real database</h3>
+<p>Export the Express <code>app</code> separately from the file that calls <code>listen</code>, so tests can import it. Run a real database in Docker (Docker Compose in CI, or Testcontainers, which starts a throwaway container from the test code). Reset data between tests: truncate tables, or run each test inside a transaction you roll back.</p>
+<pre><code class="lang-js">// users.int.test.js   (Vitest)
+import { describe, it, expect, beforeEach, afterAll } from 'vitest';
+import request from 'supertest';
+import { app } from '../src/app.js';
+import { pool } from '../src/db.js';
+
+beforeEach(async () =&gt; {
+  await pool.query('TRUNCATE users RESTART IDENTITY CASCADE');
+});
+afterAll(async () =&gt; {
+  await pool.end();                          // or the runner hangs on open handles
+});
+
+describe('POST /users', () =&gt; {
+  it('creates a user and hides the password hash', async () =&gt; {
+    const res = await request(app)
+      .post('/users')
+      .send({ email: 'asha@example.com', password: 'correct horse battery' })
+      .expect(201);
+
+    expect(res.body).toMatchObject({ id: 1, email: 'asha@example.com' });
+    expect(res.body.passwordHash).toBeUndefined();
+  });
+
+  it('rejects a duplicate email with 409', async () =&gt; {
+    const body = { email: 'asha@example.com', password: 'correct horse battery' };
+    await request(app).post('/users').send(body).expect(201);
+    await request(app).post('/users').send(body).expect(409);
+  });
+});</code></pre>
+
+<h3>Mocking: what to fake and what not to</h3>
+<ul>
+  <li><b>Fake</b> what you do not own and cannot run: payment providers, email, third-party APIs (with nock or MSW), and the clock (fake timers) for retry and expiry logic.</li>
+  <li><b>Do not fake</b> your own database in integration tests. A mocked repository returns whatever you told it, so it cannot catch a wrong query, a missing index-backed unique constraint, or a migration bug.</li>
+  <li>Over-mocked tests break on every refactor and still pass when production breaks. Test behaviour through public interfaces.</li>
+</ul>
+
+<h3>Contract tests</h3>
+<p>With many services, end-to-end tests across all of them get slow and flaky. In <b>consumer-driven contract testing</b> (Pact is the common tool) the consumer's tests record the requests it sends and the fields it needs. That recording, the contract, is shared with the provider, whose CI replays it against the real provider code. If the provider removes a field a consumer uses, the provider build fails before deploy.</p>
+
+<h3>Load tests: k6 and autocannon</h3>
+<p><b>autocannon</b> is a Node tool that fires many HTTP requests at one URL and reports latency percentiles and throughput. It is quick for "how many requests per second can this route take". <b>k6</b> runs scripts written in JavaScript (in its own runtime, not Node) with virtual users, stages and thresholds, which suits realistic multi-step scenarios in CI.</p>
+<pre><code class="lang-bash"># 100 concurrent connections for 30 seconds against one route
+npx autocannon -c 100 -d 30 http://localhost:3000/products</code></pre>
+<pre><code class="lang-js">// load.js   run: k6 run load.js
+import http from 'k6/http';
+import { check, sleep } from 'k6';
+
+export const options = {
+  stages: [
+    { duration: '1m', target: 50 },    // ramp up to 50 virtual users
+    { duration: '3m', target: 50 },    // hold
+    { duration: '1m', target: 0 },     // ramp down
+  ],
+  thresholds: {
+    http_req_duration: ['p(95)&lt;300'],  // fail the run if p95 is 300 ms or more
+    http_req_failed: ['rate&lt;0.01'],    // fewer than 1% errors
+  },
+};
+
+export default function () {
+  const res = http.get('http://localhost:3000/products?page=1');
+  check(res, { 'status is 200': (r) =&gt; r.status === 200 });
+  sleep(1);                             // think time between user actions
+}</code></pre>
+
+<div class="tip"><p>While a load test runs, watch the server, not only the k6 numbers: event loop lag, CPU, memory, pool waiting count and database CPU. The first one to saturate is your bottleneck. Run load tests against a production-like environment, never against production without agreement.</p></div>
+
+<div class="trap"><p><b>Bait:</b> "We have 95% coverage, so the code is well tested." Coverage only says lines ran, not that results were checked. A test with no assertions gives coverage. Use coverage to find untested code, not as proof of quality.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between unit, integration and end-to-end tests for an API?</summary>
+  <p>A unit test checks one function with its collaborators replaced, so it is fast and points to the exact fault. An integration test checks several real parts together, for an API usually the route, middleware, service and a real database, called over HTTP with Supertest. An end-to-end test drives the deployed system from outside the way a user or client would. Moving up, tests catch more wiring bugs but get slower, flakier and harder to debug. For backends I keep many unit tests for logic, a solid layer of integration tests per route, and only a few end-to-end tests for critical journeys.</p>
+  <details class="cross"><summary>The testing pyramid says most tests should be unit tests. Do you agree for a CRUD API?</summary><p>Not fully. In a CRUD API most logic is the query and the validation, and a unit test with a mocked repository tests almost nothing. Many teams use a "testing trophy" shape there: a thick middle of integration tests with a real database, because they now run in seconds with Docker. Pure business rules still get unit tests.</p></details>
+  <details class="cross"><summary>How do you keep integration tests independent when they share one database?</summary><p>Reset state before each test (truncate or re-seed), or wrap each test in a transaction that is rolled back, and never depend on test order. For parallel runs, give each worker its own database or schema. Generate unique data (emails with a random suffix) where reset is not possible.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you test code that calls a third-party payment API?</summary>
+  <p>I put the provider behind a small client module of my own. Unit and integration tests intercept outgoing HTTP with nock or MSW and return recorded responses, including the ugly ones: timeouts, 500s, 429 with Retry-After, and malformed bodies. That tests my retry, timeout and error mapping. Separately, a small number of tests run against the provider's sandbox in a scheduled job, to catch changes on their side. I never call the real provider in the normal test run because it is slow, flaky and may cost money.</p>
+  <details class="cross"><summary>How do you test webhook handling from that provider?</summary><p>Build a request with a realistic body, sign it with a test secret exactly as the provider does, and post it with Supertest. Test the valid signature, an invalid one (401), a replayed old timestamp, and the same event delivered twice to prove the handler is idempotent.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Your test suite passes but Jest or Vitest says it did not exit, or "open handles" were detected. What is wrong?</summary>
+  <p>Something keeps the event loop alive after the tests: an open database pool, a Redis client, a server started with <code>listen</code>, an interval timer or a BullMQ worker. The runner waits for them or forces exit. The fix is to close every resource in <code>afterAll</code>: <code>pool.end()</code>, <code>redis.quit()</code>, <code>server.close()</code>, <code>worker.close()</code>, and to use Supertest with the app object so no real port is opened. It is also good practice for production, because the same close functions are what graceful shutdown needs.</p>
+  <details class="cross"><summary>How do you find which handle is open?</summary><p>Jest has <code>--detectOpenHandles</code>, which reports where they were created. In plain Node, <code>process.getActiveResourcesInfo()</code> lists the kinds of active resources (timers, sockets) keeping the process alive.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How would you load test a new endpoint before launch, and what would you report?</summary>
+  <p>I define the target first: expected peak requests per second and a latency goal such as p95 under 300 ms with under 1% errors. I write a k6 scenario with realistic data and think time, ramp up in stages past the target, and run it against a production-like environment with the same instance size and database size. During the run I watch server metrics to find the first resource that saturates. I report the throughput at which latency goals still hold, the bottleneck (for example pool wait at 400 requests per second), and what change moves it. I put thresholds in the script so a regression fails CI on a smaller smoke version of the test.</p>
+  <details class="cross"><summary>Why are average latencies misleading in load test results?</summary><p>Because latency distributions have a long tail. An average of 80 ms can hide that 1 in 100 requests takes 3 seconds. Users who make many requests per page hit the tail often. Report p50, p95 and p99, and look at the maximum.</p></details>
+  <details class="cross"><summary>autocannon shows 20,000 requests per second locally but production handles 2,000. Why the gap?</summary><p>Local runs usually hit a tiny database that fits in memory, with no network latency, no TLS, no auth, one hot cache key, and the load tool on the same machine sharing CPU. Realistic data volume, real network hops and many different keys change the numbers. A load test is only as good as its realism.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">// app.test.js, run with node --test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+async function getUser(id) {
+  if (!id) throw new Error('id required');
+  return { id };
+}
+
+test('rejects without id', () =&gt; {
+  assert.rejects(getUser());
+});
+
+test('returns the user', async () =&gt; {
+  assert.deepEqual(await getUser(7), { id: 7 });
+});</code></pre>
+  <details><summary>Show output and why</summary><p>Both tests appear to pass, but the first one is broken. <code>assert.rejects</code> returns a promise and the test does not <code>await</code> or return it, so the test finishes before the assertion is checked. If <code>getUser</code> stopped throwing, the failure would surface late or as an unrelated error instead of failing this test clearly. Fix: <code>test('rejects without id', async () =&gt; { await assert.rejects(getUser(), /id required/); });</code>. The same mistake with <code>expect(...).rejects</code> in Jest and Vitest is very common.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Unit for logic, integration (route + real DB via Supertest) for most API behaviour, few e2e for critical journeys.</li>
+  <li>Runners: <code>node:test</code> built in, Vitest, Jest. Supertest for HTTP, nock or MSW for outgoing calls.</li>
+  <li>Real database in Docker or Testcontainers. Reset state per test. Close pools in <code>afterAll</code>.</li>
+  <li>Mock what you do not own. Do not mock your own database in integration tests.</li>
+  <li>Contract tests (Pact) catch breaking changes between services without full e2e.</li>
+  <li>Load: autocannon for a quick route benchmark, k6 scripts with stages and thresholds. Report p95/p99, not averages.</li>
+  <li>Always await async assertions.</li>
+</ul></div>
+
+<h2>TypeScript in Node backends</h2>
+
+<div class="analogy"><p>TypeScript is a strict proofreader who checks your letter before it is posted. The post office (Node) never sees the proofreader's red marks. It only delivers the clean letter. If something wrong arrives from outside, like a badly filled form from a customer, the proofreader was never there to catch it.</p></div>
+
+<p><b>TypeScript</b> adds static types to JavaScript. The types are checked at build time by the compiler <code>tsc</code> and are then removed: Node runs plain JavaScript. The language itself is covered in <a href="../js/04-typescript.html">TypeScript</a>. Here we cover how to run it in a Node backend and the backend-specific patterns.</p>
+
+<h3>Ways to run TypeScript on Node</h3>
+<table>
+  <tr><th>Approach</th><th>How</th><th>Use for</th></tr>
+  <tr><td>Compile with <code>tsc</code></td><td><code>tsc</code> writes <code>.js</code> to <code>dist/</code>, you run <code>node dist/server.js</code></td><td>Classic production build; also gives declaration files for libraries</td></tr>
+  <tr><td>Bundle with esbuild or tsup</td><td>Fast transpile, types ignored, one output file</td><td>Fast builds, serverless functions with small bundles</td></tr>
+  <tr><td><code>tsx</code> (dev runner)</td><td><code>tsx watch src/server.ts</code></td><td>Local development with reload</td></tr>
+  <tr><td>Native type stripping</td><td>Recent Node versions (23.6+, and 22.18+ on the 22 line) run <code>node server.ts</code> by erasing type annotations</td><td>Scripts and simple services; only "erasable" syntax works</td></tr>
+</table>
+
+<div class="key"><p>Every one of these, except <code>tsc</code> itself, skips type checking. Type errors are only found when you run <code>tsc --noEmit</code>. Put it in CI, or your "TypeScript" project can ship type errors.</p></div>
+
+<div class="flow" data-title="From .ts source to a running process">
+  <div class="step">Write .ts<p>Types in your editor give autocomplete and catch mistakes as you type.</p></div>
+  <div class="step">Type check<p><code>tsc --noEmit</code> in CI. Fails the build on type errors. Nothing is emitted.</p></div>
+  <div class="step">Emit JS<p><code>tsc</code>, esbuild or tsup removes types and writes JavaScript.</p></div>
+  <div class="step">Run JS<p>Node executes plain JavaScript. Types no longer exist at run time.</p></div>
+</div>
+
+<p>Native type stripping only removes annotations. Syntax that needs code generation, such as <code>enum</code>, <code>namespace</code> with values, and constructor parameter properties (<code>constructor(private repo: Repo)</code>), is not supported without an extra transform flag. The TypeScript option <code>erasableSyntaxOnly</code> makes the compiler report such syntax, so code stays runnable by Node directly. Decorators, which NestJS depends on, also need a compiler, so Nest projects build with <code>tsc</code> or SWC.</p>
+
+<h3>A sensible tsconfig for a Node service</h3>
+<pre><code class="lang-json">{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "outDir": "dist",
+    "rootDir": "src",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "sourceMap": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": ["src"]
+}</code></pre>
+<ul>
+  <li><code>module</code> and <code>moduleResolution</code> set to <code>NodeNext</code> make TypeScript follow Node's real ESM and CommonJS rules, based on <code>"type"</code> in <code>package.json</code>. In ESM, relative imports need the extension of the emitted file: <code>import { db } from './db.js'</code> even though the source is <code>db.ts</code>.</li>
+  <li><code>strict</code> turns on <code>strictNullChecks</code> and friends. Never start a backend without it.</li>
+  <li><code>noUncheckedIndexedAccess</code> makes <code>arr[0]</code> and <code>record[key]</code> possibly <code>undefined</code>, which catches real bugs.</li>
+  <li><code>sourceMap</code> plus <code>node --enable-source-maps</code> makes stack traces point at <code>.ts</code> lines.</li>
+</ul>
+
+<h3>Types stop at the boundary: validate input</h3>
+<p>The most important backend fact about TypeScript: <code>req.body</code> is whatever the client sent. Writing <code>req.body as CreateUser</code> is a promise to the compiler, not a check. Validate at every boundary (HTTP body, query, env, queue messages, third-party responses) and derive the type from the validator so they cannot drift.</p>
+<pre><code class="lang-ts">import { z } from 'zod';
+import type { Request, Response } from 'express';
+
+const CreateUser = z.object({
+  email: z.string().email(),
+  name: z.string().min(1).max(100),
+  age: z.number().int().min(13).optional(),
+});
+type CreateUser = z.infer&lt;typeof CreateUser&gt;;   // type comes from the schema
+
+export async function createUser(req: Request, res: Response) {
+  const parsed = CreateUser.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ errors: parsed.error.flatten().fieldErrors });
+  }
+  const input: CreateUser = parsed.data;         // now truly checked
+  const user = await usersService.create(input);
+  res.status(201).json(user);
+}</code></pre>
+
+<h3>Adding fields to Express's Request</h3>
+<p>Auth middleware sets <code>req.user</code>, but Express's types do not know that field. Use <b>declaration merging</b> to extend the interface once, globally.</p>
+<pre><code class="lang-ts">// src/types/express.d.ts
+import 'express';
+
+declare module 'express-serve-static-core' {
+  interface Request {
+    user?: { id: string; role: 'user' | 'admin' };
+    requestId?: string;
+  }
+}</code></pre>
+
+<h3>Useful backend type patterns</h3>
+<pre><code class="lang-ts">// 1. Branded ids: a UserId cannot be passed where an OrderId is expected.
+type UserId = string &amp; { readonly __brand: 'UserId' };
+type OrderId = string &amp; { readonly __brand: 'OrderId' };
+
+// 2. Result type for expected failures instead of throwing everywhere.
+type Result&lt;T, E = string&gt; = { ok: true; value: T } | { ok: false; error: E };
+
+// 3. Exhaustive switch over a union: adding a new status breaks the build here.
+type OrderStatus = 'pending' | 'paid' | 'shipped';
+function label(s: OrderStatus): string {
+  switch (s) {
+    case 'pending': return 'Waiting for payment';
+    case 'paid': return 'Paid';
+    case 'shipped': return 'On the way';
+    default: {
+      const never: never = s;
+      throw new Error(`Unknown status ${never}`);
+    }
+  }
+}</code></pre>
+
+<div class="trap"><p><b>Bait:</b> "We use TypeScript, so we do not need runtime validation." TypeScript types are erased before the code runs. Data from outside the process is unknown until a runtime validator checks it. Type <code>req.body</code> as <code>unknown</code> in your head until it is parsed.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>Does Node run TypeScript? How does a TypeScript backend run in production?</summary>
+  <p>Node executes JavaScript. Recent Node versions can run <code>.ts</code> files by stripping type annotations, but they do not type-check, and syntax that needs code generation, such as enums, is not handled by default. In production most teams still build: <code>tsc --noEmit</code> for the type check, then <code>tsc</code> or a bundler like esbuild emits JavaScript into <code>dist</code>, and the container runs <code>node dist/server.js</code>. The trade-off of running <code>.ts</code> directly is simplicity versus losing control of the output and restrictions on syntax.</p>
+  <details class="cross"><summary>Why not run ts-node or tsx in production?</summary><p>They compile on every start, which slows startup and adds memory, and they are dev dependencies you would then ship. A prebuilt <code>dist</code> starts faster, is the exact code you tested, and needs only runtime dependencies in the image.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between <code>tsc</code> and esbuild or SWC for a Node project?</summary>
+  <p><code>tsc</code> is the official compiler: it type-checks the whole program and emits JavaScript. esbuild and SWC are fast transpilers that look at one file at a time and just remove types, which is why they are many times faster but never report type errors. A common setup uses esbuild, SWC or tsx for builds and dev speed, and <code>tsc --noEmit</code> in CI for correctness. Single-file transpilers cannot handle features that need whole-program information, which is why the <code>isolatedModules</code> option exists to forbid them.</p>
+  <details class="cross"><summary>What does <code>isolatedModules</code> or <code>verbatimModuleSyntax</code> protect you from?</summary><p>From imports a per-file tool cannot understand. For example, re-exporting a type without <code>export type</code>: a single-file transpiler cannot know it is only a type, so it keeps the import, and at run time the module has no such export. These options force <code>import type</code> and <code>export type</code> for type-only symbols so every tool emits the same correct JavaScript.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>You switched a project to <code>"module": "NodeNext"</code> with ESM and now imports fail with "Cannot find module './db'". Why?</summary>
+  <p>Node's ESM loader does not guess file extensions or <code>index</code> files the way CommonJS <code>require</code> did. TypeScript with NodeNext mirrors that rule, so a relative import must name the file that will exist at run time: <code>'./db.js'</code>, even though the source file is <code>db.ts</code>. TypeScript maps <code>.js</code> back to <code>.ts</code> while checking. Directory imports need the full path, like <code>'./routes/index.js'</code>.</p>
+  <details class="cross"><summary>Can I write <code>.ts</code> in imports instead?</summary><p>Yes when Node runs the <code>.ts</code> files directly with type stripping, together with the TypeScript option <code>allowImportingTsExtensions</code> (only valid with <code>noEmit</code>), or with <code>rewriteRelativeImportExtensions</code> in newer TypeScript versions so emitted code gets <code>.js</code>. Pick one convention per project.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you keep API types in sync between a Node backend and its frontend or other services?</summary>
+  <p>One source of truth, and generate the rest. Options: share zod schemas in a monorepo package and infer types on both sides; write an OpenAPI spec (or generate it from the backend's schemas) and generate client types and SDKs from it; use end-to-end typed RPC such as tRPC when both sides are TypeScript in one repo; or for GraphQL, generate types from the schema with a codegen tool. The trade-off: sharing code couples deploys and only works for TypeScript clients, while a spec like OpenAPI works across languages but needs a generation step in CI.</p>
+  <details class="cross"><summary>The backend renamed a response field and a mobile app broke. How would types have helped, and what else do you need?</summary><p>Generated types would make the change visible in the web client's build, but a released mobile app cannot be rebuilt. You also need versioning or additive changes only (add the new field, keep the old one until old app versions are gone), and contract tests or a spec diff in CI that flags breaking changes.</p></details>
+</details>
+
+<div class="task" data-level="easy">
+  <h4>Type-safe environment config</h4>
+  <p>Using zod, write a <code>config.ts</code> that validates <code>PORT</code> (number, default 3000), <code>DATABASE_URL</code> (URL, required) and <code>LOG_LEVEL</code> (one of <code>debug</code>, <code>info</code>, <code>warn</code>, <code>error</code>, default <code>info</code>). Exit with a clear message if invalid. Export a typed, frozen object.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-ts">// src/config.ts
+import { z } from 'zod';
+
+const Env = z.object({
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  DATABASE_URL: z.string().url(),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+});
+
+export type Config = z.infer&lt;typeof Env&gt;;
+
+function load(): Config {
+  const result = Env.safeParse(process.env);
+  if (!result.success) {
+    console.error('Invalid environment:', result.error.flatten().fieldErrors);
+    process.exit(1);
+  }
+  return Object.freeze(result.data);
+}
+
+export const config: Readonly&lt;Config&gt; = load();
+// config.PORT is a number, config.LOG_LEVEL is 'debug' | 'info' | 'warn' | 'error'</code></pre>
+  <p><code>z.coerce.number()</code> converts the string from the environment. The type is inferred from the schema, so adding a variable in one place updates the type everywhere. Exiting at import time means the service never starts half configured. An interviewer may ask how to test this: set <code>process.env</code> values in the test and import the module fresh, or export <code>load</code> taking an env object as a parameter.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Types are erased. Node runs JavaScript. Recent Node can strip types from <code>.ts</code> but never type-checks.</li>
+  <li>Production: <code>tsc --noEmit</code> in CI, build to <code>dist</code> with tsc or esbuild, run <code>node dist/server.js</code>.</li>
+  <li>tsconfig: <code>strict</code>, <code>NodeNext</code>, <code>noUncheckedIndexedAccess</code>, source maps.</li>
+  <li>ESM with NodeNext: import <code>'./file.js'</code> with the extension.</li>
+  <li>Validate every boundary with zod (or similar) and infer types from the schema.</li>
+  <li>Extend Express <code>Request</code> by declaration merging. Branded ids, Result types, exhaustive <code>never</code> checks.</li>
+</ul></div>
+
+<h2>NestJS essentials</h2>
+
+<div class="analogy"><p>Express is a box of tools: you decide where every tool goes. NestJS is a fitted workshop: there is a fixed place for the door guard, the inspector who checks parts, the worker, and the person who writes complaints when something fails. A new engineer walking in knows where everything is.</p></div>
+
+<p><b>NestJS</b> is a TypeScript framework for building server applications on top of Express (default) or Fastify. It adds structure: <b>modules</b>, <b>controllers</b>, <b>providers</b> and <b>dependency injection</b>, plus fixed extension points (guards, pipes, interceptors, exception filters) that run in a known order. It uses decorators heavily, in the style of Angular and Spring.</p>
+
+<h3>The building blocks</h3>
+<div class="cards">
+  <div class="card"><h4>Module</h4><p>A class with <code>@Module()</code> that groups related controllers and providers. It lists what it <code>imports</code> from other modules and what it <code>exports</code> to them. The app is a tree of modules starting at <code>AppModule</code>.</p></div>
+  <div class="card"><h4>Controller</h4><p>A class with <code>@Controller('users')</code>. Its methods, marked <code>@Get()</code>, <code>@Post()</code> and so on, handle routes. It should be thin: read input, call a service, return output.</p></div>
+  <div class="card"><h4>Provider</h4><p>Anything Nest can inject: services, repositories, factories, config values. Marked <code>@Injectable()</code> and listed in a module's <code>providers</code>.</p></div>
+  <div class="card"><h4>Dependency injection</h4><p>Nest reads constructor parameter types, creates each provider once (singleton by default) and passes it in. You never call <code>new UsersService()</code> yourself.</p></div>
+</div>
+
+<ul class="tree">
+  <li><b>AppModule</b>
+    <ul>
+      <li><span>ConfigModule</span> <i>global, exports ConfigService</i></li>
+      <li><span>DatabaseModule</span> <i>exports the DB client provider</i></li>
+      <li><b>UsersModule</b>
+        <ul>
+          <li><span>UsersController</span> <i>routes /users</i></li>
+          <li><span>UsersService</span> <i>exported for other modules</i></li>
+          <li><span>UsersRepository</span></li>
+        </ul>
+      </li>
+      <li><span>OrdersModule</span> <i>imports UsersModule to use UsersService</i></li>
+    </ul>
+  </li>
+</ul>
+
+<pre><code class="lang-ts">// users/users.service.ts
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { UsersRepository } from './users.repository';
+
+@Injectable()
+export class UsersService {
+  constructor(private readonly repo: UsersRepository) {}   // injected by Nest
+
+  async findOne(id: number) {
+    const user = await this.repo.findById(id);
+    if (!user) throw new NotFoundException(`User ${id} not found`);   // becomes a 404
+    return user;
+  }
+}
+
+// users/users.controller.ts
+import { Controller, Get, Param, ParseIntPipe, UseGuards } from '@nestjs/common';
+import { UsersService } from './users.service';
+import { AuthGuard } from '../auth/auth.guard';
+
+@Controller('users')
+@UseGuards(AuthGuard)
+export class UsersController {
+  constructor(private readonly users: UsersService) {}
+
+  @Get(':id')
+  findOne(@Param('id', ParseIntPipe) id: number) {    // pipe turns "42" into 42 or 400s
+    return this.users.findOne(id);                    // returned value is sent as JSON
+  }
+}
+
+// users/users.module.ts
+import { Module } from '@nestjs/common';
+
+@Module({
+  controllers: [UsersController],
+  providers: [UsersService, UsersRepository],
+  exports: [UsersService],                            // other modules may inject it
+})
+export class UsersModule {}</code></pre>
+
+<h3>The request lifecycle</h3>
+<p>The order in which Nest runs its extension points is a favourite interview question. Step through it:</p>
+
+<div class="flow" data-dir="v" data-title="NestJS request lifecycle">
+  <div class="step">Incoming request<p>The HTTP adapter (Express or Fastify) receives it.</p></div>
+  <div class="step">Middleware<p>Global middleware first, then module-bound middleware. Same idea as Express middleware: logging, CORS, body parsing, request ids. It does not know which handler will run.</p></div>
+  <div class="step">Guards<p>Global, then controller, then route guards. Each returns true or false (or throws). Answer the question "may this request proceed?": authentication, roles. A false result gives 403 by default.</p></div>
+  <div class="step">Interceptors (before)<p>Global, then controller, then route. Code before <code>next.handle()</code>: start a timer, read a cache.</p></div>
+  <div class="step">Pipes<p>Transform and validate each handler argument: <code>ParseIntPipe</code>, <code>ValidationPipe</code> with DTO classes. Invalid input throws a 400 before the handler runs.</p></div>
+  <div class="step">Controller handler<p>Your method runs and calls services. Its return value (or resolved promise) becomes the response body.</p></div>
+  <div class="step">Interceptors (after)<p>Run in reverse order on the way out, through RxJS operators on <code>next.handle()</code>: map the response shape, log duration, add headers.</p></div>
+  <div class="step">Exception filters<p>If anything above throws, the most specific filter runs first: route, then controller, then global. The built-in filter turns <code>HttpException</code> into JSON and unknown errors into a 500.</p></div>
+  <div class="step">Response<p>Sent by the adapter.</p></div>
+</div>
+
+<h3>Guard, pipe, interceptor and filter in code</h3>
+<pre><code class="lang-ts">// auth/roles.guard.ts: may this request proceed?
+import { CanActivate, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+
+export const Roles = (...roles: string[]) =&gt; SetMetadata('roles', roles);
+
+@Injectable()
+export class RolesGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
+  canActivate(ctx: ExecutionContext): boolean {
+    const required = this.reflector.get&lt;string[]&gt;('roles', ctx.getHandler());
+    if (!required) return true;                          // route has no role rule
+    const { user } = ctx.switchToHttp().getRequest();
+    return !!user &amp;&amp; required.includes(user.role);
+  }
+}
+
+// dto/create-user.dto.ts: validated by the global ValidationPipe
+import { IsEmail, IsString, Length } from 'class-validator';
+export class CreateUserDto {
+  @IsEmail() email!: string;
+  @IsString() @Length(1, 100) name!: string;
+}
+
+// common/timing.interceptor.ts: wraps the handler
+import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import { Observable, tap } from 'rxjs';
+
+@Injectable()
+export class TimingInterceptor implements NestInterceptor {
+  intercept(ctx: ExecutionContext, next: CallHandler): Observable&lt;unknown&gt; {
+    const start = Date.now();
+    const req = ctx.switchToHttp().getRequest();
+    return next.handle().pipe(
+      tap(() =&gt; console.log(`${req.method} ${req.url} ${Date.now() - start} ms`)),
+    );
+  }
+}
+
+// common/all-exceptions.filter.ts: one error shape for the whole API
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
+
+@Catch()
+export class AllExceptionsFilter implements ExceptionFilter {
+  catch(exception: unknown, host: ArgumentsHost) {
+    const res = host.switchToHttp().getResponse();
+    const status = exception instanceof HttpException
+      ? exception.getStatus()
+      : HttpStatus.INTERNAL_SERVER_ERROR;
+    const message = exception instanceof HttpException
+      ? exception.message
+      : 'Internal server error';                       // never leak internals
+    res.status(status).json({ statusCode: status, message });
+  }
+}
+
+// main.ts
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  app.useGlobalInterceptors(new TimingInterceptor());
+  app.useGlobalFilters(new AllExceptionsFilter());
+  app.enableShutdownHooks();                            // run onModuleDestroy on SIGTERM
+  await app.listen(process.env.PORT ?? 3000);
+}
+bootstrap();</code></pre>
+
+<table>
+  <tr><th>Piece</th><th>Question it answers</th><th>Typical use</th></tr>
+  <tr><td>Middleware</td><td>What should happen to every request, before routing?</td><td>Logging, request id, CORS, raw body for webhooks</td></tr>
+  <tr><td>Guard</td><td>May this request reach the handler?</td><td>JWT auth, roles, feature flags, API keys</td></tr>
+  <tr><td>Interceptor</td><td>What wraps the handler, before and after?</td><td>Timing, response mapping, caching, timeouts</td></tr>
+  <tr><td>Pipe</td><td>Is this argument valid, and in the right type?</td><td>DTO validation, parse ids, defaults</td></tr>
+  <tr><td>Exception filter</td><td>How should this error look to the client?</td><td>Consistent error JSON, mapping DB errors to 409</td></tr>
+</table>
+
+<h3>Provider scopes and custom providers</h3>
+<p>By default every provider is a <b>singleton</b>: one instance shared by all requests, created at startup. <code>Scope.REQUEST</code> creates a new instance per request (and everything that injects it becomes request-scoped too, which costs performance). <code>Scope.TRANSIENT</code> gives each consumer its own instance. Custom providers let you inject values and factories:</p>
+<pre><code class="lang-ts">@Module({
+  providers: [
+    { provide: 'DB_POOL', useFactory: (cfg: ConfigService) =&gt;
+        new Pool({ connectionString: cfg.get('DATABASE_URL') }), inject: [ConfigService] },
+    { provide: PaymentsClient, useClass: process.env.NODE_ENV === 'test'
+        ? FakePaymentsClient : StripePaymentsClient },
+    { provide: 'CLOCK', useValue: { now: () =&gt; new Date() } },
+  ],
+  exports: ['DB_POOL'],
+})
+export class InfraModule {}
+
+// consumer
+constructor(@Inject('DB_POOL') private readonly pool: Pool) {}</code></pre>
+
+<div class="trap"><p><b>Bait:</b> "Guards and middleware are the same, so I put auth in middleware." Middleware runs before Nest knows which handler will be called, so it cannot read route metadata like <code>@Roles('admin')</code> or <code>@Public()</code>. Guards get the <code>ExecutionContext</code> and can. Put authorization in guards.</p></div>
+
+<div class="say"><p>"Nest gives a Node backend a fixed structure. Modules group features, controllers handle HTTP, providers hold logic and are injected by the DI container as singletons by default. A request flows through middleware, guards, interceptors, pipes, the handler, interceptors again on the way out, and exception filters if anything throws. I put auth in guards, validation in a global ValidationPipe with whitelist on, cross-cutting timing or response mapping in interceptors, and one global filter for a consistent error format."</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is dependency injection in NestJS and why is it useful?</summary>
+  <p>It means classes declare what they need in their constructor and the framework creates and supplies those objects, instead of the class creating them with <code>new</code>. Nest builds a container at startup: it reads each module's providers, resolves constructor parameter types (using TypeScript decorator metadata), creates singletons in the right order and injects them. The benefits are loose coupling and easy testing, because in a test module you can replace a provider with a fake. The cost is indirection: errors like "Nest can't resolve dependencies of X" happen at startup and you must learn the module import and export rules.</p>
+  <details class="cross"><summary>What does "Nest can't resolve dependencies of the OrdersService (?)" usually mean?</summary><p>The provider at that position is not available in the OrdersModule's scope. Either the provider is not listed in that module's <code>providers</code>, or it lives in another module that does not <code>export</code> it, or OrdersModule does not <code>import</code> that module. Occasionally it is a circular import between files making the type <code>undefined</code> at decoration time.</p></details>
+  <details class="cross"><summary>How do you replace a dependency in a test?</summary><p>Build a testing module with <code>Test.createTestingModule({ providers: [OrdersService, { provide: PaymentsClient, useValue: fakePayments }] })</code>, or use <code>.overrideProvider(PaymentsClient).useValue(fake)</code>, then <code>compile()</code> and <code>get(OrdersService)</code>.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Explain the order of middleware, guards, interceptors, pipes and exception filters in NestJS.</summary>
+  <p>Middleware runs first, then guards, then interceptors before the handler, then pipes on the handler's arguments, then the handler, then interceptors after the handler in reverse order, and exception filters if anything throws. Within guards, interceptors and pipes the order is global, then controller, then route. Filters are the opposite: the most specific (route) is tried first, then controller, then global, and only one filter handles an exception. The order makes sense: cheap rejection first (auth in guards), then validation right before the handler, and error formatting last.</p>
+  <details class="cross"><summary>Why do guards run before pipes? Would it not be better to validate first?</summary><p>No. An unauthenticated request should get 401 or 403 without learning anything about the expected body shape, and the server should not spend effort validating input for a caller who is not allowed. Rejecting at the guard is cheaper and leaks less.</p></details>
+  <details class="cross"><summary>Can an interceptor catch an error thrown by the handler?</summary><p>Yes. The handler's result is an Observable from <code>next.handle()</code>, so an interceptor can use <code>catchError</code> to map or retry it, for example to convert a database error into a <code>ConflictException</code>. Errors not handled there continue to the exception filters.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What does <code>ValidationPipe</code> with <code>whitelist: true</code> do, and why is it a security setting?</summary>
+  <p>The pipe validates the request body against the DTO class using class-validator decorators and, with <code>transform: true</code>, turns the plain object into a DTO instance with converted types. <code>whitelist: true</code> strips any property that has no validation decorator. That blocks mass assignment: a client sending <code>{ "name": "A", "role": "admin" }</code> to an update endpoint cannot set <code>role</code> if the DTO does not declare it. <code>forbidNonWhitelisted: true</code> goes further and returns 400 instead of silently stripping.</p>
+  <details class="cross"><summary>Nested objects in the DTO are not validated. Why?</summary><p>class-validator does not descend into nested objects unless you mark the property with <code>@ValidateNested()</code> and tell class-transformer the nested class with <code>@Type(() =&gt; AddressDto)</code>. Without the type, the nested value stays a plain object with no decorators to check.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>When would you use a request-scoped provider in NestJS, and what does it cost?</summary>
+  <p>When a provider must hold per-request state, such as the current tenant's database connection or a request-specific logger. Nest then creates a new instance for every request, and the scope bubbles up: every provider and controller that injects it also becomes request-scoped and is re-created per request. That adds allocation and DI work on the hot path and measurably lowers throughput. I prefer singletons that read per-request data from AsyncLocalStorage (for example via a CLS module), which gives the same context without re-creating the object graph.</p>
+  <details class="cross"><summary>How do you inject the current request into a singleton service then?</summary><p>You do not inject the request. A middleware or interceptor stores what you need (request id, user, tenant) in an AsyncLocalStorage store at the start of the request, and the singleton reads it from the store when it runs. That is the pattern of the earlier AsyncLocalStorage logger task.</p></details>
+  <details class="cross"><summary>Two services inject each other and Nest fails at startup. How do you fix it?</summary><p>A circular dependency. The proper fix is design: extract the shared logic into a third service both use, or communicate by events. As a last resort, <code>forwardRef(() =&gt; OtherService)</code> on both sides lets Nest resolve the cycle lazily.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Express or NestJS: how do you choose for a new service?</summary>
+  <p>Express is minimal: fast to start, no opinion on structure, ideal for small services, prototypes and teams who already have conventions. NestJS gives structure, DI, testing utilities and first-party modules (config, GraphQL, microservice transports, WebSockets, queues), which pays off for larger teams and long-lived codebases where consistency matters. The cost is learning curve, decorators and some abstraction overhead. Nest can run on Fastify for better raw throughput. For a team of several engineers on a domain-heavy API I lean Nest; for a small webhook receiver, Express or Fastify alone.</p>
+  <details class="cross"><summary>Is NestJS slower than Express?</summary><p>Slightly, because of the extra layers, but for real endpoints the database and network time dominate by far. If raw HTTP overhead matters, use Nest with the Fastify adapter. Avoid request-scoped providers on hot paths; they cost much more than the framework itself.</p></details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-ts">// A request to GET /admin/stats without a token.
+// AuthGuard throws UnauthorizedException when there is no token.
+@Controller('admin')
+@UseGuards(AuthGuard)
+@UseInterceptors(LoggingInterceptor)   // logs "before" and "after"
+export class AdminController {
+  @Get('stats')
+  stats(@Query('days', ParseIntPipe) days: number) {
+    return { days };
+  }
+}</code></pre>
+  <details><summary>Show output and why</summary><p>The client gets <b>401 Unauthorized</b>. The interceptor logs nothing, <code>ParseIntPipe</code> never runs (so no 400 about the missing <code>days</code> query parameter) and the handler never runs. Guards run before interceptors and pipes, and the guard threw. The exception goes straight to the exception filters, which turn <code>UnauthorizedException</code> into a 401 JSON body.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Module groups, controller routes, provider holds logic, DI injects singletons by default.</li>
+  <li>Use a provider from another module: that module must <code>export</code> it and yours must <code>import</code> the module.</li>
+  <li>Lifecycle: middleware, guards, interceptors (before), pipes, handler, interceptors (after), filters on error.</li>
+  <li>Guards = may it proceed (auth, roles). Pipes = validate and transform args. Interceptors = wrap. Filters = error shape.</li>
+  <li><code>ValidationPipe({ whitelist: true, transform: true })</code> stops mass assignment.</li>
+  <li>Request scope bubbles up and costs throughput; prefer AsyncLocalStorage context.</li>
+  <li><code>enableShutdownHooks()</code> for graceful shutdown. Fastify adapter for speed.</li>
+</ul></div>
+
+<h2>Deployment</h2>
+
+<div class="analogy"><p>Shipping a Node service is like moving house with a moving company. You pack only what you need (a small image), label every box the same way each time (a reproducible build), the truck follows a fixed route (CI/CD), and you move room by room so the family can still live there during the move (zero-downtime deploy).</p></div>
+
+<p>Docker, Linux and Git basics are on <a href="../devops/01-git-linux-docker.html">Git, Linux and Docker</a>, and pipelines and cloud on <a href="../devops/02-cicd-cloud-observability.html">CI/CD, Cloud, Testing and Observability</a>. This section is the Node-specific part: a good image, how config reaches it, a pipeline, deploying without dropping requests, and serverless.</p>
+
+<h3>A multi-stage Docker image for Node</h3>
+<p>A <b>multi-stage build</b> uses one stage with all build tools to install dependencies and compile, and a final small stage that copies only what is needed to run. The final image has no compiler, no dev dependencies and no source TypeScript.</p>
+<pre><code class="lang-docker"># syntax=docker/dockerfile:1
+
+# ---- deps: install all dependencies (cached while package files do not change)
+FROM node:22-slim AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# ---- build: compile TypeScript, then drop dev dependencies
+FROM deps AS build
+COPY . .
+RUN npm run build &amp;&amp; npm prune --omit=dev
+
+# ---- runtime: only what is needed to run
+FROM node:22-slim AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build --chown=node:node /app/package.json ./
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/dist ./dist
+USER node
+EXPOSE 3000
+CMD ["node", "--enable-source-maps", "dist/server.js"]</code></pre>
+<pre><code class="lang-text"># .dockerignore: keep these out of the build context
+node_modules
+dist
+.git
+.env
+*.log
+coverage</code></pre>
+<ul>
+  <li><b>Copy package files first, then source.</b> Docker caches layers, so <code>npm ci</code> reruns only when dependencies change, not on every code edit.</li>
+  <li><b><code>npm ci</code></b> installs exactly what the lockfile says and fails if it does not match <code>package.json</code>. Reproducible builds.</li>
+  <li><b><code>USER node</code></b>: the official images include a non-root <code>node</code> user. Do not run as root.</li>
+  <li><b><code>CMD ["node", ...]</code> in exec form</b>, not <code>npm start</code>. Node then receives SIGTERM directly. npm as the parent may not forward signals cleanly, so graceful shutdown never runs and the container is killed after the grace period.</li>
+  <li>Node runs as process id 1 in the container. PID 1 gets no default signal handling, so it must handle SIGTERM itself (your shutdown code does) or you run with an init process (<code>docker run --init</code> or tini) which also reaps zombie child processes.</li>
+  <li><b>Never</b> copy <code>.env</code> or secrets into the image. They stay in every layer and in every registry that stores it.</li>
+  <li>Pin the base image to a major version (<code>node:22-slim</code>) or a digest, and rebuild regularly for security patches. Alpine images are smaller but use musl libc, which can break native modules.</li>
+</ul>
+
+<h3>Environment and secrets at run time</h3>
+<p>The same image goes to staging and production. Configuration is injected when the container starts: environment variables from the orchestrator (Kubernetes ConfigMaps and Secrets, ECS task definitions, platform settings), with secrets coming from a secret manager. The app validates them at startup, as in the configuration section. Logs go to stdout and the platform collects them.</p>
+
+<h3>CI/CD pipeline</h3>
+<p><b>Continuous integration</b> (CI) runs checks on every push. <b>Continuous delivery or deployment</b> (CD) builds the artifact once and promotes the same artifact through environments.</p>
+<div class="flow" data-title="A typical pipeline for a Node service">
+  <div class="step">Install<p><code>npm ci</code> with a dependency cache.</p></div>
+  <div class="step">Check<p>Lint, <code>tsc --noEmit</code>, unit tests, <code>npm audit</code> or a dependency scanner.</p></div>
+  <div class="step">Integration<p>Start Postgres and Redis as services, run integration tests.</p></div>
+  <div class="step">Build image<p>Tag with the git commit SHA, scan it, push to the registry.</p></div>
+  <div class="step">Deploy staging<p>Run migrations as a job, roll out, run smoke tests.</p></div>
+  <div class="step">Promote<p>Same image to production: rolling or canary, watch metrics, auto rollback.</p></div>
+</div>
+<pre><code class="lang-yaml"># .github/workflows/ci.yml (GitHub Actions)
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: &gt;-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm run migrate
+      - run: npm test</code></pre>
+
+<h3>Zero-downtime deploys</h3>
+<p>A deploy replaces old processes with new ones. Zero downtime means no request fails while that happens. It needs several pieces working together:</p>
+<div class="seq" data-actors="Orchestrator|Load balancer|Old pod|New pod" data-title="Rolling update of one replica">
+  <div class="msg" data-from="0" data-to="3">start new pod</div>
+  <div class="msg" data-from="0" data-to="3">poll readiness /readyz</div>
+  <div class="msg ret" data-from="3" data-to="0">200 ready (DB and Redis connected)</div>
+  <div class="msg" data-from="0" data-to="1">add new pod to rotation</div>
+  <div class="msg" data-from="0" data-to="1">remove old pod from rotation</div>
+  <div class="msg" data-from="0" data-to="2">SIGTERM</div>
+  <div class="msg" data-from="2">stop accepting, finish in-flight, close pools</div>
+  <div class="msg ret" data-from="2" data-to="0">exit 0 before grace period ends</div>
+</div>
+<ol class="steps">
+  <li><b>Readiness check:</b> the new process receives traffic only after it reports ready (connected to its dependencies). Liveness is separate and must not depend on the database.</li>
+  <li><b>Graceful shutdown:</b> on SIGTERM the old process stops accepting new connections, finishes in-flight requests, closes keep-alive connections, drains workers, closes pools and exits, within the grace period (Kubernetes default 30 seconds).</li>
+  <li><b>Small delay before closing:</b> load balancers take a moment to stop routing to a terminating pod, so many teams fail readiness first and wait a few seconds (or use a <code>preStop</code> sleep) before closing the server.</li>
+  <li><b>Backward-compatible changes:</b> old and new versions run together for a while. Database migrations follow expand and contract. APIs and queue message formats only add fields.</li>
+  <li><b>Strategy:</b> rolling (replace replicas a few at a time), blue-green (start a full new set, switch traffic at once, keep the old set for fast rollback), or canary (send a small percentage to the new version, compare error rates and latency, then increase).</li>
+</ol>
+
+<h3>Serverless and cold starts</h3>
+<p>In <b>serverless functions</b> (AWS Lambda, Google Cloud Run functions, Vercel and Netlify functions) the platform starts instances on demand and bills per invocation. A <b>cold start</b> happens when no warm instance exists: the platform creates an environment, loads the runtime, loads your code and runs module-level initialization, and only then calls the handler. That can add from about a hundred milliseconds to several seconds. A <b>warm</b> instance reuses everything at module scope.</p>
+<pre><code class="lang-js">// handler.js (AWS Lambda style)
+import pg from 'pg';
+
+// Module scope: runs once per cold start, reused by warm invocations.
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+
+export const handler = async (event) =&gt; {
+  const id = event.pathParameters?.id;
+  const { rows } = await pool.query('SELECT id, name FROM products WHERE id = $1', [id]);
+  return rows[0]
+    ? { statusCode: 200, body: JSON.stringify(rows[0]) }
+    : { statusCode: 404, body: '{"error":"not found"}' };
+};</code></pre>
+<ul>
+  <li><b>Reduce cold start time:</b> smaller bundles (esbuild, tree shaking, avoid huge SDKs), lazy-load rarely used modules, less work at module scope, more memory (which also gives more CPU on Lambda), provisioned or minimum instances for latency-critical paths.</li>
+  <li><b>Connections:</b> each instance has its own pool, and hundreds of concurrent instances can exhaust the database. Use <code>max: 1</code> per instance plus a proxy or pooler (RDS Proxy, PgBouncer), or an HTTP-based database driver.</li>
+  <li><b>No background work after the response:</b> the instance may be frozen right after the handler returns, so fire-and-forget promises may never finish. Use a queue.</li>
+  <li><b>Limits:</b> maximum run time, payload size, no long-lived WebSocket servers in plain functions. Long jobs, steady high traffic and WebSockets fit containers better.</li>
+</ul>
+
+<table>
+  <tr><th>Aspect</th><th>Containers (Kubernetes, ECS, Cloud Run services)</th><th>Serverless functions</th></tr>
+  <tr><td>Scaling</td><td>Replicas, autoscaling on CPU or requests</td><td>Automatic per request, to zero when idle</td></tr>
+  <tr><td>Cost model</td><td>Pay for running instances</td><td>Pay per invocation and duration</td></tr>
+  <tr><td>Cold starts</td><td>Only when scaling up</td><td>Possible on any request after idle</td></tr>
+  <tr><td>Long connections</td><td>WebSockets and streaming fine</td><td>Limited, needs a managed gateway</td></tr>
+  <tr><td>DB connections</td><td>Stable pools</td><td>Need a proxy or pooler</td></tr>
+  <tr><td>Best for</td><td>Steady traffic, long-running services</td><td>Spiky traffic, event handlers, glue code</td></tr>
+</table>
+
+<div class="trap"><p><b>Bait:</b> "Kubernetes restarts pods automatically, so we do not need graceful shutdown." Kubernetes sends SIGTERM and then SIGKILL after the grace period. Without a handler, Node exits at once on SIGTERM and drops every in-flight request. Restart is not the same as a clean handover.</p></div>
+
+<div class="say"><p>"I build a multi-stage image: <code>npm ci</code> and the TypeScript build in one stage, and a slim runtime stage with production dependencies, a non-root user and <code>node</code> as the command so signals arrive. CI lints, type-checks, runs tests against real Postgres, builds one image tagged by commit and promotes that same image. Deploys are rolling or canary with readiness checks, graceful shutdown and backward-compatible migrations, so old and new versions can run side by side."</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>Why use a multi-stage Dockerfile for a Node app?</summary>
+  <p>To keep the final image small and safe. The build stage needs dev dependencies, the TypeScript compiler and sometimes build tools for native modules. The runtime stage copies only the compiled <code>dist</code>, production <code>node_modules</code> and <code>package.json</code>. A smaller image pulls faster (quicker scaling and deploys) and has fewer packages for attackers to use and scanners to flag. The trade-off is a slightly more complex Dockerfile and you must make sure native modules are built for the same base image as the runtime.</p>
+  <details class="cross"><summary>Every code change makes the build reinstall all packages. Why?</summary><p>The Dockerfile copies the whole source before <code>npm ci</code>, so any file change invalidates the cache for that layer and all after it. Copy only <code>package.json</code> and the lockfile, run <code>npm ci</code>, then copy the rest.</p></details>
+  <details class="cross"><summary>Why is <code>CMD ["npm", "start"]</code> a problem?</summary><p>npm becomes the main process and Node is its child. Signal forwarding from npm is not something to rely on, so SIGTERM may never reach Node, graceful shutdown does not run, and the container is killed with SIGKILL after the timeout. Run <code>node</code> directly in exec form.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Users see a burst of 502 errors on every deploy even though you have graceful shutdown. What is going on?</summary>
+  <p>Usually a race between the load balancer and the pod. When the pod receives SIGTERM, the load balancer or proxy may still route new requests to it for a few seconds because endpoint removal propagates asynchronously. If the server closes immediately, those requests hit a closed port. A second cause is keep-alive: <code>server.close()</code> stops new connections but idle keep-alive connections from the proxy remain and get reset. Fixes: on SIGTERM, first fail readiness and keep serving for a few seconds (or a <code>preStop</code> sleep), then close; close idle connections with <code>server.closeIdleConnections()</code>; and make sure the Node keep-alive timeout is longer than the load balancer's idle timeout so the server never closes a connection the balancer is about to reuse.</p>
+  <details class="cross"><summary>Could the new pods be the cause instead?</summary><p>Yes, if readiness returns 200 before the app can really serve, for example before the database pool connects or caches warm, or if there is no readiness probe at all. The new pod gets traffic too early. Readiness should test what the app needs to serve requests.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between rolling, blue-green and canary deployments?</summary>
+  <p>Rolling replaces instances a few at a time, so capacity stays up and no extra cost is needed, but old and new versions serve traffic together and rollback is another rolling deploy. Blue-green starts a complete new environment beside the old one and switches all traffic at once; rollback is an instant switch back, but you pay for double capacity during the deploy. Canary sends a small share of traffic (say 5%) to the new version, compares error rate and latency against the old version, then increases step by step, which limits the damage of a bad release and needs good metrics and traffic splitting.</p>
+  <details class="cross"><summary>Which one does not remove the need for backward-compatible database changes?</summary><p>None of them. In all three, old and new code use the same database at the same time (blue-green at least during the switch and during rollback). Schema changes must work with both versions.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Your Node Lambda has p99 latency of 3 seconds while p50 is 80 ms. How do you investigate and fix it?</summary>
+  <p>That shape suggests cold starts. I check the platform's init duration metric or logs to confirm the slow requests are cold. Then I measure what the init does: bundle size and module loading (a large SDK or ORM engine loaded at import), synchronous work at module scope, secrets fetched one by one, and opening a database connection with TLS. Fixes: bundle and tree-shake with esbuild, lazy-load heavy modules used by few routes, parallelize init work, raise memory size for more CPU, and for a latency-critical endpoint use provisioned concurrency or minimum instances. If traffic is steady, moving to a container service may be simpler and cheaper.</p>
+  <details class="cross"><summary>After fixing cold starts, the database reports "too many connections" at traffic peaks. Why?</summary><p>Each concurrent function instance opens its own connections, and the platform may run hundreds of instances during a spike. Set the per-instance pool to one connection, put a managed proxy or PgBouncer in front, or limit function concurrency so it cannot exceed what the database can take.</p></details>
+</details>
+
+<div class="task" data-level="medium">
+  <h4>Write a production Dockerfile and explain each choice</h4>
+  <p>A TypeScript Express service builds with <code>npm run build</code> to <code>dist/server.js</code> and uses the native module <code>bcrypt</code>. Write a Dockerfile that caches dependencies, ships no dev dependencies, runs as non-root, handles signals correctly and works with the native module. Add a health check instruction for plain Docker.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-docker"># syntax=docker/dockerfile:1
+FROM node:22-slim AS deps
+WORKDIR /app
+# build tools for native modules such as bcrypt (only in this stage)
+RUN apt-get update &amp;&amp; apt-get install -y --no-install-recommends python3 make g++ \
+  &amp;&amp; rm -rf /var/lib/apt/lists/*
+COPY package.json package-lock.json ./
+RUN npm ci
+
+FROM deps AS build
+COPY tsconfig.json ./
+COPY src ./src
+RUN npm run build &amp;&amp; npm prune --omit=dev
+
+FROM node:22-slim AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build --chown=node:node /app/package.json ./
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/dist ./dist
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=15s --timeout=3s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3000/healthz').then(r=&gt;process.exit(r.ok?0:1)).catch(()=&gt;process.exit(1))"
+CMD ["node", "--enable-source-maps", "dist/server.js"]</code></pre>
+  <p>Build tools live only in the <code>deps</code> stage; the compiled <code>bcrypt</code> binary is copied in <code>node_modules</code>. Both stages use the same base image (<code>node:22-slim</code>, glibc), so the binary matches the runtime. Using Alpine for one stage and Debian for the other would break it. <code>npm prune --omit=dev</code> removes dev dependencies after the build. The health check uses Node's built-in <code>fetch</code>, so no curl is needed in the slim image. <code>CMD</code> runs Node directly, so it gets SIGTERM; the app must still handle it (see the graceful shutdown task). Kubernetes ignores <code>HEALTHCHECK</code> and uses its own probes. Next question: how to make the image smaller still (distroless base, or a bundler so <code>node_modules</code> is not needed).</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Multi-stage: build with dev deps, ship <code>dist</code> + prod deps only. Package files before source for caching.</li>
+  <li><code>npm ci</code>, non-root <code>USER node</code>, exec-form <code>CMD ["node", ...]</code>, no secrets in the image.</li>
+  <li>One image per commit, promoted through environments. Config injected at run time.</li>
+  <li>CI: lint, type check, tests with real services, build, scan, push. CD: migrate, roll out, smoke test.</li>
+  <li>Zero downtime: readiness probe, graceful SIGTERM, delay before close, keep-alive timeouts, expand and contract.</li>
+  <li>Rolling vs blue-green vs canary.</li>
+  <li>Serverless: cold starts, reuse module scope, small bundles, pool of 1 plus a proxy, no work after response.</li>
+</ul></div>
+
+<h2>Interview question bank</h2>
+
+<p>Mixed questions from the whole page, in the order an interviewer might jump between topics. Answer out loud before opening each one.</p>
+
+<details class="qa" data-level="basic">
+  <summary>How do you use all CPU cores with Node?</summary>
+  <p>A Node process runs JavaScript on one main thread, so one process uses about one core for your code. To use all cores you run several processes: the <code>cluster</code> module or PM2 in cluster mode on one machine, or more commonly in containers, one process per container and several replicas behind a load balancer. Worker threads are for CPU-heavy tasks inside one process, not for serving more HTTP requests. The catch: every process has its own memory, so in-memory sessions, caches and rate limit counters are no longer shared, and you move that state to Redis or the database.</p>
+  <details class="cross"><summary>In Kubernetes, would you still use cluster inside each pod?</summary><p>Usually not. One process per pod keeps the model simple: the orchestrator handles restarts, scaling and resource limits per process, and metrics map one to one. Use more, smaller pods instead. Cluster inside a pod makes sense mainly when you are limited in pod count or when one pod is given several cores.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between a worker thread and a child process?</summary>
+  <p>A worker thread runs JavaScript in a separate V8 isolate with its own event loop inside the same process. It starts faster, can share memory with <code>SharedArrayBuffer</code> and transfer <code>ArrayBuffer</code>s without copying, and suits CPU-heavy JavaScript like hashing, image processing or parsing. A child process is a whole separate OS process, which can run any program (<code>ffmpeg</code>, Python), has full memory isolation and survives crashes of its own, but costs more memory and talks through IPC by copying data. Choose threads for CPU work in JavaScript, processes for other programs or strong isolation.</p>
+  <details class="cross"><summary>If a worker thread throws an uncaught error, does the main process crash?</summary><p>No. The worker stops and the <code>Worker</code> object emits an <code>error</code> event, then <code>exit</code>. The main thread must listen for those and, in a pool, reject the job and replace the worker. A fatal native crash or out-of-memory in the process is different and can take everything down.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>An endpoint is slow only under load. Walk through how you find out why.</summary>
+  <p>First I check whether the slowness is inside Node or outside it. Event loop lag tells me if JavaScript is blocking: high lag means a CPU problem, so I take a CPU profile under load (<code>--cpu-prof</code> or the inspector) and read the flame graph for wide frames such as JSON serialization, sync crypto or a regex. If lag is low, Node is waiting on something: the database pool (waiting count), a slow query (database slow log and EXPLAIN), or an outbound call (traces). I reproduce with autocannon or k6 against a staging copy so I can change one thing at a time and measure again.</p>
+  <details class="cross"><summary>The flame graph shows most time in <code>JSON.stringify</code>. What can you do?</summary><p>Send less: select only needed fields, paginate, avoid nesting whole related objects. If the payload must be big, stream it in chunks instead of one stringify call, use a schema-based serializer (Fastify's uses <code>fast-json-stringify</code>), or cache the serialized response when the data changes rarely.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Memory of a Node service grows steadily over two days until it restarts. How do you prove it is a leak and find it?</summary>
+  <p>First confirm it is the heap and not normal behaviour: chart <code>heapUsed</code> after garbage collection over time. A sawtooth that returns to the same floor is fine; a floor that keeps rising is a leak. I also check RSS versus heap, because growth outside the heap points to buffers or native modules. Then I take two or three heap snapshots some time apart under traffic (in staging, or one pod taken out of rotation since snapshots pause the process) and use the comparison view to see which object types grew and their retainer chain. The usual causes are an unbounded Map cache, listeners added per request and never removed, closures held in arrays, and timers that are never cleared.</p>
+  <details class="cross"><summary>Why not just raise <code>--max-old-space-size</code>?</summary><p>It only delays the crash, and a larger heap makes full garbage collections longer, which hurts latency. Raise it only when the service legitimately needs more memory and the container limit allows it, not to hide a leak.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Cache-aside with Redis: what happens on a write, and why delete instead of update the cache?</summary>
+  <p>In cache-aside, reads check Redis first, and on a miss read the database and store the result with a TTL. On a write I update the database first, then delete the cache key. Deleting is safer than writing the new value because two concurrent writers can set the cache in the wrong order and leave stale data with no expiry in sight, while a delete just forces the next reader to load fresh data. A small race remains (a reader loads old data just before the write and stores it after the delete), which the TTL bounds.</p>
+  <details class="cross"><summary>A popular key expires and the database gets 5,000 identical queries in one second. What is this and how do you stop it?</summary><p>A cache stampede. Fixes: in-process request coalescing (share one in-flight promise per key), a short Redis lock so one caller rebuilds while others wait or serve stale data, early probabilistic refresh before expiry, and random jitter on TTLs so many keys do not expire together.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why do background jobs need to be idempotent?</summary>
+  <p>Because queues deliver at least once. A worker can finish the work and crash before acknowledging, the lock on a job can expire during a long run, or a retry runs after a partial success. In all those cases the same job runs again. An idempotent job gives the same result when run twice: check a processed-jobs table or a unique constraint before side effects, use upserts, and pass an idempotency key to external providers such as payment APIs so they deduplicate too.</p>
+  <details class="cross"><summary>Can you not just configure the queue for exactly-once delivery?</summary><p>Not end to end. Some brokers offer exactly-once inside their own system, but the moment your job has a side effect outside it, such as sending an email or charging a card, a crash between the effect and the acknowledgement makes duplicates possible. Exactly-once effect is built by at-least-once delivery plus idempotent handling.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How do you scale Socket.IO to several servers, and what breaks if you do not?</summary>
+  <p>Each server only knows its own connected sockets. If user A is on server 1 and user B on server 2, an emit to their shared room on server 1 never reaches B. The Redis adapter (or a similar pub/sub adapter) fixes it: every server publishes room broadcasts to Redis and every other server delivers them to its local sockets. Socket.IO's HTTP long-polling fallback also needs sticky sessions at the load balancer, because the handshake and later polls must reach the same server; with WebSocket-only transport that is not needed. Presence data (who is online) must live in Redis too, not in a server's memory.</p>
+  <details class="cross"><summary>What happens to connected clients during a deploy, and how do you make it smooth?</summary><p>Their server shuts down and they disconnect. Clients reconnect automatically with backoff and land on a new server, so the server must not hold state the client cannot recover: on reconnect the client re-joins rooms and fetches missed messages by last seen id. Close sockets gradually during shutdown rather than all at once, so thousands of clients do not reconnect in the same second.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Design the retry policy for a call from the orders service to the payments service.</summary>
+  <p>First, only retry what is safe: network errors, timeouts, 502, 503, 504 and 429, never 400 or 401. The payment call must carry an idempotency key, because a timeout does not mean the charge failed. I use a short per-attempt timeout, at most two or three attempts, exponential backoff with full jitter so many clients do not retry in sync, and I honour <code>Retry-After</code>. The total time must fit inside the caller's own deadline. A circuit breaker sits around it so when payments is down we fail fast instead of piling up retries, and a retry budget limits retries to a small percentage of traffic.</p>
+  <details class="cross"><summary>Why can retries make an outage worse?</summary><p>Retries multiply load exactly when the dependency is struggling. If each of three layers retries three times, one user request can become 27 calls to the bottom service. That is a retry storm. Retry at one layer only, add jitter, cap attempts, and use a breaker and retry budget.</p></details>
+  <details class="cross"><summary>What does a circuit breaker do in half-open state?</summary><p>After the open timeout, it lets a limited number of trial requests through. If they succeed, it closes and traffic returns to normal. If one fails, it opens again and waits another timeout. That probes recovery without flooding a dependency that is still down.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the N+1 problem in GraphQL and how does DataLoader fix it?</summary>
+  <p>A query for 50 posts with their authors runs one query for posts and then the author resolver once per post, so 1 + 50 queries. DataLoader collects all <code>load(id)</code> calls made in the same tick of the event loop, then calls your batch function once with all the ids, so the authors come back in one <code>WHERE id IN (...)</code> query. It also caches by key for the rest of the request. A DataLoader must be created per request, because its cache would otherwise leak data between users and grow forever.</p>
+  <details class="cross"><summary>What contract must the batch function follow?</summary><p>It must return an array (or a promise of one) with the same length and order as the keys it received, with an <code>Error</code> or <code>null</code> in positions that were not found. The database returns rows in any order, so you map them by id and then build the result in key order.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is SSRF and how do you prevent it in a Node API that fetches user-supplied URLs?</summary>
+  <p>Server-side request forgery: an attacker makes your server send a request to a place they cannot reach themselves, such as the cloud metadata endpoint at <code>169.254.169.254</code>, internal admin services or <code>localhost</code>. Prevention: allow only specific hosts if you can; otherwise parse the URL, allow only http and https, resolve the hostname and reject private, loopback, link-local and metadata ranges, connect to the IP you checked (to defeat DNS rebinding), disable or re-check redirects, and set timeouts and size limits. At the network level, block egress from app servers to internal ranges that they do not need.</p>
+  <details class="cross"><summary>Why is checking the hostname string not enough?</summary><p>Attackers use a domain that resolves to an internal IP, decimal or hex IP notations, IPv6 forms of loopback, or a redirect from an allowed site to an internal address. Only the resolved IP at connection time is trustworthy, and redirects must be validated the same way.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Prototype pollution: what is it and how does it happen in a Node backend?</summary>
+  <p>It is an attack that adds properties to <code>Object.prototype</code>, so every object in the process suddenly has them. It happens when code merges or sets nested properties from user input without filtering keys, for example a deep merge of a JSON body containing <code>"__proto__": { "isAdmin": true }</code>. After that, <code>user.isAdmin</code> is true for objects that never had the field. Defences: validate input against a schema that rejects unknown keys, block <code>__proto__</code>, <code>constructor</code> and <code>prototype</code> in merge code, use <code>Object.create(null)</code> or <code>Map</code> for dictionaries keyed by user input, and keep libraries patched.</p>
+  <details class="cross"><summary>Does <code>JSON.parse</code> itself pollute the prototype?</summary><p>No. <code>JSON.parse</code> creates an own property named <code>__proto__</code> on the result object. The pollution happens later, when unsafe merge or assignment code copies that key with normal property assignment, which invokes the <code>__proto__</code> setter.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What should a health endpoint check? Liveness versus readiness.</summary>
+  <p>Liveness answers "is this process stuck and needing a restart?". It should be cheap and depend only on the process itself, for example the event loop responding. Readiness answers "should this instance receive traffic now?". It checks what serving needs: database pool connected, required caches warm, not shutting down. If liveness checked the database, a database outage would make the orchestrator restart every pod in a loop, which fixes nothing and adds load.</p>
+  <details class="cross"><summary>Should readiness fail when an optional dependency like the recommendation service is down?</summary><p>No. Then the whole service drops out of rotation for a feature that can degrade gracefully. Readiness checks only hard dependencies. Optional ones get timeouts, fallbacks and circuit breakers, and their health is a metric and alert, not a reason to stop serving.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Why log JSON to stdout instead of writing log files from the app?</summary>
+  <p>Structured JSON logs have fields (level, time, request id, user id, message) that a log system can index and filter, instead of text you grep. Writing to stdout follows the twelve-factor rule: the platform (Docker, Kubernetes, a log agent) collects, rotates and ships the stream, so the app does not manage files, disk space or rotation, and containers stay stateless. pino is the usual choice because it is fast and writes JSON by default.</p>
+  <details class="cross"><summary>What must never appear in logs?</summary><p>Passwords, tokens, API keys, session cookies, full card numbers and other personal data beyond what is needed. Configure redaction paths in the logger (for example <code>req.headers.authorization</code>) and avoid logging whole request bodies.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Scenario: after a deploy, some users get other users' data in responses. What could cause it in Node?</summary>
+  <p>The signature is shared mutable state across requests. Typical causes: a module-level variable holding the current user or request (overwritten by concurrent requests), a cache keyed without the user or tenant id, a DataLoader or memoization created once at module level instead of per request, a request-scoped value stored on a singleton service, or a CDN or HTTP cache storing a personalized response because <code>Cache-Control</code> was public. I would roll back first, because this is a data leak, then search the diff for module-level state and cache keys, and confirm with a test sending two concurrent requests as different users.</p>
+  <details class="cross"><summary>How do you design so this cannot happen again?</summary><p>Per-request context only through AsyncLocalStorage or parameters, never module variables. Cache keys always include the tenant and user scope for personalized data. Personalized responses send <code>Cache-Control: private, no-store</code>. Add an integration test with concurrent requests for different users, and code review rules against module-level mutable state.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Streams: why use <code>pipeline</code> instead of <code>.pipe()</code>?</summary>
+  <p><code>.pipe()</code> handles backpressure but does not forward errors or clean up: if the destination fails, the source stays open and may leak a file descriptor or a database cursor, and you need an error handler on every stream. <code>pipeline</code> (from <code>node:stream/promises</code>) connects the streams, propagates any error, destroys all streams on failure and returns a promise you can await. In an HTTP export, if the client disconnects, pipeline destroys the database cursor stream too.</p>
+  <details class="cross"><summary>What is backpressure, in one sentence?</summary><p>When the consumer is slower than the producer, <code>write()</code> returns false and the producer must pause until <code>drain</code>, so data does not pile up in memory; pipe and pipeline do that for you.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Scenario: a nightly job sends 200,000 emails through BullMQ and the email provider starts returning 429. What do you change?</summary>
+  <p>Respect the provider's limit instead of hammering it. BullMQ workers support a rate limiter option (maximum jobs per duration), so I set it below the provider's quota and limit concurrency. On 429 the job should retry with backoff, ideally honouring <code>Retry-After</code>, and BullMQ can rate-limit the whole queue from inside a worker when the provider pushes back. Jobs must be idempotent so retries do not double-send: store a sent marker per user and campaign. I also split the batch into chunks, add jitter, monitor queue depth and failed jobs, and alert if the job will not finish in its window.</p>
+  <details class="cross"><summary>Some jobs fail permanently because the address is invalid. What happens to them?</summary><p>Classify errors. Permanent failures (invalid address, 400) should not retry: throw an unrecoverable error (BullMQ has <code>UnrecoverableError</code>) or mark them done with a failure record. Only transient failures retry. Jobs that exhaust attempts stay in the failed set as a dead-letter list for inspection.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you secure a Node API against brute-force login attempts?</summary>
+  <p>Rate limit the login route per IP and per account, with the counters in Redis so all replicas share them. After several failures, add increasing delays or a temporary lock for that account, and alert on spikes. Use a slow password hash (bcrypt or argon2) so offline cracking is expensive, return the same error for unknown user and wrong password, and support MFA. The trade-off: hard per-account locks let an attacker lock a real user out, so prefer progressive delays and step-up challenges.</p>
+  <details class="cross"><summary>Why is an in-memory rate limiter not enough with 6 replicas?</summary><p>Each replica counts separately, so the real limit becomes 6 times the configured one, and it resets on every restart. A shared store such as Redis, with an atomic increment or a Lua script, gives one counter.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Cores: more processes. CPU work: worker threads. Shared state moves to Redis or the DB.</li>
+  <li>Slow under load: event loop lag decides CPU vs waiting. Profile or trace accordingly.</li>
+  <li>Leak: rising floor of heap after GC, compare heap snapshots, follow retainers.</li>
+  <li>Queues are at-least-once: jobs must be idempotent. Retry only transient errors, with jitter.</li>
+  <li>Socket.IO across servers: Redis adapter, sticky sessions for polling.</li>
+  <li>Liveness checks the process, readiness checks hard dependencies.</li>
+  <li>Data shown to the wrong user: look for module-level state and bad cache keys.</li>
+</ul></div>
+
+<h2>Practice set</h2>
+
+<p>The tasks with full solutions are spread through the sections above: worker pool, LRU cache, BullMQ email queue, Socket.IO chat with rooms, streaming CSV export, retry with backoff and jitter, circuit breaker, DataLoader-style batcher, graceful shutdown, AsyncLocalStorage logger, withTransaction, typed config and a production Dockerfile. Below are more output prediction drills and quick checks.</p>
+
+<h3>Predict the output</h3>
+
+<div class="predict">
+  <pre><code class="lang-js">import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+
+if (isMainThread) {
+  const w = new Worker(new URL(import.meta.url));
+  const buf = new ArrayBuffer(8);
+  w.postMessage(buf, [buf]);
+  console.log('main byteLength', buf.byteLength);
+} else {
+  parentPort.once('message', (b) =&gt; {
+    console.log('worker byteLength', b.byteLength);
+    process.exit(0);
+  });
+}</code></pre>
+  <details><summary>Show output and why</summary><p><code>main byteLength 0</code> then <code>worker byteLength 8</code>. The buffer is in the transfer list, so ownership moves to the worker without copying. The main thread's <code>ArrayBuffer</code> is detached at once and reports length 0. The main log prints first because the worker needs time to start. Without the transfer list the data would be copied and both sides would print 8.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">const cache = new Map();
+
+async function getUser(id) {
+  if (cache.has(id)) return cache.get(id);
+  const p = fetchUserFromDb(id);       // takes 50 ms, counts calls
+  cache.set(id, p);
+  return p;
+}
+
+await Promise.all([getUser(1), getUser(1), getUser(1)]);
+console.log('db calls', dbCalls);</code></pre>
+  <details><summary>Show output and why</summary><p><code>db calls 1</code>. The cache stores the promise, not the resolved value, and it is stored synchronously before any await. The second and third calls find the same in-flight promise. This is request coalescing, which prevents a stampede. If the code awaited first and cached the value afterwards, all three would miss and you would see 3. One bug remains: a rejected promise stays cached forever, so delete the key on failure.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">import { AsyncLocalStorage } from 'node:async_hooks';
+const als = new AsyncLocalStorage();
+
+function log(msg) {
+  console.log(als.getStore()?.id ?? 'none', msg);
+}
+
+als.run({ id: 'A' }, async () =&gt; {
+  await new Promise((r) =&gt; setTimeout(r, 20));
+  log('after timer');
+});
+als.run({ id: 'B' }, () =&gt; log('sync'));
+log('outside');</code></pre>
+  <details><summary>Show output and why</summary><p><code>B sync</code>, <code>none outside</code>, then after 20 ms <code>A after timer</code>. The first <code>run</code> starts the async function, which pauses at the await. The second <code>run</code> logs synchronously with store B. The top-level log is outside any <code>run</code>, so the store is undefined. When the timer fires, the continuation belongs to the async chain started inside <code>run({ id: 'A' })</code>, so the store is A even though B ran in between.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">process.on('SIGTERM', () =&gt; {
+  console.log('closing');
+  server.close(() =&gt; {
+    console.log('closed');
+    process.exit(0);
+  });
+});
+// One client has an open SSE stream (a response that never calls res.end()).
+// Node 22. The orchestrator sends SIGTERM, then SIGKILL 30 seconds later.</code></pre>
+  <details><summary>Show output and why</summary><p>Only <code>closing</code>, then the process is killed by SIGKILL. <code>server.close()</code> stops accepting new connections and calls its callback only when every existing connection has ended. Since Node 19 it also closes idle keep-alive connections, but the SSE connection is active: its response never ends, so the callback never runs. Fix: track long-lived responses (SSE, WebSocket) and end them on shutdown, and add a hard timer that logs and calls <code>process.exit(1)</code> before the grace period runs out.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">// pool max is 2
+const a = await pool.connect();
+const b = await pool.connect();
+try {
+  await b.query('SELECT 1');
+} finally {
+  b.release();
+}
+const c = await pool.connect();          // line X
+const d = await pool.connect();          // line Y
+console.log('got d');</code></pre>
+  <details><summary>Show output and why</summary><p>Line X succeeds immediately, because <code>b</code> was released. Line Y waits, because <code>a</code> was never released and <code>c</code> is held: both of the 2 connections are in use. With <code>connectionTimeoutMillis</code> set, line Y rejects with a timeout error after that delay; without it, it waits forever and <code>got d</code> never prints. This is a connection leak caused by the missing release of <code>a</code>.</p></details>
+</div>
+
+<h3>Quick checks</h3>
+
+<div class="quiz">
+  <p>Six pods each run 2 Node processes with a pg pool max of 10. The database has <code>max_connections</code> 100. What happens at full scale?</p>
+  <ul><li>Nothing, pools share connections across pods</li><li data-correct>Up to 120 connections are needed, so some connection attempts fail</li><li>Node automatically lowers the pool size</li><li>PostgreSQL queues the extra connections without errors</li></ul>
+  <p class="why">6 x 2 x 10 = 120, which is more than 100. Pools are per process and do not share. PostgreSQL rejects connections over the limit. Lower the pool size or add PgBouncer.</p>
+</div>
+
+<div class="quiz">
+  <p>Which NestJS piece should check that the caller has the <code>admin</code> role declared with a <code>@Roles('admin')</code> decorator?</p>
+  <ul><li>Middleware</li><li data-correct>A guard using <code>Reflector</code></li><li>A pipe</li><li>An exception filter</li></ul>
+  <p class="why">Guards run before the handler, receive the <code>ExecutionContext</code> and can read route metadata through <code>Reflector</code>. Middleware does not know which handler will run.</p>
+</div>
+
+<div class="quiz">
+  <p>In the NestJS request lifecycle, which runs first?</p>
+  <ul><li>Pipes</li><li>Interceptors</li><li data-correct>Guards</li><li>Exception filters</li></ul>
+  <p class="why">Order: middleware, guards, interceptors (before), pipes, handler, interceptors (after), filters on error.</p>
+</div>
+
+<div class="quiz">
+  <p>What does running <code>node server.ts</code> with native type stripping NOT do?</p>
+  <ul><li>Remove type annotations</li><li data-correct>Report type errors</li><li>Run the resulting JavaScript</li><li>Support <code>import type</code></li></ul>
+  <p class="why">Type stripping only erases types. Type checking needs <code>tsc --noEmit</code>, which belongs in CI.</p>
+</div>
+
+<div class="quiz">
+  <p>Why should the Dockerfile copy <code>package.json</code> and the lockfile before the rest of the source?</p>
+  <ul><li>npm cannot read files copied later</li><li data-correct>So the <code>npm ci</code> layer stays cached when only source code changes</li><li>It makes the image run as non-root</li><li>It is required for multi-stage builds</li></ul>
+  <p class="why">Docker reuses a layer if its inputs did not change. Dependencies change much less often than code.</p>
+</div>
+
+<div class="quiz">
+  <p>Which change is safe to deploy while old and new versions of the service run at the same time?</p>
+  <ul><li>Renaming a column in one migration</li><li>Removing a field from a queue message</li><li data-correct>Adding a nullable column that old code ignores</li><li>Changing an endpoint's response field type</li></ul>
+  <p class="why">Additive changes are backward compatible. Renames and removals need expand and contract over several deploys.</p>
+</div>
+
+<div class="quiz">
+  <p>A k6 run reports average latency 90 ms and p99 2.8 s. What is the right conclusion?</p>
+  <ul><li>The service is fast; the average is what users feel</li><li data-correct>A tail of requests is very slow and needs investigation</li><li>k6 measured wrongly</li><li>p99 is not important for APIs</li></ul>
+  <p class="why">1 in 100 requests takes almost 3 seconds. Users who make many calls hit that tail often. Look for pool waits, GC pauses, cold caches or slow queries.</p>
+</div>
+
+<div class="quiz">
+  <p>In a serverless function, where should you create the database client?</p>
+  <ul><li>Inside the handler, for every invocation</li><li data-correct>At module scope, so warm invocations reuse it</li><li>In a <code>setTimeout</code> after the response</li><li>It does not matter</li></ul>
+  <p class="why">Module scope runs once per cold start and is reused by warm invocations. Keep the pool tiny and use a proxy because many instances run in parallel.</p>
+</div>
+
+<div class="quiz">
+  <p>Inside a Prisma interactive transaction <code>prisma.$transaction(async (tx) =&gt; ...)</code>, a developer calls <code>prisma.user.update(...)</code> instead of <code>tx.user.update(...)</code>. What happens if the transaction then fails?</p>
+  <ul><li>Both updates are rolled back</li><li data-correct>The <code>prisma.user.update</code> stays committed because it ran outside the transaction</li><li>Prisma throws a compile error</li><li>The whole database is locked</li></ul>
+  <p class="why">Only statements run through the transaction handle belong to the transaction. The global client used another connection.</p>
+</div>
+
+<div class="quiz">
+  <p>Which error should a retry wrapper around an HTTP call NOT retry?</p>
+  <ul><li>503 Service Unavailable</li><li>A connection reset</li><li>429 Too Many Requests</li><li data-correct>400 Bad Request</li></ul>
+  <p class="why">400 means the request itself is wrong. Sending it again gives the same result. Retry transient failures only.</p>
+</div>
+
+<div class="scenario">
+  <h4>Deploys drop WebSocket users and spike database connections</h4>
+  <p><b>Situation:</b> every deploy of the chat service disconnects 40,000 sockets at once; they all reconnect within 2 seconds, each reconnect loads the user's rooms from PostgreSQL, and the database hits its connection limit. <b>How to investigate:</b> correlate deploy times with reconnect counts, database connections and pool waiting counts; check the client reconnect settings. <b>Fix:</b> close sockets gradually during shutdown, use client reconnect with randomized backoff, cache room membership in Redis so reconnects do not hit the database, keep pool sizes bounded, and roll pods out one at a time. <b>What to say:</b> "A deploy is a thundering herd of reconnects. I spread the reconnects in time and make each reconnect cheap."</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Transfer list detaches the sender's ArrayBuffer.</li>
+  <li>Cache the promise, not the value, to coalesce concurrent misses. Evict on rejection.</li>
+  <li>AsyncLocalStorage follows the async chain, not the wall clock.</li>
+  <li><code>server.close()</code> waits for active connections: end long-lived streams and force-exit on a timer.</li>
+  <li>Every <code>pool.connect()</code> needs a <code>release()</code> in <code>finally</code>.</li>
+</ul></div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Scale with processes (cluster, PM2, replicas). Keep processes stateless; shared state in Redis or the DB.</li>
+  <li>CPU work goes to a worker pool. Transfer buffers instead of copying.</li>
+  <li>Event loop lag tells blocking from waiting. CPU profile and flame graph for blocking; traces and pool metrics for waiting.</li>
+  <li>Leak = heap floor rising after GC. Compare heap snapshots. Usual suspects: unbounded maps, listeners, timers, closures.</li>
+  <li>Cache-aside with TTL and jitter, delete on write, coalesce misses to stop stampedes.</li>
+  <li>Queues are at-least-once: idempotent jobs, retries with backoff, dead-letter for permanent failures.</li>
+  <li>Socket.IO across servers: Redis adapter; heartbeats; clients reconnect with backoff.</li>
+  <li>Streams: <code>pipeline</code> for errors, cleanup and backpressure. SSE for one-way streaming like LLM tokens.</li>
+  <li>Between services: timeouts, retry only transient errors with jitter, circuit breaker, idempotency keys, sagas.</li>
+  <li>GraphQL N+1: DataLoader per request.</li>
+  <li>Security: parameterized queries, SSRF allow lists and IP checks, block prototype keys, rate limit in Redis, secrets outside code.</li>
+  <li>Reliability: graceful SIGTERM, liveness vs readiness, crash on unknown errors and restart.</li>
+  <li>Observability: JSON logs to stdout, correlation id via AsyncLocalStorage, golden signals, OpenTelemetry traces.</li>
+  <li>Config from env, validated at startup. DB pool sized against <code>max_connections</code>, short transactions on one connection, expand and contract migrations.</li>
+  <li>Tests: integration with a real DB is the backbone; k6 and autocannon for load; await async assertions.</li>
+  <li>TypeScript: types are erased, validate boundaries, <code>tsc --noEmit</code> in CI. NestJS: middleware, guards, interceptors, pipes, handler, filters.</li>
+  <li>Deploy: multi-stage image, non-root, <code>node</code> as CMD, readiness plus graceful shutdown, rolling or canary, cold starts in serverless.</li>
+</ul></div>
+
+<table>
+  <tr><th>Topic</th><th>Core idea</th><th>Tool or API</th><th>Classic trap</th></tr>
+  <tr><td>Scaling</td><td>One process per core, many replicas</td><td><code>cluster</code>, PM2, Kubernetes replicas</td><td>In-memory sessions break with more than one process</td></tr>
+  <tr><td>Worker threads</td><td>CPU work off the event loop</td><td><code>node:worker_threads</code>, piscina</td><td>Creating a new worker per request</td></tr>
+  <tr><td>Performance</td><td>Measure before fixing</td><td>Event loop lag, <code>--cpu-prof</code>, flame graphs</td><td>Sync crypto, huge JSON, regex backtracking</td></tr>
+  <tr><td>Memory</td><td>Find what retains objects</td><td>Heap snapshots, <code>--max-old-space-size</code></td><td>Raising the heap limit to hide a leak</td></tr>
+  <tr><td>Caching</td><td>Cache-aside with TTL</td><td>LRU in memory, Redis</td><td>Stampede when a hot key expires</td></tr>
+  <tr><td>Queues</td><td>Move slow work out of requests</td><td>BullMQ with Redis</td><td>Non-idempotent jobs run twice</td></tr>
+  <tr><td>Real-time</td><td>Persistent two-way connection</td><td><code>ws</code>, Socket.IO, Redis adapter, SSE</td><td>Rooms only work on one server without an adapter</td></tr>
+  <tr><td>Streams</td><td>Constant memory for big data</td><td><code>pipeline</code>, cursors, SSE</td><td><code>.pipe()</code> leaks on errors</td></tr>
+  <tr><td>Microservices</td><td>Fail fast, retry carefully</td><td>Timeouts, backoff with jitter, circuit breaker, saga</td><td>Retry storms across layers</td></tr>
+  <tr><td>GraphQL</td><td>Batch per tick</td><td>DataLoader per request</td><td>Global DataLoader leaks data between users</td></tr>
+  <tr><td>Security</td><td>Never trust input</td><td>Parameterized queries, helmet, rate limits</td><td>SSRF to the metadata endpoint, prototype pollution</td></tr>
+  <tr><td>Reliability</td><td>Clean handover on deploy</td><td>SIGTERM handler, readiness probe</td><td>Liveness probe that checks the database</td></tr>
+  <tr><td>Observability</td><td>Logs, metrics, traces linked by id</td><td>pino, AsyncLocalStorage, Prometheus, OpenTelemetry</td><td>High-cardinality metric labels</td></tr>
+  <tr><td>Config</td><td>One build, config from env</td><td>zod validation, <code>--env-file</code></td><td><code>"false"</code> is truthy</td></tr>
+  <tr><td>Database</td><td>Bounded pool, short transactions</td><td><code>pg.Pool</code>, Prisma, Drizzle, TypeORM, Mongoose</td><td><code>pool.query('BEGIN')</code> on random connections</td></tr>
+  <tr><td>Testing</td><td>Real DB integration tests</td><td><code>node:test</code>, Vitest, Supertest, Pact, k6</td><td>Unawaited async assertions, mocked repositories</td></tr>
+  <tr><td>TypeScript</td><td>Types vanish at run time</td><td><code>tsc --noEmit</code>, zod, NodeNext</td><td><code>req.body as T</code> treated as validation</td></tr>
+  <tr><td>NestJS</td><td>Structured DI framework</td><td>Modules, guards, pipes, interceptors, filters</td><td>Auth in middleware cannot see route metadata</td></tr>
+  <tr><td>Deployment</td><td>Small image, safe rollout</td><td>Multi-stage Dockerfile, CI/CD, canary</td><td><code>CMD npm start</code> swallows SIGTERM</td></tr>
+</table>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

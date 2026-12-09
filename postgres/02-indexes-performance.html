@@ -1257,3 +1257,2019 @@ UPDATE users SET email = 'new@example.com' WHERE id = 7;       -- B
   <li><code>CREATE INDEX CONCURRENTLY</code> on live tables. A failed build leaves an INVALID index.</li>
 </ul></div>
 
+<h2>EXPLAIN and EXPLAIN ANALYZE</h2>
+
+<div class="analogy"><p>EXPLAIN is the route the taxi driver plans before leaving: "highway, then exit 12, about 25 minutes". EXPLAIN ANALYZE is the trip log after driving: "highway took 40 minutes because of a jam". You learn the most by comparing the plan with the log, line by line.</p></div>
+
+<p><code>EXPLAIN</code> shows the plan the planner chose, with its <b>estimates</b>. It does not run the query. <code>EXPLAIN ANALYZE</code> <b>runs</b> the query, throws the result rows away, and prints the same plan with <b>real</b> numbers next to the estimates. On PostgreSQL 18, <code>EXPLAIN ANALYZE</code> also prints buffer counts by default. On older versions you write <code>EXPLAIN (ANALYZE, BUFFERS)</code>.</p>
+
+<table>
+  <tr><th>Option</th><th>What it adds</th></tr>
+  <tr><td><code>ANALYZE</code></td><td>Runs the query. Adds actual time, actual rows and loops per node.</td></tr>
+  <tr><td><code>BUFFERS</code></td><td>Pages found in the cache (hit), read from disk or OS cache (read), dirtied and written. On by default with ANALYZE in PostgreSQL 18.</td></tr>
+  <tr><td><code>VERBOSE</code></td><td>Output columns of each node, schema-qualified names, worker details.</td></tr>
+  <tr><td><code>SETTINGS</code></td><td>Planner settings that differ from the defaults. Useful when you paste a plan to a colleague.</td></tr>
+  <tr><td><code>WAL</code></td><td>WAL records and bytes produced (for writes).</td></tr>
+  <tr><td><code>COSTS OFF</code>, <code>TIMING OFF</code></td><td>Shorter output. TIMING OFF also lowers the measuring overhead on very fast nodes.</td></tr>
+  <tr><td><code>FORMAT JSON</code></td><td>Machine-readable output for plan visualizer tools.</td></tr>
+  <tr><td><code>SERIALIZE</code>, <code>MEMORY</code></td><td>PostgreSQL 17 and later: time to convert result rows to the wire format, and planner memory.</td></tr>
+</table>
+
+<div class="warn"><p><code>EXPLAIN ANALYZE</code> really executes the statement. <code>EXPLAIN ANALYZE DELETE FROM orders</code> deletes the rows. For writes, wrap it: <code>BEGIN; EXPLAIN ANALYZE UPDATE ...; ROLLBACK;</code>. The locks are still taken while it runs.</p></div>
+
+<h3>Anatomy of one plan line</h3>
+
+<figure class="fig">
+  <svg viewBox="0 0 690 250" width="690" role="img" aria-label="Parts of one EXPLAIN ANALYZE plan node line">
+    <rect class="svg-box" x="10" y="20" width="670" height="44" rx="8"/>
+    <text class="svg-txt" x="20" y="47" font-family="monospace" font-size="12">Bitmap Heap Scan on orders o (cost=4.51..47.37 rows=11 width=18) (actual time=0.004..0.007 rows=8.44 loops=9)</text>
+    <path class="svg-line" d="M70 64 V110"/><rect class="svg-acc" x="10" y="110" width="130" height="50" rx="6"/>
+    <text class="svg-txt" x="75" y="131" text-anchor="middle">node type</text><text class="svg-dim" x="75" y="150" text-anchor="middle">what it does</text>
+    <path class="svg-line" d="M250 64 V110"/><rect class="svg-acc" x="160" y="110" width="170" height="50" rx="6"/>
+    <text class="svg-txt" x="245" y="131" text-anchor="middle">cost=startup..total</text><text class="svg-dim" x="245" y="150" text-anchor="middle">estimate, not time</text>
+    <path class="svg-line" d="M330 64 L380 110"/><rect class="svg-warn" x="345" y="110" width="140" height="50" rx="6"/>
+    <text class="svg-txt" x="415" y="131" text-anchor="middle">rows / width</text><text class="svg-dim" x="415" y="150" text-anchor="middle">estimated rows, bytes</text>
+    <path class="svg-line" d="M480 64 V110"/><rect class="svg-ok" x="500" y="110" width="180" height="50" rx="6"/>
+    <text class="svg-txt" x="590" y="131" text-anchor="middle">actual time first..last</text><text class="svg-dim" x="590" y="150" text-anchor="middle">ms, per loop</text>
+    <path class="svg-line" d="M640 64 L640 110"/>
+    <rect class="svg-ok" x="420" y="180" width="260" height="56" rx="6"/>
+    <text class="svg-txt" x="550" y="202" text-anchor="middle">rows=8.44 loops=9</text>
+    <text class="svg-dim" x="550" y="222" text-anchor="middle">average per loop: total = 8.44 × 9 = 76</text>
+    <text class="svg-dim" x="20" y="205">Compare estimated rows (11) with actual rows (8.44 per loop).</text>
+    <text class="svg-dim" x="20" y="225">Close, so the planner understood this node.</text>
+  </svg>
+  <figcaption>Every node has the same parts. The estimate is in the first brackets, the reality in the second.</figcaption>
+</figure>
+
+<ul>
+  <li><b>cost=4.51..47.37</b>: startup cost (work before the first row can be returned) and total cost (work to return all rows). Units are the planner's cost units from the earlier section. A Sort has a high startup cost because it must read all input before it returns the first row.</li>
+  <li><b>rows=11</b>: estimated rows this node returns, per loop. <b>width=18</b>: estimated average row size in bytes.</li>
+  <li><b>actual time=0.004..0.007</b>: milliseconds until the first row and until the last row, <b>per loop</b>. It includes the time of the child nodes.</li>
+  <li><b>rows=8.44</b>: actual rows, <b>averaged per loop</b>. PostgreSQL 18 prints two decimals here. Older versions round to a whole number, which can show <code>rows=0</code> for a node that returned rows in some loops.</li>
+  <li><b>loops=9</b>: how many times this node ran. Inside a nested loop the inner side runs once per outer row. Multiply time and rows by loops to get totals.</li>
+</ul>
+
+<h3>Reading a plan: inside out, bottom up</h3>
+<p>A plan is a tree. The most indented nodes are the leaves: they read tables. Each parent consumes the rows of its children. So you read from the deepest nodes upward, and you read sibling children of a join in order: the first child is the <b>outer</b> side, the second the <b>inner</b> side.</p>
+
+<pre><code class="lang-sql">EXPLAIN ANALYZE
+SELECT c.name, o.id, o.order_date, o.total
+FROM customers c JOIN orders o ON o.customer_id = c.id
+WHERE c.city = 'Pune' AND c.signup_date = '2023-01-01';</code></pre>
+<pre><code class="lang-text">Nested Loop  (cost=4.51..3099.78 rows=120 width=28) (actual time=2.919..3.957 rows=76.00 loops=1)
+  Buffers: shared hit=100 read=1033
+  ->  Seq Scan on customers c  (cost=0.00..2530.00 rows=12 width=18) (actual time=2.902..3.889 rows=9.00 loops=1)
+        Filter: ((city = 'Pune'::text) AND (signup_date = '2023-01-01'::date))
+        Rows Removed by Filter: 99991
+        Buffers: shared read=1030
+  ->  Bitmap Heap Scan on orders o  (cost=4.51..47.37 rows=11 width=18) (actual time=0.004..0.007 rows=8.44 loops=9)
+        Recheck Cond: (c.id = customer_id)
+        Heap Blocks: exact=76
+        Buffers: shared hit=100 read=3
+        ->  Bitmap Index Scan on orders_customer_id_idx  (cost=0.00..4.51 rows=11 width=0) (actual time=0.002..0.002 rows=8.44 loops=9)
+              Index Cond: (customer_id = c.id)
+              Index Searches: 9
+              Buffers: shared hit=24 read=3
+Planning Time: 1.213 ms
+Execution Time: 3.978 ms</code></pre>
+
+<ul class="tree">
+  <li><b>Nested Loop</b> <i>4. joins each customer to its orders: 76 rows out</i>
+    <ul>
+      <li><span>Seq Scan on customers</span> <i>1. outer side: reads 1,030 pages, keeps 9 customers</i></li>
+      <li><span>Bitmap Heap Scan on orders</span> <i>3. runs 9 times, once per customer</i>
+        <ul><li><span>Bitmap Index Scan on orders_customer_id_idx</span> <i>2. finds the order locations for one customer</i></li></ul>
+      </li>
+    </ul>
+  </li>
+</ul>
+
+<p>What this plan tells you: nearly all the time (3.9 of 4.0 ms) and nearly all the page reads (1,030 of 1,133) are in the sequential scan of <code>customers</code>, which throws away 99,991 rows. The join side is cheap. If this query is hot, the fix is an index for the customer filter, for example on <code>(signup_date, city)</code>. Indexing <code>orders</code> further would change nothing.</p>
+
+<div class="key"><p>Three questions for every plan. <b>Where is the time?</b> (actual time × loops, find the node whose own time is large). <b>Where are the pages?</b> (Buffers). <b>Where is the estimate wrong?</b> (estimated rows against actual rows, a factor of 10 or more is a red flag). The third question usually explains the first two.</p></div>
+
+<h3>Buffers: the most honest number</h3>
+<p>Time depends on the cache, the laptop and the load. Pages do not. <code>Buffers: shared hit=100 read=1033</code> means 100 pages were found in Postgres's own cache (shared buffers) and 1,033 had to be requested from the operating system, which may still have them in its file cache or may go to disk. Other counters:</p>
+<ul>
+  <li><b>dirtied</b>: pages this query modified in the cache. <b>written</b>: pages this query had to write out itself to free cache space.</li>
+  <li><b>temp read / written</b>: pages of temporary files. A sort or hash that did not fit in <code>work_mem</code> spilled to disk.</li>
+  <li><b>local</b>: pages of temporary tables.</li>
+</ul>
+<p>A plan that reads 20 pages is fast on any hardware. A plan that reads 500,000 pages is slow on any hardware, even if it looks fast today because everything is cached.</p>
+
+<h3>Scan nodes</h3>
+<table>
+  <tr><th>Node</th><th>What it does</th><th>Typical for</th></tr>
+  <tr><td><b>Seq Scan</b></td><td>Reads every page, tests <code>Filter</code> on every row.</td><td>Small tables, conditions that keep many rows, no usable index.</td></tr>
+  <tr><td><b>Index Scan</b></td><td>Walks the index in order, fetches each matching heap row right away.</td><td>Few rows, or rows needed in index order (ORDER BY, LIMIT).</td></tr>
+  <tr><td><b>Index Only Scan</b></td><td>Reads only the index. Visits the heap only for pages not marked all-visible (<code>Heap Fetches</code>).</td><td>Covering indexes on well-vacuumed tables.</td></tr>
+  <tr><td><b>Bitmap Index Scan</b> + <b>Bitmap Heap Scan</b></td><td>First collects all matching row locations from the index into a bitmap sorted by page, then reads each needed heap page once, in physical order.</td><td>A medium number of rows: too many for random fetches, too few for a full scan. Also combining indexes.</td></tr>
+  <tr><td><b>BitmapAnd / BitmapOr</b></td><td>Intersects or unites bitmaps from several indexes.</td><td><code>a = 1 AND b = 2</code> or <code>a = 1 OR b = 2</code> with separate indexes.</td></tr>
+</table>
+
+<p><b>Exact and lossy bitmaps.</b> If the bitmap fits in <code>work_mem</code> it stores each row location: <code>Heap Blocks: exact=76</code>. If it does not fit, it keeps only "this page has matches": <code>Heap Blocks: lossy=256</code>, and every row on those pages must be checked again against the condition. That is the <code>Recheck Cond</code> line and <code>Rows Removed by Index Recheck</code>. You saw a lossy bitmap with the BRIN index earlier.</p>
+
+<pre><code class="lang-sql">-- Two separate indexes combined with BitmapOr
+EXPLAIN ANALYZE SELECT id FROM orders WHERE customer_id = 4242 OR order_date = '2024-02-01';</code></pre>
+<pre><code class="lang-text">Bitmap Heap Scan on orders  (cost=16.91..2790.90 rows=1007 width=4) (actual time=0.014..0.049 rows=1011.00 loops=1)
+  Recheck Cond: ((customer_id = 4242) OR (order_date = '2024-02-01'::date))
+  Heap Blocks: exact=19
+  Buffers: shared hit=26
+  ->  BitmapOr  (cost=16.91..16.91 rows=1007 width=0) (actual time=0.011..0.012 rows=0.00 loops=1)
+        Buffers: shared hit=7
+        ->  Bitmap Index Scan on orders_customer_id_idx  (cost=0.00..4.51 rows=11 width=0) (actual time=0.001..0.001 rows=11.00 loops=1)
+              Index Cond: (customer_id = 4242)
+              Index Searches: 1
+              Buffers: shared hit=3
+        ->  Bitmap Index Scan on orders_order_date_idx  (cost=0.00..11.89 rows=996 width=0) (actual time=0.010..0.010 rows=1000.00 loops=1)
+              Index Cond: (order_date = '2024-02-01'::date)
+              Index Searches: 1
+              Buffers: shared hit=4
+Planning Time: 0.013 ms
+Execution Time: 0.114 ms</code></pre>
+<p>The BitmapOr node shows <code>rows=0.00</code>. That is normal: bitmap nodes pass a bitmap, not rows, so they do not count rows.</p>
+
+<h3>Join algorithms</h3>
+
+<figure class="fig">
+  <svg viewBox="0 0 690 270" width="690" role="img" aria-label="Nested loop, hash join and merge join side by side">
+    <text class="svg-txt" x="115" y="22" text-anchor="middle">Nested Loop</text>
+    <rect class="svg-box" x="20" y="40" width="70" height="150" rx="6"/><text class="svg-dim" x="55" y="58" text-anchor="middle">outer</text>
+    <rect class="svg-acc" x="28" y="70" width="54" height="22" rx="4"/><text class="svg-txt" x="55" y="86" text-anchor="middle">row 1</text>
+    <rect class="svg-box" x="28" y="98" width="54" height="22" rx="4"/><text class="svg-txt" x="55" y="114" text-anchor="middle">row 2</text>
+    <rect class="svg-box" x="140" y="40" width="80" height="150" rx="6"/><text class="svg-dim" x="180" y="58" text-anchor="middle">inner</text>
+    <text class="svg-dim" x="180" y="100" text-anchor="middle">index</text><text class="svg-dim" x="180" y="118" text-anchor="middle">lookup</text>
+    <path class="svg-flow" d="M82 81 H140"/>
+    <text class="svg-dim" x="115" y="215" text-anchor="middle">for each outer row,</text><text class="svg-dim" x="115" y="233" text-anchor="middle">search the inner side</text>
+    <text class="svg-dim" x="115" y="251" text-anchor="middle">cost ≈ outer × lookup</text>
+
+    <text class="svg-txt" x="345" y="22" text-anchor="middle">Hash Join</text>
+    <rect class="svg-box" x="250" y="40" width="70" height="150" rx="6"/><text class="svg-dim" x="285" y="58" text-anchor="middle">probe</text>
+    <rect class="svg-acc" x="370" y="40" width="80" height="150" rx="6"/><text class="svg-txt" x="410" y="58" text-anchor="middle">hash</text>
+    <text class="svg-dim" x="410" y="80" text-anchor="middle">table</text>
+    <rect class="svg-box" x="380" y="92" width="60" height="18" rx="3"/><rect class="svg-box" x="380" y="114" width="60" height="18" rx="3"/><rect class="svg-box" x="380" y="136" width="60" height="18" rx="3"/>
+    <path class="svg-flow" d="M320 100 H380"/>
+    <text class="svg-dim" x="345" y="215" text-anchor="middle">build a hash table on the</text><text class="svg-dim" x="345" y="233" text-anchor="middle">smaller input, stream the other</text>
+    <text class="svg-dim" x="345" y="251" text-anchor="middle">cost ≈ A + B, needs memory</text>
+
+    <text class="svg-txt" x="580" y="22" text-anchor="middle">Merge Join</text>
+    <rect class="svg-box" x="490" y="40" width="70" height="150" rx="6"/><text class="svg-dim" x="525" y="58" text-anchor="middle">sorted A</text>
+    <rect class="svg-box" x="600" y="40" width="70" height="150" rx="6"/><text class="svg-dim" x="635" y="58" text-anchor="middle">sorted B</text>
+    <text class="svg-txt" x="525" y="90" text-anchor="middle">1</text><text class="svg-txt" x="525" y="115" text-anchor="middle">2</text><text class="svg-txt" x="525" y="140" text-anchor="middle">3</text>
+    <text class="svg-txt" x="635" y="90" text-anchor="middle">1</text><text class="svg-txt" x="635" y="115" text-anchor="middle">2</text><text class="svg-txt" x="635" y="140" text-anchor="middle">3</text>
+    <path class="svg-flow" d="M540 86 H620"/><path class="svg-flow" d="M540 111 H620"/>
+    <text class="svg-dim" x="580" y="215" text-anchor="middle">walk both sorted inputs</text><text class="svg-dim" x="580" y="233" text-anchor="middle">side by side, like a zipper</text>
+    <text class="svg-dim" x="580" y="251" text-anchor="middle">cost ≈ A + B (+ sorts)</text>
+  </svg>
+  <figcaption>The three ways Postgres joins two inputs. The planner picks one per join by estimated cost.</figcaption>
+</figure>
+
+<table>
+  <tr><th>Algorithm</th><th>Best when</th><th>Weak when</th><th>Join types</th></tr>
+  <tr><td><b>Nested Loop</b></td><td>The outer side is small and the inner side has an index on the join key. Returns the first row immediately: good with LIMIT.</td><td>The outer side is large. 100,000 outer rows mean 100,000 index probes.</td><td>Any condition, also <code>&lt;</code>, <code>&gt;</code>, <code>LIKE</code>.</td></tr>
+  <tr><td><b>Hash Join</b></td><td>Large unsorted inputs joined on <code>=</code>. One pass over each side.</td><td>The hash table does not fit in <code>work_mem × hash_mem_multiplier</code>: it splits into batches and spills to disk.</td><td>Equality only.</td></tr>
+  <tr><td><b>Merge Join</b></td><td>Both inputs already sorted on the join key, usually by indexes. Large inputs, no memory needed for a hash table.</td><td>Inputs need explicit sorts first.</td><td>Equality (merge-joinable operators).</td></tr>
+</table>
+
+<p><b>Hash join</b>, all orders with their customer, grouped by city:</p>
+<pre><code class="lang-sql">EXPLAIN ANALYZE SELECT c.city, count(*), sum(o.total)
+FROM orders o JOIN customers c ON c.id = o.customer_id
+GROUP BY c.city;</code></pre>
+<pre><code class="lang-text">HashAggregate  (cost=30758.11..30758.21 rows=8 width=47) (actual time=208.672..208.674 rows=8.00 loops=1)
+  Group Key: c.city
+  Batches: 1  Memory Usage: 32kB
+  Buffers: shared hit=8383
+  ->  Hash Join  (cost=3280.00..23258.11 rows=1000000 width=13) (actual time=9.101..132.422 rows=1000000.00 loops=1)
+        Hash Cond: (o.customer_id = c.id)
+        Buffers: shared hit=8383
+        ->  Seq Scan on orders o  (cost=0.00..17353.00 rows=1000000 width=10) (actual time=0.002..21.021 rows=1000000.00 loops=1)
+              Buffers: shared hit=7353
+        ->  Hash  (cost=2030.00..2030.00 rows=100000 width=11) (actual time=9.090..9.090 rows=100000.00 loops=1)
+              Buckets: 131072  Batches: 1  Memory Usage: 5418kB
+              Buffers: shared hit=1030
+              ->  Seq Scan on customers c  (cost=0.00..2030.00 rows=100000 width=11) (actual time=0.002..4.460 rows=100000.00 loops=1)
+                    Buffers: shared hit=1030
+Planning Time: 0.074 ms
+Execution Time: 208.872 ms</code></pre>
+<p>Read it bottom up: scan all customers and build a hash table on <code>id</code> (the <code>Hash</code> node, 5.4 MB, <code>Batches: 1</code> means it fit in memory). Then stream all orders and probe the hash table for each one. Finally group 1,000,000 joined rows into 8 cities. Every row is needed, so two sequential scans are the right access paths.</p>
+
+<p><b>Merge join</b>, two inputs that are both read in key order from their primary key indexes:</p>
+<pre><code class="lang-sql">EXPLAIN (ANALYZE, COSTS OFF) SELECT o.id, oi.product_id
+FROM orders o JOIN order_items oi ON oi.order_id = o.id
+WHERE o.id &lt;= 50000 AND oi.order_id &lt;= 50000;</code></pre>
+<pre><code class="lang-text">Merge Join (actual time=0.032..17.455 rows=100000.00 loops=1)
+  Merge Cond: (o.id = oi.order_id)
+  ->  Index Only Scan using orders_pkey on orders o (actual time=0.015..2.611 rows=50000.00 loops=1)
+        Index Cond: (id &lt;= 50000)
+        Heap Fetches: 0
+        Index Searches: 1
+        Buffers: shared hit=140
+  ->  Index Only Scan using order_items_pkey on order_items oi (actual time=0.015..5.444 rows=100000.00 loops=1)
+        Index Cond: (order_id &lt;= 50000)
+        Heap Fetches: 0
+        Index Searches: 1
+        Buffers: shared hit=413
+Planning Time: 0.159 ms
+Execution Time: 19.739 ms</code></pre>
+<p>Both sides come out sorted by the join key, so the executor walks them together. No hash table, no sort. Note the condition is written on both tables. With the condition only on <code>o.id</code>, this run chose a hash join over a full scan of <code>order_items</code> instead (131 ms). The planner does not derive <code>oi.order_id &lt;= 50000</code> from <code>o.id &lt;= 50000</code> for range conditions. It does this only for equalities.</p>
+
+<p><b>Nested loop</b>: the first plan of this section. Nine customers on the outer side, nine index probes on the inner side. You will also meet <b>Memoize</b> (PostgreSQL 14 and later): a cache placed above the inner side of a nested loop. When the same join key repeats on the outer side, the inner result is reused instead of probed again. Look for <code>Hits</code> and <code>Misses</code> on that node.</p>
+
+<h3>Sort and work_mem</h3>
+<p><code>work_mem</code> (default 4 MB) is the memory one sort or hash operation may use before it spills to temporary files. A sort node reports its method:</p>
+<table>
+  <tr><th>Sort Method</th><th>Meaning</th></tr>
+  <tr><td><code>quicksort  Memory: ...</code></td><td>All rows fit in work_mem and were sorted in memory.</td></tr>
+  <tr><td><code>top-N heapsort  Memory: ...</code></td><td>With LIMIT, only the best N rows are kept in a small heap. Very cheap in memory.</td></tr>
+  <tr><td><code>external merge  Disk: ...</code></td><td>Did not fit. Sorted runs were written to temp files and merged. Much slower.</td></tr>
+  <tr><td><code>Incremental Sort</code> (node name)</td><td>Input is already sorted on a prefix of the keys. Only groups with equal prefixes are sorted.</td></tr>
+</table>
+<pre><code class="lang-sql">SET work_mem = '4MB';
+EXPLAIN ANALYZE SELECT id, customer_id, total FROM orders ORDER BY total DESC;</code></pre>
+<pre><code class="lang-text">Sort  (cost=134101.34..136601.34 rows=1000000 width=14) (actual time=270.171..397.880 rows=1000000.00 loops=1)
+  Sort Key: total DESC
+  Sort Method: external merge  Disk: 24544kB
+  Buffers: shared hit=7138 read=218, temp read=3068 written=3082
+  ->  Seq Scan on orders  (cost=0.00..17353.00 rows=1000000 width=14) (actual time=0.008..69.021 rows=1000000.00 loops=1)
+        Buffers: shared hit=7135 read=218
+Planning Time: 0.044 ms
+Execution Time: 422.981 ms</code></pre>
+<pre><code class="lang-sql">SET work_mem = '128MB';
+EXPLAIN ANALYZE SELECT id, customer_id, total FROM orders ORDER BY total DESC;</code></pre>
+<pre><code class="lang-text">Sort  (cost=117010.84..119510.84 rows=1000000 width=14) (actual time=214.627..243.563 rows=1000000.00 loops=1)
+  Sort Key: total DESC
+  Sort Method: quicksort  Memory: 55827kB
+  Buffers: shared hit=7229 read=124
+  ->  Seq Scan on orders  (cost=0.00..17353.00 rows=1000000 width=14) (actual time=0.008..40.933 rows=1000000.00 loops=1)
+        Buffers: shared hit=7229 read=124
+Planning Time: 0.027 ms
+Execution Time: 260.354 ms</code></pre>
+<p>The disk sort wrote 24 MB of temp files. The in-memory sort needed 55 MB: in-memory sorting has overhead per row, so it needs more memory than the on-disk size suggests. With <code>LIMIT 10</code> no setting is needed:</p>
+<pre><code class="lang-text">Limit  (cost=38962.64..38962.67 rows=10 width=14) (actual time=96.718..96.720 rows=10.00 loops=1)
+  ->  Sort  (cost=38962.64..41462.64 rows=1000000 width=14) (actual time=96.717..96.719 rows=10.00 loops=1)
+        Sort Key: total DESC
+        Sort Method: top-N heapsort  Memory: 25kB
+        ->  Seq Scan on orders  (cost=0.00..17353.00 rows=1000000 width=14) (actual time=0.004..44.332 rows=1000000.00 loops=1)</code></pre>
+
+<div class="warn"><p><code>work_mem</code> is <b>per operation, per process</b>, not per query or per server. A query with three sorts and two hashes may use five times work_mem, hash nodes may use <code>hash_mem_multiplier</code> (default 2) times more, and each parallel worker gets its own. With 200 connections, a global <code>work_mem = 256MB</code> can exhaust the server's RAM. Raise it per session or per role for the reporting job: <code>SET work_mem = '256MB'</code> or <code>ALTER ROLE reporting SET work_mem = '256MB'</code>.</p></div>
+
+<h3>Aggregation nodes</h3>
+<ul>
+  <li><b>Aggregate</b>: one result row for the whole input, as in <code>count(*)</code> without <code>GROUP BY</code>.</li>
+  <li><b>HashAggregate</b>: builds a hash table with one entry per group. Input in any order. Since PostgreSQL 13 it can spill to disk: <code>Batches</code> greater than 1 and <code>Disk Usage</code> mean it did not fit in memory.</li>
+  <li><b>GroupAggregate</b>: input already sorted by the group key (from an index or a Sort node). Emits each group as soon as the key changes. Needs almost no memory.</li>
+  <li><b>Partial / Finalize Aggregate</b>: the parallel version, explained next.</li>
+</ul>
+<pre><code class="lang-sql">EXPLAIN ANALYZE SELECT status, count(*), avg(total) FROM orders GROUP BY status;</code></pre>
+<pre><code class="lang-text">HashAggregate  (cost=24853.00..24853.05 rows=4 width=49) (actual time=114.707..114.708 rows=4.00 loops=1)
+  Group Key: status
+  Batches: 1  Memory Usage: 32kB
+  Buffers: shared hit=7353
+  ->  Seq Scan on orders  (cost=0.00..17353.00 rows=1000000 width=15) (actual time=0.013..21.751 rows=1000000.00 loops=1)
+        Buffers: shared hit=7353
+Planning Time: 0.079 ms
+Execution Time: 114.729 ms</code></pre>
+<p>Four groups, a 32 kB hash table. Note where the time goes: the scan finished at 22 ms, and computing <code>avg(total)</code> on one million <code>numeric</code> values took the remaining 90 ms. Aggregating numeric is much slower than aggregating integers or floats.</p>
+
+<h3>Parallel query</h3>
+<p>For large scans Postgres can start <b>parallel workers</b>: extra processes that each scan part of the table. A <code>Gather</code> node collects their rows. Aggregates are split into a <b>Partial</b> step in each worker and a <b>Finalize</b> step in the leader.</p>
+<pre><code class="lang-sql">-- max_parallel_workers_per_gather back at its default of 2
+EXPLAIN ANALYZE SELECT count(*) FROM order_items WHERE quantity = 2;</code></pre>
+<pre><code class="lang-text">Finalize Aggregate  (cost=24863.66..24863.67 rows=1 width=8) (actual time=28.045..28.910 rows=1.00 loops=1)
+  Buffers: shared hit=4416 read=8323
+  ->  Gather  (cost=24863.44..24863.65 rows=2 width=8) (actual time=28.008..28.908 rows=3.00 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=4416 read=8323
+        ->  Partial Aggregate  (cost=23863.44..23863.45 rows=1 width=8) (actual time=26.954..26.954 rows=1.00 loops=3)
+              Buffers: shared hit=4416 read=8323
+              ->  Parallel Seq Scan on order_items  (cost=0.00..23155.67 rows=283111 width=0) (actual time=0.022..22.104 rows=222222.00 loops=3)
+                    Filter: (quantity = 2)
+                    Rows Removed by Filter: 444445
+                    Buffers: shared hit=4416 read=8323
+Planning Time: 0.031 ms
+Execution Time: 28.920 ms</code></pre>
+<ul>
+  <li><code>loops=3</code>: two workers plus the leader process, which also scans. <code>rows=222222.00</code> is per process: about 666,666 in total.</li>
+  <li><code>Workers Planned: 2, Workers Launched: 2</code>. If Launched is lower, the server had no free worker slots (<code>max_parallel_workers</code>, <code>max_worker_processes</code>) and the query ran slower than planned.</li>
+  <li><code>Gather Merge</code> is the variant that keeps the workers' sorted output in order.</li>
+</ul>
+<p>Settings: <code>max_parallel_workers_per_gather</code> (default 2) per query node, <code>min_parallel_table_scan_size</code> (8 MB) below which tables are not scanned in parallel. Parallel query helps big analytical queries. It does not help short OLTP queries, and on a busy server it takes CPU from other sessions.</p>
+
+<h3>Annotated bad plans</h3>
+
+<div class="scenario">
+  <h4>Bad plan 1: a wrong row estimate picks nested loops</h4>
+  <pre><code class="lang-text">GroupAggregate  (cost=13.33..13.37 rows=2 width=12) (actual time=1416.653..1450.971 rows=63158.00 loops=1)
+  ->  Sort  (cost=13.33..13.34 rows=2 width=8) (actual time=1416.629..1430.322 rows=200000.00 loops=1)
+        Sort Method: external merge  Disk: 3536kB
+        ->  Nested Loop  (cost=1.15..13.32 rows=2 width=8) (actual time=0.016..1339.930 rows=200000.00 loops=1)
+              ->  Nested Loop  (cost=0.72..12.76 rows=1 width=12) (actual time=0.009..285.704 rows=100000.00 loops=1)
+                    ->  Index Scan using tasks_status_idx on tasks t  (cost=0.30..4.32 rows=1 width=4) (actual time=0.004..22.686 rows=100000.00 loops=1)
+                          Index Cond: (status = 'pending'::text)
+                    ->  Index Scan using orders_pkey on orders o  (cost=0.42..8.44 rows=1 width=8) (actual time=0.002..0.002 rows=1.00 loops=100000)
+              ->  Index Scan using order_items_pkey on order_items oi  (cost=0.43..0.55 rows=2 width=8) (actual time=0.009..0.010 rows=2.00 loops=100000)
+Execution Time: 1459.535 ms</code></pre>
+  <p><b>What is wrong:</b> at the bottom, the planner expected <code>rows=1</code> pending task and got 100,000. Every decision above it was built on that "1": nested loops (great for one row) that then ran 100,000 times, and a sort sized for 2 rows that spilled to disk. <b>Why:</b> 100,000 pending tasks were inserted after the last <code>ANALYZE</code>, so the statistics still say no pending rows exist. <b>Fix:</b> <code>ANALYZE tasks</code>. The same query then uses hash joins and runs in 234 ms, six times faster. The next section shows how to prevent this.</p>
+</div>
+
+<div class="scenario">
+  <h4>Bad plan 2: a hash join that spills</h4>
+  <pre><code class="lang-text">  ->  Hash Join  (cost=3769.00..32050.11 rows=1000000 width=7) (actual time=15.045..244.159 rows=1000000.00 loops=1)
+        Buffers: shared hit=7412 read=971, temp read=2501 written=2501
+        ->  Hash  (cost=2030.00..2030.00 rows=100000 width=11) (actual time=14.936..14.936 rows=100000.00 loops=1)
+              Buckets: 65536  Batches: 4  Memory Usage: 1612kB</code></pre>
+  <p><b>What is wrong:</b> <code>Batches: 4</code> and <code>temp written=2501</code>. With <code>work_mem = 1MB</code> the hash table of 100,000 customers did not fit, so both inputs were split into 4 batches written to temp files. The same query took about 180 ms with the default 4 MB (one batch) and 302 ms with four batches. <b>Fix:</b> raise <code>work_mem</code> for this session or role, or make the hashed side smaller: select fewer columns, or filter before the join.</p>
+</div>
+
+<div class="scenario">
+  <h4>Bad plan 3: NOT IN with a large subquery</h4>
+  <pre><code class="lang-sql">EXPLAIN SELECT count(*) FROM customers c
+WHERE c.id NOT IN (SELECT o.customer_id FROM orders o WHERE o.order_date >= '2024-01-01');</code></pre>
+  <pre><code class="lang-text">Aggregate  (cost=535142405.43..535142405.44 rows=1 width=8)
+  ->  Seq Scan on customers c  (cost=0.42..535142280.43 rows=50000 width=0)
+        Filter: (NOT (ANY (id = (SubPlan 1).col1)))
+        SubPlan 1
+          ->  Materialize  (cost=0.42..10032.05 rows=268472 width=4)
+                ->  Index Scan using orders_order_date_idx on orders o  (cost=0.42..7640.69 rows=268472 width=4)
+                      Index Cond: (order_date >= '2024-01-01'::date)</code></pre>
+  <p><b>What is wrong:</b> a cost of 535 million. For each of 100,000 customers the plan scans a list of 268,000 order rows. That is tens of billions of comparisons, and the query did not finish in two minutes. A small <code>NOT IN</code> list becomes a "hashed SubPlan", but this one is too large for work_mem, and <code>NOT IN</code> cannot become an anti join because of its NULL rules. <b>Fix:</b> <code>NOT EXISTS</code>, which becomes a <code>Hash Right Anti Join</code> and runs in 33 ms. Details in the playbook.</p>
+</div>
+
+<div class="scenario">
+  <h4>Bad plan 4: the index exists but the plan says Filter</h4>
+  <pre><code class="lang-text">Seq Scan on orders  (cost=0.00..22353.00 rows=5000 width=27) (actual time=1.990..37.073 rows=11.00 loops=1)
+  Filter: ((customer_id)::numeric = 4242.0)
+  Rows Removed by Filter: 999989</code></pre>
+  <p><b>What is wrong:</b> the application sent <code>4242.0</code>, a numeric. Postgres compares integer with numeric by casting the <b>column</b> to numeric, and an index on <code>customer_id</code> cannot serve <code>customer_id::numeric</code>. Also note <code>rows=5000</code>: with an expression it has no statistics for, the planner falls back to a default guess of 0.5 percent. <b>Fix:</b> send an integer parameter. The plan returns to the 0.1 ms bitmap scan.</p>
+</div>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between EXPLAIN and EXPLAIN ANALYZE?</summary>
+  <p><code>EXPLAIN</code> prints the plan the planner chose with estimated costs and row counts, without running the query. <code>EXPLAIN ANALYZE</code> runs the query and adds the real time, real row count and loop count for every node, and on PostgreSQL 18 also buffer counts by default. The real value is in comparing the two: where actual rows differ a lot from estimated rows, the planner misunderstood the data. The trade-off: ANALYZE executes the statement, including writes, and adds some timing overhead.</p>
+  <details class="cross">
+    <summary>How do you safely EXPLAIN ANALYZE an UPDATE on production?</summary>
+    <p>Inside a transaction that I roll back: <code>BEGIN; EXPLAIN ANALYZE UPDATE ...; ROLLBACK;</code>. The rows are really changed and then undone, and row locks are held while it runs, so I do it on a replica-like copy if possible, or on a small, safe subset, and never on a statement that would lock many hot rows. Triggers also fire.</p>
+  </details>
+  <details class="cross">
+    <summary>The query takes 10 minutes. How do you get its plan without waiting?</summary>
+    <p>Plain <code>EXPLAIN</code> to see the chosen shape at once. Then, to see where reality differs, I run <code>EXPLAIN ANALYZE</code> on a smaller version (one day instead of a year, a LIMIT), or I enable <code>auto_explain</code> so the next slow run logs its own plan with actual numbers.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you read an EXPLAIN ANALYZE plan to find the problem?</summary>
+  <p>I read it from the most indented nodes upward, because the leaves read tables and each parent consumes its children's rows. For every node I look at three things. Time: actual total time multiplied by loops, minus the time of its children, to find the node that is expensive itself. Pages: the Buffers line, especially large <code>read</code> numbers and any <code>temp</code> I/O. Estimates: estimated rows against actual rows. The lowest node where the estimate is off by 10 times or more is usually the root cause, because every join choice above it was built on that wrong number.</p>
+  <details class="cross">
+    <summary>Why multiply by loops?</summary>
+    <p>Because actual time and actual rows are averages per execution of that node. An inner index scan showing <code>actual time=0.002..0.002 loops=100000</code> looks free but costs about 200 ms in total. Missing the loops is the most common misreading of plans.</p>
+  </details>
+  <details class="cross">
+    <summary>Is a Seq Scan in a plan always a problem?</summary>
+    <p>No. For small tables, for queries that need most of a table, and for analytical aggregates, a sequential scan is the cheapest path. It is a problem when it reads many pages and then removes almost all rows by filter to return a few, which <code>Rows Removed by Filter</code> shows.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Explain nested loop, hash join and merge join. When is each one chosen?</summary>
+  <p>Nested loop: for each row of the outer input, search the inner input, ideally through an index. Cost grows with outer rows times lookup cost. Chosen when the outer side is small, and it is the only method for non-equality join conditions. Hash join: build an in-memory hash table on the smaller input's join key, then stream the larger input and probe it. One pass over each side, equality only, needs memory, spills in batches if work_mem is too small. Merge join: both inputs sorted on the key, walked together like a zipper. Chosen when indexes already deliver sorted inputs or the result must be sorted anyway. The planner picks by estimated cost, so all three depend on correct row estimates.</p>
+  <details class="cross">
+    <summary>Why is a nested loop dangerous when the estimate is wrong?</summary>
+    <p>Its cost is multiplicative. The planner chooses it because it believes the outer side has 1 row. If the outer side really has 100,000 rows, the inner side runs 100,000 times. A hash join's cost is additive, so it degrades gently when estimates are wrong. That is why an underestimate is often worse than an overestimate.</p>
+  </details>
+  <details class="cross">
+    <summary>What does "Batches: 8" on a Hash node mean?</summary>
+    <p>The hash table did not fit in its memory budget, <code>work_mem × hash_mem_multiplier</code>, so the join split both inputs into 8 partitions on disk and processes them one at a time. It works, but with temp file I/O. If the batch count grew beyond what was planned, the planner also underestimated the inner side.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What does Sort Method: external merge Disk: 24544kB tell you and what do you do?</summary>
+  <p>The sort input was larger than <code>work_mem</code>, so Postgres sorted chunks, wrote them to temporary files and merged them. That is slower than an in-memory quicksort and creates disk I/O. Options: avoid the sort with an index that delivers the order, add a LIMIT so a top-N heapsort is used, sort fewer or narrower rows, or raise <code>work_mem</code> for this session or role. I do not raise the global setting just for one report, because work_mem applies per sort node per connection.</p>
+  <details class="cross">
+    <summary>How do you find queries that spill in production without running EXPLAIN on each?</summary>
+    <p>Set <code>log_temp_files = 0</code> (or a size threshold in kB) so every temp file is logged with the statement. <code>pg_stat_statements</code> also has <code>temp_blks_written</code> per query, and <code>pg_stat_database.temp_bytes</code> shows the total.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What do the lines Workers Planned and Workers Launched tell you, and when does parallel query not help?</summary>
+  <p>Planned is how many workers the planner assumed when it costed the plan. Launched is how many it actually got. Workers come from a shared pool limited by <code>max_parallel_workers</code> and <code>max_worker_processes</code>. If Launched is lower, the work was split among fewer processes and the query ran slower than the plan assumed. Parallelism helps large scans, joins and aggregates. It does not help small OLTP queries, because starting workers costs more than it saves. It does not apply inside some contexts, for example a query that writes data in most cases, or functions marked parallel unsafe. On a busy OLTP server, parallel workers take CPU from other sessions.</p>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-text">->  Index Scan using orders_pkey on orders o  (cost=0.42..8.44 rows=1 width=8)
+        (actual time=0.002..0.002 rows=1.00 loops=100000)</code></pre>
+  <details><summary>Show output and why</summary><p>About 200 ms of total time and 100,000 rows in total. The figures are per loop: 0.002 ms × 100,000 loops. The node is cheap each time but ran 100,000 times. The question to ask is why the outer side produced 100,000 rows when the planner probably expected far fewer.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>EXPLAIN = estimates only. EXPLAIN ANALYZE = runs it and adds actuals. Roll back writes.</li>
+  <li>Read inside out, bottom up. First child = outer, second = inner.</li>
+  <li>Actual time and rows are per loop: multiply by loops.</li>
+  <li>Buffers: hit = in shared buffers, read = from OS or disk, temp = spill.</li>
+  <li>Nested loop: small outer + index. Hash: big, equality, memory. Merge: sorted inputs.</li>
+  <li>Sort methods: quicksort, top-N heapsort, external merge (spill). work_mem is per node per process.</li>
+  <li>Estimated vs actual off by 10×: the root cause is usually there.</li>
+</ul></div>
+
+<h2>Statistics, ANALYZE and autovacuum</h2>
+
+<div class="analogy"><p>An election poll does not ask every voter. It asks a sample and predicts the result. The planner works the same way: <code>ANALYZE</code> samples the table and stores a summary. If the poll is from last year, the prediction is wrong, and every plan built on it is wrong too.</p></div>
+
+<p>The planner never looks at the data while planning. It looks at <b>statistics</b>: a summary stored in the system catalog. <code>ANALYZE</code> collects them by reading a random sample of <b>300 × default_statistics_target</b> rows, which is 30,000 rows with the default target of 100, however big the table is.</p>
+
+<table>
+  <tr><th>Statistic</th><th>Where</th><th>Used for</th></tr>
+  <tr><td>Row count and page count</td><td><code>pg_class.reltuples</code>, <code>relpages</code></td><td>Base size of every estimate. The planner scales it by the current file size.</td></tr>
+  <tr><td><code>null_frac</code></td><td><code>pg_stats</code></td><td>Fraction of NULLs: <code>IS NULL</code> estimates.</td></tr>
+  <tr><td><code>n_distinct</code></td><td><code>pg_stats</code></td><td>Distinct values: equality on rare values, GROUP BY size, join size.</td></tr>
+  <tr><td><code>most_common_vals</code> / <code>most_common_freqs</code></td><td><code>pg_stats</code></td><td>Equality on frequent values. Up to "target" entries.</td></tr>
+  <tr><td><code>histogram_bounds</code></td><td><code>pg_stats</code></td><td>Range conditions. Values outside the MCV list split into equal-count buckets.</td></tr>
+  <tr><td><code>correlation</code></td><td><code>pg_stats</code></td><td>Physical order vs column order: cost of index range scans.</td></tr>
+</table>
+
+<p>You can check the arithmetic again. Earlier, <code>status = 'pending'</code> was estimated at <code>rows=19767</code>. In <code>pg_stats</code> the frequency of 'pending' is 0.019766666. 0.019766666 × 1,000,000 = 19,767.</p>
+
+<h3>What happens when statistics are stale</h3>
+<p>Statistics describe the table at the time of the last <code>ANALYZE</code>. Bad plan 1 in the previous section was built like this:</p>
+<pre><code class="lang-sql">CREATE TABLE tasks (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  order_id   integer NOT NULL,
+  status     text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+) WITH (autovacuum_enabled = false);          -- only to make the demo repeatable
+
+INSERT INTO tasks (order_id, status) SELECT g, 'done' FROM generate_series(1, 200000) g;
+CREATE INDEX tasks_status_idx ON tasks (status);
+ANALYZE tasks;                                -- statistics: 100 percent 'done'
+
+INSERT INTO tasks (order_id, status)          -- 100,000 new pending tasks, no ANALYZE
+SELECT 1 + (g * 7) % 1000000, 'pending' FROM generate_series(1, 100000) g;</code></pre>
+<p>The statistics say 'pending' does not exist, so the planner estimates 1 row and builds nested loops. After <code>ANALYZE tasks</code> the estimate is <code>rows=100540</code> and the plan changes to hash joins:</p>
+<pre><code class="lang-text">HashAggregate  (cost=70715.85..71624.35 rows=90850 width=12) (actual time=230.263..232.689 rows=63158.00 loops=1)
+  Group Key: o.customer_id
+  ->  Hash Join  (cost=27460.65..69710.45 rows=201080 width=8) (actual time=86.489..213.799 rows=200000.00 loops=1)
+        Hash Cond: (oi.order_id = o.id)
+        ->  Seq Scan on order_items oi  (cost=0.00..32739.00 rows=2000000 width=8) (actual time=0.116..40.860 rows=2000000.00 loops=1)
+        ->  Hash  (cost=26203.90..26203.90 rows=100540 width=12) (actual time=86.326..86.328 rows=100000.00 loops=1)
+              ->  Hash Join  (cost=4095.50..26203.90 rows=100540 width=12) (actual time=12.409..80.537 rows=100000.00 loops=1)
+                    Hash Cond: (o.id = t.order_id)
+                    ->  Seq Scan on orders o  (cost=0.00..17353.00 rows=1000000 width=8) (actual time=0.062..23.492 rows=1000000.00 loops=1)
+                    ->  Hash  (cost=2838.75..2838.75 rows=100540 width=4) (actual time=12.328..12.329 rows=100000.00 loops=1)
+                          ->  Index Scan using tasks_status_idx on tasks t  (cost=0.30..2838.75 rows=100540 width=4) (actual time=0.025..6.723 rows=100000.00 loops=1)
+                                Index Cond: (status = 'pending'::text)
+Execution Time: 233.963 ms</code></pre>
+
+<p>To see how fresh the statistics of a table are:</p>
+<pre><code class="lang-sql">SELECT relname, n_live_tup, n_dead_tup, n_mod_since_analyze,
+       last_analyze, last_autoanalyze, last_vacuum, last_autovacuum
+FROM pg_stat_user_tables
+WHERE relname = 'tasks';</code></pre>
+<p><code>n_mod_since_analyze</code> counts rows inserted, updated or deleted since the last analyze. A large number compared with <code>n_live_tup</code> means the statistics are old.</p>
+
+<h3>Autovacuum: the background janitor</h3>
+<p><b>Autovacuum</b> is a background process (a launcher plus up to <code>autovacuum_max_workers</code> workers, default 3) that wakes up every <code>autovacuum_naptime</code> (1 minute) and checks every table. It runs two separate jobs when a table crosses a threshold:</p>
+
+<div class="flow" data-dir="v" data-title="What autovacuum decides for each table">
+  <div class="step">Count changes<p>From the activity statistics: dead tuples, rows inserted and rows modified since the last vacuum or analyze.</p></div>
+  <div class="step">Vacuum needed?<p>Dead tuples &gt; <code>autovacuum_vacuum_threshold</code> (50) + <code>autovacuum_vacuum_scale_factor</code> (0.2) × rows. Inserts alone also trigger it: 1000 + 0.2 × rows inserted (PostgreSQL 13 and later). PostgreSQL 18 caps the dead-tuple threshold at <code>autovacuum_vacuum_max_threshold</code> (100 million) so huge tables are not left too long.</p></div>
+  <div class="step">VACUUM<p>Removes dead tuples and dead index entries, makes the space reusable, sets visibility map bits (needed for index-only scans), freezes old transaction ids to prevent wraparound.</p></div>
+  <div class="step">Analyze needed?<p>Rows modified since the last analyze &gt; <code>autovacuum_analyze_threshold</code> (50) + <code>autovacuum_analyze_scale_factor</code> (0.1) × rows.</p></div>
+  <div class="step">ANALYZE<p>Samples the table and refreshes <code>pg_stats</code>. The planner uses the new numbers from the next query on.</p></div>
+</div>
+
+<p>The scale factors are the problem on big tables. With the default 0.1, a 1,000,000-row table is re-analyzed after about 100,000 changes. A 500,000,000-row table waits for 50 million changes. If the newest data is what everybody queries ("today's orders"), its statistics can be days old. Per-table settings fix that:</p>
+<pre><code class="lang-sql">ALTER TABLE orders SET (
+  autovacuum_vacuum_scale_factor  = 0.02,   -- vacuum after 2 percent dead rows
+  autovacuum_analyze_scale_factor = 0.01    -- analyze after 1 percent changed rows
+);</code></pre>
+
+<h3>When you must run ANALYZE yourself</h3>
+<ul>
+  <li><b>Right after a bulk load</b> or a large delete, before the first real query. Autovacuum may take a minute or more to notice.</li>
+  <li><b>Temporary tables</b>: autovacuum never processes them. If you fill a temp table and then join it, run <code>ANALYZE</code> on it.</li>
+  <li><b>After creating an expression index</b>, so the expression gets statistics.</li>
+  <li><b>After a major version upgrade</b> with <code>pg_upgrade</code>. PostgreSQL 18 keeps most planner statistics across the upgrade. With older versions there were none until you ran <code>vacuumdb --all --analyze-in-stages</code>. Extended statistics still need a fresh ANALYZE.</li>
+</ul>
+
+<h3>More detail: statistics target and extended statistics</h3>
+<p>For a column with a skewed distribution and many distinct values, 100 MCV entries and 100 histogram buckets may be too coarse. Raise the target for that column only: <code>ALTER TABLE orders ALTER COLUMN customer_id SET STATISTICS 1000; ANALYZE orders;</code>. ANALYZE then samples more rows and keeps more values. Planning gets slightly slower for queries on that table.</p>
+
+<p>The planner assumes that conditions on different columns are <b>independent</b> and multiplies their selectivities. When columns are correlated, the estimate is too low. Here, every Pune address is in Maharashtra, but the planner does not know it:</p>
+<pre><code class="lang-sql">-- 200,000 addresses, 10 cities, each city in exactly one state
+EXPLAIN ANALYZE SELECT count(*) FROM addresses WHERE city = 'Pune' AND state = 'Maharashtra';</code></pre>
+<pre><code class="lang-text">Aggregate  (cost=4273.35..4273.36 rows=1 width=8) (actual time=8.446..8.446 rows=1.00 loops=1)
+  ->  Seq Scan on addresses  (cost=0.00..4258.00 rows=6142 width=0) (actual time=0.005..8.072 rows=20000.00 loops=1)
+        Filter: ((city = 'Pune'::text) AND (state = 'Maharashtra'::text))
+        Rows Removed by Filter: 180000</code></pre>
+<p>10 percent for the city times 30 percent for the state gives about 3 percent: 6,142 rows from the sample. The truth is 20,000. Extended statistics teach the planner the dependency:</p>
+<pre><code class="lang-sql">CREATE STATISTICS addresses_city_state (dependencies) ON city, state FROM addresses;
+ANALYZE addresses;
+EXPLAIN ANALYZE SELECT count(*) FROM addresses WHERE city = 'Pune' AND state = 'Maharashtra';</code></pre>
+<pre><code class="lang-text">Aggregate  (cost=4309.38..4309.39 rows=1 width=8) (actual time=8.549..8.550 rows=1.00 loops=1)
+  ->  Seq Scan on addresses  (cost=0.00..4258.00 rows=20553 width=0) (actual time=0.003..8.166 rows=20000.00 loops=1)
+        Filter: ((city = 'Pune'::text) AND (state = 'Maharashtra'::text))
+        Rows Removed by Filter: 180000</code></pre>
+<p>The plan shape is the same here because this is a single table, but the estimate is now right. In a bigger query that number decides the join method. Three kinds exist: <code>dependencies</code> (functional dependencies, for equality conditions), <code>ndistinct</code> (number of distinct combinations, for GROUP BY on several columns), <code>mcv</code> (most common combinations).</p>
+
+<details class="qa" data-level="basic">
+  <summary>What does ANALYZE do, and how is it different from VACUUM?</summary>
+  <p>ANALYZE reads a random sample of the table and stores statistics per column: null fraction, distinct count, most common values with frequencies, a histogram and the physical correlation. The planner uses them to estimate row counts. VACUUM is about storage: it removes dead row versions, makes their space reusable, updates the visibility map and freezes old transaction ids. <code>VACUUM ANALYZE</code> does both. Autovacuum runs each one when its own threshold is crossed.</p>
+  <details class="cross">
+    <summary>Does ANALYZE lock the table?</summary>
+    <p>It takes a light lock (SHARE UPDATE EXCLUSIVE) that allows reads and writes but conflicts with other VACUUM, ANALYZE and schema changes. It is safe to run on a live table and on a large table it finishes quickly because it reads only a sample.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>A query was fast yesterday and is slow today. Nothing was deployed. What do you suspect?</summary>
+  <p>A plan change. The most common causes: statistics changed (a new ANALYZE after a data shift, or statistics that are now stale because a batch job inserted many rows), the data grew past a point where the planner switches method, a generic plan of a prepared statement took over after five executions, or a cache effect (the data is no longer in memory). I compare the current plan with a known good one, compare estimated and actual rows, check <code>last_autoanalyze</code> and <code>n_mod_since_analyze</code>, and run <code>ANALYZE</code> on the involved tables. If the plan flips back, the root fix is more frequent analyze for that table.</p>
+  <details class="cross">
+    <summary>How would you have a "known good plan" to compare with?</summary>
+    <p>With <code>auto_explain</code> logging the plans of slow statements, and by saving the EXPLAIN output of critical queries in the repository or the ticket when they are tuned. <code>pg_stat_statements</code> also shows when a query's mean time jumped, which narrows down when the plan changed.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why can autovacuum fall behind on a large table, and how do you tune it?</summary>
+  <p>The triggers are proportional to table size: with the default scale factor 0.2, a 200-million-row table needs 40 million dead rows before a vacuum starts, and each run then has a lot of work. The workers are also throttled by cost limits so they do not overload I/O, and there are only 3 workers by default for the whole server. Tuning: lower the scale factors per large table, raise <code>autovacuum_vacuum_cost_limit</code> or lower the cost delay so workers go faster, and raise <code>autovacuum_max_workers</code> if many tables wait. I check <code>pg_stat_user_tables</code> for <code>n_dead_tup</code> and the last autovacuum time, and <code>pg_stat_progress_vacuum</code> for running jobs.</p>
+  <details class="cross">
+    <summary>What stops vacuum from removing dead rows even when it runs often?</summary>
+    <p>An old snapshot that might still need them: a long-running transaction, a session left "idle in transaction", an abandoned replication slot, or a standby with <code>hot_standby_feedback</code> running a long query. Vacuum can only remove row versions older than the oldest snapshot in the system. I look for old <code>xact_start</code> values in <code>pg_stat_activity</code> and for inactive slots in <code>pg_replication_slots</code>.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>What are extended statistics and when do you need them?</summary>
+  <p>Statistics over a combination of columns, created with <code>CREATE STATISTICS</code>. The planner normally treats column conditions as independent and multiplies selectivities, which underestimates rows when columns are correlated, such as city and state, or product and category. <code>dependencies</code> fixes equality conditions on dependent columns, <code>ndistinct</code> fixes GROUP BY estimates over several columns, and <code>mcv</code> stores the frequent value combinations. I add them when a plan shows a big underestimate on a multi-column filter and the columns are logically related.</p>
+  <details class="cross">
+    <summary>How would you prove extended statistics helped?</summary>
+    <p>EXPLAIN ANALYZE before and after <code>CREATE STATISTICS</code> plus <code>ANALYZE</code>: the estimated rows on the filtered node should move close to the actual rows. Then check whether the plan above it changed, for example nested loop to hash join, and whether the total time dropped. The catalog view <code>pg_stats_ext</code> shows what was collected.</p>
+  </details>
+</details>
+
+<div class="task" data-level="medium">
+  <h4>Make statistics fresh for the hot part of a big table</h4>
+  <p>A table <code>events</code> has 300 million rows. Dashboards query the last hour. After each hourly import of 2 million rows, plans for the dashboards are bad for about an hour. Propose two changes and explain the numbers.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">-- 1. Analyze right after the import, in the import job itself
+COPY events FROM STDIN WITH (FORMAT csv);
+ANALYZE events;
+
+-- 2. Make autoanalyze react sooner on this table
+ALTER TABLE events SET (autovacuum_analyze_scale_factor = 0.002,
+                        autovacuum_analyze_threshold   = 100000);</code></pre>
+    <p>With the default 0.1, autoanalyze waits for 30 million changed rows: 15 imports. The import adds rows with new timestamps beyond the histogram, so the planner underestimates "last hour" until then. Running ANALYZE at the end of the import fixes the gap at once. The table setting changes the trigger to 100,000 + 0.002 × 300 million = 700,000 rows, so even other writers keep statistics fresh. The longer-term design is time partitioning: each new partition is small and is analyzed quickly.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>ANALYZE samples 300 × statistics target rows (30,000 by default).</li>
+  <li><code>pg_stats</code>: null_frac, n_distinct, MCV, histogram, correlation.</li>
+  <li>Stale statistics = wrong estimates = wrong join methods. Check <code>n_mod_since_analyze</code>.</li>
+  <li>Autoanalyze after 50 + 10 percent changed rows. Autovacuum after 50 + 20 percent dead rows.</li>
+  <li>Lower scale factors per big table. ANALYZE after bulk loads and on temp tables.</li>
+  <li>Correlated columns: <code>CREATE STATISTICS ... (dependencies)</code>.</li>
+  <li>Old transactions and slots block vacuum from cleaning.</li>
+</ul></div>
+
+<h2>Query optimization playbook</h2>
+
+<div class="analogy"><p>A mechanic has a checklist: tyres, oil, brakes. Most slow queries in real applications come from the same dozen patterns. Learn the patterns and you can fix most of them from the SQL text alone, then confirm with EXPLAIN.</p></div>
+
+<h3>1. Write sargable predicates</h3>
+<p><b>Sargable</b> (from "Search ARGument ABLE") means a condition that an index can use to jump to the matching entries. The rule is simple: <b>leave the indexed column bare on one side</b>, and put all computation on the other side.</p>
+<table>
+  <tr><th>Not sargable</th><th>Sargable rewrite</th></tr>
+  <tr><td><code>WHERE date_trunc('month', order_date) = '2024-03-01'</code></td><td><code>WHERE order_date &gt;= '2024-03-01' AND order_date &lt; '2024-04-01'</code></td></tr>
+  <tr><td><code>WHERE EXTRACT(YEAR FROM order_date) = 2024</code></td><td><code>WHERE order_date &gt;= '2024-01-01' AND order_date &lt; '2025-01-01'</code></td></tr>
+  <tr><td><code>WHERE total * 1.18 &gt; 11780</code></td><td><code>WHERE total &gt; 11780 / 1.18</code></td></tr>
+  <tr><td><code>WHERE order_date + 30 &gt; current_date</code></td><td><code>WHERE order_date &gt; current_date - 30</code></td></tr>
+  <tr><td><code>WHERE lower(email) = 'a@b.com'</code> with an index on <code>email</code></td><td>An expression index on <code>lower(email)</code>, or store emails in lower case</td></tr>
+  <tr><td><code>WHERE coalesce(deleted, false) = false</code></td><td><code>WHERE deleted IS NOT TRUE</code> with a partial index, or make the column <code>NOT NULL DEFAULT false</code></td></tr>
+</table>
+
+<pre><code class="lang-sql">-- index on orders(order_date) exists
+EXPLAIN ANALYZE SELECT count(*) FROM orders WHERE date_trunc('month', order_date) = '2024-03-01';</code></pre>
+<pre><code class="lang-text">Aggregate  (cost=24865.50..24865.51 rows=1 width=8) (actual time=72.491..72.492 rows=1.00 loops=1)
+  ->  Seq Scan on orders  (cost=0.00..24853.00 rows=5000 width=0) (actual time=56.482..71.871 rows=31000.00 loops=1)
+        Filter: (date_trunc('month'::text, (order_date)::timestamp with time zone) = '2024-03-01 00:00:00+05:30'::timestamp with time zone)
+        Rows Removed by Filter: 969000</code></pre>
+<pre><code class="lang-sql">EXPLAIN ANALYZE SELECT count(*) FROM orders
+WHERE order_date >= '2024-03-01' AND order_date &lt; '2024-04-01';</code></pre>
+<pre><code class="lang-text">Aggregate  (cost=814.74..814.75 rows=1 width=8) (actual time=1.492..1.492 rows=1.00 loops=1)
+  ->  Index Only Scan using orders_order_date_idx on orders  (cost=0.42..736.70 rows=31214 width=0) (actual time=0.070..0.871 rows=31000.00 loops=1)
+        Index Cond: ((order_date >= '2024-03-01'::date) AND (order_date &lt; '2024-04-01'::date))
+        Heap Fetches: 0</code></pre>
+<p>72 ms against 1.5 ms. Look at the first filter: <code>date_trunc</code> on a <code>date</code> first casts it to <code>timestamp with time zone</code>, so the result even depends on the session time zone (here +05:30). A half-open range (<code>&gt;=</code> start, <code>&lt;</code> next start) is faster and has no such surprise. Also note the estimate: <code>rows=5000</code> is a default guess of 0.5 percent, because the planner has no statistics for the expression.</p>
+
+<h3>2. Watch for implicit casts</h3>
+<p>When the two sides of a comparison have different types, Postgres converts one of them. If it converts the <b>column</b>, the index on that column is out.</p>
+<table>
+  <tr><th>Comparison</th><th>What happens</th><th>Index on the column usable?</th></tr>
+  <tr><td><code>int_col = 42</code>, <code>int_col = 42::bigint</code></td><td>Integer types compare directly</td><td>Yes</td></tr>
+  <tr><td><code>int_col = 42.0</code> (numeric)</td><td>Column cast to numeric</td><td>No</td></tr>
+  <tr><td><code>int_col::text = '42'</code></td><td>Explicit cast on the column</td><td>No</td></tr>
+  <tr><td><code>text_col = 42</code></td><td>Error: operator does not exist</td><td>(fails loudly, which is good)</td></tr>
+  <tr><td><code>date_col = now()</code></td><td>Column cast to timestamptz</td><td>No, and the result is wrong for whole days</td></tr>
+</table>
+<p>In application code the cast often hides in the driver or ORM: a JavaScript number with a decimal part, a parameter explicitly typed as numeric, or a UUID column compared with a text parameter that has an explicit <code>::text</code>. The plan always tells the truth: look for <code>::</code> on the column side of a <code>Filter</code>.</p>
+
+<h3>3. Do not SELECT *</h3>
+<ul>
+  <li>It reads and sends every column, including large TOASTed <code>text</code> and <code>jsonb</code> values that need extra lookups and decompression.</li>
+  <li>It makes index-only scans impossible.</li>
+  <li>It moves more bytes over the network and into application memory.</li>
+  <li>It silently changes when someone adds a column, which can break code that maps columns by position.</li>
+</ul>
+<p>Select the columns the screen or API actually needs. For hot list endpoints, this together with a covering index often turns a 6 ms bitmap scan into a 0.3 ms index-only scan (see practice task 9).</p>
+
+<h3>4. EXISTS, IN, NOT IN, NOT EXISTS</h3>
+<p>For "customers who have at least one pending order", <code>IN</code> and <code>EXISTS</code> give the <b>same plan</b> in modern Postgres. Both become a <b>semi join</b>: return each customer once, as soon as one match is found.</p>
+<pre><code class="lang-sql">EXPLAIN ANALYZE SELECT c.id, c.name FROM customers c
+WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id AND o.status = 'pending');
+-- The IN version gives the identical plan:
+-- WHERE c.id IN (SELECT o.customer_id FROM orders o WHERE o.status = 'pending')</code></pre>
+<pre><code class="lang-text">Hash Semi Join  (cost=20110.50..22889.67 rows=20600 width=18) (actual time=40.293..47.247 rows=18126.00 loops=1)
+  Hash Cond: (c.id = o.customer_id)
+  ->  Seq Scan on customers c  (cost=0.00..2030.00 rows=100000 width=18) (actual time=0.002..2.441 rows=100000.00 loops=1)
+  ->  Hash  (cost=19853.00..19853.00 rows=20600 width=4) (actual time=40.266..40.267 rows=20068.00 loops=1)
+        ->  Seq Scan on orders o  (cost=0.00..19853.00 rows=20600 width=4) (actual time=0.007..39.071 rows=20068.00 loops=1)
+              Filter: (status = 'pending'::text)
+              Rows Removed by Filter: 979932</code></pre>
+
+<p>The negative forms are <b>not</b> equivalent. <code>NOT IN</code> follows SQL's three-valued logic: if the subquery returns even one NULL, <code>x NOT IN (...)</code> is never true, and the query returns no rows. Because of that rule, the planner cannot turn <code>NOT IN</code> into an anti join. You saw the result in bad plan 3: a cost of 535 million. <code>NOT EXISTS</code> has no NULL trap and becomes an anti join:</p>
+<pre><code class="lang-sql">EXPLAIN ANALYZE SELECT count(*) FROM customers c
+WHERE NOT EXISTS (SELECT 1 FROM orders o
+                  WHERE o.customer_id = c.id AND o.order_date >= '2024-01-01');</code></pre>
+<pre><code class="lang-text">Aggregate  (cost=14361.76..14361.77 rows=1 width=8) (actual time=33.415..33.416 rows=1.00 loops=1)
+  ->  Hash Right Anti Join  (cost=3280.43..14338.89 rows=9150 width=0) (actual time=32.261..33.249 rows=6763.00 loops=1)
+        Hash Cond: (o.customer_id = c.id)
+        ->  Index Scan using orders_order_date_idx on orders o  (cost=0.42..7640.69 rows=268472 width=4) (actual time=0.008..11.098 rows=270001.00 loops=1)
+              Index Cond: (order_date >= '2024-01-01'::date)
+        ->  Hash  (cost=2030.00..2030.00 rows=100000 width=4) (actual time=5.721..5.721 rows=100000.00 loops=1)
+              ->  Seq Scan on customers c  (cost=0.00..2030.00 rows=100000 width=4) (actual time=0.001..2.581 rows=100000.00 loops=1)</code></pre>
+
+<div class="trap"><p>"EXISTS is always faster than IN." Not in Postgres: both become the same semi join. The real rule is about the negative form: <b>use NOT EXISTS, never NOT IN with a subquery</b>. NOT IN is slow on large subqueries and returns nothing if the subquery yields a NULL.</p></div>
+
+<h3>5. OFFSET pagination vs keyset pagination</h3>
+<p><code>LIMIT 20 OFFSET 500000</code> does not jump to row 500,000. It produces 500,020 rows and throws away the first 500,000. Page 1 is fast and page 25,000 is slow.</p>
+<pre><code class="lang-sql">EXPLAIN ANALYZE SELECT id, order_date, total FROM orders ORDER BY id LIMIT 20 OFFSET 500000;</code></pre>
+<pre><code class="lang-text">Limit  (cost=16668.42..16669.09 rows=20 width=14) (actual time=45.676..45.678 rows=20.00 loops=1)
+  ->  Index Scan using orders_pkey on orders  (cost=0.42..33336.43 rows=1000000 width=14) (actual time=0.008..36.907 rows=500020.00 loops=1)</code></pre>
+<p><b>Keyset pagination</b> (also called cursor or seek pagination) remembers the last key of the previous page and asks for rows after it. The index jumps straight there:</p>
+<pre><code class="lang-sql">EXPLAIN ANALYZE SELECT id, order_date, total FROM orders WHERE id > 500000 ORDER BY id LIMIT 20;</code></pre>
+<pre><code class="lang-text">Limit  (cost=0.42..1.14 rows=20 width=14) (actual time=0.014..0.016 rows=20.00 loops=1)
+  ->  Index Scan using orders_pkey on orders  (cost=0.42..17932.99 rows=500261 width=14) (actual time=0.014..0.015 rows=20.00 loops=1)
+        Index Cond: (id > 500000)</code></pre>
+<p>45.7 ms against 0.019 ms, and the keyset cost does not grow with the page number. When the sort key is not unique, add a tie-breaker and compare as a row value:</p>
+<pre><code class="lang-sql">-- index on (order_date DESC, id DESC); the client sends the last (order_date, id) it saw
+SELECT id, order_date, total
+FROM orders
+WHERE (order_date, id) &lt; ($1, $2)
+ORDER BY order_date DESC, id DESC
+LIMIT 20;</code></pre>
+<p>Keyset also avoids a correctness problem of OFFSET: if rows are inserted or deleted between two page requests, OFFSET pages skip or repeat rows. The trade-off: no "jump to page 734", only next and previous. That is fine for feeds, infinite scroll and API cursors.</p>
+
+<h3>Lab: OFFSET vs keyset cost</h3>
+<p>Move the slider to choose a page. The bars show how many index entries each method must read, using the measured rate from the plans above (about 11 million index rows per second, cached).</p>
+
+<div class="lab" id="lab-keyset">
+  <div class="viz-head"><span>Pagination cost: OFFSET vs keyset (1,000,000 orders)</span></div>
+  <div class="lab-body">
+    <div class="lab-row">
+      <span>Page size</span>
+      <select data-size><option>10</option><option selected>20</option><option>50</option><option>100</option></select>
+      <span>Page number</span>
+      <input type="range" data-page min="1" max="50000" value="1" style="flex:1;min-width:180px">
+      <b data-pnum>1</b>
+    </div>
+    <div class="lab-row"><span style="width:90px">OFFSET</span><div style="flex:1;background:var(--card2);border-radius:6px;height:22px;overflow:hidden"><div data-bar-off style="height:100%;width:0;background:var(--bad);transition:width .3s"></div></div></div>
+    <div class="lab-row"><span style="width:90px">Keyset</span><div style="flex:1;background:var(--card2);border-radius:6px;height:22px;overflow:hidden"><div data-bar-key style="height:100%;width:0;background:var(--ok);transition:width .3s"></div></div></div>
+    <div class="lab-out" data-out></div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-keyset');
+  if (!root) return;
+  const TOTAL = 1000000, RATE = 11000;   // index rows per millisecond, from the measured plan
+  const $ = s => root.querySelector(s);
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+  function render() {
+    const size = parseInt($('[data-size]').value, 10);
+    const maxPage = Math.ceil(TOTAL / size);
+    const slider = $('[data-page]');
+    slider.max = String(maxPage);
+    let page = parseInt(slider.value, 10);
+    if (page > maxPage) { page = maxPage; slider.value = String(maxPage); }
+    $('[data-pnum]').textContent = fmt(page);
+    const offset = (page - 1) * size;
+    const offRows = Math.min(TOTAL, offset + size);
+    const keyRows = Math.min(size, TOTAL - offset) + 3;   // three index levels to descend, then the page
+    const offMs = offRows / RATE + 0.02, keyMs = keyRows / RATE + 0.02;
+    $('[data-bar-off]').style.width = Math.max(0.5, 100 * offRows / TOTAL) + '%';
+    $('[data-bar-key]').style.width = Math.max(0.5, 100 * keyRows / TOTAL) + '%';
+    $('[data-out]').textContent =
+      'OFFSET ' + fmt(offset) + ' LIMIT ' + size + '\n' +
+      '  reads ' + fmt(offRows) + ' index entries and heap rows, throws away ' + fmt(offset) + '\n' +
+      '  about ' + offMs.toFixed(2) + ' ms when cached, more from disk\n\n' +
+      'WHERE id > last_seen_id ORDER BY id LIMIT ' + size + '\n' +
+      '  descends the B-tree (about 3 pages), then reads ' + fmt(keyRows - 3) + ' entries\n' +
+      '  about ' + keyMs.toFixed(2) + ' ms, the same on every page\n\n' +
+      (offRows > 100 * keyRows ? 'OFFSET does ' + fmt(offRows / keyRows) + ' times more work on this page.'
+        : 'On early pages both are cheap. The difference appears as users go deeper.');
+  }
+  $('[data-page]').addEventListener('input', render);
+  $('[data-size]').addEventListener('change', render);
+  render();
+})();
+</script>
+
+<h3>6. The N+1 query problem</h3>
+<p>An ORM loads 50 orders with one query, then, for each order, lazily loads its customer with another query. That is 1 + 50 queries. Each one is fast, but each costs a network round trip, a pool checkout and parse and plan work. With 2 ms of round trip, 51 queries cost over 100 ms of pure waiting.</p>
+
+<div class="seq" data-actors="Node API|Pool|PostgreSQL" data-title="N+1: one query per row">
+  <div class="msg" data-from="0" data-to="2">SELECT ... FROM orders LIMIT 50</div>
+  <div class="msg ret" data-from="2" data-to="0">50 orders</div>
+  <div class="msg" data-from="0" data-to="2">SELECT ... FROM customers WHERE id = 7</div>
+  <div class="msg ret" data-from="2" data-to="0">1 row</div>
+  <div class="msg" data-from="0" data-to="2">SELECT ... WHERE id = 19</div>
+  <div class="msg ret" data-from="2" data-to="0">1 row</div>
+  <div class="msg" data-from="0">... 48 more round trips</div>
+</div>
+
+<pre><code class="lang-js">// Bad: N+1
+const { rows: orders } = await pool.query(
+  'SELECT id, customer_id, total FROM orders ORDER BY id DESC LIMIT 50');
+for (const o of orders) {
+  const { rows } = await pool.query('SELECT name FROM customers WHERE id = $1', [o.customer_id]);
+  o.customerName = rows[0].name;
+}
+
+// Good: one JOIN
+const { rows } = await pool.query(`
+  SELECT o.id, o.total, c.name AS customer_name
+  FROM orders o JOIN customers c ON c.id = o.customer_id
+  ORDER BY o.id DESC LIMIT 50`);
+
+// Also good: two queries, the second one batched with an array parameter
+const ids = [...new Set(orders.map(o =&gt; o.customer_id))];
+const { rows: customers } = await pool.query(
+  'SELECT id, name FROM customers WHERE id = ANY($1::int[])', [ids]);</code></pre>
+<p>How to detect N+1: <code>pg_stat_statements</code> shows a simple query with a huge <code>calls</code> count and a tiny mean time. In the application, log the query count per request. ORMs have eager-loading options (<code>include</code>, <code>with</code>, <code>joinedload</code>) for exactly this.</p>
+
+<h3>7. Batch writes</h3>
+<p>One <code>INSERT</code> per row in a loop means one round trip and, outside a transaction, one commit (one WAL flush to disk) per row. Batch them:</p>
+<pre><code class="lang-sql">-- Multi-row VALUES: one statement, one round trip
+INSERT INTO order_items (order_id, product_id, quantity, unit_price)
+VALUES (1001, 5, 1, 99.00), (1001, 9, 2, 45.50), (1002, 5, 1, 99.00);
+
+-- Arrays + unnest: one statement with a fixed number of parameters, any number of rows
+INSERT INTO order_items (order_id, product_id, quantity, unit_price)
+SELECT * FROM unnest($1::int[], $2::int[], $3::int[], $4::numeric[]);
+
+-- Batched update from arrays
+UPDATE products p SET price = v.price
+FROM unnest($1::int[], $2::numeric[]) AS v(id, price)
+WHERE p.id = v.id;</code></pre>
+<p>Keep batches to a few thousand rows so a single statement does not hold locks or build huge transactions. For millions of rows use <code>COPY</code> (bulk loading section).</p>
+
+<h3>8. OR across tables vs UNION</h3>
+<p>An <code>OR</code> on one table can use two indexes through BitmapOr, as shown earlier. An <code>OR</code> whose two sides refer to <b>different tables</b> of a join cannot be pushed down to either table, so it becomes a <code>Join Filter</code> evaluated after joining everything:</p>
+<pre><code class="lang-sql">EXPLAIN ANALYZE SELECT o.id, o.total FROM orders o JOIN customers c ON c.id = o.customer_id
+WHERE c.email = 'user4242@example.com' OR o.id = 777;</code></pre>
+<pre><code class="lang-text">Hash Join  (cost=3280.00..23258.00 rows=11 width=10) (actual time=9.073..101.255 rows=12.00 loops=1)
+  Hash Cond: (o.customer_id = c.id)
+  Join Filter: ((c.email = 'user4242@example.com'::text) OR (o.id = 777))
+  Rows Removed by Join Filter: 999988
+  ->  Seq Scan on orders o  (cost=0.00..17353.00 rows=1000000 width=14) (actual time=0.003..20.515 rows=1000000.00 loops=1)
+  ->  Hash  (cost=2030.00..2030.00 rows=100000 width=25) (actual time=8.952..8.952 rows=100000.00 loops=1)
+        ->  Seq Scan on customers c  (cost=0.00..2030.00 rows=100000 width=25) (actual time=0.001..4.589 rows=100000.00 loops=1)</code></pre>
+<p>Split it into two queries that can each use an index, and combine them:</p>
+<pre><code class="lang-sql">SELECT o.id, o.total FROM orders o JOIN customers c ON c.id = o.customer_id
+WHERE c.email = 'user4242@example.com'
+UNION
+SELECT o.id, o.total FROM orders o WHERE o.id = 777;</code></pre>
+<pre><code class="lang-text">Unique  (cost=64.60..64.69 rows=11 width=20) (actual time=1.083..1.088 rows=12.00 loops=1)
+  ->  Sort  (cost=64.60..64.63 rows=11 width=20) (actual time=1.083..1.084 rows=12.00 loops=1)
+        Sort Key: o.id, o.total
+        ->  Append  (cost=4.93..64.41 rows=11 width=20) (actual time=1.058..1.071 rows=12.00 loops=1)
+              ->  Nested Loop  (cost=4.93..55.92 rows=10 width=10) (actual time=1.058..1.062 rows=11.00 loops=1)
+                    ->  Index Scan using customers_email_key on customers c  (...)
+                    ->  Bitmap Heap Scan on orders o  (...)
+              ->  Index Scan using orders_pkey on orders o_1  (cost=0.42..8.44 rows=1 width=10) (actual time=0.008..0.008 rows=1.00 loops=1)
+                    Index Cond: (id = 777)
+Execution Time: 1.105 ms</code></pre>
+<p>101 ms against 1.1 ms. Use <code>UNION</code> when the branches can return the same row and duplicates must go. Use <code>UNION ALL</code> when they cannot overlap: it skips the sort and de-duplication.</p>
+
+<h3>9. count(*) is not free</h3>
+<p>Postgres has no stored row count. Because of MVCC, different transactions can see different numbers of rows at the same moment, so <code>count(*)</code> must visit every row visible to you, by sequential scan or index-only scan.</p>
+<pre><code class="lang-text">Aggregate  (cost=19853.00..19853.01 rows=1 width=8) (actual time=42.105..42.106 rows=1.00 loops=1)
+  ->  Seq Scan on orders  (cost=0.00..17353.00 rows=1000000 width=0) (actual time=0.003..21.805 rows=1000000.00 loops=1)</code></pre>
+<p>42 ms for a million rows is fine once. On a page load for a 100-million-row table it is not. Options:</p>
+<ul>
+  <li><b>An estimate</b> is enough for "about 1.2 million results": <code>SELECT reltuples::bigint FROM pg_class WHERE relname = 'orders';</code>, or the <code>rows=</code> of an <code>EXPLAIN</code> for a filtered count.</li>
+  <li><b>"Is there a next page?"</b>: fetch <code>LIMIT 21</code> for a page of 20. If 21 rows come back, there is more.</li>
+  <li><b>"Does any row exist?"</b>: <code>SELECT EXISTS (SELECT 1 FROM ... WHERE ...)</code> stops at the first match.</li>
+  <li><b>An exact count that is needed often</b>: a counter table maintained by the application or a trigger, or a materialized view refreshed on a schedule. Counter rows updated by every write become a hot spot, so this is a deliberate trade-off.</li>
+</ul>
+<p><code>count(*)</code> and <code>count(1)</code> are the same. <code>count(col)</code> counts non-NULL values of <code>col</code>, which is a different question.</p>
+
+<h3>Lab: will the index be used?</h3>
+<p>The table <code>orders</code> (1,000,000 rows) has these indexes. For each query, decide what the planner can do, then check the explanation.</p>
+<ul>
+  <li><code>orders_pkey</code> on <code>(id)</code></li>
+  <li><code>orders_cust_date_idx</code> on <code>(customer_id, order_date)</code></li>
+  <li><code>orders_status_idx</code> on <code>(status)</code>: 90 percent 'delivered', 2 percent 'pending'</li>
+  <li><code>orders_pending_idx</code> on <code>(order_date) WHERE status = 'pending'</code></li>
+  <li><code>customers_lower_email_idx</code> on <code>customers (lower(email))</code></li>
+</ul>
+
+<div class="lab" id="lab-indexquiz">
+  <div class="viz-head"><span>Will the index be used?</span><span class="sp"></span><span data-score>Score 0 / 0</span><button class="btn" data-next>Next query</button></div>
+  <div class="lab-body">
+    <div class="lab-out" data-q></div>
+    <div class="lab-row">
+      <button class="btn" data-a="yes">Index condition</button>
+      <button class="btn" data-a="planner">Possible, but planner prefers seq scan</button>
+      <button class="btn" data-a="no">Index cannot be used</button>
+    </div>
+    <div class="lab-out" data-why></div>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lab-indexquiz');
+  if (!root) return;
+  const Q = [
+    ['SELECT * FROM orders WHERE id = 500000;', 'yes', 'orders_pkey: one descent, 4 pages.'],
+    ['SELECT * FROM orders WHERE customer_id = 4242;', 'yes', 'customer_id is the leading column of orders_cust_date_idx. Leftmost prefix rule.'],
+    ['SELECT * FROM orders WHERE customer_id = 4242 AND order_date >= \'2024-01-01\';', 'yes', 'Equality on column 1, range on column 2: both are Index Cond. The ideal shape for this index.'],
+    ['SELECT * FROM orders WHERE customer_id = 4242.0;', 'no', 'numeric literal: the column is cast to numeric, so the plan shows Filter: ((customer_id)::numeric = 4242.0).'],
+    ['SELECT * FROM orders WHERE status = \'delivered\';', 'planner', 'orders_status_idx can serve it, but 90 percent of rows match. A sequential scan reads fewer pages.'],
+    ['SELECT * FROM orders WHERE status = \'pending\';', 'yes', '2 percent of rows: a bitmap scan on orders_status_idx. (The partial index has no status column, but its predicate matches exactly, so the planner may use it too.)'],
+    ['SELECT * FROM orders WHERE status = \'pending\' AND order_date = \'2024-06-01\';', 'yes', 'The query condition implies the partial index predicate, and order_date is its key: a tiny index scan.'],
+    ['SELECT customer_id, order_date FROM orders WHERE customer_id = 4242;', 'yes', 'Every selected column is in orders_cust_date_idx, so this can even be an Index Only Scan with no heap reads.'],
+    ['SELECT * FROM orders WHERE date_trunc(\'month\', order_date) = \'2024-03-01\';', 'no', 'A function wraps the column. No index on that expression exists.'],
+    ['SELECT id FROM orders WHERE id::text LIKE \'42%\';', 'no', 'Casting id to text destroys the B-tree order of integers.'],
+    ['SELECT * FROM orders ORDER BY id DESC LIMIT 10;', 'yes', 'Index Scan Backward on orders_pkey, stops after 10 entries. No condition is needed for an index to help.'],
+    ['SELECT * FROM orders WHERE customer_id <> 4242;', 'planner', 'Almost every row matches. "Not equal" gives no useful range, and a seq scan is cheaper anyway.'],
+    ['SELECT id FROM customers WHERE lower(email) = \'user7@example.com\';', 'yes', 'Exactly the indexed expression: customers_lower_email_idx.'],
+    ['SELECT id FROM customers WHERE upper(email) = \'USER7@EXAMPLE.COM\';', 'no', 'upper() is a different expression from lower(). Expression indexes match only the identical expression.'],
+    ['SELECT * FROM orders WHERE customer_id = 4242 OR id = 9;', 'yes', 'Each side has its own index: BitmapOr of orders_cust_date_idx and orders_pkey.'],
+    ['SELECT * FROM orders WHERE order_date = \'2023-06-01\';', 'planner', 'order_date is not the leading column of orders_cust_date_idx. PostgreSQL 18 could use a skip scan, but customer_id has about 100,000 distinct values, so the planner chooses a seq scan (the plan in the composite index section). On PostgreSQL 17 and earlier the index cannot serve it efficiently at all.'],
+  ];
+  const $ = s => root.querySelector(s);
+  let order = [], i = 0, right = 0, done = 0, answered = false;
+  function shuffle() {
+    order = Q.map((_, k) => k);
+    for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); const t = order[k]; order[k] = order[j]; order[j] = t; }
+    i = 0;
+  }
+  function decode(s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>'); }
+  function show() {
+    const q = Q[order[i]];
+    $('[data-q]').textContent = 'Query ' + (i + 1) + ' of ' + Q.length + ':\n' + decode(q[0]);
+    $('[data-why]').textContent = 'Choose an answer.';
+    answered = false;
+  }
+  root.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => {
+    if (answered) return;
+    answered = true; done++;
+    const q = Q[order[i]], ok = b.getAttribute('data-a') === q[1];
+    if (ok) right++;
+    const label = { yes: 'Index condition', planner: 'Possible, but planner prefers seq scan', no: 'Index cannot be used' }[q[1]];
+    $('[data-why]').textContent = (ok ? 'Correct. ' : 'Not quite. Answer: ' + label + '. ') + decode(q[2]);
+    $('[data-score]').textContent = 'Score ' + right + ' / ' + done;
+  }));
+  $('[data-next]').addEventListener('click', () => { i++; if (i >= Q.length) shuffle(); show(); });
+  shuffle(); show();
+})();
+</script>
+
+<details class="qa" data-level="basic">
+  <summary>What does "sargable" mean? Give examples of non-sargable predicates.</summary>
+  <p>A sargable predicate is one an index can use to find matching entries directly: the indexed column stands alone on one side of a comparison the index supports. Non-sargable examples: a function on the column (<code>date_trunc('month', created_at) = ...</code>, <code>lower(email) = ...</code> with a plain index), arithmetic on the column (<code>price * 1.18 &gt; 100</code>), a cast on the column (<code>id::text = '42'</code>, or an implicit cast to numeric), and a leading wildcard (<code>LIKE '%x'</code>). The fix is to move the computation to the constant side, or, when that is impossible, to create an expression index on exactly that expression.</p>
+  <details class="cross">
+    <summary>When would you prefer an expression index over rewriting the query?</summary>
+    <p>When the expression cannot be inverted into a range, like <code>lower(email)</code>, or when many queries in code I do not control use the same expression. For dates, rewriting to a range is better: it uses the plain index that also serves other queries, and no extra index has to be maintained.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why is OFFSET pagination slow on deep pages, and what do you use instead?</summary>
+  <p><code>OFFSET n</code> means "produce and discard n rows", so the database reads n + limit rows to return the limit, and cost grows linearly with the page number. On my 1,000,000-row table, page 25,000 took 45 ms against 0.02 ms for page 1. Keyset pagination stores the sort key of the last row returned and asks for <code>WHERE key &gt; last ORDER BY key LIMIT 20</code>. With an index on the key it is one descent and 20 entries, the same cost on every page. It also gives stable pages when rows are inserted between requests. The trade-off is no random access to page numbers, so I keep OFFSET only for small admin tables or the first few pages.</p>
+  <details class="cross">
+    <summary>How do you do keyset pagination when sorting by a non-unique column like created_at?</summary>
+    <p>Add a unique tie-breaker to the sort and the cursor, usually the id: <code>ORDER BY created_at DESC, id DESC</code> with <code>WHERE (created_at, id) &lt; ($1, $2)</code>, and an index on <code>(created_at DESC, id DESC)</code>. The row-value comparison is index-friendly. Without the tie-breaker, rows with the same timestamp at a page boundary are skipped or repeated.</p>
+  </details>
+  <details class="cross">
+    <summary>The product manager insists on showing "Page 3 of 4,812". What do you say?</summary>
+    <p>The total requires a count over all matching rows on every request, and deep pages are expensive with OFFSET. I would offer an estimated total ("about 96,000 results") from the planner or a cached count, and cap navigation to the first pages plus next and previous. Search engines do the same.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is the N+1 query problem and how do you detect and fix it?</summary>
+  <p>Loading a list with one query and then running one more query per item to load related data, usually through lazy loading in an ORM. Each query is fast, but the round trips add up: 1 + N network trips, pool checkouts and plans. It shows up as an endpoint whose time grows with the page size while every single query looks fine. I detect it by counting queries per request in the application logs or tracing, and in <code>pg_stat_statements</code> as a trivial query with a huge number of calls. Fixes: a JOIN, eager loading in the ORM, or a second batched query with <code>WHERE id = ANY($1)</code>, with the merge done in memory.</p>
+  <details class="cross">
+    <summary>Is one big JOIN always better than two queries?</summary>
+    <p>Not always. Joining a parent to two different one-to-many children multiplies rows (a cartesian effect): 10 items × 10 tags × 10 comments = 1,000 rows. Two or three batched queries, each returning only its own rows, are then smaller and faster. The point is a constant number of queries, not exactly one.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why should you avoid NOT IN with a subquery?</summary>
+  <p>Two reasons. Correctness: if the subquery returns any NULL, <code>x NOT IN (...)</code> is NULL for every row that is not found, so the query returns nothing at all, silently. Performance: because of that NULL rule, the planner cannot convert NOT IN into an anti join. It must use a subplan, hashed if it fits in work_mem, otherwise a list scanned for every outer row, which is quadratic. <code>NOT EXISTS</code> has the intended meaning and becomes a hash or merge anti join. In my test NOT IN had an estimated cost of 535 million and did not finish in two minutes. NOT EXISTS ran in 33 ms.</p>
+  <details class="cross">
+    <summary>Is NOT IN with a literal list, like status NOT IN ('cancelled', 'pending'), also bad?</summary>
+    <p>No. A short constant list has no NULLs and is evaluated as a simple condition on each row. The problem is specifically a subquery, or a list that may contain NULL.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>The product page shows the total number of orders, and count(*) on a 300-million-row table takes 20 seconds. What are your options?</summary>
+  <p>First I ask what accuracy is needed. For a display number an estimate is enough: <code>reltuples</code> from <code>pg_class</code>, which autovacuum and analyze keep roughly current. For a filtered count, the planner's estimated rows from EXPLAIN can serve. If an exact count is required and read often, I maintain it: a counter table updated in the same transaction as inserts and deletes, or a materialized view or summary table refreshed every minute. Counters updated by every write become a lock hot spot, so I would shard the counter into several rows and sum them. Index-only scans make count(*) faster when the table is well vacuumed, but it still visits every entry.</p>
+  <details class="cross">
+    <summary>Why can Postgres not just store the row count like some other engines?</summary>
+    <p>Because of MVCC there is no single correct count. A transaction that began earlier, or one with uncommitted inserts, sees a different number of rows. Each transaction must count the row versions visible to its snapshot.</p>
+  </details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-sql">-- Correlated subquery (index on orders.customer_id exists)
+SELECT c.id, c.name,
+       (SELECT count(*) FROM orders o WHERE o.customer_id = c.id) AS n
+FROM customers c WHERE c.city = 'Pune';
+
+-- "Optimized" rewrite
+SELECT c.id, c.name, count(o.id) AS n
+FROM customers c LEFT JOIN orders o ON o.customer_id = c.id
+WHERE c.city = 'Pune' GROUP BY c.id, c.name;
+-- Which one is faster on our data?</code></pre>
+  <details><summary>Show output and why</summary><p>The correlated subquery: 39 ms against 78 ms. It runs 12,556 times, but each run is an index-only scan of about 10 entries. The rewrite chose a hash join that scans all one million orders. "Never use correlated subqueries" is a rule of thumb, not a law. When the outer side is small and the inner lookup is indexed, the subquery is a nested loop and can win. Measure both.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Sargable: the column bare on one side. Functions, math and casts go on the constant side.</li>
+  <li>Implicit casts on the column (numeric, text, timestamptz) kill the index. Look for <code>::</code> in Filter.</li>
+  <li>SELECT only needed columns: less I/O, TOAST, network, and index-only scans become possible.</li>
+  <li>IN = EXISTS (semi join). Use NOT EXISTS, never NOT IN with a subquery.</li>
+  <li>Keyset pagination: constant cost per page. OFFSET grows linearly.</li>
+  <li>N+1: JOIN or <code>= ANY($1)</code> batching. Batch inserts with multi-row VALUES or unnest.</li>
+  <li>OR across joined tables: split into UNION (ALL).</li>
+  <li>count(*) scans: use estimates, LIMIT n+1, EXISTS or counters.</li>
+</ul></div>
+
+<h2>Slow query investigation workflow</h2>
+
+<div class="analogy"><p>A doctor does not operate on the first patient who says "I feel bad". She checks which patients are sickest, takes their history, runs a test, treats, and checks again. Slow queries are the same: find the queries that cost the most in total, get their plans, fix one thing, measure.</p></div>
+
+<div class="flow" data-dir="v" data-title="From 'the database is slow' to a fix">
+  <div class="step">Is it the database?<p>Check application traces first. Time spent waiting for a pool connection, or in the network, is not query time.</p></div>
+  <div class="step">What is running now?<p><code>pg_stat_activity</code>: long-running queries, sessions waiting on locks, idle-in-transaction sessions.</p></div>
+  <div class="step">What costs most overall?<p><code>pg_stat_statements</code>: top queries by total time, mean time, calls, rows, temp I/O.</p></div>
+  <div class="step">Get real plans<p>Copy the query with realistic parameters. <code>EXPLAIN (ANALYZE, BUFFERS)</code> on a production-like copy, or <code>auto_explain</code> logs.</p></div>
+  <div class="step">Find the cause<p>Bad estimate, missing or unusable index, spill, N+1, lock wait, bloat.</p></div>
+  <div class="step">Fix one thing<p>Index (concurrently), query rewrite, ANALYZE, setting for a role. One change at a time.</p></div>
+  <div class="step">Verify and watch<p>Compare the plan and the pg_stat_statements numbers before and after. Keep the plan in the ticket.</p></div>
+</div>
+
+<h3>pg_stat_statements: the top-N list</h3>
+<p><code>pg_stat_statements</code> is an extension shipped with Postgres. It groups statements by their normalized text (constants replaced with <code>$1</code>, <code>$2</code>) and keeps counters for each group. It must be loaded at server start:</p>
+<pre><code class="lang-sql">-- postgresql.conf (restart required):  shared_preload_libraries = 'pg_stat_statements'
+CREATE EXTENSION pg_stat_statements;
+
+-- Queries that cost the most in total
+SELECT left(query, 60) AS query,
+       calls,
+       round(total_exec_time::numeric, 0) AS total_ms,
+       round(mean_exec_time::numeric, 2)  AS mean_ms,
+       rows,
+       shared_blks_read,
+       temp_blks_written
+FROM pg_stat_statements
+ORDER BY total_exec_time DESC
+LIMIT 10;
+
+SELECT pg_stat_statements_reset();   -- start a fresh measuring window</code></pre>
+<p>Sort by <b>total</b> time first: a 2 ms query called 5 million times a day costs more than a 4-second report that runs twice. Then look at the shape: high <code>mean_ms</code> means the query itself is slow, high <code>calls</code> with tiny mean suggests N+1 or a missing cache, high <code>temp_blks_written</code> means spills, high <code>shared_blks_read</code> means it reads a lot of data from outside shared buffers.</p>
+
+<h3>log_min_duration_statement and auto_explain</h3>
+<pre><code class="lang-sql">-- Log every statement slower than 500 ms, with its duration and parameters
+ALTER SYSTEM SET log_min_duration_statement = '500ms';
+SELECT pg_reload_conf();
+
+-- auto_explain: also log the plan of those statements
+-- postgresql.conf:  shared_preload_libraries = 'pg_stat_statements,auto_explain'
+--                   auto_explain.log_min_duration = '500ms'
+--                   auto_explain.log_analyze = on      -- actual rows and times
+--                   auto_explain.log_buffers = on
+--                   auto_explain.log_format = 'json'   -- optional
+-- For one session only, without a restart:
+LOAD 'auto_explain';
+SET auto_explain.log_min_duration = 0;</code></pre>
+<p><code>auto_explain</code> answers the hardest question: "what plan did it use <b>when</b> it was slow?" A query that is fast when you run it by hand may have had a different plan at 3 a.m. with other parameters. Be careful with <code>log_analyze = on</code>: it measures timing for every node of every query, which adds overhead on fast queries. Use <code>auto_explain.log_timing = off</code> or <code>auto_explain.sample_rate</code> on busy systems.</p>
+
+<h3>pg_stat_activity: what is happening right now</h3>
+<pre><code class="lang-sql">SELECT pid, usename, state, wait_event_type, wait_event,
+       now() - query_start AS running_for,
+       now() - xact_start  AS in_transaction_for,
+       left(query, 60) AS query
+FROM pg_stat_activity
+WHERE backend_type = 'client backend' AND state &lt;&gt; 'idle'
+ORDER BY query_start;
+
+-- Who blocks whom
+SELECT pid, pg_blocking_pids(pid) AS blocked_by, left(query, 60) AS query
+FROM pg_stat_activity
+WHERE cardinality(pg_blocking_pids(pid)) &gt; 0;
+
+SELECT pg_cancel_backend(12345);      -- cancel the running query
+SELECT pg_terminate_backend(12345);   -- close the whole connection</code></pre>
+<table>
+  <tr><th>What you see</th><th>Meaning</th></tr>
+  <tr><td><code>state = 'active'</code>, <code>wait_event</code> empty</td><td>Running on CPU.</td></tr>
+  <tr><td><code>wait_event_type = 'Lock'</code></td><td>Waiting for a lock held by another session. Find the blocker with <code>pg_blocking_pids</code>.</td></tr>
+  <tr><td><code>wait_event_type = 'IO'</code></td><td>Waiting for disk reads or writes.</td></tr>
+  <tr><td><code>state = 'idle in transaction'</code> for minutes</td><td>The application opened a transaction and stopped sending commands. It holds locks and blocks vacuum. Set <code>idle_in_transaction_session_timeout</code>.</td></tr>
+  <tr><td><code>wait_event_type = 'Client'</code>, <code>ClientRead</code></td><td>Postgres is waiting for the application. The slowness is outside the database.</td></tr>
+</table>
+
+<div class="tip"><p>Two settings protect production from runaway queries: <code>statement_timeout</code> (cancel any statement running longer than this, set per role or per transaction for the web application, for example 5 seconds) and <code>idle_in_transaction_session_timeout</code>. Both default to 0, which means off.</p></div>
+
+<div class="scenario">
+  <h4>Checkout API p99 latency jumped from 80 ms to 2 s after a release</h4>
+  <p><b>Situation:</b> no database change was deployed, CPU on the database is normal. <b>How to investigate:</b> traces show 1.9 s of the time is "waiting for a connection" from the Node pool, not query time. <code>pg_stat_activity</code> shows 20 sessions <code>idle in transaction</code> from the app. The new release calls an external payment API between <code>BEGIN</code> and <code>COMMIT</code>, so each request holds a pooled connection for the whole HTTP call. <b>Fix:</b> move the external call outside the transaction, set <code>idle_in_transaction_session_timeout</code>, and alert on pool wait time. <b>What to say:</b> "I separated pool wait from query time first. The database was not slow, it was starved of free connections because transactions were held open across a network call."</p>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>Production is slow. Walk me through how you find the slow queries.</summary>
+  <p>First I confirm the time is in the database, using application traces, because pool waits and network often look like slow queries. Then <code>pg_stat_activity</code> for what is running right now: long queries, lock waits, idle-in-transaction sessions. Then <code>pg_stat_statements</code> sorted by total execution time, which shows which normalized queries cost the most overall, plus mean time, calls, rows and temp blocks. For the top ones I get real plans: <code>EXPLAIN (ANALYZE, BUFFERS)</code> with realistic parameters on a copy, or the plans that <code>auto_explain</code> logged at the time. I fix one thing, then compare the counters after a reset.</p>
+  <details class="cross">
+    <summary>Why sort by total time and not by mean time?</summary>
+    <p>Total time is what the server actually spends. A 3 ms query called 10 million times uses 8 hours of database time per day. A 10-second report run once uses 10 seconds. Mean time finds the queries users feel as slow individually, which matters too, so I look at both lists.</p>
+  </details>
+  <details class="cross">
+    <summary>The query is slow in production but fast when you run it in psql. Why?</summary>
+    <p>Different parameters (a customer with 2 orders against one with 2 million), a generic plan in the application's prepared statement against a custom plan in psql, a cold cache against a warm one, lock waits that only happen under concurrency, or different session settings such as work_mem. auto_explain with the real parameters, and testing with <code>PREPARE</code> and <code>EXECUTE</code> six times, separate these causes.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How would you safely enable auto_explain on a busy production server?</summary>
+  <p>Load it through <code>shared_preload_libraries</code> (or <code>session_preload_libraries</code> for new sessions), with <code>auto_explain.log_min_duration</code> set high enough to catch only real problems, for example 1 second. I would start with <code>log_analyze</code> off, which logs only the estimated plan at no execution cost. If actual numbers are needed, I enable <code>log_analyze</code> with <code>log_timing</code> off to avoid per-node clock calls, and <code>sample_rate</code> below 1 to sample only some statements. I also watch log volume, because big plans in JSON fill disks.</p>
+</details>
+
+<div class="task" data-level="easy">
+  <h4>Write the "top offenders" query</h4>
+  <p>Using <code>pg_stat_statements</code>, list the 5 statements with the highest share of total database time, showing calls, mean milliseconds and percentage of total.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT left(query, 80) AS query,
+       calls,
+       round(mean_exec_time::numeric, 2) AS mean_ms,
+       round((100 * total_exec_time / sum(total_exec_time) OVER ())::numeric, 1) AS pct_of_total
+FROM pg_stat_statements
+ORDER BY total_exec_time DESC
+LIMIT 5;</code></pre>
+    <p>The window function <code>sum(...) OVER ()</code> totals all rows before LIMIT applies, so the percentage is relative to all tracked statements. A statement with 40 percent of total time is the first thing to fix, even if its mean is only a few milliseconds.</p>
+  </details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Separate pool wait and network from query time first.</li>
+  <li><code>pg_stat_activity</code>: running now, lock waits, idle in transaction.</li>
+  <li><code>pg_stat_statements</code>: sort by total time, then mean, calls, temp blocks.</li>
+  <li><code>log_min_duration_statement</code> logs slow statements. <code>auto_explain</code> logs their plans.</li>
+  <li><code>pg_blocking_pids(pid)</code> finds blockers. Cancel before terminate.</li>
+  <li>Set <code>statement_timeout</code> and <code>idle_in_transaction_session_timeout</code>.</li>
+</ul></div>
+
+<h2>Connection pooling</h2>
+
+<div class="analogy"><p>A restaurant with 10 cooks does not hire a new cook for every guest who walks in. Guests wait briefly for a free cook, and the kitchen stays efficient. If every guest brought their own cook, the kitchen would be so crowded that nobody could work. Database connections are the cooks.</p></div>
+
+<h3>Why connections are expensive</h3>
+<ul>
+  <li><b>One process per connection.</b> The main Postgres process (the postmaster) forks a new backend process for each client connection. Starting one costs a fork, authentication and often a TLS handshake: milliseconds, not microseconds.</li>
+  <li><b>Memory.</b> Each backend uses a few MB for its own caches, plus <code>work_mem</code> per sort or hash while it runs a query.</li>
+  <li><b>Contention.</b> Only as many queries can run at once as there are CPU cores and disk queues. With 500 active connections on 16 cores, queries wait for each other, and shared structures (locks, buffer mapping, snapshot work) get more contention. Throughput usually <b>falls</b> beyond a few times the core count.</li>
+  <li><b>A hard limit.</b> <code>max_connections</code> (default 100) is set at server start. Past it, new connections fail with "sorry, too many clients already".</li>
+</ul>
+
+<div class="stack3d" data-title="Where pools sit">
+  <div class="layer"><b>Application processes</b><span>Each Node.js process has its own pool (node-postgres Pool, Prisma, Knex). 8 pods × 2 processes × max 10 = up to 160 connections.</span></div>
+  <div class="layer"><b>PgBouncer (optional)</b><span>A lightweight proxy. Accepts thousands of client connections and maps them onto a small number of real server connections.</span></div>
+  <div class="layer"><b>PostgreSQL backends</b><span>One OS process per server connection. Keep the active count near a small multiple of CPU cores.</span></div>
+  <div class="layer"><b>CPU and disk</b><span>The real limit. More connections than cores means queueing inside the server instead of in the pool.</span></div>
+</div>
+
+<h3>A pool in Node.js</h3>
+<pre><code class="lang-js">import pg from 'pg';
+
+const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 10,                        // upper bound of connections in this process (10 is the default)
+  idleTimeoutMillis: 30000,       // close connections idle for 30 s
+  connectionTimeoutMillis: 2000,  // fail fast instead of waiting forever for a free connection
+});
+
+// Simple queries: pool.query checks out a client and releases it for you.
+const { rows } = await pool.query('SELECT id, total FROM orders WHERE customer_id = $1', [4242]);
+
+// Transactions: one client for all statements, always released.
+const client = await pool.connect();
+try {
+  await client.query('BEGIN');
+  await client.query('UPDATE orders SET status = $1 WHERE id = $2', ['shipped', 77]);
+  await client.query('COMMIT');
+} catch (err) {
+  await client.query('ROLLBACK');
+  throw err;
+} finally {
+  client.release();               // forgetting this leaks a connection until the pool is empty
+}</code></pre>
+
+<h3>Sizing the pool</h3>
+<p>Count from the server side. The sum of every pool's <code>max</code> across all processes must stay below <code>max_connections</code>, with room left for migrations, admin sessions and replication.</p>
+<ol class="steps">
+  <li><b>Server budget:</b> a 16-core database. Aim for roughly 2 to 4 active queries per core: about 40 to 60 busy connections. Start from <code>cores × 2</code> plus a little and measure.</li>
+  <li><b>Divide:</b> 6 pods × 2 Node processes = 12 pools. 48 / 12 = 4 connections each, maximum. With autoscaling to 20 pods, recompute, or put PgBouncer in between.</li>
+  <li><b>Check Little's law:</b> needed connections ≈ requests per second × seconds each request holds a connection. 400 requests/s × 10 ms = 4 connections busy on average. A pool of 4 to 8 per process is plenty if queries are short.</li>
+  <li><b>Watch:</b> pool wait time and the number of waiting requests in the application, <code>pg_stat_activity</code> counts by state on the server.</li>
+</ol>
+
+<div class="trap"><p>"The pool is exhausted, so raise max to 100." That usually makes things worse: more concurrent queries fight for the same CPU and the database slows for everyone. Exhaustion means connections are held too long. Look for slow queries, transactions held open across network calls, and leaked clients that were never released.</p></div>
+
+<h3>PgBouncer and its modes</h3>
+<table>
+  <tr><th>Mode</th><th>Server connection is returned</th><th>Works with</th><th>Breaks</th></tr>
+  <tr><td><b>session</b></td><td>When the client disconnects</td><td>Everything</td><td>Little benefit for long-lived app connections</td></tr>
+  <tr><td><b>transaction</b></td><td>After each transaction</td><td>Typical web apps. The most used mode.</td><td>Session state across transactions: <code>SET</code> without LOCAL, session advisory locks, <code>LISTEN</code>, temp tables kept between transactions, WITH HOLD cursors. Prepared statements need PgBouncer 1.21 or later with <code>max_prepared_statements</code> set.</td></tr>
+  <tr><td><b>statement</b></td><td>After each statement</td><td>Autocommit-only workloads</td><td>Multi-statement transactions are refused</td></tr>
+</table>
+<pre><code class="lang-text">; pgbouncer.ini (excerpt)
+[databases]
+shop = host=10.0.0.5 port=5432 dbname=shop
+
+[pgbouncer]
+listen_port = 6432
+pool_mode = transaction
+max_client_conn = 2000        ; client connections PgBouncer accepts
+default_pool_size = 40        ; server connections per database and user pair
+max_prepared_statements = 200 ; protocol-level prepared statements in transaction mode</code></pre>
+<p>Serverless functions (Lambda, Vercel functions) are the classic case for a pooler: hundreds of short-lived instances, each opening its own connection. Managed platforms offer a built-in pooler endpoint for this reason.</p>
+
+<details class="qa" data-level="basic">
+  <summary>Why do applications use a connection pool?</summary>
+  <p>Opening a Postgres connection forks a server process and runs authentication and often TLS, which takes milliseconds and memory. A pool opens a few connections once and lends them to requests, so each query skips that setup. It also caps how many queries hit the database at once, which protects it: past a few times the CPU count, more concurrent connections lower throughput. The trade-off is that requests may wait for a free connection, so the pool needs a size and a timeout.</p>
+  <details class="cross">
+    <summary>What happens if you forget client.release() in node-postgres?</summary>
+    <p>That connection stays checked out forever. After <code>max</code> such leaks every <code>pool.connect()</code> waits, and with a <code>connectionTimeoutMillis</code> it fails. The symptom is an app that stops answering after some hours while the database sits idle. Always release in a <code>finally</code> block, or use <code>pool.query</code> for single statements.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Explain PgBouncer's pool modes. Which one would you use for a Node.js API, and what breaks?</summary>
+  <p>Session mode gives a client one server connection until it disconnects. Transaction mode lends a server connection only for the duration of a transaction, then returns it, so thousands of clients share a few dozen server connections. Statement mode returns it after every statement and does not allow multi-statement transactions. For an API I use transaction mode. What breaks is anything that depends on session state surviving between transactions: plain <code>SET</code> (use <code>SET LOCAL</code> inside the transaction), session-level advisory locks, LISTEN/NOTIFY, temporary tables, and prepared statements unless PgBouncer is 1.21+ with <code>max_prepared_statements</code> enabled.</p>
+  <details class="cross">
+    <summary>Do you still need the Node pool if you have PgBouncer?</summary>
+    <p>Yes, a small one. The app-side pool avoids a new TCP and TLS connection to PgBouncer per request and caps concurrency per process. PgBouncer then caps the total across all processes. Both layers together keep the server connection count stable while the app scales out.</p>
+  </details>
+  <details class="cross">
+    <summary>Why can row-level security based on SET app.tenant_id break behind PgBouncer?</summary>
+    <p>A session-level <code>SET</code> stays on the server connection, which in transaction mode is handed to another client next. That client then runs with the wrong tenant. Use <code>SET LOCAL</code> or <code>set_config(..., true)</code> inside the same transaction as the queries, so the value ends with the transaction.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>You run 30 pods, each with a pool of 20, against a database with max_connections = 300. What problems do you expect and how do you redesign?</summary>
+  <p>30 × 20 = 600 possible connections against a limit of 300, so under load some pods get connection errors. Even below the limit, 300 concurrent active queries on, say, 16 cores mean heavy contention and higher latency for everyone. A deploy that starts new pods before old ones stop doubles the count. I would reduce each pool to what Little's law needs (often 3 to 5), put PgBouncer in transaction mode in front with a server pool sized to the hardware, and alert on pool wait time rather than raising limits. If the load is mostly reads, a read replica with its own pool takes part of it.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>One Postgres process per connection: setup cost, memory, contention.</li>
+  <li>Throughput peaks at a small multiple of CPU cores of active connections.</li>
+  <li>Sum of all pool max values &lt; max_connections minus a reserve.</li>
+  <li>Exhausted pool = connections held too long. Do not just raise max.</li>
+  <li>PgBouncer transaction mode: no session state across transactions. Use SET LOCAL.</li>
+  <li>Always release clients in <code>finally</code>.</li>
+</ul></div>
+
+<h2>Caching and materialized views</h2>
+
+<p>The fastest query is the one you do not run. Postgres already caches at two levels, and you can add more above it.</p>
+
+<div class="stack3d" data-title="Cache layers from the user down">
+  <div class="layer"><b>HTTP / CDN cache</b><span>Whole responses for public, rarely changing data.</span></div>
+  <div class="layer"><b>Application cache (Redis, in-process)</b><span>Results of expensive queries, keyed by parameters. You own invalidation.</span></div>
+  <div class="layer"><b>Materialized views and summary tables</b><span>Precomputed results stored as tables inside Postgres. Refreshed on a schedule or by triggers.</span></div>
+  <div class="layer"><b>shared_buffers</b><span>Postgres's own page cache in shared memory. "shared hit" in Buffers.</span></div>
+  <div class="layer"><b>Operating system page cache</b><span>Files cached by the OS. "read" in Buffers may still come from here, not from disk.</span></div>
+</div>
+
+<h3>Is the working set in memory?</h3>
+<pre><code class="lang-sql">SELECT datname,
+       round(100.0 * blks_hit / nullif(blks_hit + blks_read, 0), 2) AS cache_hit_pct
+FROM pg_stat_database
+WHERE datname = current_database();</code></pre>
+<p>A busy OLTP database usually sits above 99 percent. A falling ratio means the frequently used data (the <b>working set</b>) no longer fits in shared buffers and the OS cache: add RAM, remove bloat, or read fewer pages with better indexes.</p>
+
+<h3>Materialized views</h3>
+<p>A normal view is a saved query that runs every time. A <b>materialized view</b> runs the query once and stores the result as a table. Reads are as fast as reading a small table. The data is as old as the last refresh.</p>
+<pre><code class="lang-sql">CREATE MATERIALIZED VIEW daily_sales AS
+SELECT order_date, count(*) AS orders, sum(total) AS revenue
+FROM orders
+WHERE status &lt;&gt; 'cancelled'
+GROUP BY order_date;
+
+CREATE UNIQUE INDEX daily_sales_date_idx ON daily_sales (order_date);
+
+-- Rebuild. Plain REFRESH locks out readers while it runs.
+REFRESH MATERIALIZED VIEW daily_sales;
+
+-- Readers continue during the refresh. Needs a unique index. Slower: it computes a diff.
+REFRESH MATERIALIZED VIEW CONCURRENTLY daily_sales;</code></pre>
+<p>Postgres does not refresh materialized views automatically. A scheduler does it: a cron job, a worker in the application, or the <code>pg_cron</code> extension. Refresh always recomputes the whole query. If that is too expensive, use a <b>summary table</b> that you update incrementally: for example, "add today's new orders to today's row" in the same transaction, or a job that recomputes only the last day.</p>
+
+<h3>Application cache</h3>
+<p>The common pattern is <b>cache-aside</b>: read from Redis; on a miss, query Postgres and store the result with a TTL; on writes, delete the key. Details, stampede protection and invalidation strategies are on <a href="../redis/02-patterns-interview.html">Redis Patterns</a>. Two database-side rules: cache results of expensive or very frequent queries, not everything, and never cache inside a transaction what another transaction may change before commit.</p>
+
+<details class="qa" data-level="mid">
+  <summary>What is a materialized view and when would you use one instead of a cache in Redis?</summary>
+  <p>A materialized view stores the result of a query as a physical table that you refresh explicitly. It suits expensive aggregations that many users read and that may be minutes old: dashboards, reports, leaderboards. It stays inside the database, so you can index it, join it with other tables and query it with SQL, and there is no second system to keep consistent. Redis is better for per-user or per-request results, for very high read rates, and when you need sub-millisecond reads. The cost of a materialized view is that each refresh recomputes the whole query.</p>
+  <details class="cross">
+    <summary>What is the difference between REFRESH and REFRESH CONCURRENTLY?</summary>
+    <p>Plain REFRESH replaces the contents under an exclusive lock, so reads of the view wait until it finishes. CONCURRENTLY builds the new result, compares it with the old one and applies only the differences, so reads continue. It requires a unique index on the view, is slower overall, and cannot be used on a view that was never populated.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>The cache hit ratio dropped from 99.5 to 93 percent last week. What could cause it and what do you check?</summary>
+  <p>The working set grew beyond memory: data growth, a new feature that reads a big table, a new report scanning history, or bloat that makes tables and indexes physically larger. I check <code>pg_stat_statements</code> for queries with high <code>shared_blks_read</code>, the size and bloat of the largest tables and indexes, and new sequential scans in <code>pg_stat_user_tables.seq_scan</code>. Fixes in order: index the query that scans, remove bloat, move reports to a replica, then add memory.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Cache layers: OS cache, shared_buffers, materialized views, app cache, HTTP cache.</li>
+  <li>Hit ratio from <code>pg_stat_database</code>. OLTP: above 99 percent.</li>
+  <li>Materialized view = stored result. Refresh manually or by a scheduler.</li>
+  <li>REFRESH CONCURRENTLY: readers not blocked, needs a unique index.</li>
+  <li>Summary tables for incremental updates. Cache-aside with TTL for Redis.</li>
+</ul></div>
+
+<h2>Bulk loading</h2>
+
+<p>Inserting a million rows one <code>INSERT</code> at a time, each in its own transaction, pays a network round trip, a parse and plan, and a WAL flush to disk at every commit, a million times. Bulk loading removes those costs.</p>
+
+<table>
+  <tr><th>Method</th><th>Round trips</th><th>Commits</th><th>Relative speed</th></tr>
+  <tr><td>Single-row INSERT, autocommit</td><td>1 per row</td><td>1 per row</td><td>Slowest</td></tr>
+  <tr><td>Single-row INSERT inside one transaction</td><td>1 per row</td><td>1</td><td>Much faster: no flush per row</td></tr>
+  <tr><td>Multi-row VALUES or unnest arrays, batches of 1,000</td><td>1 per batch</td><td>1 per batch</td><td>Fast</td></tr>
+  <tr><td><code>COPY</code></td><td>1 stream</td><td>1</td><td>Fastest: a dedicated bulk path with minimal per-row overhead</td></tr>
+</table>
+
+<h3>COPY</h3>
+<pre><code class="lang-sql">-- Server-side file (the file must be on the database server, needs privileges)
+COPY orders (customer_id, order_date, status, total)
+FROM '/data/orders.csv' WITH (FORMAT csv, HEADER true);
+
+-- From the client machine with psql: \copy streams the local file over the connection
+\copy orders (customer_id, order_date, status, total) FROM 'orders.csv' WITH (FORMAT csv, HEADER true)
+
+-- Export
+COPY (SELECT id, total FROM orders WHERE order_date >= '2024-01-01') TO STDOUT WITH (FORMAT csv);</code></pre>
+
+<pre><code class="lang-js">// Node.js: stream a CSV file into COPY with the pg-copy-streams package
+import fs from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import { from as copyFrom } from 'pg-copy-streams';
+
+const client = await pool.connect();
+try {
+  const sink = client.query(copyFrom(
+    'COPY orders (customer_id, order_date, status, total) FROM STDIN WITH (FORMAT csv, HEADER true)'));
+  await pipeline(fs.createReadStream('orders.csv'), sink);
+} finally {
+  client.release();
+}</code></pre>
+
+<h3>A fast, safe load recipe</h3>
+<ol class="steps">
+  <li><b>Load into a staging table</b> without indexes or constraints, optionally <code>UNLOGGED</code> (no WAL, but emptied after a crash and not replicated).</li>
+  <li><b>COPY</b> the file into staging. PostgreSQL 17 added <code>ON_ERROR ignore</code> to skip rows with bad data types instead of failing the whole load.</li>
+  <li><b>Validate and transform</b> with SQL in staging.</li>
+  <li><b>Move</b> into the real table with <code>INSERT ... SELECT</code>, using <code>ON CONFLICT ... DO UPDATE</code> for upserts.</li>
+  <li><b>For an initial load of a new, empty table:</b> load first, then create indexes and foreign keys. Building an index once over sorted data is much faster than updating it row by row. Raise <code>maintenance_work_mem</code> for the index builds.</li>
+  <li><b>ANALYZE</b> the table at the end, before users query it.</li>
+</ol>
+
+<details class="qa" data-level="mid">
+  <summary>You must import 50 million rows into a live table every night. How do you make it fast without hurting users?</summary>
+  <p>COPY into an unlogged or regular staging table, validate there, then move rows into the live table in batches of, say, 50,000 with <code>INSERT ... SELECT ... ON CONFLICT</code>, committing between batches. Batching keeps transactions short, so locks are held briefly, vacuum can keep up and replicas do not lag behind one giant transaction. I keep indexes on the live table, since dropping them would hurt users, but I review that each one is needed. At the end I run ANALYZE. If the data is time-based, loading into a new partition and attaching it is even better: the partition can be indexed before it becomes visible.</p>
+  <details class="cross">
+    <summary>Why not just set synchronous_commit = off for the import?</summary>
+    <p>For the import session it is a reasonable choice: commits return before the WAL is flushed, which speeds up many small commits. A crash can lose the last fraction of a second of commits, but never corrupts data. Since the import can be re-run, that risk is acceptable. I would set it only for that session, not server-wide, and it helps little if I already commit in large batches.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Why is COPY faster than INSERT?</summary>
+  <p>COPY streams many rows through one command: one parse, one plan, one round trip and one transaction, and a code path with very little per-row overhead. Many single INSERTs pay those costs per row, and in autocommit mode also a WAL flush per commit. The trade-off: COPY is all or nothing by default (one bad row fails the load, unless you use <code>ON_ERROR ignore</code> in PostgreSQL 17 and later), and it does not return per-row results the way <code>INSERT ... RETURNING</code> does.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Per-row cost: round trip + parse/plan + commit flush. Remove them.</li>
+  <li>Speed: COPY &gt; batched multi-row INSERT &gt; one transaction &gt; autocommit loop.</li>
+  <li><code>\copy</code> = client file. <code>COPY ... FROM STDIN</code> from Node with pg-copy-streams.</li>
+  <li>Staging table, then INSERT ... SELECT ... ON CONFLICT in batches.</li>
+  <li>New table: load, then index. Always ANALYZE after.</li>
+</ul></div>
+
+<h2>Partitioning for performance</h2>
+
+<p><b>Partitioning</b> splits one logical table into several physical tables called partitions, by a key such as a date range. Queries go to the parent table. Postgres sends them only to the partitions that can contain matching rows. This is called <b>partition pruning</b>. The full topic, including list and hash partitioning and maintenance, is in <a href="03-transactions-advanced.html">Part 3</a>. Here is what it does for performance.</p>
+
+<pre><code class="lang-sql">CREATE TABLE orders_p (
+  id integer NOT NULL, customer_id integer NOT NULL, order_date date NOT NULL,
+  status text NOT NULL, total numeric(10,2) NOT NULL,
+  PRIMARY KEY (id, order_date)               -- must include the partition key
+) PARTITION BY RANGE (order_date);
+CREATE TABLE orders_p2022 PARTITION OF orders_p FOR VALUES FROM ('2022-01-01') TO ('2023-01-01');
+CREATE TABLE orders_p2023 PARTITION OF orders_p FOR VALUES FROM ('2023-01-01') TO ('2024-01-01');
+CREATE TABLE orders_p2024 PARTITION OF orders_p FOR VALUES FROM ('2024-01-01') TO ('2025-01-01');
+INSERT INTO orders_p SELECT * FROM orders;
+
+EXPLAIN ANALYZE SELECT count(*), sum(total) FROM orders_p
+WHERE order_date >= '2023-03-01' AND order_date &lt; '2023-04-01';</code></pre>
+<pre><code class="lang-text">Aggregate  (cost=8311.08..8311.09 rows=1 width=40) (actual time=9.159..9.159 rows=1.00 loops=1)
+  Buffers: shared hit=2684
+  ->  Seq Scan on orders_p2023 orders_p  (cost=0.00..8159.00 rows=30416 width=6) (actual time=1.085..8.318 rows=31000.00 loops=1)
+        Filter: ((order_date >= '2023-03-01'::date) AND (order_date &lt; '2023-04-01'::date))
+        Rows Removed by Filter: 334000</code></pre>
+<p>Only <code>orders_p2023</code> appears in the plan: the other two partitions were pruned at planning time. When the key is a parameter of a generic plan, pruning happens at execution time and the plan shows <code>Subplans Removed: 2</code>. A query that does <b>not</b> filter on the key must visit every partition:</p>
+<pre><code class="lang-text">Aggregate
+  ->  Append
+        ->  Seq Scan on orders_p2022 orders_p_1
+              Filter: (customer_id = 4242)
+        ->  Seq Scan on orders_p2023 orders_p_2
+              Filter: (customer_id = 4242)
+        ->  Seq Scan on orders_p2024 orders_p_3
+              Filter: (customer_id = 4242)</code></pre>
+
+<table>
+  <tr><th>Helps</th><th>Does not help or costs</th></tr>
+  <tr><td>Queries that filter on the partition key read only some partitions.</td><td>Queries without the key read all partitions, often slower than one table with an index.</td></tr>
+  <tr><td>Deleting old data: <code>DETACH PARTITION ... CONCURRENTLY</code> and <code>DROP TABLE</code> is instant, no huge DELETE, no bloat.</td><td>Primary keys and unique constraints must include the partition key.</td></tr>
+  <tr><td>Smaller indexes per partition, vacuum and analyze per partition.</td><td>Thousands of partitions increase planning time and memory.</td></tr>
+  <tr><td>Hot recent partition stays in cache.</td><td>It does not replace indexes. A pruned partition is still scanned without one.</td></tr>
+</table>
+
+<details class="qa" data-level="mid">
+  <summary>When does partitioning improve performance, and when is it the wrong tool?</summary>
+  <p>It helps when the table is very large (hundreds of millions of rows or hundreds of GB), most queries filter on one key such as time or tenant, and old data is removed in bulk. Then pruning limits work to a few partitions and retention becomes <code>DROP TABLE</code> instead of slow deletes that bloat. It is the wrong tool for a table of a few million rows, which a good index serves fine, and for workloads whose queries do not include the partition key, because they then fan out to every partition. It also adds rules: unique keys must contain the partition key, and every query pattern must be reviewed.</p>
+  <details class="cross">
+    <summary>How do you choose the partition size, for example daily or monthly?</summary>
+    <p>From the query and retention patterns and the count. Retention of 90 days with daily queries suggests daily partitions, about 90 of them. Ten years of monthly reports suggests monthly, about 120. Aim for partitions that are not tiny and a total count in the hundreds at most, because planning cost grows with the number of partitions the planner must consider.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Partitioning = one logical table, many physical tables by a key.</li>
+  <li>Pruning: only matching partitions are scanned, at plan time or at run time.</li>
+  <li>No key in WHERE: every partition is scanned.</li>
+  <li>Biggest win: dropping old partitions instead of DELETE.</li>
+  <li>PK and unique must include the key. Too many partitions slow planning.</li>
+</ul></div>
+
+<h2>Key configuration knobs</h2>
+
+<p>Defaults are chosen to start on tiny machines, not to run well on yours. These are the settings worth knowing, in plain words. Managed services (RDS, Cloud SQL, Azure, Neon, Supabase) set many of them based on instance size.</p>
+
+<table>
+  <tr><th>Setting</th><th>Default</th><th>What it means</th><th>Typical starting point</th></tr>
+  <tr><td><code>shared_buffers</code></td><td>128 MB</td><td>Postgres's own page cache. Needs a restart.</td><td>About 25 percent of RAM.</td></tr>
+  <tr><td><code>effective_cache_size</code></td><td>4 GB</td><td>Planner hint only: how much memory (Postgres + OS) is likely available to cache data. Allocates nothing.</td><td>50 to 75 percent of RAM.</td></tr>
+  <tr><td><code>work_mem</code></td><td>4 MB</td><td>Memory per sort or hash node, per process, before spilling.</td><td>16 to 64 MB for OLTP. Higher per role for reports.</td></tr>
+  <tr><td><code>hash_mem_multiplier</code></td><td>2.0</td><td>Hash nodes may use work_mem times this.</td><td>Keep.</td></tr>
+  <tr><td><code>maintenance_work_mem</code></td><td>64 MB</td><td>Memory for VACUUM, CREATE INDEX, ALTER TABLE ADD FOREIGN KEY.</td><td>512 MB to a few GB.</td></tr>
+  <tr><td><code>random_page_cost</code></td><td>4.0</td><td>Planner's cost of a random page read.</td><td>About 1.1 on SSD.</td></tr>
+  <tr><td><code>effective_io_concurrency</code></td><td>16 (PostgreSQL 18)</td><td>How many reads to issue ahead, used by bitmap heap scans and prefetching.</td><td>Higher for SSD and cloud disks.</td></tr>
+  <tr><td><code>max_connections</code></td><td>100</td><td>Hard limit on connections. Needs a restart.</td><td>Keep modest. Use pooling instead of raising it far.</td></tr>
+  <tr><td><code>max_parallel_workers_per_gather</code></td><td>2</td><td>Workers one query node may use.</td><td>2 to 4 for analytics, lower for pure OLTP.</td></tr>
+  <tr><td><code>default_statistics_target</code></td><td>100</td><td>Detail of ANALYZE statistics.</td><td>Keep. Raise per column when needed.</td></tr>
+  <tr><td><code>max_wal_size</code>, <code>checkpoint_timeout</code></td><td>1 GB, 5 min</td><td>How much WAL and time between checkpoints. Too small means frequent checkpoints and write spikes.</td><td>Larger on write-heavy systems, for example several GB and 15 min.</td></tr>
+  <tr><td><code>autovacuum_*</code></td><td>see statistics section</td><td>When and how fast autovacuum works.</td><td>Lower scale factors on big tables. Faster cost limits on good disks.</td></tr>
+  <tr><td><code>statement_timeout</code>, <code>idle_in_transaction_session_timeout</code></td><td>0 (off)</td><td>Cancel long statements, end idle open transactions.</td><td>Set per role for the application.</td></tr>
+  <tr><td><code>log_min_duration_statement</code></td><td>-1 (off)</td><td>Log statements slower than this.</td><td>250 ms to 1 s.</td></tr>
+</table>
+
+<div class="note"><p>PostgreSQL 18 added asynchronous I/O, controlled by <code>io_method</code> (default <code>worker</code>). Sequential scans, bitmap heap scans and vacuum can have several reads in flight at once, which helps most on cloud storage with high latency. You usually do not need to change it.</p></div>
+
+<p>Settings can be applied at several levels. The narrowest level that solves the problem is the safest:</p>
+<pre><code class="lang-sql">ALTER SYSTEM SET random_page_cost = 1.1;          -- whole server (written to postgresql.auto.conf)
+SELECT pg_reload_conf();                          -- apply settings that do not need a restart
+ALTER DATABASE shop SET statement_timeout = '10s';
+ALTER ROLE reporting SET work_mem = '256MB';      -- every session of this role
+SET work_mem = '128MB';                           -- this session only
+BEGIN; SET LOCAL work_mem = '512MB'; /* one big query */ COMMIT;  -- this transaction only
+SHOW work_mem;
+SELECT name, setting, unit, source FROM pg_settings WHERE name = 'work_mem';</code></pre>
+
+<details class="qa" data-level="mid">
+  <summary>What is the difference between shared_buffers and effective_cache_size?</summary>
+  <p><code>shared_buffers</code> is real memory that Postgres allocates at startup for its own page cache. <code>effective_cache_size</code> allocates nothing. It only tells the planner how much data is likely cached between shared buffers and the operating system's file cache, which makes index scans look cheaper when it is large. A common start is 25 percent of RAM for shared_buffers and 50 to 75 percent for effective_cache_size. Making shared_buffers huge is not better, because Postgres also relies on the OS cache and data would be cached twice.</p>
+  <details class="cross">
+    <summary>Why can a high work_mem crash a server when a high shared_buffers cannot?</summary>
+    <p>shared_buffers is one fixed allocation. work_mem is a per-operation budget that can be used many times at once: each sort and hash node, in each connection, in each parallel worker. 200 connections running queries with 3 hash nodes at 256 MB × 2 could ask for hundreds of GB, and the OS kills the process or the server swaps.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>You join a team whose Postgres runs with default settings on a 64 GB, 16-core SSD server. What do you change first and how do you validate?</summary>
+  <p>First the settings that are clearly wrong for the hardware: shared_buffers to about 16 GB, effective_cache_size to about 48 GB, random_page_cost to about 1.1 for SSD, maintenance_work_mem to 1 to 2 GB, max_wal_size to several GB so checkpoints are not forced by WAL volume, and work_mem modestly up, for example 32 MB, with more for the reporting role. Then timeouts and logging: statement_timeout per role, idle_in_transaction_session_timeout, log_min_duration_statement, pg_stat_statements. I validate with before and after numbers: top queries' total time in pg_stat_statements, checkpoint frequency in the logs, temp file usage, cache hit ratio, and the plans of the ten most important queries.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>shared_buffers about 25 percent RAM (restart). effective_cache_size is a planner hint.</li>
+  <li>work_mem: per node, per process. Raise per role or session, not blindly global.</li>
+  <li>maintenance_work_mem for VACUUM and index builds.</li>
+  <li>random_page_cost about 1.1 on SSD.</li>
+  <li>Bigger max_wal_size for write-heavy systems.</li>
+  <li>Narrowest scope: SET LOCAL, SET, role, database, system.</li>
+</ul></div>
+
+<h2>Interview question bank</h2>
+
+<details class="qa" data-level="basic">
+  <summary>What is an index, and what does it cost you?</summary>
+  <p>An index is a separate data structure, by default a B-tree, that maps column values to row locations, so the database can find matching rows without reading the whole table. Underneath it is a sorted, balanced tree of pages that a search descends in three or four reads. It costs disk space, memory in the cache, write time on every insert and on most updates, WAL volume and vacuum work. So I add indexes for measured query patterns and remove the unused ones.</p>
+  <details class="cross">
+    <summary>Then why not index every column just in case?</summary>
+    <p>Every insert would update every index, most updates would lose HOT, the indexes would compete with the table for cache, and most of them would never be used, because real queries filter on combinations that single-column indexes serve badly. A few well-designed composite indexes beat many single ones.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What does VACUUM have to do with query speed?</summary>
+  <p>Three things. It removes dead row versions, so scans read fewer pages and indexes do not point at garbage. It sets the visibility map bits that index-only scans need to skip the heap. And autovacuum also runs ANALYZE, which keeps the planner's statistics current. A table whose vacuum falls behind gets bloated, loses index-only scans and gets bad plans.</p>
+  <details class="cross">
+    <summary>Does VACUUM make the table file smaller?</summary>
+    <p>Usually no. It marks the space reusable for new rows inside the same file. Only empty pages at the very end of the file can be truncated. <code>VACUUM FULL</code> rewrites the table compactly but takes an exclusive lock for the whole time, so on live systems people use tools like pg_repack instead.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why does Postgres have bitmap scans? Why not just use an index scan?</summary>
+  <p>An index scan fetches heap rows in index order, which for scattered rows means a random page read per row and may read the same page several times. A bitmap scan first collects all matching row locations from the index, sorts them by page in a bitmap, then reads each needed page once in physical order. That is much cheaper for a medium number of rows. Bitmaps from several indexes can also be combined with AND and OR. The cost: rows do not come out in index order, so it cannot serve ORDER BY, and if the bitmap is too big for work_mem it becomes lossy and rows must be rechecked.</p>
+  <details class="cross">
+    <summary>What does Recheck Cond mean if the bitmap was exact?</summary>
+    <p>The line is part of the node's definition and is always printed. With an exact bitmap the recheck is skipped for those rows. It matters for lossy pages, or index types like GIN and BRIN that can return false matches. <code>Rows Removed by Index Recheck</code> shows how much it actually did.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Is it useful to index a boolean column like is_active?</summary>
+  <p>A plain index usually not: with two values, each half of the table matches, and a sequential scan wins. It becomes useful when the distribution is very skewed and you query the rare value, for example 0.5 percent unprocessed rows. Then a <b>partial index</b> is the right form: <code>CREATE INDEX ON jobs (created_at) WHERE processed = false</code>. It is tiny, contains only the rare rows, and also provides an ordering by created_at.</p>
+  <details class="cross">
+    <summary>What about a boolean as the first column of a composite index?</summary>
+    <p>It helps queries that always include the boolean, and on PostgreSQL 18 skip scan can step over its two values for queries that do not. But a partial index on the rare value is usually smaller and simpler.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Can adding an index make a query slower?</summary>
+  <p>Yes, in a few ways. The planner may pick the new index based on a wrong estimate, for example an ORDER BY index for a LIMIT query that then has to walk far to find matching rows. Writes to the table get slower, and if the index covers a frequently updated column, HOT updates stop. More indexes also add planning time on tables with many of them. That is why I compare plans and pg_stat_statements numbers before and after an index change, not only the one query I was fixing.</p>
+  <details class="cross">
+    <summary>How do you test a new index's effect on plans without building it?</summary>
+    <p>The <code>hypopg</code> extension creates hypothetical indexes that exist only for EXPLAIN in the current session. Without it, I build the index concurrently on a staging copy with production-like data and statistics.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>UUID v4 or bigint for primary keys? What does it mean for index performance?</summary>
+  <p>A bigint identity grows monotonically, so new entries always go to the rightmost leaf of the primary key B-tree: that page stays in cache, splits are cheap, and recent rows sit together. A random UUID v4 inserts into a random leaf each time, so the whole index must be in cache, pages split all over, the index is more fragmented, and the key is 16 bytes instead of 8. UUIDs are still useful when ids are generated outside the database or must not be guessable. Time-ordered UUID v7 gives most of the locality back, and PostgreSQL 18 has a built-in <code>uuidv7()</code> function.</p>
+  <details class="cross">
+    <summary>Does a random key also affect the table, not just the index?</summary>
+    <p>The heap is still filled in insert order, so the table itself is fine. But range queries by id and correlation-based costs are worse, and other indexes are unaffected. The main damage is cache pressure and write amplification on the primary key index, and on any foreign key index of child tables keyed by that UUID.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>A query uses the "right" index but is still slow. What can be going on?</summary>
+  <p>Several things. It may return or visit many rows: an index scan over 200,000 rows with poor correlation does 200,000 random heap reads, so a bitmap scan, a covering index or a different design is needed. The index condition may cover only the leading columns, with the selective condition evaluated as a filter afterwards: <code>Rows Removed by Filter</code> on the index node shows it. Index-only scans may show high <code>Heap Fetches</code> because vacuum is behind. The index may be bloated. The time may not be the scan at all, but a sort, a nested loop above it, or waiting on locks or I/O. I read Buffers and actual rows per node to see which.</p>
+  <details class="cross">
+    <summary>What does correlation have to do with it?</summary>
+    <p>If the table's physical order follows the index order, consecutive index entries point into the same few heap pages, so a range of 10,000 rows might read 80 pages. If the order is random, the same range reads up to 10,000 different pages. The planner models this with <code>pg_stats.correlation</code>. <code>CLUSTER</code> can physically reorder a table once, but the order decays with updates.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Your node-postgres app uses named prepared statements. One query is fast for most tenants and very slow for the biggest tenant. Explain and fix.</summary>
+  <p>Named prepared statements are planned with the actual values for the first five executions, then Postgres may switch to a generic plan that ignores the parameter value if its estimated cost is not worse. The generic plan is built for an "average" tenant, for example a nested loop with an index lookup, and it is terrible for a tenant with 10 million rows that needs a hash join. I confirm it with <code>PREPARE</code> and running <code>EXPLAIN EXECUTE</code> six or more times, or with auto_explain showing <code>$1</code> in the conditions. Fixes: <code>plan_cache_mode = force_custom_plan</code> for that role or session, use unnamed statements for that query, or handle the large tenants differently.</p>
+  <details class="cross">
+    <summary>Does force_custom_plan have a cost?</summary>
+    <p>Yes, a planning cost on every execution, usually well under a millisecond for simple queries but noticeable for complex joins with many partitions. That is why I limit it to the query or role that suffers, instead of the whole server.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Database CPU jumped from 30 to 100 percent at 10:00. How do you find the cause in 10 minutes?</summary>
+  <p>Check what changed at 10:00: a deploy, a batch job, a traffic spike. Then <code>pg_stat_activity</code>: how many active sessions, which queries, which wait events. With no waits and many active sessions, it is CPU work from queries. Then <code>pg_stat_statements</code>, ideally compared with a snapshot from before, to find the statement whose total time or calls jumped. Typical findings: a new query without an index scanning a big table many times per second, a plan change after an autoanalyze, or N+1 from a new endpoint. Immediate relief: cancel runaway queries, pause the batch job, or roll back the release. Then fix properly: index concurrently, rewrite, or pin statistics.</p>
+  <details class="cross">
+    <summary>How do you compare pg_stat_statements before and after without a monitoring tool?</summary>
+    <p>Copy it into a table with a timestamp periodically (<code>INSERT INTO pss_snapshots SELECT now(), * FROM pg_stat_statements</code>), then subtract counters between two snapshots per <code>queryid</code>. Monitoring tools do exactly this.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>The disk is filling with temporary files during the day. What is happening?</summary>
+  <p>Queries are spilling sorts, hashes or hash aggregates to disk because they exceed work_mem, or a huge result is being materialized, for example by a CTE or a sort for a large export. I set <code>log_temp_files</code> to log each temp file with its query, and check <code>temp_blks_written</code> in pg_stat_statements and <code>temp_bytes</code> in <code>pg_stat_database</code>. Fixes: an index so the sort is not needed, smaller intermediate results, higher work_mem only for the role that runs those reports, and <code>temp_file_limit</code> so a single query cannot fill the disk.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When does JIT compilation show up in a plan, and when does it hurt?</summary>
+  <p>JIT (just-in-time compilation with LLVM) compiles expressions and tuple decoding into machine code for queries whose estimated cost is above <code>jit_above_cost</code> (100,000 by default). EXPLAIN ANALYZE then prints a <code>JIT:</code> block with compile timings. It helps long analytical queries that evaluate expressions over millions of rows. It hurts medium queries that were overestimated: compiling can take tens or hundreds of milliseconds, more than the query itself. If the JIT timings are a large share of the total for OLTP queries, I raise the thresholds or set <code>jit = off</code> for that role.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you scale reads with replicas, and what problem do you create?</summary>
+  <p>Streaming replicas receive the primary's WAL and can serve read-only queries, so reports, search pages and read-heavy endpoints can move off the primary, each with its own pool. The problem is replication lag: a replica may be milliseconds to seconds behind. A user who saves a profile and is immediately redirected to a page read from a replica may see old data. Solutions: read your own recent writes from the primary for a short time, route by consistency needs, or wait for the replica to replay up to a known WAL position. Long queries on replicas can also be cancelled because of conflicts with replayed changes.</p>
+  <details class="cross">
+    <summary>Do indexes on the replica have to match the primary?</summary>
+    <p>Yes. A physical streaming replica is a byte-level copy, so it has exactly the primary's indexes. You cannot add a reporting index only on the replica. Logical replication allows different indexes on the subscriber, at the cost of more moving parts.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Users search products by any part of the name with ILIKE '%term%'. It is slow. Fix it.</summary>
+  <p>A B-tree cannot help a pattern with a leading wildcard. I would install <code>pg_trgm</code> and create <code>CREATE INDEX ON products USING gin (name gin_trgm_ops)</code>. The trigram index finds candidate rows that contain all three-letter pieces of the search term, then rechecks them, and it supports ILIKE. For terms shorter than three characters it cannot help much, so the UI should require at least three. If users actually search words in descriptions, full-text search with <code>tsvector</code> and ranking is the better tool.</p>
+  <details class="cross">
+    <summary>What is the cost of a trigram GIN index?</summary>
+    <p>Size, often comparable to or larger than the column data, and slower inserts and updates because each value produces many index entries. GIN's pending list (fastupdate) softens insert cost but makes some searches slower until it is merged. For a product table that changes slowly, this is a good trade.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>An ORM generates a slow query you cannot change quickly. What can you do from the database side?</summary>
+  <p>Several things. Add an index that matches the generated predicate and ordering, possibly an expression or partial index that exactly matches what the ORM writes. Fix statistics: ANALYZE, a higher statistics target, extended statistics for correlated columns. Adjust settings for the application's role only: work_mem, plan_cache_mode, random_page_cost. Replace the table the ORM reads with a view or materialized view that precomputes the expensive part. And, as a last resort, the pg_hint_plan extension can attach hints to a normalized query. Meanwhile I open the ticket to change the ORM call.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why does a plan show rows=5000 for a condition like date_trunc('month', d) = '2024-03-01'?</summary>
+  <p>The planner has no statistics for the result of an arbitrary expression, so it uses a built-in default selectivity, 0.5 percent for an equality, here 0.005 × 1,000,000 = 5,000. Actual rows were 31,000. The guess can be wildly wrong in either direction and poisons the plan above. Fixes: rewrite as a sargable range on the column, which has statistics, or create an expression index on the expression, after which ANALYZE collects statistics for it.</p>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between an index scan and an index-only scan in a plan?</summary>
+  <p>An index scan finds entries in the index and then reads each matching row from the table (heap). An index-only scan reads everything it needs from the index and visits the heap only for pages not marked all-visible. It needs every referenced column in the index and a well-vacuumed table. The plan line <code>Heap Fetches</code> tells you how often it still went to the heap.</p>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Explain the CLUSTER command. Would you use it to speed up range queries?</summary>
+  <p><code>CLUSTER orders USING orders_customer_date_idx</code> rewrites the table in the order of that index, so rows of one customer end up on neighbouring pages and range scans read few pages. But it takes an ACCESS EXCLUSIVE lock for the entire rewrite, blocking reads and writes, and Postgres does not maintain the order afterwards: new and updated rows go wherever there is space. I would use it on a mostly static table during a maintenance window, or prefer a covering index, partitioning, or BRIN-friendly append order. For data that is naturally appended in time order, the order already exists for free.</p>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What is a "Rows Removed by Filter" line telling you on an Index Scan node?</summary>
+  <p>That the index found entries through <code>Index Cond</code>, the rows were fetched, and then a further condition that the index could not use removed them. A large number means wasted heap fetches: the index narrows by the wrong columns. The fix is usually a composite index that includes the filtered column in the right position, or a partial index if the filter is a constant like <code>status = 'pending'</code>.</p>
+  <details class="cross">
+    <summary>What about "Rows Removed by Index Recheck"?</summary>
+    <p>Different cause: the index returned candidate rows that may not match, from a lossy bitmap, a BRIN range, or a GIN trigram search, and the real condition removed them. Some of it is normal for those index types. A huge number with a lossy bitmap suggests work_mem is too small for the bitmap.</p>
+  </details>
+</details>
+
+<h2>Practice set</h2>
+
+<p>All tasks use the sample data set. Unless a task says otherwise, the indexes are the primary keys, the unique index on <code>customers.email</code>, <code>orders_customer_id_idx</code> on <code>orders (customer_id)</code> and <code>orders_order_date_idx</code> on <code>orders (order_date)</code>. All "before" and "after" plans are real runs with parallel query off.</p>
+
+<h3>Part A: optimize this query</h3>
+
+<div class="task" data-level="easy">
+  <h4>A1. Order lines of one product</h4>
+  <pre><code class="lang-sql">SELECT order_id, quantity FROM order_items WHERE product_id = 42;</code></pre>
+  <pre><code class="lang-text">Seq Scan on order_items oi  (cost=0.00..37739.00 rows=1990 width=8) (actual time=0.020..98.780 rows=2000.00 loops=1)
+  Filter: (product_id = 42)
+  Rows Removed by Filter: 1998000
+  Buffers: shared hit=4081 read=8658
+Execution Time: 98.878 ms</code></pre>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <p>The primary key is <code>(order_id, product_id)</code>. <code>product_id</code> is its second column, so the leftmost prefix rule rules it out, and the foreign key column has no index of its own.</p>
+    <pre><code class="lang-sql">CREATE INDEX CONCURRENTLY order_items_product_id_idx ON order_items (product_id);</code></pre>
+    <pre><code class="lang-text">Bitmap Heap Scan on order_items oi  (cost=23.85..5324.58 rows=1990 width=8) (actual time=0.442..2.760 rows=2000.00 loops=1)
+  Recheck Cond: (product_id = 42)
+  Heap Blocks: exact=2000
+  Buffers: shared hit=1059 read=946
+  ->  Bitmap Index Scan on order_items_product_id_idx  (cost=0.00..23.35 rows=1990 width=0) (actual time=0.315..0.315 rows=2000.00 loops=1)
+        Index Cond: (product_id = 42)
+Execution Time: 2.817 ms</code></pre>
+    <p>99 ms to 2.8 ms. The same index also makes <code>DELETE FROM products</code> fast, because the foreign key check no longer scans 2 million order lines. Note <code>Heap Blocks: exact=2000</code>: the 2,000 rows sit on 2,000 different pages. <code>(product_id) INCLUDE (order_id, quantity)</code> would remove those heap reads if this query is hot.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>A2. Orders of one year</h4>
+  <pre><code class="lang-sql">SELECT count(*) FROM orders WHERE EXTRACT(YEAR FROM order_date) = 2024;</code></pre>
+  <pre><code class="lang-text">Aggregate  (cost=22365.50..22365.51 rows=1 width=8) (actual time=57.477..57.477 rows=1.00 loops=1)
+  ->  Seq Scan on orders  (cost=0.00..22353.00 rows=5000 width=0) (actual time=36.967..51.987 rows=270001.00 loops=1)
+        Filter: (EXTRACT(year FROM order_date) = '2024'::numeric)
+        Rows Removed by Filter: 729999
+Execution Time: 57.482 ms</code></pre>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT count(*) FROM orders WHERE order_date >= '2024-01-01' AND order_date &lt; '2025-01-01';</code></pre>
+    <pre><code class="lang-text">Aggregate  (cost=7005.05..7005.06 rows=1 width=8) (actual time=32.651..32.651 rows=1.00 loops=1)
+  ->  Index Only Scan using orders_order_date_idx on orders  (cost=0.42..6333.87 rows=268472 width=0) (actual time=0.477..20.292 rows=270001.00 loops=1)
+        Index Cond: ((order_date >= '2024-01-01'::date) AND (order_date &lt; '2025-01-01'::date))
+        Heap Fetches: 0
+Execution Time: 32.720 ms</code></pre>
+    <p>The gain is smaller here (57 to 33 ms) because the year is 27 percent of the table. The bigger win is the estimate: 268,472 instead of the default guess of 5,000, which matters as soon as this condition is part of a join.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>A3. Orders above a price including tax</h4>
+  <pre><code class="lang-sql">-- index on orders(total) exists
+SELECT id, total FROM orders WHERE total * 1.18 > 11780;</code></pre>
+  <pre><code class="lang-text">Seq Scan on orders  (cost=0.00..22353.00 rows=333333 width=10) (actual time=0.034..69.434 rows=1685.00 loops=1)
+  Filter: ((total * 1.18) > '11780'::numeric)
+  Rows Removed by Filter: 998315
+Execution Time: 69.468 ms</code></pre>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT id, total FROM orders WHERE total > 11780 / 1.18;</code></pre>
+    <pre><code class="lang-text">Bitmap Heap Scan on orders  (cost=34.23..4196.46 rows=1781 width=10) (actual time=0.174..1.392 rows=1685.00 loops=1)
+  Recheck Cond: (total > 9983.0508474576271186)
+  ->  Bitmap Index Scan on orders_total_idx  (cost=0.00..33.78 rows=1781 width=0) (actual time=0.085..0.085 rows=1685.00 loops=1)
+        Index Cond: (total > 9983.0508474576271186)
+Execution Time: 1.431 ms</code></pre>
+    <p>Moving the arithmetic to the constant side makes the predicate sargable. Postgres computes the constant once at planning time. Also look at the "before" estimate: 333,333 rows, the default one-third guess for an inequality on an expression.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>A4. A lookup that ignores its index</h4>
+  <pre><code class="lang-js">// Node.js: the id comes from a JSON body where it was sent as "4242.0"
+await pool.query('SELECT * FROM orders WHERE customer_id = $1::numeric', [req.body.customerId]);</code></pre>
+  <pre><code class="lang-text">Seq Scan on orders  (cost=0.00..22353.00 rows=5000 width=27) (actual time=1.990..37.073 rows=11.00 loops=1)
+  Filter: ((customer_id)::numeric = 4242.0)
+  Rows Removed by Filter: 999989
+Execution Time: 37.079 ms</code></pre>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-js">const customerId = Number.parseInt(req.body.customerId, 10);
+if (!Number.isSafeInteger(customerId)) throw new Error('invalid customer id');
+await pool.query('SELECT * FROM orders WHERE customer_id = $1', [customerId]);</code></pre>
+    <pre><code class="lang-text">Bitmap Heap Scan on orders  (cost=4.51..47.37 rows=11 width=27) (actual time=0.004..0.006 rows=11.00 loops=1)
+  Recheck Cond: (customer_id = 4242)
+  ->  Bitmap Index Scan on orders_customer_id_idx  (cost=0.00..4.51 rows=11 width=0) (actual time=0.002..0.002 rows=11.00 loops=1)
+        Index Cond: (customer_id = 4242)
+Execution Time: 0.010 ms</code></pre>
+    <p>The cast to numeric was applied to the column, not to the parameter. Validate and convert the input in the application, and let the parameter take the column's type. 37 ms to 0.01 ms.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>A5. Deep pages in the admin order list</h4>
+  <pre><code class="lang-sql">SELECT id, order_date, total FROM orders ORDER BY id LIMIT 20 OFFSET 500000;</code></pre>
+  <pre><code class="lang-text">Limit  (cost=16668.42..16669.09 rows=20 width=14) (actual time=45.676..45.678 rows=20.00 loops=1)
+  ->  Index Scan using orders_pkey on orders  (cost=0.42..33336.43 rows=1000000 width=14) (actual time=0.008..36.907 rows=500020.00 loops=1)
+Execution Time: 45.683 ms</code></pre>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">-- The API returns nextCursor = id of the last row. The next request sends it back.
+SELECT id, order_date, total FROM orders WHERE id > $1 ORDER BY id LIMIT 20;</code></pre>
+    <pre><code class="lang-text">Limit  (cost=0.42..1.14 rows=20 width=14) (actual time=0.014..0.016 rows=20.00 loops=1)
+  ->  Index Scan using orders_pkey on orders  (cost=0.42..17932.99 rows=500261 width=14) (actual time=0.014..0.015 rows=20.00 loops=1)
+        Index Cond: (id > 500000)
+Execution Time: 0.019 ms</code></pre>
+    <p>The inner node read 500,020 rows before; now it reads 20. The API changes from <code>?page=25001</code> to <code>?after=500000</code>.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>A6. Customers without orders since 2024</h4>
+  <pre><code class="lang-sql">SELECT count(*) FROM customers c
+WHERE c.id NOT IN (SELECT o.customer_id FROM orders o WHERE o.order_date >= '2024-01-01');</code></pre>
+  <p>The plan has an estimated cost of 535,142,405 and the query does not finish in two minutes (bad plan 3).</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT count(*) FROM customers c
+WHERE NOT EXISTS (SELECT 1 FROM orders o
+                  WHERE o.customer_id = c.id AND o.order_date >= '2024-01-01');</code></pre>
+    <pre><code class="lang-text">Aggregate  (cost=14361.76..14361.77 rows=1 width=8) (actual time=33.415..33.416 rows=1.00 loops=1)
+  ->  Hash Right Anti Join  (cost=3280.43..14338.89 rows=9150 width=0) (actual time=32.261..33.249 rows=6763.00 loops=1)
+        Hash Cond: (o.customer_id = c.id)
+        ->  Index Scan using orders_order_date_idx on orders o  (...) (actual time=0.008..11.098 rows=270001.00 loops=1)
+        ->  Hash  (...) (actual time=5.721..5.721 rows=100000.00 loops=1)
+Execution Time: 33.433 ms</code></pre>
+    <p>NOT EXISTS becomes an anti join: hash all customers, stream the 2024 orders, keep the customers never matched. <code>customer_id</code> is NOT NULL here, so the result is the same as NOT IN would give, but NOT IN would silently return 0 if the column could contain NULLs.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>A7. Search by email or order number</h4>
+  <pre><code class="lang-sql">SELECT o.id, o.total FROM orders o JOIN customers c ON c.id = o.customer_id
+WHERE c.email = 'user4242@example.com' OR o.id = 777;</code></pre>
+  <pre><code class="lang-text">Hash Join  (cost=3280.00..23258.00 rows=11 width=10) (actual time=9.073..101.255 rows=12.00 loops=1)
+  Join Filter: ((c.email = 'user4242@example.com'::text) OR (o.id = 777))
+  Rows Removed by Join Filter: 999988
+Execution Time: 101.275 ms</code></pre>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">SELECT o.id, o.total FROM orders o JOIN customers c ON c.id = o.customer_id
+WHERE c.email = 'user4242@example.com'
+UNION
+SELECT o.id, o.total FROM orders o WHERE o.id = 777;</code></pre>
+    <p>Execution time 1.1 ms: a nested loop through <code>customers_email_key</code> and <code>orders_customer_id_idx</code>, plus one primary key lookup, then a tiny sort to remove duplicates. UNION (not UNION ALL) because order 777 might belong to the same customer.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>A8. Ten most valuable pending orders</h4>
+  <pre><code class="lang-sql">SELECT id, customer_id, total FROM orders WHERE status = 'pending' ORDER BY total DESC LIMIT 10;</code></pre>
+  <pre><code class="lang-text">Limit  (cost=20298.16..20298.18 rows=10 width=14) (actual time=27.390..27.391 rows=10.00 loops=1)
+  ->  Sort  (cost=20298.16..20349.66 rows=20600 width=14) (actual time=27.389..27.390 rows=10.00 loops=1)
+        Sort Method: top-N heapsort  Memory: 25kB
+        ->  Seq Scan on orders  (cost=0.00..19853.00 rows=20600 width=14) (actual time=0.007..26.251 rows=20068.00 loops=1)
+              Filter: (status = 'pending'::text)
+              Rows Removed by Filter: 979932
+Execution Time: 27.398 ms</code></pre>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">CREATE INDEX CONCURRENTLY orders_pending_total_idx ON orders (total DESC) WHERE status = 'pending';</code></pre>
+    <pre><code class="lang-text">Limit  (cost=0.29..14.82 rows=10 width=14) (actual time=0.010..0.016 rows=10.00 loops=1)
+  ->  Index Scan using orders_pending_total_idx on orders  (cost=0.29..29944.83 rows=20600 width=14) (actual time=0.010..0.015 rows=10.00 loops=1)
+Execution Time: 0.021 ms</code></pre>
+    <p>The partial index holds only the 2 percent pending rows, already sorted by total. The scan reads the first 10 entries and stops: no filter, no sort. There is no <code>Index Cond</code> at all, because the WHERE is satisfied by the index predicate itself.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>A9. Customer range report</h4>
+  <pre><code class="lang-sql">SELECT customer_id, order_date, total FROM orders WHERE customer_id BETWEEN 1000 AND 1500;</code></pre>
+  <pre><code class="lang-text">Bitmap Heap Scan on orders  (cost=74.49..7046.92 rows=4884 width=14) (actual time=3.257..6.155 rows=4929.00 loops=1)
+  Heap Blocks: exact=3601
+  Buffers: shared hit=2232 read=1377
+Execution Time: 6.259 ms</code></pre>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">CREATE INDEX CONCURRENTLY orders_cust_cover_idx ON orders (customer_id) INCLUDE (order_date, total);
+VACUUM orders;   -- sets visibility map bits so the heap can be skipped</code></pre>
+    <pre><code class="lang-text">Index Only Scan using orders_cust_cover_idx on orders  (cost=0.42..174.11 rows=4884 width=14) (actual time=0.013..0.178 rows=4929.00 loops=1)
+  Index Cond: ((customer_id >= 1000) AND (customer_id &lt;= 1500))
+  Heap Fetches: 0
+  Buffers: shared hit=1 read=22
+Execution Time: 0.259 ms</code></pre>
+    <p>3,609 pages became 23. The 4,929 rows were spread over 3,601 heap pages, and the covering index stores the needed columns side by side. This index makes <code>orders_customer_id_idx</code> redundant: drop that one to keep write cost flat.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>A10. Export sorted by total</h4>
+  <pre><code class="lang-sql">SELECT id, customer_id, total FROM orders ORDER BY total DESC;   -- nightly CSV export</code></pre>
+  <pre><code class="lang-text">Sort  (cost=134101.34..136601.34 rows=1000000 width=14) (actual time=270.171..397.880 rows=1000000.00 loops=1)
+  Sort Method: external merge  Disk: 24544kB
+  Buffers: shared hit=7138 read=218, temp read=3068 written=3082
+Execution Time: 422.981 ms</code></pre>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">BEGIN;
+SET LOCAL work_mem = '128MB';   -- only this transaction, only this job
+COPY (SELECT id, customer_id, total FROM orders ORDER BY total DESC) TO STDOUT WITH (FORMAT csv);
+COMMIT;</code></pre>
+    <p>With 128 MB the sort runs in memory (quicksort, 55 MB) and takes 260 ms. Raising work_mem globally for one job would be the wrong fix. An index on <code>total</code> also removes the sort, but reading a whole table through an index in a random heap order is slower than one sequential scan plus an in-memory sort, so for a full export the setting is the better fix. With a LIMIT (say top 1,000), the index wins clearly: 3.1 ms via <code>Index Scan Backward</code>.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>A11. A job that suddenly got slow</h4>
+  <p>The query below ran in 230 ms last week. Today it takes 1.5 s. A batch job inserted 100,000 'pending' tasks an hour ago. The plan shows <code>Index Scan using tasks_status_idx on tasks t (cost=0.30..4.32 rows=1 ...) (actual ... rows=100000.00 loops=1)</code> under two nested loops.</p>
+  <pre><code class="lang-sql">SELECT o.customer_id, sum(oi.quantity)
+FROM tasks t JOIN orders o ON o.id = t.order_id JOIN order_items oi ON oi.order_id = o.id
+WHERE t.status = 'pending' GROUP BY o.customer_id;</code></pre>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">ANALYZE tasks;                                      -- immediate fix
+
+-- Prevent it: the batch job runs ANALYZE when it finishes, and the table reacts sooner
+ALTER TABLE tasks SET (autovacuum_analyze_scale_factor = 0.02);</code></pre>
+    <p>Estimate 1, actual 100,000: stale statistics. After ANALYZE the plan becomes two hash joins and a HashAggregate, 234 ms. How to prove it before acting: <code>pg_stat_user_tables.n_mod_since_analyze</code> for <code>tasks</code> is about 100,000, and <code>last_autoanalyze</code> is older than the batch job.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>A12. Product list page with N+1</h4>
+  <pre><code class="lang-js">const { rows: items } = await pool.query(
+  'SELECT order_id, product_id, quantity FROM order_items WHERE order_id = ANY($1::int[])', [orderIds]);
+for (const it of items) {
+  const { rows } = await pool.query('SELECT name, price FROM products WHERE id = $1', [it.product_id]);
+  it.product = rows[0];
+}
+// 50 orders, 100 items: 101 queries, about 150 ms per request in production</code></pre>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-js">const { rows: items } = await pool.query(`
+  SELECT oi.order_id, oi.product_id, oi.quantity, p.name, p.price
+  FROM order_items oi
+  JOIN products p ON p.id = oi.product_id
+  WHERE oi.order_id = ANY($1::int[])`, [orderIds]);</code></pre>
+    <p>One round trip. The plan is an index scan on <code>order_items_pkey</code> for the given orders and a hash join or nested loop with the 1,000-row products table. The request now spends one round trip plus well under a millisecond in the database. The general rule: the number of queries per request must not depend on the number of rows.</p>
+  </details>
+</div>
+
+<h3>Part B: design the index</h3>
+
+<div class="task" data-level="easy">
+  <h4>B1. Case-insensitive login</h4>
+  <p>Query: <code>SELECT id, password_hash FROM users WHERE lower(email) = lower($1)</code>. Emails must be unique regardless of case.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">CREATE UNIQUE INDEX users_lower_email_uidx ON users (lower(email));</code></pre>
+    <p>One index enforces the rule and serves the lookup. The query must use exactly <code>lower(email)</code>. If you also want index-only scans: <code>INCLUDE (id, password_hash)</code>.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>B2. Job queue</h4>
+  <p>Workers run: <code>SELECT id FROM jobs WHERE status = 'pending' ORDER BY created_at LIMIT 10 FOR UPDATE SKIP LOCKED</code>. 99.9 percent of 50 million rows are 'done'.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">CREATE INDEX jobs_pending_created_idx ON jobs (created_at) WHERE status = 'pending';</code></pre>
+    <p>A partial index of only the pending rows, ordered by created_at: the scan takes the first unlocked entries and stops. It stays tiny however large the table grows. Because rows leave the index's condition constantly, set aggressive autovacuum on <code>jobs</code> so dead entries are cleaned quickly.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>B3. Multi-tenant activity feed</h4>
+  <p>Query: <code>WHERE tenant_id = $1 ORDER BY created_at DESC LIMIT 50</code>, plus keyset pages with <code>(created_at, id) &lt; ($2, $3)</code>.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">CREATE INDEX activity_tenant_created_idx ON activity (tenant_id, created_at DESC, id DESC);</code></pre>
+    <p>Equality column first, then the sort columns in the same direction as ORDER BY, with id as tie-breaker. Every page is one descent and 50 entries, with no sort.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>B4. Unique among active rows</h4>
+  <p>Accounts are soft-deleted with <code>deleted_at</code>. A username must be unique among accounts that are not deleted, and deleted names may be reused.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">CREATE UNIQUE INDEX accounts_username_active_uidx ON accounts (username) WHERE deleted_at IS NULL;</code></pre>
+    <p>A partial unique index. A normal UNIQUE constraint cannot have a WHERE clause. Queries for active accounts by username use the same index.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>B5. Product attribute filters</h4>
+  <p><code>products.attributes</code> is jsonb. Filters are built by users: <code>WHERE attributes @&gt; '{"color":"red","size":"M"}'</code>, any keys.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">CREATE INDEX products_attributes_gin ON products USING gin (attributes jsonb_path_ops);</code></pre>
+    <p>GIN serves containment for arbitrary keys. <code>jsonb_path_ops</code> is smaller and faster than the default class but supports only <code>@&gt;</code> (and jsonpath match operators), not key-exists <code>?</code>. If one key such as <code>brand</code> is filtered on every request, add a B-tree expression index on <code>(attributes-&gt;&gt;'brand')</code> or promote it to a column.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>B6. Search inside product names</h4>
+  <p>Query: <code>WHERE name ILIKE '%' || $1 || '%'</code>, with terms of 3 or more characters.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX products_name_trgm ON products USING gin (name gin_trgm_ops);</code></pre>
+    <p>The trigram index supports LIKE and ILIKE with wildcards on both sides, through a bitmap scan and a recheck.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>B7. Two billion log rows</h4>
+  <p>Append-only table <code>logs(created_at, level, message)</code>, 2 billion rows. Queries: time ranges of a few hours. Old data is deleted after 90 days.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">CREATE TABLE logs (created_at timestamptz NOT NULL, level text NOT NULL, message text NOT NULL)
+PARTITION BY RANGE (created_at);
+-- one partition per day, created ahead by a scheduled job
+CREATE TABLE logs_2026_12_09 PARTITION OF logs
+  FOR VALUES FROM ('2026-12-09') TO ('2026-12-10');
+CREATE INDEX ON logs USING brin (created_at);   -- created on every partition</code></pre>
+    <p>Daily partitions turn the 90-day retention into dropping one table per day, and range queries prune to one or two partitions. Inside a partition the rows arrive in time order, so a BRIN index of a few kB skips the rest. A B-tree on 2 billion timestamps would be tens of GB.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>B8. Customer order history filtered by status</h4>
+  <p>Query: <code>WHERE customer_id = $1 AND status = $2 AND order_date &gt;= $3 ORDER BY order_date DESC</code>.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">CREATE INDEX orders_cust_status_date_idx ON orders (customer_id, status, order_date);</code></pre>
+    <p>Two equality columns first, then the range column, which is also the sort column. The scan reads one contiguous range backward, already sorted. The index also serves queries on <code>customer_id</code> alone and on <code>(customer_id, status)</code>, so the single-column <code>orders_customer_id_idx</code> becomes redundant.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>B9. Deleting products is slow</h4>
+  <p><code>DELETE FROM products WHERE id = $1</code> takes about 75 ms for a product that has no order lines. <code>EXPLAIN ANALYZE</code> shows <code>Trigger for constraint order_items_product_id_fkey: time=73.310 calls=1</code>.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">CREATE INDEX CONCURRENTLY order_items_product_id_idx ON order_items (product_id);</code></pre>
+    <p>The foreign key check searches <code>order_items</code> for the product on every delete. The primary key <code>(order_id, product_id)</code> cannot serve a search on its second column, so the check is a sequential scan of 2 million rows. With the index it is a single descent.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>B10. Meeting room bookings</h4>
+  <p>No two bookings of the same room may overlap in time. Queries: "is room 12 free between 10:00 and 11:00?"</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">CREATE EXTENSION IF NOT EXISTS btree_gist;
+CREATE TABLE bookings (
+  id      bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  room_id integer NOT NULL,
+  during  tstzrange NOT NULL,
+  EXCLUDE USING gist (room_id WITH =, during WITH &amp;&amp;)
+);
+SELECT NOT EXISTS (
+  SELECT 1 FROM bookings
+  WHERE room_id = 12 AND during &amp;&amp; tstzrange('2026-12-10 10:00+05:30', '2026-12-10 11:00+05:30')
+) AS is_free;</code></pre>
+    <p>The exclusion constraint creates a GiST index that both enforces "no overlap" under concurrency and serves the availability query. A B-tree cannot express overlap. <code>btree_gist</code> lets the plain integer <code>room_id</code> take part with <code>=</code>.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>B11. Leaderboard per game</h4>
+  <p>Query: <code>SELECT player_id, score FROM scores WHERE game_id = $1 ORDER BY score DESC LIMIT 10</code>. Very frequent.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+    <pre><code class="lang-sql">CREATE INDEX scores_game_score_idx ON scores (game_id, score DESC) INCLUDE (player_id);</code></pre>
+    <p>The equality column, then the sort column, with player_id as payload: an index-only scan that reads 10 entries. If scores are updated constantly, check the HOT ratio: <code>score</code> is indexed, so each score update writes index entries. A Redis sorted set is the alternative for extreme update rates.</p>
+  </details>
+</div>
+
+<h3>Part C: quick checks</h3>
+
+<div class="quiz">
+  <p>A plan node shows <code>actual time=0.010..0.012 rows=3.00 loops=20000</code>. Roughly how much time did it take in total?</p>
+  <ul><li>0.012 ms</li><li>12 ms</li><li data-correct>240 ms</li><li>3 seconds</li></ul>
+  <p class="why">Times are per loop: 0.012 ms × 20,000 = 240 ms. Rows in total: 60,000.</p>
+</div>
+
+<div class="quiz">
+  <p>Which change is most likely to fix a plan where the estimate is rows=1 and actual rows=250,000 right after a nightly import?</p>
+  <ul><li>Raise work_mem</li><li>Lower random_page_cost</li><li data-correct>Run ANALYZE on the imported table</li><li>REINDEX the table</li></ul>
+  <p class="why">The statistics are older than the data. ANALYZE refreshes them. The others change costs, not the row estimate.</p>
+</div>
+
+<div class="quiz">
+  <p>In PgBouncer transaction mode, which of these is safe?</p>
+  <ul><li>SET search_path once after connecting</li><li>pg_advisory_lock held across requests</li><li data-correct>SET LOCAL statement_timeout inside a transaction</li><li>LISTEN for notifications</li></ul>
+  <p class="why">SET LOCAL ends with the transaction, so the next client on that server connection is not affected. The others depend on session state that transaction mode does not preserve.</p>
+</div>
+
+<div class="quiz">
+  <p>Which plan line means a sort or hash spilled to disk?</p>
+  <ul><li>Buffers: shared read=5000</li><li data-correct>Buffers: temp read=3068 written=3082</li><li>Heap Fetches: 120</li><li>Rows Removed by Filter: 999000</li></ul>
+  <p class="why">temp blocks are temporary files. Shared reads are table and index pages, Heap Fetches belong to index-only scans, and Rows Removed is a filtering issue.</p>
+</div>
+
+<div class="quiz">
+  <p>NOT IN (subquery) returns zero rows although you expect thousands. The most likely reason?</p>
+  <ul><li>The subquery uses an index</li><li data-correct>The subquery returned at least one NULL</li><li>Statistics are stale</li><li>work_mem is too small</li></ul>
+  <p class="why">x NOT IN (..., NULL) is never true under three-valued logic. Use NOT EXISTS.</p>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-sql">-- orders_p is range-partitioned by order_date into 2022, 2023 and 2024 partitions
+EXPLAIN SELECT * FROM orders_p WHERE order_date = '2023-05-05' OR customer_id = 4242;</code></pre>
+  <details><summary>Show output and why</summary><p>All three partitions appear in the plan. The OR means a row from any partition could match through <code>customer_id = 4242</code>, so pruning by date is impossible. Pruning needs the partition key condition to restrict every row of the result.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-sql">SET work_mem = '64MB';
+-- 100 connections each run a query with two hash joins and one sort at the same time.
+-- What is the worst-case memory these operations may use, ignoring parallel workers?</code></pre>
+  <details><summary>Show output and why</summary><p>Hash nodes may use work_mem × hash_mem_multiplier = 128 MB each, the sort 64 MB: 2 × 128 + 64 = 320 MB per query, × 100 = about 32 GB. That is why work_mem is raised per role or session, not globally.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-sql">-- Index on orders(customer_id, order_date). PostgreSQL 18.
+EXPLAIN SELECT * FROM orders WHERE customer_id = 4242 AND order_date >= '2024-01-01' AND total > 5000;</code></pre>
+  <details><summary>Show output and why</summary><p>An index or bitmap scan with <code>Index Cond: ((customer_id = 4242) AND (order_date >= '2024-01-01'::date))</code> and <code>total > 5000</code> as a <code>Filter</code> after the heap fetch. <code>total</code> is not in the index, so it can only be checked on the fetched rows.</p></details>
+</div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Cost of a query ≈ pages it reads. Every tool on this page reads fewer pages.</li>
+  <li>Heap = unordered tuples in 8 kB pages. Index entries store ctids. UPDATE writes a new tuple.</li>
+  <li>B-tree: equality, range, sort, prefix LIKE. Composite: equality first, then sort, then range.</li>
+  <li>Covering (INCLUDE) + vacuumed visibility map = index-only scan. Partial and expression indexes must match the query.</li>
+  <li>EXPLAIN ANALYZE: read bottom up, multiply by loops, compare estimated and actual rows, read Buffers.</li>
+  <li>Nested loop: small outer + index. Hash: big equality joins, memory. Merge: sorted inputs.</li>
+  <li>Stale statistics cause wrong joins: ANALYZE after loads, tune scale factors on big tables.</li>
+  <li>Sargable predicates, no casts on columns, NOT EXISTS not NOT IN, keyset not OFFSET, no N+1, UNION for OR across tables.</li>
+  <li>pg_stat_statements by total time, auto_explain for plans of slow runs, pg_stat_activity for now.</li>
+  <li>Small pools, PgBouncer transaction mode, SET LOCAL. COPY for bulk loads. Partition for pruning and retention.</li>
+</ul></div>
+
+<table>
+  <tr><th>Symptom in the plan</th><th>Likely cause</th><th>First fix</th></tr>
+  <tr><td>Seq Scan, huge <code>Rows Removed by Filter</code>, few rows returned</td><td>No usable index</td><td>Index matching the predicate, or make the predicate sargable</td></tr>
+  <tr><td><code>Filter</code> shows <code>::numeric</code>, <code>::text</code> or a function on the column</td><td>Cast or function hides the column</td><td>Fix parameter types, rewrite as range, expression index</td></tr>
+  <tr><td>Estimated rows 1, actual 100,000</td><td>Stale or missing statistics, correlated columns</td><td>ANALYZE, extended statistics, statistics target</td></tr>
+  <tr><td>Inner node with <code>loops=100000</code></td><td>Nested loop on an underestimated outer side</td><td>Fix the estimate below it</td></tr>
+  <tr><td><code>external merge Disk</code>, <code>temp written</code>, <code>Batches: 4</code></td><td>Sort or hash larger than work_mem</td><td>Index for the order, LIMIT, work_mem per role or session</td></tr>
+  <tr><td>Index Only Scan with high <code>Heap Fetches</code></td><td>Visibility map not set, vacuum behind</td><td>VACUUM, autovacuum tuning</td></tr>
+  <tr><td>Index Scan with high <code>Rows Removed by Filter</code></td><td>Index narrows on the wrong columns</td><td>Composite or partial index with the filtered column</td></tr>
+  <tr><td>Limit over a scan that reads hundreds of thousands of rows</td><td>Deep OFFSET, or ORDER BY index with a rare filter</td><td>Keyset pagination, an index with the filter column first</td></tr>
+  <tr><td>SubPlan with Materialize under NOT IN</td><td>NOT IN cannot become an anti join</td><td>NOT EXISTS</td></tr>
+  <tr><td>Join Filter with OR across two tables</td><td>OR cannot be pushed to either side</td><td>UNION of two indexed queries</td></tr>
+  <tr><td>Workers Launched lower than Planned</td><td>Worker pool exhausted</td><td>Check max_parallel_workers, concurrency</td></tr>
+  <tr><td>Fast plan, slow endpoint</td><td>N+1, pool wait, idle in transaction</td><td>Count queries per request, check pool and pg_stat_activity</td></tr>
+</table>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

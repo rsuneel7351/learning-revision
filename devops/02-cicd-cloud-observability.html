@@ -2830,3 +2830,867 @@ jobs:
   <p>Local: a git-ignored <code>.env</code> with development-only values, a committed <code>.env.example</code>, and where possible a CLI that pulls dev secrets from the manager. CI: no long-lived cloud keys, OIDC to assume a scoped role, repository or environment secrets only for what has no federation, never exposed to forked pull requests. Production: a secret manager as the single source, values injected at run time into the workload's memory or a mounted file, access granted to the workload's role, audit logs on. Across all: separate secrets per environment, automated rotation where possible, scanning in commits and CI, and a practised response for leaks: revoke, rotate, review access logs, clean up.</p>
 </details>
 
+<details class="qa" data-level="senior">
+  <summary>A team says "we cannot deploy on Fridays". How do you respond?</summary>
+  <p>I treat it as a symptom, not a rule to argue about. A Friday freeze means the team does not trust its releases: deploys are large, rollback is slow or untested, and problems are found late. I would ask what went wrong on the last bad Friday and fix that: smaller changes behind feature flags, automated tests that gate the merge, canary or rolling releases with automatic rollback on error rate, a one-command rollback that is practised, and dashboards that show a bad release in minutes. When a deploy is small, observable and reversible, the day of the week stops mattering. Until then, a freeze is a reasonable temporary guard, as long as it does not turn into one huge Monday release, which is riskier.</p>
+  <details class="cross"><summary>What metrics would tell you the delivery process is getting better?</summary><p>The four DORA metrics: deployment frequency, lead time for changes (commit to production), change failure rate (share of deploys that cause an incident or rollback), and time to restore service. Healthy teams improve speed and stability together; if frequency rises while change failure rate also rises, the safety net is missing.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Senior answers start from requirements and numbers: RPO, RTO, SLO, traffic, cost of downtime.</li>
+  <li>Safe frequent deploys come from small changes, immutable artifacts, gates, progressive rollout and fast rollback.</li>
+  <li>Replication is not a backup: it copies mistakes instantly.</li>
+  <li>Load test, find the first bottleneck (usually the database), fix, repeat.</li>
+  <li>Kubernetes pays off with many services and a platform team, not for one small app.</li>
+  <li>Secrets: OIDC in CI, a secret manager in production, rotate on any leak.</li>
+  <li>DORA metrics: deploy frequency, lead time, change failure rate, time to restore.</li>
+</ul></div>
+
+<h2>Cross-question chains</h2>
+
+<p>An interviewer rarely stops at your first answer. They take one word from it and push: "why", "what if", "how would you prove it". Each block below is one chain. Open the first answer, then each follow-up in order. Practise saying the whole chain out loud, because the depth of the chain is what separates a fresher answer from a 3-year answer.</p>
+
+<div class="flow" data-title="How a chain escalates">
+  <div class="step">Definition<p>"What is X?" Checks that you know the term.</p></div>
+  <div class="step">Mechanism<p>"How does it work underneath?" Checks that you did not memorise a sentence.</p></div>
+  <div class="step">Trade-off<p>"When would you not use it?" Checks judgement.</p></div>
+  <div class="step">Failure<p>"What breaks, and how do you debug it?" Checks production experience.</p></div>
+  <div class="step">Scale<p>"What changes with 10 times the load or team?" Checks senior thinking.</p></div>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>Chain 1: Should a team use merge or rebase?</summary>
+  <p>Both integrate changes from one branch into another. <b>Merge</b> creates a merge commit with two parents and keeps history exactly as it happened. <b>Rebase</b> replays your commits on top of the new base, creating new commits with new hashes, so history becomes a straight line. My default: rebase my own private feature branch onto <code>main</code> to stay current, and merge (often squash merge) the pull request into <code>main</code>. Never rebase a branch that others have pulled.</p>
+  <details class="cross"><summary>Why is rebasing a shared branch dangerous?</summary>
+    <p>Rebase rewrites commits: same changes, new hashes. Teammates still have the old commits. When they pull, Git sees two different histories with duplicate changes, which causes confusing conflicts and sometimes lost work when someone force pushes over another person's commits.</p>
+    <details class="cross"><summary>You must force push after a rebase. How do you do it safely?</summary>
+      <p>Use <code>git push --force-with-lease</code>. It only overwrites the remote branch if the remote still points where your local copy last saw it. If a teammate pushed in the meantime, the push is rejected instead of deleting their commit. Plain <code>--force</code> overwrites blindly.</p>
+      <details class="cross"><summary>Someone force pushed and a commit is gone from the remote. How do you recover it?</summary>
+        <p>Anyone who had the commit locally still has it. On their machine, <code>git reflog</code> shows where the branch pointed before, and <code>git branch rescue &lt;hash&gt;</code> brings it back; then push it. On the remote side, hosted platforms often keep the old hash in the pull request or push events, so you can fetch it by hash if the server still has the object. Afterwards, protect the branch so force pushes are blocked.</p>
+      </details>
+    </details>
+  </details>
+  <details class="cross"><summary>Squash merge, merge commit or rebase merge for pull requests: which one and why?</summary>
+    <p>Squash merge gives one commit per pull request on <code>main</code>, so <code>git log</code>, <code>git revert</code> and <code>git bisect</code> work on whole features. It loses the individual commits of the branch, which is fine when they were "fix typo" noise. A merge commit keeps every commit and the branch shape, useful when commits are carefully crafted. Rebase merge gives a linear history with every commit kept. Pick one per repository and enforce it in settings, so history is consistent.</p>
+    <details class="cross"><summary>How does that choice affect a rollback?</summary><p>With squash merge one <code>git revert &lt;hash&gt;</code> undoes the whole feature. With a merge commit you revert the merge with <code>git revert -m 1 &lt;merge-hash&gt;</code>, which tells Git which parent is the mainline. Reverting a merge also means re-merging that branch later needs a "revert of the revert", a common surprise.</p></details>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Chain 2: What is the difference between a container and a virtual machine?</summary>
+  <p>A virtual machine runs a full guest operating system with its own kernel on top of a hypervisor, which emulates hardware. A container is a normal process on the host, isolated by kernel features: namespaces decide what it can see (processes, network, filesystem mounts), and cgroups limit what it can use (CPU, memory). Containers share the host kernel, so they start in milliseconds and use far less memory. VMs give stronger isolation because each has its own kernel.</p>
+  <details class="cross"><summary>If containers share the kernel, can a Linux container run on a Mac?</summary>
+    <p>Not directly. Docker Desktop on macOS and Windows starts a small Linux virtual machine and runs the containers inside it. That is why file sharing between the host and containers can be slow on those systems, and why an image built for <code>linux/amd64</code> may need emulation on an Apple Silicon (<code>arm64</code>) machine.</p>
+    <details class="cross"><summary>Your image runs on your M-series Mac but crashes with "exec format error" on the server. Why?</summary><p>The image was built for <code>arm64</code> and the server is <code>amd64</code> (or the reverse). The binary format does not match the CPU. Build for the target platform with <code>docker buildx build --platform linux/amd64</code>, or build a multi-platform image for both, which CI usually does.</p></details>
+  </details>
+  <details class="cross"><summary>So is a container a security boundary?</summary>
+    <p>A weaker one than a VM. A kernel bug or a badly configured container (running as root, <code>--privileged</code>, the Docker socket mounted inside) can let a process escape to the host. That is why we run as a non-root user, drop capabilities, use read-only filesystems where possible, and keep the host kernel patched.</p>
+    <details class="cross"><summary>When would you choose VMs or something stronger than plain containers?</summary><p>When you run untrusted code from customers (online code runners, multi-tenant build systems), you need a different kernel or OS, or compliance demands hard isolation. Options are separate VMs, or sandboxed runtimes such as gVisor or Firecracker micro-VMs, which keep container-like speed with a stronger boundary. AWS Lambda runs on Firecracker for this reason.</p></details>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Chain 3: Your Docker image is 1.2 GB and builds take 8 minutes. What do you do?</summary>
+  <p>Size first: use a multi-stage build so the final stage holds only the runtime and the built output, not compilers, dev dependencies or source. Use a smaller base such as <code>node:22-slim</code> or Alpine, install only production dependencies in the final stage, and add a <code>.dockerignore</code> so <code>node_modules</code>, <code>.git</code> and test data never enter the build context. Speed: order the Dockerfile so rarely changing steps come first, copy <code>package*.json</code> and run <code>npm ci</code> before copying the source, so a code change does not reinstall dependencies.</p>
+  <details class="cross"><summary>Explain exactly why copying package.json first helps.</summary>
+    <p>Each instruction creates a layer, and Docker reuses a cached layer when the instruction and its inputs are unchanged. Once one layer changes, every layer after it is rebuilt. If you copy all source before <code>npm ci</code>, any code edit changes that copy layer and forces a full reinstall. Copying only the lock files first means the install layer stays cached until dependencies really change.</p>
+    <details class="cross"><summary>In CI every runner is fresh, so there is no local cache. How do you keep the cache?</summary>
+      <p>Export and import the build cache. With BuildKit you use <code>--cache-to</code> and <code>--cache-from</code>, for example the GitHub Actions cache backend (<code>type=gha</code>) or a registry cache (<code>type=registry</code>). You can also add a cache mount for the package manager download folder with <code>RUN --mount=type=cache,target=/root/.npm npm ci</code>.</p>
+      <details class="cross"><summary>The cache works, yet the install step still runs every time. How do you debug it?</summary><p>Look at the build log: BuildKit prints <code>CACHED</code> next to reused steps. Find the first step without it and check what changed before it. Usual causes: a <code>COPY . .</code> before the install, a missing <code>.dockerignore</code> so a changing file (logs, <code>.git</code>) enters the context, a <code>ARG</code> with a changing value such as a build time declared early, or the base image tag pointing to a new digest.</p></details>
+    </details>
+  </details>
+  <details class="cross"><summary>Alpine is smallest. Why not always use it?</summary><p>Alpine uses musl instead of glibc. Some native modules and prebuilt binaries are compiled for glibc and fail or need rebuilding, DNS resolution behaves a little differently, and some libraries run slower. A Debian slim base is slightly larger and usually avoids those surprises. Distroless images are another option: no shell, smaller attack surface, harder to debug.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Chain 4: How do you deploy with zero downtime?</summary>
+  <p>Run several instances behind a load balancer and replace them gradually: start a new instance, wait until its readiness check passes, add it to the load balancer, then remove an old instance from the load balancer, let it finish its in-flight requests, and stop it. Repeat until all instances are new. That is a rolling update. Blue-green and canary are variations with different speed and risk.</p>
+  <details class="cross"><summary>The rolling update still shows a few 502 errors at each deploy. Why?</summary>
+    <p>Usually the old instance is killed while requests are in flight, or it is still in the load balancer's target list after it stopped. Fixes: handle <code>SIGTERM</code> in the app by stopping new connections, finishing in-flight requests and then exiting; set a deregistration delay on the load balancer (or a short <code>preStop</code> sleep in Kubernetes) so traffic stops before the process does; and make sure the readiness probe only passes when the app can really serve, so new instances do not receive traffic too early.</p>
+    <details class="cross"><summary>Show me graceful shutdown in Node.</summary>
+<pre><code class="lang-js">const server = app.listen(3000);
+process.on('SIGTERM', () => {
+  console.log('SIGTERM: draining');
+  server.close(async () => {        // stop accepting, wait for open requests
+    await db.end();                 // close pools after requests finish
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 25_000).unref(); // hard stop before the kill
+});</code></pre>
+      <p>The timeout must be shorter than the platform's grace period (30 seconds by default in Kubernetes), otherwise the process gets <code>SIGKILL</code> anyway. Keep-alive connections can keep <code>server.close</code> waiting, so on newer Node versions also call <code>server.closeIdleConnections()</code>.</p>
+    </details>
+  </details>
+  <details class="cross"><summary>The new version renames a database column. Is the deploy still zero downtime?</summary>
+    <p>Not if done in one step. During a rolling update old and new code run at the same time, so the schema must work for both. Use expand and contract: add the new column, deploy code that writes both and reads the new one, backfill, then in a later release drop the old column once no running code uses it.</p>
+    <details class="cross"><summary>And if you need to roll back after the backfill?</summary><p>That is the point of the expand phase: the old column still exists and is still written, so the previous version works with the current schema. Rollback is just deploying the old image. The contract step, which is the destructive one, is only done after the new version has been stable long enough that you will not need to go back.</p></details>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Chain 5: Walk me through how you deploy your app.</summary>
+  <p>"Our app is a React frontend and a Node API with Postgres and Redis. I open a pull request; GitHub Actions runs lint, typecheck, unit and integration tests against a Postgres service container, and builds. After review I squash merge. On <code>main</code> the pipeline builds one Docker image, tags it with the commit SHA, scans it and pushes it to the registry. It deploys that image to staging, runs migrations, then smoke and Playwright tests. Production needs an approval; it runs backward-compatible migrations first, then a rolling update of the API on ECS behind an ALB with health checks. The frontend goes to S3 and CloudFront. We watch error rate and p95 latency on the dashboard for 15 minutes, and rollback means redeploying the previous SHA."</p>
+  <details class="cross"><summary>Why tag the image with the commit SHA instead of latest?</summary>
+    <p>A SHA tag is immutable and traceable: you know exactly which code runs, staging and production run the identical artifact, and rollback is "deploy the previous SHA". <code>latest</code> is a moving label: two servers pulling it at different times can run different code, and you cannot tell what is deployed.</p>
+    <details class="cross"><summary>Can a tag still change? How do you make it truly immutable?</summary><p>Yes, a tag is a pointer and anyone with push rights can move it. Enable tag immutability on the registry (ECR supports it), or deploy by digest (<code>image@sha256:...</code>), which is the hash of the content and cannot point to anything else.</p></details>
+  </details>
+  <details class="cross"><summary>Where do migrations run, and what if two instances run them at once?</summary>
+    <p>As a separate pipeline step or a one-off task before the new code rolls out, not on every app start. If they do run on start, the migration tool must take a lock (most tools use a lock table or a Postgres advisory lock) so only one instance applies them and the others wait.</p>
+  </details>
+  <details class="cross"><summary>How does the frontend find the API URL in each environment?</summary>
+    <p>A built SPA is static files, so environment variables are baked in at build time. Options: build once per environment (simple, but staging and production run different artifacts), serve the API under the same domain with a path such as <code>/api</code> so no URL is needed, or load a small <code>config.json</code> at start-up that is written per environment. The same-domain path also removes CORS.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Chain 6: Traffic is growing. How do you scale the app on AWS?</summary>
+  <p>Keep the API stateless so any instance can serve any request (sessions in Redis, files in S3). Then scale horizontally: more ECS tasks or EC2 instances behind the ALB, with an auto scaling policy on a target metric such as average CPU at 60 percent or requests per target. Put static assets on CloudFront. The database is usually the next limit: add indexes, connection pooling, caching in Redis and read replicas for read-heavy endpoints.</p>
+  <details class="cross"><summary>Autoscaling added instances, but latency got worse. Why?</summary>
+    <p>The bottleneck is not the API. More instances open more database connections; Postgres hits <code>max_connections</code> or spends its time switching between connections, and every request waits. Check database CPU, connection count and slow queries. Fix with a pooler such as RDS Proxy or PgBouncer, smaller per-instance pool sizes, query and index fixes, and caching.</p>
+    <details class="cross"><summary>How do you size the connection pool?</summary><p>Work backwards from the database: total connections from all instances at maximum scale must stay below what the database handles well, leaving room for admin and migrations. If Postgres handles 200 and you can scale to 20 tasks, each task gets at most about 8. A small pool with fast queries beats a large pool, because extra connections only queue inside the database.</p></details>
+  </details>
+  <details class="cross"><summary>Scale-out takes 4 minutes and the spike lasts 2. What do you do?</summary>
+    <p>Reactive autoscaling is too slow for that. Use scheduled scaling before known events, keep more headroom (a lower target utilisation), make images and start-up faster, use predictive scaling where available, and protect the system with rate limiting, queues for non-urgent work and caching so a spike degrades gracefully instead of failing.</p>
+  </details>
+  <details class="cross"><summary>When do you split the database instead of scaling it up?</summary><p>Late. First vertical scaling, indexes, caching and read replicas, which cover most products for years. Split writes only when one primary cannot keep up: move a high-volume area (events, logs) to its own store, or shard by tenant. Sharding brings cross-shard queries, rebalancing and operational cost, so it needs a clear measured need.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Chain 7: How do you monitor a service and decide what to alert on?</summary>
+  <p>Collect the three signals: structured logs with a request ID, metrics (RED for services: rate, errors, duration as a histogram; USE for resources: utilisation, saturation, errors) and traces across services. Build a dashboard per service. Alert on symptoms users feel, tied to an SLO: high error rate or high p99 latency on key endpoints, ideally as error-budget burn-rate alerts. Causes like high CPU go on dashboards, not on the pager.</p>
+  <details class="cross"><summary>Why not page on CPU above 80 percent?</summary>
+    <p>High CPU is not always a problem: a batch job may run at 95 percent and users are fine. And many real problems never show on CPU: a broken dependency, a bad deploy returning 500 fast, a full queue. Paging on causes creates noise, people start ignoring pages, and then they miss the real one. Page when users are hurt, then use cause metrics to find why.</p>
+    <details class="cross"><summary>What is a burn-rate alert?</summary><p>With a 99.9 percent SLO over 30 days you may fail 0.1 percent of requests. Burn rate is how fast you consume that budget: a burn rate of 1 uses it exactly in 30 days; 14.4 uses 2 percent of it in one hour. A common setup pages on a fast burn measured over a short and a long window together (for example 14.4 over 1 hour and 5 minutes), and opens a ticket on a slow burn over days. This catches real incidents quickly and ignores short blips.</p></details>
+  </details>
+  <details class="cross"><summary>The average latency is 120 ms and users still complain. How?</summary>
+    <p>The average hides the tail. If 2 percent of requests take 5 seconds, the average barely moves but p99 is terrible, and a page that makes 20 API calls hits a slow one most of the time. Look at p95 and p99 histograms, split by endpoint, then use traces of slow requests to find which span is slow.</p>
+    <details class="cross"><summary>Can you average the p99 of ten instances to get the service p99?</summary><p>No. Percentiles do not combine by averaging. You must merge the underlying distributions, which is why Prometheus histograms export bucket counters: you sum the buckets across instances and then compute the percentile with <code>histogram_quantile</code>.</p></details>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Chain 8: How do you handle secrets such as database passwords and API keys?</summary>
+  <p>Never in code, images or Git. Locally a git-ignored <code>.env</code>. In production a secret manager (AWS Secrets Manager or SSM Parameter Store, Vault, Kubernetes Secrets backed by one of them), read by the workload through its IAM role and injected as environment variables or files at start. In CI, OIDC federation instead of stored cloud keys, and environment-scoped secrets for the rest.</p>
+  <details class="cross"><summary>Are Kubernetes Secrets encrypted?</summary>
+    <p>By default they are only base64 encoded in the API, which anyone can decode, and stored in etcd unencrypted unless encryption at rest is configured. Managed clusters usually offer envelope encryption with a cloud KMS key. Access must also be limited with RBAC, because anyone who can read Secrets in a namespace, or create a pod there, can see them. Many teams sync from an external manager with a tool such as External Secrets Operator.</p>
+  </details>
+  <details class="cross"><summary>Environment variables can leak. How?</summary>
+    <p>They appear in crash dumps, in <code>docker inspect</code> and <code>/proc/&lt;pid&gt;/environ</code>, in error trackers that capture the environment, and in logs when someone prints <code>process.env</code> for debugging. Child processes inherit them. Mounted files with tight permissions, or fetching the secret at start-up from the manager, reduce that. Also redact known secret fields in the logger.</p>
+  </details>
+  <details class="cross"><summary>How do you rotate a database password without downtime?</summary>
+    <p>Use two valid credentials during the switch. Create a second user or password, update the secret, roll the app so new instances use the new value while old instances still work with the old one, confirm nothing uses the old credential (database connection logs), then revoke it. Managed rotation in AWS Secrets Manager follows this pattern; the app must re-read the secret on start or on authentication failure.</p>
+    <details class="cross"><summary>A secret was printed in a public CI log. What now?</summary><p>Treat it as compromised immediately: revoke and rotate it first, then check the provider's access logs for use since the leak, delete the log, and fix the cause (secret echoed in a script, debug output). GitHub masks registered secrets in logs, but not values derived from them, such as a base64 encoded copy.</p></details>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Rebase private branches, merge or squash into main, <code>--force-with-lease</code>, recover with reflog.</li>
+  <li>Container = isolated host process sharing the kernel; VM = own kernel. Mac Docker runs a Linux VM. Match the CPU platform.</li>
+  <li>Image size: multi-stage, slim base, <code>.dockerignore</code>. Speed: lock files before source, cache export in CI.</li>
+  <li>Zero downtime: readiness gates, SIGTERM drain, deregistration delay, expand and contract.</li>
+  <li>Deploy by immutable SHA tag or digest; migrations run once with a lock.</li>
+  <li>Scaling: stateless first, then the database is the limit; pool connections.</li>
+  <li>Alert on symptoms and SLO burn; percentiles never average.</li>
+  <li>Secrets: manager plus IAM role, OIDC in CI, rotate with two valid credentials.</li>
+</ul></div>
+
+<h2>Scenario and debugging</h2>
+
+<p>These are the "it is 3 pm, production is unhappy, what do you do" questions. Interviewers want a calm order of work: confirm the symptom, limit the damage, find the cause with evidence, fix, and prevent a repeat. Use the same shape in every answer.</p>
+
+<div class="flow" data-title="The debugging order that works for every scenario">
+  <div class="step">Confirm<p>What exactly fails, for whom, since when? Check dashboards, not feelings.</p></div>
+  <div class="step">What changed<p>Deploys, config, traffic, dependencies, certificates. Most incidents follow a change.</p></div>
+  <div class="step">Mitigate<p>Rollback, scale, feature flag off, failover. Users first, root cause second.</p></div>
+  <div class="step">Find cause<p>Logs, metrics, traces, one hypothesis at a time, prove it.</p></div>
+  <div class="step">Fix and prevent<p>Real fix, test, alert, runbook, postmortem.</p></div>
+</div>
+
+<div class="scenario">
+  <h4>1. Tests pass on your laptop and fail in CI</h4>
+  <p><b>Situation:</b> The pull request is red; <code>npm test</code> is green locally. <b>How to investigate:</b> Read the first failing test in the CI log, not the last line. Compare environments: Node version (<code>.nvmrc</code> versus the workflow's <code>setup-node</code>), lock file (CI uses <code>npm ci</code>, which fails or installs exactly the lock file, while your machine may have other versions installed), environment variables and secrets that exist only locally, timezone and locale (CI runners are usually UTC), case-sensitive file names (Linux CI, macOS laptop: <code>import './Button'</code> versus <code>button.js</code>), test order and parallelism, and services such as a database that you have running locally. Reproduce with a clean clone, <code>npm ci</code> and <code>TZ=UTC</code>, or run the same container image locally. <b>Fix:</b> Pin the runtime, commit the lock file, make tests independent of time and order, start required services in the workflow. <b>What to say:</b> "CI is the clean environment; when it disagrees, my laptop has hidden state, and I find it by making local look like CI."</p>
+</div>
+
+<div class="scenario">
+  <h4>2. The container exits immediately after start</h4>
+  <p><b>Situation:</b> <code>docker ps</code> shows nothing; <code>docker ps -a</code> shows "Exited (1)" a second after start. <b>How to investigate:</b> <code>docker logs &lt;id&gt;</code> for the error. <code>docker inspect &lt;id&gt; --format '{{.State.ExitCode}}'</code>: 1 is an application error, 127 is command not found, 126 is not executable, 137 is killed (often out of memory), 0 means the main process simply finished. Start a shell with the same image to look around: <code>docker run -it --entrypoint sh image</code>. Common causes: a missing environment variable that makes the app throw at start, a wrong <code>CMD</code> path, a script with Windows line endings or no execute bit, or a process that runs in the background (a daemon) so the main process ends. <b>Fix:</b> Run the server in the foreground as PID 1, validate config at start with a clear error, fix the command. <b>What to say:</b> "A container lives as long as its main process; I start with the exit code and the logs."</p>
+</div>
+
+<div class="scenario">
+  <h4>3. A pod is OOMKilled every few hours</h4>
+  <p><b>Situation:</b> <code>kubectl describe pod</code> shows <code>Last State: Terminated, Reason: OOMKilled, Exit Code: 137</code>. <b>How to investigate:</b> Check the memory limit against real usage over time (<code>kubectl top pod</code>, the memory dashboard). A slow steady climb until the kill is a leak; a sudden jump points to one big request (a huge export loaded into memory). For Node, check that the heap limit fits inside the container limit: set <code>--max-old-space-size</code> to about 75 percent of the limit so the runtime collects garbage before the kernel kills it. Take heap snapshots from a staging instance under load and compare them to find what grows (unbounded in-memory caches, listeners never removed, arrays of request data). <b>Fix:</b> Fix the leak or stream large data, bound caches (LRU with a size), set requests and limits from measured usage plus headroom. <b>What to say:</b> "137 is SIGKILL from the kernel's OOM killer; raising the limit buys time, finding the growth fixes it."</p>
+</div>
+
+<div class="scenario">
+  <h4>4. Nginx returns 502 Bad Gateway</h4>
+  <p><b>Situation:</b> Users see 502 on every API call; the frontend still loads. <b>How to investigate:</b> Read <code>/var/log/nginx/error.log</code>. "connect() failed (111: Connection refused) while connecting to upstream" means nothing listens on the upstream address: the app is down or on another port. "upstream prematurely closed connection" means the app crashed mid-request. "no live upstreams" means all servers were marked failed. Check the app: <code>systemctl status api</code> or <code>docker ps</code>, then <code>curl -v http://127.0.0.1:3000/health</code> from the nginx machine. Classic traps: the app listens on <code>127.0.0.1</code> inside a container so nginx in another container cannot reach it (listen on <code>0.0.0.0</code>), <code>proxy_pass</code> uses <code>localhost</code> inside a container where it means the nginx container itself, or SELinux blocks nginx from connecting. <b>Fix:</b> Start the app or fix the address, add a process manager with restarts. <b>What to say:</b> "502 is the proxy saying the app behind it did not answer properly; the nginx error log names the reason."</p>
+</div>
+
+<div class="scenario">
+  <h4>5. Every deploy causes about 30 seconds of errors</h4>
+  <p><b>Situation:</b> The error graph shows a spike at each release. <b>How to investigate:</b> Compare error timestamps with the deploy events. Errors at the start of the rollout mean new instances got traffic before they were ready (readiness check too simple, or none, while the app is still connecting to the database or warming a cache). Errors at the end mean old instances were killed with requests in flight. Also check the deploy settings: with only one instance, or a rolling update allowing all old instances down at once, there is a gap with no capacity. <b>Fix:</b> A readiness endpoint that checks real dependencies, graceful SIGTERM handling, a load balancer deregistration delay or <code>preStop</code> sleep, at least two instances and <code>maxUnavailable: 0</code>. <b>What to say:</b> "Zero downtime needs both ends handled: do not send traffic too early, do not kill too early."</p>
+</div>
+
+<div class="scenario">
+  <h4>6. You must roll back, but the new migration is already applied</h4>
+  <p><b>Situation:</b> Release 42 dropped a column and added a NOT NULL column; release 42 has a bug and release 41 crashes against the new schema. <b>How to investigate:</b> Decide which is faster and safer: a roll forward (a quick fix in release 43) or a schema rollback. Check if the down migration loses data written since the release. <b>Fix:</b> Short term, roll forward with a fix or a feature flag off if possible; if not, run a down migration that restores the schema in a compatible way (add the column back as nullable), restore lost data from a backup or point-in-time copy if needed, then deploy 41. Long term, make every migration backward compatible with the previous release: expand and contract, never drop or rename in the same release as the code change, and test "new schema with old code" in CI. <b>What to say:</b> "A rollback is only safe if the old code works with the new schema, so I design migrations to make that always true."</p>
+</div>
+
+<div class="scenario">
+  <h4>7. The server's disk is full</h4>
+  <p><b>Situation:</b> Writes fail with "No space left on device"; Postgres refuses connections. <b>How to investigate:</b> <code>df -h</code> to find the full filesystem, <code>df -i</code> in case inodes (not bytes) ran out from millions of small files. <code>sudo du -xh / --max-depth=1 | sort -h</code> and drill down. Usual suspects: application logs without rotation, Docker images, stopped containers and build cache (<code>docker system df</code>), old release folders, core dumps. If <code>du</code> totals much less than <code>df</code>, a process holds a deleted file open: <code>sudo lsof +L1</code> shows it, and restarting that process frees the space. <b>Fix:</b> Free space safely (<code>docker system prune</code> after checking, compress or delete old logs, never delete database files), then add logrotate or log size limits on the Docker logging driver, ship logs off the machine, and alert at 80 percent disk. <b>What to say:</b> "I check bytes and inodes, find the biggest folder, watch out for deleted-but-open files, and then add rotation and an alert."</p>
+</div>
+
+<div class="scenario">
+  <h4>8. CPU is at 100 percent and the API is slow</h4>
+  <p><b>Situation:</b> One service's CPU graph is flat at the top; latency is up. <b>How to investigate:</b> First, did traffic rise (then it may just need more instances) or did CPU per request rise (then something changed)? Check recent deploys. On the host, <code>top</code> or <code>htop</code> to see which process. In Node, a single core at 100 percent with the event loop blocked points to synchronous work: big <code>JSON.parse</code>, a catastrophic regular expression, synchronous crypto, sorting a huge array. Take a CPU profile (<code>node --cpu-prof</code>, or the inspector on a staging copy) and read the flame graph for the widest frames. Check event loop lag metrics. <b>Fix:</b> Roll back if a deploy caused it, scale out as mitigation, then remove the hot path: paginate, cache, move heavy work to a worker thread or queue, fix the regex. <b>What to say:</b> "I separate more traffic from more cost per request, then profile instead of guessing."</p>
+</div>
+
+<div class="scenario">
+  <h4>9. "Port already in use" on start</h4>
+  <p><b>Situation:</b> <code>Error: listen EADDRINUSE: address already in use :::3000</code>. <b>How to investigate:</b> <code>lsof -i :3000</code> or <code>ss -tulpn | grep 3000</code> to find the process. Often an old copy of the app (a dev server that did not exit, a previous container still mapping <code>-p 3000:3000</code>, a systemd service plus a manual run). <b>Fix:</b> Stop the old process properly (<code>kill PID</code>, then <code>kill -9</code> only if it ignores SIGTERM), <code>docker ps</code> and stop the container, or use another port from configuration. In production, make sure only one supervisor owns the service. <b>What to say:</b> "Find who owns the port before killing anything."</p>
+</div>
+
+<div class="scenario">
+  <h4>10. A service cannot resolve another service's host name</h4>
+  <p><b>Situation:</b> Logs show <code>getaddrinfo ENOTFOUND db</code> or <code>EAI_AGAIN</code>. <b>How to investigate:</b> Find out which DNS applies. In Docker Compose, service names resolve only on the same user-defined network, so check both services share a network and the name matches the service key. In Kubernetes, use the Service name in the same namespace, or <code>name.namespace.svc.cluster.local</code> across namespaces; check the Service exists and has endpoints (<code>kubectl get endpoints name</code>). Test from inside the caller: <code>nslookup db</code> or <code>getent hosts db</code>. For external names, <code>dig api.example.com</code> and check the record and TTL; a recent DNS change may still be cached. <code>EAI_AGAIN</code> is a temporary lookup failure, often an overloaded or unreachable resolver. <b>Fix:</b> Correct network or name, create the record, lower TTL before planned changes. <b>What to say:</b> "I test resolution from inside the failing container, because DNS is different there than on my laptop."</p>
+</div>
+
+<div class="scenario">
+  <h4>11. The SSL certificate expired</h4>
+  <p><b>Situation:</b> Browsers show "Your connection is not private"; API clients fail with <code>CERT_HAS_EXPIRED</code>. <b>How to investigate:</b> Confirm with <code>openssl s_client -connect example.com:443 -servername example.com | openssl x509 -noout -dates</code>. Find why renewal failed: the certbot timer stopped, the HTTP-01 challenge path is blocked by a redirect or firewall, DNS moved, or nginx was renewed but never reloaded so it still serves the old file. <b>Fix:</b> Renew (<code>sudo certbot renew</code>), reload nginx, verify. Prevent: managed certificates where possible (ACM on a load balancer or CloudFront renews automatically), a deploy hook that reloads nginx after renewal, and an external monitor that alerts 14 to 21 days before expiry. <b>What to say:</b> "Certificate expiry is a fully predictable outage, so I automate renewal and alert on the expiry date itself."</p>
+</div>
+
+<div class="scenario">
+  <h4>12. An environment variable is missing in production</h4>
+  <p><b>Situation:</b> After a deploy, payments fail with "Cannot read properties of undefined"; the new code reads <code>PAYMENT_WEBHOOK_SECRET</code>, which exists in staging only. <b>How to investigate:</b> Compare the task definition, Deployment or platform settings between environments; check which secret the workload actually received (<code>kubectl exec</code> and print variable names, not values). <b>Fix:</b> Add the variable through the secret manager or IaC and restart. Prevent: validate all configuration at start-up with a schema (zod, envalid) so a missing value crashes the new instance immediately, readiness fails and the rolling update stops before old instances are replaced; keep the list of variables in code and in <code>.env.example</code>; manage per-environment config in IaC reviewed with the code change. <b>What to say:</b> "Config must fail fast at boot, so a missing variable blocks the rollout instead of breaking users."</p>
+</div>
+
+<div class="scenario">
+  <h4>13. The CI pipeline takes 35 minutes</h4>
+  <p><b>Situation:</b> Developers batch changes because feedback is slow. <b>How to investigate:</b> Read the timing of each job and step. Usual waste: dependency install without cache, Docker build without layer cache, all tests in one serial job, e2e tests on every push, duplicate installs in each job, waiting for runners. <b>Fix:</b> Cache with <code>actions/setup-node</code> (<code>cache: npm</code>) and BuildKit cache export, run lint, typecheck and tests as parallel jobs, shard tests across a matrix, run only affected packages in a monorepo, keep a small smoke e2e on pull requests and the full suite after merge, cancel superseded runs with <code>concurrency</code>, and use bigger runners for heavy steps. Set a target (under 10 minutes for pull requests) and track it. <b>What to say:</b> "I measure step times first; most of the win is usually caching and parallelism."</p>
+</div>
+
+<div class="scenario">
+  <h4>14. End-to-end tests fail randomly</h4>
+  <p><b>Situation:</b> The checkout e2e test fails one run in eight and passes on retry. <b>How to investigate:</b> Collect traces, videos and screenshots of failures (Playwright <code>trace: 'on-first-retry'</code>). Typical causes: fixed sleeps instead of waiting for a condition, tests sharing data (two runs using the same user), order dependence, animations, real third-party calls, and clocks. <b>Fix:</b> Use auto-waiting locators and web-first assertions (<code>await expect(locator).toBeVisible()</code>), create isolated data per test through the API, mock third parties at the network level, quarantine the flaky test with an owner and a ticket while fixing it. Do not just add retries: they hide real race conditions that users will also hit. <b>What to say:</b> "A flaky test is a bug in the test or in the app; I gather evidence from the failed run and fix the race."</p>
+</div>
+
+<div class="scenario">
+  <h4>15. A secret was committed and pushed</h4>
+  <p><b>Situation:</b> An AWS access key is in a commit on a public repository. <b>How to investigate:</b> Assume it is already used: bots scan public pushes within minutes. <b>Fix, in order:</b> 1) Deactivate and delete the key in IAM right away and create a new one if still needed. 2) Check CloudTrail for activity with that key (new users, EC2 instances in unusual regions, S3 access) and the bill. 3) Update the places that used it, ideally replacing long-lived keys with roles or OIDC. 4) Remove it from history with <code>git filter-repo</code> and force push, knowing forks and clones keep it, which is why rotation comes first. 5) Add secret scanning (GitHub push protection, gitleaks in a pre-commit hook and CI). <b>What to say:</b> "Rotate first, investigate access, then clean history; cleaning history alone does not un-leak a secret."</p>
+</div>
+
+<div class="scenario">
+  <h4>16. A sudden traffic spike, ten times normal</h4>
+  <p><b>Situation:</b> A marketing email went out early; latency climbs and errors start. <b>How to investigate:</b> Is it real users or an attack (one IP range, one user agent, one endpoint)? Which component saturates first: API CPU, database connections, a third-party rate limit? <b>Fix:</b> Mitigate: scale out the API and raise autoscaling maximums, serve cacheable pages from the CDN, turn off expensive non-critical features with flags, rate limit per client, queue non-urgent work. For an attack, block at the WAF or CDN. After: load test to the new peak, schedule scaling before campaigns, and agree with marketing to announce big sends. <b>What to say:</b> "I protect the core flow first, shed or defer everything else, and find which component broke first."</p>
+</div>
+
+<div class="scenario">
+  <h4>17. A pod is in CrashLoopBackOff</h4>
+  <p><b>Situation:</b> <code>kubectl get pods</code> shows <code>CrashLoopBackOff</code> and rising restarts. <b>How to investigate:</b> The container starts, exits and Kubernetes waits longer between each restart. <code>kubectl logs pod --previous</code> shows the logs of the crashed run, which <code>kubectl logs</code> alone may not. <code>kubectl describe pod</code> shows the last state, exit code and events: exit 137 with OOMKilled is memory, a liveness probe failure means Kubernetes killed it, exit 1 is the app. Common causes: missing config or secret, database unreachable at start, wrong command, liveness probe too aggressive for a slow start (use a startup probe), or out of memory. <b>Fix:</b> Fix the cause; for slow starters add a <code>startupProbe</code> so liveness waits. <b>What to say:</b> "CrashLoopBackOff is a symptom, not a cause; <code>logs --previous</code> and <code>describe</code> give me the cause."</p>
+</div>
+
+<div class="scenario">
+  <h4>18. p99 latency doubled right after a release</h4>
+  <p><b>Situation:</b> p50 is unchanged, p99 went from 400 ms to 900 ms after the 14:05 deploy. <b>How to investigate:</b> The timing points to the release, so check the diff. A tail-only change means some requests are slower: split p99 by endpoint, then open traces of slow requests and find the span that grew. Typical findings: a new N+1 query on users with many items, a missing index for a new filter, a synchronous call to a new external service, a lower cache hit rate because the cache key changed, or garbage collection pauses from bigger objects. <b>Fix:</b> Roll back or turn off the feature flag first if the SLO is burning; then fix the query or index, add the call to a timeout and fallback, and add a latency check to the canary analysis so it is caught at 5 percent of traffic next time. <b>What to say:</b> "When only the tail moves, I look for work that depends on the data size of some users, and traces show me which span."</p>
+</div>
+
+<div class="scenario">
+  <h4>19. Deploy succeeded, but users still see the old frontend</h4>
+  <p><b>Situation:</b> The new React build is on S3 behind CloudFront; some users see the old version for hours. <b>How to investigate:</b> Check the response headers of <code>index.html</code>: if it is cached for a long time by the CDN or the browser, it keeps pointing to old JS files. <b>Fix:</b> Hashed asset file names with <code>Cache-Control: public, max-age=31536000, immutable</code>, and <code>index.html</code> with <code>Cache-Control: no-cache</code> so browsers revalidate each load. Invalidate <code>/index.html</code> on CloudFront at each deploy. Keep old asset files for a while, because open tabs still request them. <b>What to say:</b> "Cache the hashed files forever, never cache the HTML entry point."</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Order: confirm, what changed, mitigate, find cause, fix and prevent.</li>
+  <li>Exit codes: 1 app error, 126 not executable, 127 not found, 137 SIGKILL (often OOM).</li>
+  <li>502: app not answering the proxy; read the nginx error log; listen on <code>0.0.0.0</code> in containers.</li>
+  <li>Disk: <code>df -h</code>, <code>df -i</code>, <code>du</code>, <code>lsof +L1</code> for deleted-but-open files.</li>
+  <li>CrashLoopBackOff: <code>kubectl logs --previous</code> and <code>describe</code>; startup probe for slow starters.</li>
+  <li>Leaked secret: rotate first, check access logs, then clean history and add scanning.</li>
+  <li>Tail latency after a release: split by endpoint, read traces, roll back if the SLO burns.</li>
+  <li>Never cache <code>index.html</code>; cache hashed assets forever.</li>
+</ul></div>
+
+<h2>Practice set</h2>
+
+<p>Write each solution yourself before opening it. These are the files interviewers ask you to write on a shared screen or in a take-home task. The sample app is the same everywhere: a Node API (<code>dist/server.js</code>, port 3000, <code>/health</code> endpoint) with a React frontend, Postgres and Redis.</p>
+
+<div class="task" data-level="medium">
+  <h4>Task 1: a production multi-stage Dockerfile for the Node API</h4>
+  <p>Requirements: TypeScript source compiled with <code>npm run build</code> into <code>dist/</code>; the final image must not contain dev dependencies, source or the build tool chain; good layer caching; runs as a non-root user; exec-form start command; a health check without installing curl. Also write the <code>.dockerignore</code>.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-docker"># syntax=docker/dockerfile:1
+FROM node:24-slim AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+
+FROM deps AS build
+COPY . .
+RUN npm run build &amp;&amp; npm prune --omit=dev
+
+FROM node:24-slim AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build --chown=node:node /app/package.json ./
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/dist ./dist
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
+  CMD node -e "fetch('http://127.0.0.1:3000/health').then(r =&gt; process.exit(r.ok ? 0 : 1)).catch(() =&gt; process.exit(1))"
+CMD ["node", "dist/server.js"]</code></pre>
+<pre><code class="lang-text"># .dockerignore
+node_modules
+dist
+.git
+.env*
+coverage
+*.log
+Dockerfile
+docker-compose*.yml</code></pre>
+    <p><b>Why it works:</b> the lock files are copied before the source, so the install layer stays cached until dependencies change. The build stage compiles and then removes dev dependencies with <code>npm prune --omit=dev</code>. The runtime stage starts from a clean base and copies only <code>package.json</code>, production <code>node_modules</code> and <code>dist</code>, owned by the built-in <code>node</code> user. The exec-form <code>CMD</code> makes Node PID 1, so it receives <code>SIGTERM</code> directly. Node has a global <code>fetch</code>, so the health check needs no extra package. The <code>.dockerignore</code> keeps the build context small and keeps <code>.env</code> files out of the image. <b>Next question:</b> "Why not run <code>npm start</code>?" Because npm becomes PID 1 and may not forward signals cleanly, which breaks graceful shutdown.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>Task 2: a Compose file for the local stack</h4>
+  <p>Requirements: services <code>api</code> (built from the Dockerfile), <code>db</code> (Postgres 17) and <code>cache</code> (Redis). The API must start only after the database and Redis are really ready. Database data must survive <code>docker compose down</code>. Only the API is reachable from the host.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-yaml">services:
+  api:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgres://app:app@db:5432/app
+      REDIS_URL: redis://cache:6379
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  cache:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:</code></pre>
+    <p><b>Why it works:</b> Compose puts all services on one default network, so the API reaches Postgres at host name <code>db</code> and Redis at <code>cache</code>, on their container ports. <code>depends_on</code> with <code>condition: service_healthy</code> waits for the health checks, not just for the containers to start. The named volume <code>pgdata</code> survives <code>down</code> and is removed only by <code>down -v</code>. <code>db</code> and <code>cache</code> have no <code>ports</code>, so the host cannot reach them. These passwords are for local development only. <b>Next question:</b> "Is <code>depends_on</code> enough in production?" No. Orchestrators do not order start-up this way, so the app must also retry its connections.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>Task 3: a GitHub Actions workflow that tests with Postgres and pushes an image</h4>
+  <p>Requirements: on every pull request and push to <code>main</code>, run lint, typecheck and tests against a real Postgres. Only on push to <code>main</code>, after tests pass, build the image and push it to GitHub Container Registry tagged with the commit SHA, with layer caching. Cancel an older run when a newer commit arrives on the same branch. Least privilege for the token.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-yaml">name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: app_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:test@localhost:5432/app_test
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  image:
+    needs: test
+    if: github.event_name == 'push' &amp;&amp; github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/acme/api:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max</code></pre>
+    <p><b>Why it works:</b> the job runs directly on the runner, so the service container is reached at <code>localhost:5432</code> through the mapped port, and the health options make the job wait until Postgres accepts connections. <code>needs: test</code> plus the <code>if</code> means images are built only from tested code on <code>main</code>, never from pull requests. The workflow-level token can only read; the image job alone gets <code>packages: write</code>. <code>concurrency</code> cancels superseded runs. The <code>gha</code> cache keeps Docker layers between runs. The image name is written in lowercase because registry names must be lowercase; <code>acme/api</code> stands for your organisation and repository. <b>Next question:</b> "How would you deploy it?" Add a <code>deploy</code> job with <code>needs: image</code> and <code>environment: production</code> (for required reviewers), authenticating to the cloud with OIDC.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>Task 4: nginx for a single page app plus an API proxy</h4>
+  <p>Requirements: serve the React build from <code>/var/www/app/dist</code>; deep links such as <code>/orders/42</code> must load the app; <code>/api/</code> goes to the Node API on <code>127.0.0.1:3000</code> with the original host, client IP and scheme forwarded; hashed files under <code>/assets/</code> are cached for a year; <code>index.html</code> is never cached.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-text">server {
+    listen 80;
+    server_name app.example.com;
+    root /var/www/app/dist;
+    index index.html;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 30s;
+    }
+
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}</code></pre>
+    <p><b>Why it works:</b> <code>try_files</code> serves a real file if it exists, otherwise falls back to <code>/index.html</code>, and the React router handles the path in the browser. That fallback is an internal redirect, so it matches <code>location = /index.html</code> and gets <code>no-cache</code>. A missing asset returns a real 404 instead of HTML, which avoids confusing "Unexpected token &lt;" errors in the browser. <code>proxy_pass</code> without a path after the port forwards the URI unchanged, so the API receives <code>/api/orders</code>. The forwarded headers let the API log the real client IP and know the original scheme (in Express set <code>trust proxy</code>). Validate with <code>sudo nginx -t</code>, then <code>sudo systemctl reload nginx</code>. <b>Next question:</b> "Add HTTPS?" Run certbot with the nginx plugin, or terminate TLS at the load balancer.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>Task 5: a Kubernetes Deployment and Service</h4>
+  <p>Requirements: 3 replicas of <code>ghcr.io/acme/api</code> at a fixed SHA tag; a rolling update that never drops below 3 ready pods; readiness, liveness and startup probes on <code>/health</code>; CPU and memory requests and limits; the database URL from a Secret named <code>api-secrets</code>; non-root; a ClusterIP Service on port 80.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-yaml">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  labels:
+    app: api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: api
+          image: ghcr.io/acme/api:3f9c2ab
+          ports:
+            - containerPort: 3000
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: api-secrets
+                  key: database-url
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          startupProbe:
+            httpGet: { path: /health, port: 3000 }
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet: { path: /health, port: 3000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 3000 }
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  type: ClusterIP
+  selector:
+    app: api
+  ports:
+    - port: 80
+      targetPort: 3000</code></pre>
+    <p><b>Why it works:</b> <code>maxUnavailable: 0</code> with <code>maxSurge: 1</code> means Kubernetes creates one new pod, waits for it to be ready, then removes one old pod, so there are always at least 3 ready pods. The startup probe gives the app up to 2 minutes (24 times 5 seconds) to start before liveness checks begin. Readiness controls whether the pod is in the Service's endpoints; liveness restarts a stuck container. UID 1000 is the <code>node</code> user in the official Node images. The CPU limit is left out on purpose, a common choice to avoid CPU throttling, while the memory limit protects the node. In real clusters readiness often checks dependencies and liveness only checks that the process responds, so a database outage does not restart every pod. <b>Next question:</b> "How do you roll back?" <code>kubectl rollout undo deployment/api</code>, or better, revert the image tag in Git and let the pipeline apply it.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>Task 6: a bash script that summarises an nginx access log</h4>
+  <p>Requirements: take the log path as an argument (default <code>/var/log/nginx/access.log</code>, combined format); print total requests, count per status code, top 10 client IPs, top 10 paths returning 5xx, the 5xx rate as a percentage, and the busiest minute. Exit with an error if the file cannot be read.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-bash">#!/usr/bin/env bash
+set -euo pipefail
+
+LOG="${1:-/var/log/nginx/access.log}"
+if [[ ! -r "$LOG" ]]; then
+  echo "cannot read $LOG" &gt;&amp;2
+  exit 1
+fi
+
+echo "Total requests: $(wc -l &lt; "$LOG")"
+
+echo; echo "Requests per status:"
+awk '{print $9}' "$LOG" | sort | uniq -c | sort -rn
+
+echo; echo "Top 10 client IPs:"
+awk '{print $1}' "$LOG" | sort | uniq -c | sort -rn | sed -n '1,10p'
+
+echo; echo "Top 10 paths with 5xx:"
+awk '$9 ~ /^5/ {print $7}' "$LOG" | sort | uniq -c | sort -rn | sed -n '1,10p'
+
+echo
+awk '{ total++; if ($9 ~ /^5/) errors++ }
+     END { if (total &gt; 0) printf "5xx rate: %.2f%%\n", 100 * errors / total }' "$LOG"
+
+echo; echo "Busiest minute:"
+awk '{print substr($4, 2, 17)}' "$LOG" | sort | uniq -c | sort -rn | sed -n '1p'</code></pre>
+    <p><b>Why it works:</b> in the combined format, split on spaces, field 1 is the client IP, field 4 is <code>[10/Dec/2026:14:05:31</code>, field 7 is the path and field 9 is the status. <code>substr($4, 2, 17)</code> drops the bracket and keeps day, month, year, hour and minute. <code>sort | uniq -c | sort -rn</code> is the standard count-and-rank pipeline. <code>set -euo pipefail</code> stops on errors, unset variables and failures inside pipes. The top lines are cut with <code>sed -n '1,10p'</code> instead of <code>head</code> on purpose: <code>head</code> exits after 10 lines, and if <code>sort</code> is still writing a large output it dies with SIGPIPE, which <code>pipefail</code> turns into a script failure. <code>sed</code> reads all its input, so that cannot happen. Quoting <code>"$LOG"</code> keeps paths with spaces working. <b>Next question:</b> "The log is 20 GB." Use one <code>awk</code> pass that keeps all counters in associative arrays instead of reading the file six times, or query the centralised log system instead.</p>
+  </details>
+</div>
+
+<div class="task" data-level="easy">
+  <h4>Task 7: Git recovery, part 1</h4>
+  <p>Solve each case with exact commands. (a) The last commit on <code>main</code> is already pushed and broke production; undo it. (b) You made two commits on your local <code>main</code> by mistake (not pushed); move them to a new branch <code>feature/cart</code> and make <code>main</code> match the remote again. (c) You deleted the local branch <code>feature/search</code> with unmerged work.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-bash"># (a) pushed: never rewrite shared history, add an undo commit
+git switch main
+git pull
+git revert HEAD            # creates a new commit that undoes the last one
+git push
+
+# (b) not pushed: point a new branch at the work, then move main back
+git branch feature/cart    # new branch at the current commit
+git reset --hard origin/main
+git switch feature/cart
+
+# (c) deleted branch: find its last commit and recreate the pointer
+git reflog                 # look for "checkout: moving from feature/search"
+git branch feature/search &lt;hash&gt;</code></pre>
+    <p><b>Why it works:</b> (a) <code>revert</code> is safe on shared branches because it adds history instead of changing it. (b) A branch is only a pointer, so creating <code>feature/cart</code> first keeps the commits reachable before <code>reset --hard</code> moves <code>main</code> back. Run <code>git fetch</code> first if <code>origin/main</code> may be stale. (c) Deleting a branch deletes the pointer, not the commits; the reflog remembers where <code>HEAD</code> was. <code>git branch -D</code> also prints the hash it deleted, so check the terminal output first.</p>
+  </details>
+</div>
+
+<div class="task" data-level="medium">
+  <h4>Task 8: Git recovery, part 2</h4>
+  <p>(a) You ran <code>git reset --hard HEAD~3</code> on your feature branch by mistake; get the three commits back. (b) Tests started failing somewhere in the last 200 commits on <code>main</code>; find the first bad commit automatically. (c) You pushed a branch that contains a commit with a <code>.env</code> file holding a real API key; what do you do?</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-bash"># (a) the reflog keeps the position before the reset
+git reflog                     # HEAD@{1} is the commit before the reset
+git reset --hard HEAD@{1}
+
+# (b) binary search driven by the test command
+git bisect start
+git bisect bad HEAD
+git bisect good v2.3.0         # a commit or tag where tests passed
+git bisect run npm test        # exit 0 = good, 1 to 127 except 125 = bad
+git bisect reset
+
+# (c) rotate first, then clean history
+#   1. revoke the key at the provider and issue a new one
+#   2. remove the file and stop tracking it
+git rm --cached .env
+echo ".env" &gt;&gt; .gitignore
+git commit -m "Stop tracking .env"
+#   3. rewrite history (git-filter-repo is a separate install)
+git filter-repo --path .env --invert-paths
+git push --force-with-lease</code></pre>
+    <p><b>Why it works:</b> (a) <code>reset --hard</code> moves the branch pointer but the commits stay in the object store, and the reflog records the old position for about 90 days by default. (b) <code>bisect</code> halves the range each step, so 200 commits need about 8 test runs; <code>run</code> uses the script's exit code, and 125 means "skip this commit". (c) The key was public the moment it was pushed, so rotation comes first; rewriting history only stops further spread. <code>filter-repo</code> removes the <code>origin</code> remote as a safety measure, so add it back before pushing, and every teammate must re-clone or reset onto the new history.</p>
+  </details>
+</div>
+
+<div class="task" data-level="hard">
+  <h4>Task 9: PromQL queries and an alert rule</h4>
+  <p>The API exports a counter <code>http_requests_total</code> with labels <code>job</code> and <code>status</code>, and a histogram <code>http_request_duration_seconds</code>. Write (a) the 5xx error ratio over 5 minutes, (b) the p99 latency over 5 minutes across all instances, (c) an alert that pages when the error ratio stays above 2 percent for 10 minutes.</p>
+  <details class="sol"><summary>Solution and explanation</summary>
+<pre><code class="lang-text"># (a) error ratio
+sum(rate(http_requests_total{job="api", status=~"5.."}[5m]))
+  /
+sum(rate(http_requests_total{job="api"}[5m]))
+
+# (b) p99 latency across instances
+histogram_quantile(0.99,
+  sum by (le) (rate(http_request_duration_seconds_bucket{job="api"}[5m])))</code></pre>
+<pre><code class="lang-yaml">groups:
+  - name: api
+    rules:
+      - alert: ApiHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="api", status=~"5.."}[5m]))
+            / sum(rate(http_requests_total{job="api"}[5m])) &gt; 0.02
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "API 5xx ratio above 2% for 10 minutes"</code></pre>
+    <p><b>Why it works:</b> counters only go up, so <code>rate()</code> turns them into per-second rates and handles restarts. Summing before dividing gives the ratio for the whole service, not an average of per-instance ratios. For the percentile, the bucket rates are summed across instances while keeping the <code>le</code> (less or equal) label, then <code>histogram_quantile</code> estimates p99 from the merged buckets; that is why you never average per-instance p99 values. <code>for: 10m</code> means the condition must hold for 10 minutes before the alert fires, which ignores short blips. The label may be called <code>code</code> instead of <code>status</code> depending on your instrumentation library.</p>
+  </details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-yaml">jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test          # this step fails
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm run build
+  notify:
+    needs: [test]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./notify-slack.sh</code></pre>
+  <details><summary>Show output and why</summary><p><code>test</code> fails, <code>build</code> is skipped, <code>notify</code> runs. A job with <code>needs</code> runs only if its dependencies succeeded, unless its <code>if</code> uses a status function. <code>failure()</code> is true when a needed job failed, so <code>notify</code> runs. The whole workflow is still marked as failed.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-docker">FROM node:24-slim
+WORKDIR /app
+COPY . .
+RUN npm ci
+CMD ["node", "server.js"]
+# You change one line in server.js and rebuild. Which steps use the cache?</code></pre>
+  <details><summary>Show output and why</summary><p><code>FROM</code> and <code>WORKDIR</code> are cached. <code>COPY . .</code> is rebuilt because one input file changed, and so <code>RUN npm ci</code> runs again, because every step after a changed layer is rebuilt. Copy <code>package.json</code> and <code>package-lock.json</code> and run <code>npm ci</code> before <code>COPY . .</code> to keep the install cached.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-yaml">replicas: 4
+strategy:
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+# What is the maximum number of pods during the update,
+# and the minimum number of ready pods?</code></pre>
+  <details><summary>Show output and why</summary><p>At most 5 pods (4 plus a surge of 1) and never fewer than 4 ready pods. Kubernetes starts one new pod, waits for it to be ready, terminates one old pod, and repeats four times. It is the safest setting and the slowest; it also needs room on the nodes for one extra pod.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-text">100 requests: 95 take 100 ms, 5 take 2000 ms.
+Average? p50? p95? p99? (nearest-rank method: pX = the value at
+position ceil(X/100 * 100) in the sorted list)</code></pre>
+  <details><summary>Show output and why</summary><p>Average = (95 × 100 + 5 × 2000) / 100 = 195 ms. p50 = 100 ms (position 50). p95 = 100 ms (position 95 is the last fast request). p99 = 2000 ms (position 99). The average describes no real request, and p95 hides the slow 5 percent entirely, which is why teams watch p99 too. Try it in the percentile explorer above.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-text">location /api/ { proxy_pass http://app:3000/; }
+# Request: GET /api/users?page=2
+# Which path does the app receive? What if proxy_pass has no trailing slash?</code></pre>
+  <details><summary>Show output and why</summary><p>With the trailing slash, <code>proxy_pass</code> contains a URI, so nginx replaces the matched prefix <code>/api/</code> with <code>/</code>: the app receives <code>/users?page=2</code>. Without it (<code>http://app:3000</code>), the original URI is passed unchanged: <code>/api/users?page=2</code>. A mismatch here is a common cause of 404s from the API after adding a proxy.</p></details>
+</div>
+
+<div class="quiz">
+  <p>A container stops and <code>docker inspect</code> shows exit code 137. What is the most likely meaning?</p>
+  <ul><li>The command was not found</li><li data-correct>The process received SIGKILL, often from the out-of-memory killer</li><li>The application threw an unhandled exception</li><li>The health check failed once</li></ul>
+  <p class="why">Exit codes above 128 mean "killed by signal (code minus 128)". 137 minus 128 is 9, SIGKILL. In containers the usual sender is the kernel's OOM killer when the memory limit is hit. Command not found is 127; an unhandled exception in Node is usually 1.</p>
+</div>
+
+<div class="quiz">
+  <p>A pod's readiness probe starts failing while its liveness probe passes. What does Kubernetes do?</p>
+  <ul><li>Restarts the container</li><li>Deletes the pod and schedules a new one</li><li data-correct>Removes the pod from the Service endpoints, so it receives no traffic, without restarting it</li><li>Nothing, readiness is only informational</li></ul>
+  <p class="why">Readiness controls traffic; liveness controls restarts. A pod that is alive but not ready is taken out of load balancing until the probe passes again. This is exactly what you want during a temporary dependency problem.</p>
+</div>
+
+<div class="quiz">
+  <p>Which deployment strategy briefly needs about double the production capacity?</p>
+  <ul><li>Rolling update with maxSurge 1</li><li data-correct>Blue-green</li><li>Canary at 5 percent</li><li>Recreate</li></ul>
+  <p class="why">Blue-green runs a full copy of the new version (green) next to the full old version (blue) before switching traffic, so for a while you pay for two environments. In exchange the switch and the rollback are instant.</p>
+</div>
+
+<div class="quiz">
+  <p>Why do teams use OIDC between GitHub Actions and AWS instead of storing access keys as secrets?</p>
+  <ul><li>OIDC makes the workflow run faster</li><li>Access keys cannot be used from GitHub runners</li><li data-correct>The workflow gets short-lived credentials for a role that trusts only that repository and branch, so there is no long-lived key to leak</li><li>OIDC encrypts the logs</li></ul>
+  <p class="why">With OIDC the runner presents a signed token describing the repository, branch and environment; AWS checks it against the role's trust policy and returns temporary credentials that expire within hours. Nothing long-lived is stored in GitHub.</p>
+</div>
+
+<div class="quiz">
+  <p>Users get HTTP 504 from the load balancer on a report endpoint, and other endpoints work. What is the best first guess?</p>
+  <ul><li>The app is down</li><li>The TLS certificate expired</li><li data-correct>The app is reachable but this request takes longer than the proxy's timeout</li><li>DNS is wrong</li></ul>
+  <p class="why">504 Gateway Timeout means the proxy connected but got no answer in time. Only one endpoint failing points to slow work in that endpoint: a slow query or a large export. Fix the query or move the report to a background job; raising the timeout only hides it.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Dockerfile: lock files first, multi-stage, prune dev deps, non-root, exec-form CMD.</li>
+  <li>Compose: service names are host names; <code>service_healthy</code> waits for readiness; named volumes persist.</li>
+  <li>Actions: <code>needs</code>, <code>if</code>, <code>concurrency</code>, least-privilege <code>permissions</code>, <code>gha</code> cache.</li>
+  <li>nginx SPA: <code>try_files $uri $uri/ /index.html</code>; trailing slash in <code>proxy_pass</code> strips the prefix.</li>
+  <li>Kubernetes: <code>maxUnavailable: 0</code>, startup, readiness and liveness probes, requests and limits.</li>
+  <li>Log analysis: <code>awk | sort | uniq -c | sort -rn | head</code>.</li>
+  <li>Git: revert shared, reset private, reflog to rescue, bisect run to hunt.</li>
+  <li>PromQL: <code>rate</code> counters, sum before dividing, <code>histogram_quantile</code> over summed buckets.</li>
+</ul></div>
+
+<h2>Rapid-fire one-liners</h2>
+
+<p>Cover the right column and answer out loud in one sentence. If you hesitate, go back to the section.</p>
+
+<table>
+  <tr><th>#</th><th>Question</th><th>One-line answer</th></tr>
+  <tr><td>1</td><td>CI in one line?</td><td>Every push is built and tested automatically so broken code is caught within minutes.</td></tr>
+  <tr><td>2</td><td>Continuous delivery vs deployment?</td><td>Delivery: always releasable, a human presses deploy. Deployment: every green change goes live automatically.</td></tr>
+  <tr><td>3</td><td>Build once, deploy many: why?</td><td>Staging and production run the identical artifact, so what you tested is what you ship.</td></tr>
+  <tr><td>4</td><td>Why tag images with the commit SHA?</td><td>Immutable, traceable, and rollback means redeploying the previous SHA.</td></tr>
+  <tr><td>5</td><td>What is a GitHub Actions runner?</td><td>The machine that executes a job, hosted by GitHub or self-hosted.</td></tr>
+  <tr><td>6</td><td>What does <code>needs</code> do?</td><td>Makes a job wait for other jobs and skip if they fail.</td></tr>
+  <tr><td>7</td><td>What does a matrix do?</td><td>Runs the same job for each combination of values, such as Node versions.</td></tr>
+  <tr><td>8</td><td>How do you speed up dependency installs in CI?</td><td>Cache the package manager download folder keyed on the lock file hash.</td></tr>
+  <tr><td>9</td><td>Secrets on pull requests from forks?</td><td>Not available by default, so untrusted code cannot read them.</td></tr>
+  <tr><td>10</td><td>OIDC in CI?</td><td>Short-lived cloud credentials from a signed identity token, no stored keys.</td></tr>
+  <tr><td>11</td><td>Rolling update?</td><td>Replace instances a few at a time behind the load balancer.</td></tr>
+  <tr><td>12</td><td>Blue-green?</td><td>Full new copy next to the old, switch all traffic at once, switch back to roll back.</td></tr>
+  <tr><td>13</td><td>Canary?</td><td>Send a small share of traffic to the new version and compare metrics before going wider.</td></tr>
+  <tr><td>14</td><td>Feature flag?</td><td>A runtime switch that separates deploying code from releasing a feature.</td></tr>
+  <tr><td>15</td><td>Expand and contract?</td><td>Add new schema, migrate code and data, remove old schema in a later release.</td></tr>
+  <tr><td>16</td><td>Roll back or roll forward?</td><td>Roll back when the old version is safe with the current schema; roll forward when the fix is small and fast.</td></tr>
+  <tr><td>17</td><td>Region vs availability zone?</td><td>A region is a geographic area; AZs are isolated data centres inside it.</td></tr>
+  <tr><td>18</td><td>IAM role vs IAM user?</td><td>A role gives temporary credentials to whoever assumes it; a user has long-lived ones.</td></tr>
+  <tr><td>19</td><td>Security group?</td><td>A stateful firewall attached to a resource, allow rules only.</td></tr>
+  <tr><td>20</td><td>Public vs private subnet?</td><td>Public has a route to the internet gateway; private does not and uses NAT for outbound.</td></tr>
+  <tr><td>21</td><td>ALB vs NLB?</td><td>ALB works at HTTP level with path routing; NLB works at TCP/UDP level with very high throughput.</td></tr>
+  <tr><td>22</td><td>S3 in one line?</td><td>Object storage for files, served by key, practically unlimited and very durable.</td></tr>
+  <tr><td>23</td><td>Lambda cold start?</td><td>Extra latency when a new execution environment must start before handling a request.</td></tr>
+  <tr><td>24</td><td>Reverse proxy?</td><td>A server in front of apps that receives client requests and forwards them.</td></tr>
+  <tr><td>25</td><td>502 vs 504?</td><td>502: upstream gave no valid response. 504: upstream did not answer in time.</td></tr>
+  <tr><td>26</td><td>SPA fallback in nginx?</td><td><code>try_files $uri $uri/ /index.html</code>.</td></tr>
+  <tr><td>27</td><td>Pod?</td><td>The smallest Kubernetes unit: one or more containers sharing network and storage.</td></tr>
+  <tr><td>28</td><td>Deployment vs Service?</td><td>Deployment keeps N pods running and updates them; Service gives them a stable address.</td></tr>
+  <tr><td>29</td><td>Readiness vs liveness?</td><td>Readiness decides traffic; liveness decides restarts.</td></tr>
+  <tr><td>30</td><td>Requests vs limits?</td><td>Requests are used for scheduling; limits are the hard ceiling.</td></tr>
+  <tr><td>31</td><td>CrashLoopBackOff?</td><td>The container keeps crashing and Kubernetes waits longer between restarts.</td></tr>
+  <tr><td>32</td><td>Terraform plan vs apply?</td><td>Plan shows the changes; apply makes them.</td></tr>
+  <tr><td>33</td><td>Terraform state?</td><td>The record mapping code to real resources; keep it remote, locked and private.</td></tr>
+  <tr><td>34</td><td>Testing pyramid?</td><td>Many fast unit tests, fewer integration tests, few slow end-to-end tests.</td></tr>
+  <tr><td>35</td><td>Flaky test?</td><td>A test that passes and fails on the same code; fix the race, do not just retry.</td></tr>
+  <tr><td>36</td><td>Three pillars of observability?</td><td>Logs, metrics and traces.</td></tr>
+  <tr><td>37</td><td>Why p99 instead of average?</td><td>The average hides the slow tail that real users hit.</td></tr>
+  <tr><td>38</td><td>SLI, SLO, SLA?</td><td>Measurement, internal target, contractual promise with penalties.</td></tr>
+  <tr><td>39</td><td>Error budget?</td><td>The failure allowed by the SLO; when spent, slow down releases and fix reliability.</td></tr>
+  <tr><td>40</td><td>Blameless postmortem?</td><td>Find the system causes of an incident without punishing people, then track the actions.</td></tr>
+</table>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Say each answer in one sentence; add depth only if asked.</li>
+  <li>Pairs interviewers love: delivery vs deployment, 502 vs 504, readiness vs liveness, requests vs limits.</li>
+  <li>Strategies: rolling, blue-green, canary, plus feature flags.</li>
+  <li>Cloud: region vs AZ, role vs user, public vs private subnet, ALB vs NLB.</li>
+  <li>Observability: logs, metrics, traces; p99; SLI, SLO, SLA; error budget.</li>
+</ul></div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><b>Pipeline:</b> push, install, lint, typecheck, test, build once, scan, push image by SHA, deploy staging, test, approve, deploy production, verify.</li>
+  <li><b>Actions:</b> workflow, job, step, runner; <code>needs</code>, <code>if</code>, matrix, cache, <code>concurrency</code>, environments, least-privilege <code>permissions</code>, OIDC.</li>
+  <li><b>Release:</b> rolling for most apps, blue-green for instant switch, canary for risky changes, flags to separate deploy from release.</li>
+  <li><b>Migrations:</b> always compatible with the previous release; expand, migrate, contract.</li>
+  <li><b>AWS:</b> VPC with public and private subnets across AZs, ALB, ECS or EC2, RDS, ElastiCache, S3 + CloudFront, IAM roles, CloudWatch.</li>
+  <li><b>nginx:</b> reverse proxy, SPA fallback, TLS termination, gzip, caching headers; 502 means the app did not answer.</li>
+  <li><b>Kubernetes:</b> Deployment, Service, Ingress, ConfigMap, Secret, HPA; probes; requests and limits; <code>logs --previous</code>.</li>
+  <li><b>Testing:</b> unit, integration, end-to-end in the right ratio; mock at boundaries; fix flaky tests.</li>
+  <li><b>Observability:</b> structured logs with request IDs, RED and USE metrics, traces; alert on SLO burn, not CPU.</li>
+  <li><b>Incidents:</b> mitigate first, communicate, blameless postmortem with owned actions.</li>
+  <li><b>Security:</b> secrets in a manager, OIDC, scanning, rotate first on any leak.</li>
+</ul></div>
+
+<table>
+  <tr><th>Topic</th><th>The sentence to remember</th><th>Command or config to remember</th></tr>
+  <tr><td>Environments</td><td>Same artifact, different config.</td><td><code>.env.example</code>, secret manager</td></tr>
+  <tr><td>CI</td><td>Cheapest checks first, fail fast.</td><td><code>npm ci</code>, <code>cache: npm</code></td></tr>
+  <tr><td>GitHub Actions</td><td>Jobs run in parallel unless <code>needs</code> says otherwise.</td><td><code>needs</code>, <code>if</code>, <code>concurrency</code></td></tr>
+  <tr><td>Image tags</td><td>Deploy by SHA or digest, never <code>latest</code>.</td><td><code>image:${{ github.sha }}</code></td></tr>
+  <tr><td>Deploy strategies</td><td>Rolling saves capacity, blue-green saves time, canary saves users.</td><td><code>maxSurge</code>, <code>maxUnavailable</code></td></tr>
+  <tr><td>Migrations</td><td>Old code must work with the new schema.</td><td>Expand, migrate, contract</td></tr>
+  <tr><td>Graceful shutdown</td><td>Stop accepting, finish in-flight, then exit.</td><td><code>process.on('SIGTERM')</code>, <code>server.close()</code></td></tr>
+  <tr><td>AWS network</td><td>Load balancer public, app and database private.</td><td>Security groups reference each other</td></tr>
+  <tr><td>IAM</td><td>Roles with least privilege, no long-lived keys.</td><td>OIDC trust policy</td></tr>
+  <tr><td>nginx</td><td>Proxy to the app, serve static files yourself.</td><td><code>nginx -t</code>, <code>systemctl reload nginx</code></td></tr>
+  <tr><td>Kubernetes</td><td>Declare desired state, controllers make it true.</td><td><code>kubectl describe</code>, <code>kubectl logs --previous</code></td></tr>
+  <tr><td>Probes</td><td>Readiness for traffic, liveness for restarts, startup for slow boots.</td><td><code>httpGet: /health</code></td></tr>
+  <tr><td>IaC</td><td>Review infrastructure like code; remote locked state.</td><td><code>terraform plan</code>, <code>terraform apply</code></td></tr>
+  <tr><td>Testing</td><td>Test behaviour at the cheapest level that gives confidence.</td><td>Vitest, Supertest, Playwright</td></tr>
+  <tr><td>Logs</td><td>JSON, levels, request ID, to stdout, centralised.</td><td>pino, <code>X-Request-Id</code></td></tr>
+  <tr><td>Metrics</td><td>RED for services, USE for resources.</td><td><code>rate()</code>, <code>histogram_quantile()</code></td></tr>
+  <tr><td>Percentiles</td><td>Averages lie; percentiles never average.</td><td>p50, p95, p99</td></tr>
+  <tr><td>SLOs</td><td>Alert on budget burn, not on causes.</td><td>99.9% = about 43 minutes per 30 days</td></tr>
+  <tr><td>Incidents</td><td>Mitigate, communicate, then investigate.</td><td>Incident commander, status updates</td></tr>
+  <tr><td>Load testing</td><td>Find the knee where latency turns up.</td><td>k6, autocannon</td></tr>
+  <tr><td>Secrets</td><td>Rotate first, clean history second.</td><td>gitleaks, push protection</td></tr>
+  <tr><td>Caching the frontend</td><td>Hashed assets forever, <code>index.html</code> never.</td><td><code>Cache-Control: no-cache</code></td></tr>
+</table>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>
