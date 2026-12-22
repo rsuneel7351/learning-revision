@@ -72,7 +72,11 @@ window.DC_NAV = [
       { f: 'system/02-api-design.html', t: 'API Design' },
       { f: 'system/03-auth-security.html', t: 'Auth & Security' },
       { f: 'system/04-messaging-microservices.html', t: 'Queues, Kafka & Microservices' },
-      { f: 'system/05-case-studies.html', t: 'Design Case Studies' }
+      { f: 'system/05-case-studies.html', t: 'Design Case Studies' },
+      { f: 'system/06-practice-product-designs.html', t: 'Practice: Product Designs (Swiggy, Drive, Maps...)' },
+      { f: 'system/07-practice-infra-designs.html', t: 'Practice: Infrastructure Designs (Cache, Queue, Search...)' },
+      { f: 'system/08-low-level-design.html', t: 'Low-Level Design & Machine Coding' },
+      { f: 'system/09-scenario-drills.html', t: 'Scenario, Trade-off & Estimation Drills' }
     ] },
   { id: 'devops', title: 'Git, Docker & DevOps', mono: 'Dv', color: '#38bdf8',
     blurb: 'Git, Linux, Docker, CI/CD, cloud basics, testing, observability.',
