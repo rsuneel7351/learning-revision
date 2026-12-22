@@ -66,9 +66,12 @@ for (const f of files) {
   const stats = {
     lines: src.split('\n').length, h2: count(/<h2[\s>]/g), qa: count(/<details class="qa"/g), cross: count(/<details class="cross"/g),
     task: count(/class="task"/g), predict: count(/class="predict"/g), quiz: count(/class="quiz"/g),
-    viz: count(/class="(flow|seq|stack3d|fig|lab)"/g), revise: count(/class="revise"/g), code: nCode
+    viz: count(/class="(flow|seq|stack3d|fig|lab|trace|playground)"/g), revise: count(/class="revise"/g), code: nCode, problem: count(/<div class="problem"/g)
   };
-  if (depth) {
+  if (depth && stats.problem) {
+    if (stats.problem < 10 && !f.endsWith('00-start-here.html')) warns.push(`only ${stats.problem} problems (target 12+); run tools/verify-problems.mjs too`);
+    if (count(/<div class="trace"/g) < stats.problem) warns.push('some problems have no dry-run trace');
+  } else if (depth) {
     if (stats.h2 < 6) warns.push(`only ${stats.h2} h2 sections`);
     if (stats.qa < 25) warns.push(`only ${stats.qa} Q&A (target 35+)`);
     if (stats.cross < 15) warns.push(`only ${stats.cross} cross-questions (target 25+)`);

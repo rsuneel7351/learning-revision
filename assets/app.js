@@ -15,6 +15,28 @@
   };
 
   document.documentElement.dataset.theme = store.get('theme', 'dark');
+  const mq = q => window.matchMedia(q).matches;
+  const COARSE = mq('(pointer:coarse)'), CALM = mq('(prefers-reduced-motion:reduce)');
+
+  /* ---------- mobile + installable-app head tags (injected so content pages stay untouched) ---------- */
+  const addHead = (tag, attrs) => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); document.head.append(e); return e; };
+  const vp = document.querySelector('meta[name="viewport"]');
+  if (!vp) addHead('meta', { name: 'viewport', content: 'width=device-width,initial-scale=1,viewport-fit=cover' });
+  else if (!/viewport-fit/.test(vp.content)) vp.content += ',viewport-fit=cover';
+  const themeMeta = document.querySelector('meta[name="theme-color"]') || addHead('meta', { name: 'theme-color', content: '#0b0e14' });
+  const paintThemeColor = () => themeMeta.setAttribute('content', document.documentElement.dataset.theme === 'light' ? '#f7f7f3' : '#0b0e14');
+  paintThemeColor();
+  if (!document.querySelector('link[rel="manifest"]')) addHead('link', { rel: 'manifest', href: ROOT + 'manifest.webmanifest' });
+  if (!document.querySelector('link[rel="apple-touch-icon"]')) addHead('link', { rel: 'apple-touch-icon', href: ROOT + 'assets/icons/apple-touch-icon.png' });
+  addHead('meta', { name: 'mobile-web-app-capable', content: 'yes' });
+  addHead('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' });
+  addHead('meta', { name: 'apple-mobile-web-app-title', content: 'CrackStack' });
+  addHead('meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'black' });
+  if (!document.querySelector('link[rel~="icon"]')) {
+    const ic = document.createElement('link'); ic.rel = 'icon';
+    ic.href = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c9cff"/><stop offset="1" stop-color="#e879f9"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#g)"/><text x="16" y="22" font-family="Arial" font-weight="800" font-size="17" text-anchor="middle" fill="#0b0e14">C</text></svg>');
+    document.head.append(ic);
+  }
 
   const ALL = NAV.flatMap(t => t.pages.map(p => ({ ...p, track: t })));
   let PATH = location.href.split('#')[0].split('?')[0];
@@ -52,17 +74,22 @@
   /* ---------- shell ---------- */
   const top = el('header', 'topbar');
   top.innerHTML =
-    `<button class="icon-btn menu-btn" aria-label="Menu">☰</button>
+    `<button class="icon-btn menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="dc-side">☰</button>
      <a class="brand" href="${ROOT}index.html"><i>C</i><span>${esc(SITE.name)}</span></a>
-     <div class="search"><input type="search" placeholder="Search every page…  ( / )" aria-label="Search"><div class="search-res"></div></div>
+     <div class="search"><input type="search" enterkeyhint="go" placeholder="${mq('(max-width:640px)') ? 'Search…' : 'Search every page…  ( / )'}" aria-label="Search"><div class="search-res"></div></div>
      <span class="pg-prog"></span>
-     <button class="icon-btn" data-act="theme" title="Toggle light / dark">◐</button>`;
+     <span class="net-chip" title="You are offline. Pages you have opened and JavaScript still work.">Offline</span>
+     <button class="icon-btn install-btn" data-act="install" title="Install CrackStack as an app (works offline)">⤓<span>Install</span></button>
+     <button class="icon-btn toc-btn" data-act="toc" aria-label="On this page" aria-expanded="false" aria-controls="dc-toc" title="On this page">☷</button>
+     <button class="icon-btn" data-act="theme" title="Toggle light / dark" aria-label="Toggle light or dark theme">◐</button>`;
   const shell = el('div', 'shell');
-  const side = el('nav', 'side');
-  const toc = el('aside', 'toc');
+  const side = el('nav', 'side'); side.id = 'dc-side'; side.setAttribute('aria-label', 'All pages');
+  const toc = el('aside', 'toc'); toc.id = 'dc-toc'; toc.setAttribute('aria-label', 'On this page');
+  const backdrop = el('div', 'nav-bd');
   doc.before(shell);
   shell.append(side, doc, toc);
   document.body.prepend(el('div', 'readbar'), top);
+  document.body.append(backdrop);
 
   function drawSide() {
     let h = `<a class="home" href="${ROOT}index.html">⌂ Home &amp; roadmap</a>`;
@@ -80,15 +107,43 @@
   drawSide();
   const curLink = $('.side a.cur'); if (curLink) curLink.scrollIntoView({ block: 'center' });
 
+  /* ---------- drawer (sidebar on phones / tablets) and TOC dropdown ---------- */
+  const body = document.body, menuBtn = $('.menu-btn', top), tocBtn = $('.toc-btn', top);
+  function setNav(open, focus) {
+    if (open === body.classList.contains('nav-open')) return;
+    body.classList.toggle('nav-open', open);
+    menuBtn.setAttribute('aria-expanded', open); menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    menuBtn.textContent = open ? '✕' : '☰';
+    if (open) { setToc(false); if (focus) { const a = $('a.cur', side) || $('a', side); a && setTimeout(() => a.focus({ preventScroll: true }), 60); } }
+    else if (focus) menuBtn.focus();
+  }
+  function setToc(open) {
+    if (open === body.classList.contains('toc-open')) return;
+    body.classList.toggle('toc-open', open); tocBtn.setAttribute('aria-expanded', open);
+    if (open) { setNav(false); const on = $('a.on', toc); on && on.scrollIntoView({ block: 'nearest' }); }
+  }
   top.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'theme') {
       const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = t; store.set('theme', t);
+      document.documentElement.dataset.theme = t; store.set('theme', t); paintThemeColor();
     }
-    if (b.classList.contains('menu-btn')) document.body.classList.toggle('nav-open');
+    if (b.dataset.act === 'toc') setToc(!body.classList.contains('toc-open'));
+    if (b.classList.contains('menu-btn')) setNav(!body.classList.contains('nav-open'), e.detail === 0);
   });
-  doc.addEventListener('click', () => document.body.classList.remove('nav-open'));
+  backdrop.addEventListener('click', () => { setNav(false); setToc(false); });
+  doc.addEventListener('click', () => { setNav(false); setToc(false); });
+  side.addEventListener('click', e => { if (e.target.closest('a')) setNav(false); });
+  toc.addEventListener('click', e => { if (e.target.closest('a')) setToc(false); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (body.classList.contains('nav-open')) setNav(false, true);
+    if (body.classList.contains('toc-open')) { setToc(false); tocBtn.focus(); }
+  });
+  let swipeX = null;
+  side.addEventListener('touchstart', e => { swipeX = e.touches[0].clientX; }, { passive: true });
+  side.addEventListener('touchend', e => { if (swipeX != null && e.changedTouches[0].clientX - swipeX < -70) setNav(false); swipeX = null; }, { passive: true });
+  addEventListener('resize', () => { if (mq('(min-width:901px)')) setNav(false); if (mq('(min-width:1241px)')) setToc(false); });
 
   /* ---------- headings: toc + section ticks ---------- */
   const h2s = $$('h2', doc).filter(h => h.parentElement === doc);
@@ -124,8 +179,8 @@
       if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.dataset.id === e.target.id));
     }), { rootMargin: '-70px 0px -70% 0px' });
     h2s.forEach(h => io.observe(h));
-  } else toc.remove(), shell.style.gridTemplateColumns = 'var(--side) minmax(0,1fr)';
-  if (matchMedia('(max-width:900px)').matches) shell.style.gridTemplateColumns = '';
+    tocBtn.classList.add('has');
+  } else toc.remove(), shell.classList.add('no-toc');
 
   /* ---------- toolbar: self-test, levels, flashcards, revision ---------- */
   const qas = $$('details.qa', doc);
@@ -171,9 +226,10 @@
     py: 'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield self',
     sql: 'select from where and or not in is null as on join inner left right full outer cross group by order having limit offset insert into values update set delete create table index unique primary key foreign references drop alter add column constraint default check distinct union all exists between like ilike case when then else end with recursive returning begin commit rollback transaction explain analyze using desc asc over partition window rows range lateral view materialized function returns language declare if for each row trigger grant to serial bigserial int integer bigint text varchar boolean timestamp timestamptz date numeric jsonb json uuid true false count sum avg min max coalesce filter conflict do nothing vacuum isolation level concurrently generated always identity',
     sh: 'if then else elif fi for in do done while case esac function return export local echo cd sudo exit set unset source',
-    go: 'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var nil true false'
+    go: 'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var nil true false',
+    cpp: 'auto bool break case catch char class const constexpr continue default delete do double else enum explicit false float for friend if inline int long namespace new nullptr operator private protected public return short signed sizeof static static_cast struct switch template this throw true try typedef typename unsigned using virtual void while include define pragma vector string map set unordered_map unordered_set queue stack deque priority_queue pair list array size_t cout cin endl std'
   };
-  const ALIAS = { javascript: 'js', jsx: 'js', ts: 'js', tsx: 'js', typescript: 'js', vue: 'js', json: 'js', node: 'js', mongo: 'js', python: 'py', bash: 'sh', shell: 'sh', zsh: 'sh', yaml: 'sh', yml: 'sh', docker: 'sh', dockerfile: 'sh', nginx: 'sh', env: 'sh', redis: 'sh', psql: 'sql', postgres: 'sql', css: 'css', scss: 'css', html: 'html', xml: 'html', graphql: 'js', prisma: 'js' };
+  const ALIAS = { javascript: 'js', jsx: 'js', ts: 'js', tsx: 'js', typescript: 'js', vue: 'js', json: 'js', node: 'js', mongo: 'js', python: 'py', bash: 'sh', shell: 'sh', zsh: 'sh', yaml: 'sh', yml: 'sh', docker: 'sh', dockerfile: 'sh', nginx: 'sh', env: 'sh', redis: 'sh', psql: 'sql', postgres: 'sql', 'c++': 'cpp', cc: 'cpp', c: 'cpp', hpp: 'cpp', css: 'css', scss: 'css', html: 'html', xml: 'html', graphql: 'js', prisma: 'js' };
   const kwSets = {};
   function highlight(src, lang) {
     const L = ALIAS[lang] || lang;
@@ -187,7 +243,7 @@
     }
     if (!KW[L]) return esc(src);
     const kws = kwSets[L] || (kwSets[L] = new Set(KW[L].split(' ')));
-    const cm = L === 'sql' ? '--[^\\n]*|/\\*[\\s\\S]*?\\*/' : (L === 'py' || L === 'sh') ? '#[^\\n]*' : '//[^\\n]*|/\\*[\\s\\S]*?\\*/';
+    const cm = L === 'sql' ? '--[^\\n]*|/\\*[\\s\\S]*?\\*/' : (L === 'py' || L === 'sh') ? '#[^\\n]*' : L === 'cpp' ? '//[^\\n]*|/\\*[\\s\\S]*?\\*/|#\\s*include\\s*<[^>\\n]*>' : '//[^\\n]*|/\\*[\\s\\S]*?\\*/';
     const str = L === 'py' ? '"""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\'|"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\''
       : '"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'|`(?:\\\\.|[^`\\\\])*`';
     const re = new RegExp(`(${cm})|(${str})|(\\b\\d[\\d_.]*n?\\b)|([A-Za-z_$][\\w$]*)`, 'g');
@@ -217,7 +273,26 @@
     const b = el('button', 'copy', 'Copy');
     b.onclick = () => navigator.clipboard.writeText(raw).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1200); });
     pre.append(b);
+    const rl = { js: 'js', javascript: 'js', cpp: 'cpp', 'c++': 'cpp' }[lang];
+    if (rl) {
+      const r = el('button', 'copy runbtn', '▶ Run');
+      r.title = 'Open this code in an editor and run it';
+      r.onclick = () => loadRunner().then(() => window.DCRunner.openModal(raw + '\n', rl));
+      pre.append(r);
+    }
   });
+
+  /* ---------- runner (editor, judge, dry runs) loaded on demand ---------- */
+  window.DC_ROOT = ROOT;
+  window.DC_highlight = (s, l) => highlight(s, l);
+  let runnerP = null;
+  function loadScript(src) {
+    return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.body.append(s); });
+  }
+  function loadRunner() {
+    return runnerP || (runnerP = loadScript(ROOT + 'assets/judge-core.js').then(() => loadScript(ROOT + 'assets/runner.js')));
+  }
+  if ($('.problem, .trace, .playground', doc)) loadRunner();
 
   /* ---------- tables ---------- */
   $$('table', doc).forEach(t => { if (t.closest('.tbl')) return; const w = el('div', 'tbl'); t.before(w); w.append(t); });
@@ -295,7 +370,7 @@
     const layers = $$(':scope > .layer', s), n = layers.length;
     if (!n) return;
     const palette = ['#7c9cff', '#e879f9', '#fb7185', '#f5a524', '#3ecf8e', '#38bdf8', '#a78bfa', '#facc15'];
-    const hd = el('div', 'viz-head', `<span>${esc(s.dataset.title || 'Layers')}</span><span class="sp"></span><span class="dim" style="font-weight:400;font-size:12px">drag to rotate · click a layer</span>`);
+    const hd = el('div', 'viz-head', `<span>${esc(s.dataset.title || 'Layers')}</span><span class="sp"></span><span class="dim" style="font-weight:400;font-size:12px">${COARSE ? 'drag to rotate · tap a layer' : 'drag to rotate · click a layer'}</span>`);
     const wrap = el('div', 's3-wrap'), scene = el('div', 's3-scene'), world = el('div', 's3-world'), list = el('ul', 's3-list');
     scene.style.setProperty('--n', n);
     const items = layers.map((l, i) => {
@@ -313,7 +388,7 @@
     scene.onpointerdown = e => { sx = e.clientX; scene.classList.add('drag'); scene.setPointerCapture(e.pointerId); };
     scene.onpointermove = e => { if (sx == null) return; rz += (e.clientX - sx) * .5; sx = e.clientX; world.style.setProperty('--rz', rz + 'deg'); };
     scene.onpointerup = scene.onpointercancel = () => { sx = null; scene.classList.remove('drag'); };
-    if (s.hasAttribute('data-auto')) { let k = 0; setInterval(() => { if (sx == null && !s.matches(':hover')) pick(k = (k + 1) % n); }, 1800); }
+    if (s.hasAttribute('data-auto') && !CALM) { let k = 0; setInterval(() => { if (sx == null && !s.matches(':hover')) pick(k = (k + 1) % n); }, 1800); }
   });
 
   /* ---------- flashcards ---------- */
@@ -421,5 +496,41 @@
     ov.innerHTML = `<div class="stat"><b>${NAV.length}</b><span>tracks</span></div><div class="stat"><b>${ALL.length}</b><span>deep-dive pages</span></div>
       <div class="stat"><b>${done}/${ALL.length}</b><span>pages you completed</span></div><div class="stat"><b>${Math.round(done / ALL.length * 100)}%</b><span>overall progress</span></div>` +
       (last ? `<a class="stat" href="${ROOT}${last.f}" style="color:inherit"><b style="font-size:16px;line-height:1.3">Continue →</b><span>${esc(last.track)} · ${esc(last.t)}</span></a>` : '');
+  }
+  /* ---------- installable offline app (service worker, install button, iOS hint) ---------- */
+  function toast(msg, ms = 4500) {
+    const t = el('div', 'toast'); t.setAttribute('role', 'status'); t.textContent = msg; document.body.append(t);
+    setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 400); }, ms);
+  }
+  const paintNet = () => body.classList.toggle('offline', !navigator.onLine);
+  addEventListener('online', paintNet); addEventListener('offline', paintNet); paintNet();
+  const isHttp = /^https?:$/.test(location.protocol);
+  if (isHttp && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', e => {
+      if (!e.data || e.data.type !== 'precached') return;
+      if (store.get('offline-ready', null)) return; // tell the reader once, not on every update
+      store.set('offline-ready', e.data.version);
+      toast(`✓ Available offline: all ${e.data.pages} pages are saved on this device.`);
+    });
+    const reg = () => navigator.serviceWorker.register(ROOT + 'sw.js').catch(() => { /* private mode or blocked: site still works online */ });
+    document.readyState === 'complete' ? reg() : addEventListener('load', reg);
+  }
+  const instBtn = $('.install-btn', top);
+  let installEvt = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; instBtn.classList.add('on'); });
+  addEventListener('appinstalled', () => { installEvt = null; instBtn.classList.remove('on'); toast('Installed. Open CrackStack from your home screen, even offline.'); });
+  instBtn.addEventListener('click', () => {
+    if (!installEvt) return;
+    installEvt.prompt();
+    installEvt.userChoice.finally(() => { installEvt = null; instBtn.classList.remove('on'); });
+  });
+  const standalone = mq('(display-mode: standalone)') || navigator.standalone === true;
+  const UA = navigator.userAgent;
+  // iPhone / iPad Safari only (iPadOS reports a Mac UA with touch); other iOS browsers have their own install menus
+  const isIOS = (/iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 && !/Chrome\//.test(UA))) && !/CriOS|FxiOS|EdgiOS/.test(UA);
+  if (isHttp && isIOS && !standalone && !store.get('ios-hint-x', false)) {
+    const h = el('div', 'ios-hint', '<span>Install: tap <b>Share</b> then <b>Add to Home Screen</b>. It works offline.</span><button class="icon-btn" aria-label="Dismiss">✕</button>');
+    h.querySelector('button').onclick = () => { h.remove(); store.set('ios-hint-x', true); };
+    doc.prepend(h);
   }
 })();

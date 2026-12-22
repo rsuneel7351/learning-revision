@@ -1,0 +1,2306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stack, Queue and Monotonic Stack · DSA Practice Lab · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">DSA Practice · Stack, Queue and Monotonic Stack</span>
+  <h1>Stack, Queue and Monotonic Stack</h1>
+  <p class="lead">Learn to see "the most recent unfinished thing" in a problem and reach for a stack, then drill the monotonic stack until "next greater", "previous smaller", spans and histogram areas feel routine. Every problem has tests you can run in JavaScript or C++, an animated dry run and verified solutions.</p>
+  <div class="meta"><span>⏱ 4 sessions</span><span>Level: easy → medium, one must-know hard</span><span>Prereq: arrays, Big-O</span></div>
+</header>
+
+<h2>How to recognise this pattern</h2>
+
+<p>A <b>stack</b> is a list where you only add and remove at one end, called the <b>top</b>. The last item pushed is the first item popped: "last in, first out" (LIFO). In JavaScript an array with <code>push</code> and <code>pop</code> is a stack. In C++ use <code>stack&lt;T&gt;</code>, or a <code>vector</code> / <code>string</code> with <code>push_back</code>, <code>pop_back</code> and <code>back</code>. Both operations are O(1).</p>
+
+<p>A <b>queue</b> is the opposite: add at the back, remove at the front, "first in, first out" (FIFO). A <b>deque</b> (double-ended queue) allows both ends. A <b>monotonic stack</b> is an ordinary stack where you keep the values in sorted order (always increasing or always decreasing from bottom to top) by popping everything that would break the order before you push.</p>
+
+<div class="analogy"><p>A stack is a pile of plates: you put a plate on top and take the top plate first. A monotonic stack is a queue of people waiting to see over a wall: when a tall person arrives, every shorter person in front of them (on the stack top) can no longer see anything new, so they leave and write down "the tall person blocked me". That note is the "next greater element".</p></div>
+
+<h3>Signals in the problem text</h3>
+<table>
+  <tr><th>The problem says</th><th>Think</th></tr>
+  <tr><td>brackets, tags, "valid", "balanced", nested <code>k[...]</code></td><td>Stack of openers (matching and nesting)</td></tr>
+  <tr><td>"undo", "backspace", "cancel the previous", "remove adjacent pairs"</td><td>Stack: the top is "the previous thing"</td></tr>
+  <tr><td>evaluate an expression, postfix, operators with precedence</td><td>Stack of operands (expression evaluation)</td></tr>
+  <tr><td>"get the minimum in O(1)" along with push and pop</td><td>Stack that stores extra state per entry</td></tr>
+  <tr><td>things moving and colliding, folders and <code>..</code></td><td>Simulation with a stack of survivors</td></tr>
+  <tr><td>"next greater", "next warmer day", "first bigger to the right"</td><td>Monotonic decreasing stack</td></tr>
+  <tr><td>"previous smaller", "span", "how many days in a row", "largest rectangle"</td><td>Monotonic stack (often increasing), pop and measure width</td></tr>
+  <tr><td>"smallest number after removing k digits", "lexicographically smallest"</td><td>Monotonic increasing stack with greedy pops</td></tr>
+  <tr><td>"maximum of every window of size k"</td><td>Monotonic deque</td></tr>
+  <tr><td>"process in arrival order", "level by level", "shortest steps"</td><td>Queue (BFS)</td></tr>
+</table>
+
+<div class="flow" data-dir="v" data-title="Which stack or queue pattern is this?">
+  <div class="step">Read the question<p>Ask: when I look at the current element, what earlier element do I need? If the answer is "the most recent one that is still open or unresolved", it is a stack.</p></div>
+  <div class="step">Matching or nesting?<p>Brackets, tags, <code>k[...]</code>, folders. Push openers or context, pop on a closer. Example: Valid Parentheses, Decode String.</p></div>
+  <div class="step">Expression?<p>Push numbers. When an operator can be applied, pop its operands and push the result. Example: Reverse Polish Notation, Basic Calculator II.</p></div>
+  <div class="step">Need a fact about the whole stack?<p>Store it in each entry at push time (min so far, count, span). Example: Min Stack.</p></div>
+  <div class="step">Next or previous greater/smaller?<p>Monotonic stack. Each pop is the moment an element meets its answer. Example: Daily Temperatures.</p></div>
+  <div class="step">Width or area bounded by smaller bars?<p>Monotonic increasing stack. On pop, the new top is the left limit and the current index is the right limit. Example: Largest Rectangle.</p></div>
+  <div class="step">Max or min of a sliding window?<p>Monotonic deque: pop from the back to keep order, pop from the front when the index leaves the window.</p></div>
+  <div class="step">Arrival order or levels?<p>Queue. That is BFS, covered fully on the graphs page.</p></div>
+</div>
+
+<h3>The core idea in one picture</h3>
+<p>Every stack problem has one shape: you scan left to right, and some earlier elements are still "waiting" for something (a closer, an operator, a greater value). The stack holds exactly the waiting elements, and the one that must be resolved first is always the most recent, on top. When the current element resolves the top, pop it, record the answer, and check the new top. When it cannot, push the current element so it waits too.</p>
+
+<p>Below is the monotonic stack template running on a small input. Watch two things: the values left on the stack always decrease from bottom to top, and every pop writes one final answer.</p>
+
+<div class="trace" data-title="Template dry run: next greater element of [2, 1, 2, 4, 3]" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function nextGreater(nums) {","  const ans = new Array(nums.length).fill(-1);","  const stack = []; // indices whose answer is still unknown","  for (let i = 0; i < nums.length; i++) {","    while (stack.length && nums[stack[stack.length - 1]] < nums[i]) {","      ans[stack.pop()] = nums[i];","    }","    stack.push(i);","  }","  return ans;","}"],
+  "steps": [
+    {"line":2,"arrays":{"nums":[2,1,2,4,3],"ans":[-1,-1,-1,-1,-1],"stack (bottom→top) (indices)":[]},"note":"Every answer starts as -1 (\"no greater element\"). The stack will hold indices that are still waiting for their answer."},
+    {"line":4,"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"nums[i]":2},"note":"i = 0: nums[i] = 2. Look at the top of the stack: is the waiting value smaller than 2?"},
+    {"line":8,"arrays":{"stack (bottom→top) (indices)":[0]},"ptr":{"nums":{"i":0}},"note":"Nothing smaller is left on top. Push index 0: it now waits for its own greater value. Values on the stack stay in decreasing order."},
+    {"line":4,"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"nums[i]":1},"note":"i = 1: nums[i] = 1. Look at the top of the stack: is the waiting value smaller than 1?"},
+    {"line":8,"arrays":{"stack (bottom→top) (indices)":[0,1]},"ptr":{"nums":{"i":1}},"note":"Nothing smaller is left on top (top value 2 is not smaller than 1). Push index 1: it now waits for its own greater value. Values on the stack stay in decreasing order."},
+    {"line":4,"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"nums[i]":2},"note":"i = 2: nums[i] = 2. Look at the top of the stack: is the waiting value smaller than 2?"},
+    {"line":6,"arrays":{"ans":[-1,2,-1,-1,-1],"stack (bottom→top) (indices)":[0]},"ptr":{"nums":{"i":2,"j":1}},"ok":{"ans":[1]},"note":"nums[1] = 1 is smaller than 2, so 2 is the first greater value to its right. Pop index 1 and write ans[1] = 2."},
+    {"line":8,"arrays":{"stack (bottom→top) (indices)":[0,2]},"ptr":{"nums":{"i":2}},"note":"Nothing smaller is left on top (top value 2 is not smaller than 2). Push index 2: it now waits for its own greater value. Values on the stack stay in decreasing order."},
+    {"line":4,"ptr":{"nums":{"i":3}},"hi":{"nums":[3]},"vars":{"nums[i]":4},"note":"i = 3: nums[i] = 4. Look at the top of the stack: is the waiting value smaller than 4?"},
+    {"line":6,"arrays":{"ans":[-1,2,4,-1,-1],"stack (bottom→top) (indices)":[0]},"ptr":{"nums":{"i":3,"j":2}},"ok":{"ans":[2]},"note":"nums[2] = 2 is smaller than 4, so 4 is the first greater value to its right. Pop index 2 and write ans[2] = 4."},
+    {"line":6,"arrays":{"ans":[4,2,4,-1,-1],"stack (bottom→top) (indices)":[]},"ptr":{"nums":{"i":3,"j":0}},"ok":{"ans":[0]},"note":"nums[0] = 2 is smaller than 4, so 4 is the first greater value to its right. Pop index 0 and write ans[0] = 4."},
+    {"line":8,"arrays":{"stack (bottom→top) (indices)":[3]},"ptr":{"nums":{"i":3}},"note":"Nothing smaller is left on top. Push index 3: it now waits for its own greater value. Values on the stack stay in decreasing order."},
+    {"line":4,"ptr":{"nums":{"i":4}},"hi":{"nums":[4]},"vars":{"nums[i]":3},"note":"i = 4: nums[i] = 3. Look at the top of the stack: is the waiting value smaller than 3?"},
+    {"line":8,"arrays":{"stack (bottom→top) (indices)":[3,4]},"ptr":{"nums":{"i":4}},"note":"Nothing smaller is left on top (top value 4 is not smaller than 3). Push index 4: it now waits for its own greater value. Values on the stack stay in decreasing order."},
+    {"line":10,"ok":{"ans":[0,1,2,3,4]},"note":"Loop done. Indices still on the stack (3, 4) never found a greater value, so they keep -1. Each index was pushed once and popped at most once: O(n)."}
+  ]
+}</script>
+</div>
+
+<figure class="fig">
+  <svg viewBox="0 0 640 210" width="640" role="img" aria-label="A value arriving pops all smaller values from the top of the stack">
+    <text class="svg-txt" x="20" y="24">stack before 4 arrives (bottom → top)</text>
+    <rect class="svg-box" x="20" y="40" width="70" height="50" rx="8"/><text class="svg-txt" x="55" y="70" text-anchor="middle">2</text>
+    <rect class="svg-warn" x="100" y="40" width="70" height="50" rx="8"/><text class="svg-txt" x="135" y="70" text-anchor="middle">2</text>
+    <rect class="svg-warn" x="180" y="40" width="70" height="50" rx="8"/><text class="svg-txt" x="215" y="70" text-anchor="middle">1 ... wait</text>
+    <rect class="svg-acc" x="330" y="40" width="70" height="50" rx="8"/><text class="svg-txt" x="365" y="70" text-anchor="middle">4</text>
+    <path class="svg-flow" d="M330 65 H260"/>
+    <text class="svg-dim" x="420" y="60">4 arrives: it is greater than the</text>
+    <text class="svg-dim" x="420" y="80">waiting values, so they pop</text>
+    <text class="svg-txt" x="20" y="130">stack after (bottom → top)</text>
+    <rect class="svg-ok" x="20" y="145" width="70" height="50" rx="8"/><text class="svg-txt" x="55" y="175" text-anchor="middle">4</text>
+    <text class="svg-dim" x="110" y="165">each popped value wrote "my next greater is 4"</text>
+    <text class="svg-dim" x="110" y="185">every element is pushed once and popped once: O(n)</text>
+  </svg>
+  <figcaption>A monotonic decreasing stack. The arriving value is the answer for every value it pops.</figcaption>
+</figure>
+
+<div class="key"><p>Why is a monotonic stack O(n) even with a <code>while</code> inside the <code>for</code>? Each index is pushed exactly once and popped at most once, so the total number of pops over the whole run is at most n. Count operations per element, not per loop.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>How do you decide between a stack and a queue?</summary>
+  <p>A stack answers "what is the most recent unfinished thing?" (LIFO). A queue answers "what is the oldest thing still waiting?" (FIFO). Brackets, undo and next-greater need the most recent, so a stack. Processing in arrival order or level by level (BFS) needs the oldest, so a queue.</p>
+  <details class="cross"><summary>When would you need both ends?</summary><p>When you add at one end but must also throw away stale items from the other end, as in the sliding window maximum. That is a deque.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why do you usually push indices instead of values on a monotonic stack?</summary>
+  <p>An index gives you both the value (<code>nums[i]</code>) and the position. Most answers need the position: distance in days, width of a rectangle, or which slot of the answer array to fill. With duplicate values, an index also tells two equal values apart.</p>
+  <details class="cross"><summary>Then why does Next Greater Element I push values?</summary><p>All values in that problem are distinct and the answer is keyed by value through a hash map, so the value is enough. With duplicates you would switch to indices.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Stack = LIFO, top only, O(1) push and pop. Queue = FIFO. Deque = both ends.</li>
+  <li>Use a stack when the current element must be matched with the most recent unresolved one.</li>
+  <li>Monotonic stack: pop while the top breaks the order, then push. Each pop is an answer.</li>
+  <li>Next greater uses a decreasing stack. Next smaller uses an increasing stack.</li>
+  <li>Total cost is O(n) because each element is pushed and popped at most once.</li>
+  <li>Push indices when you need distances, widths or answer slots.</li>
+</ul></div>
+
+<h2>The template</h2>
+
+<h3>Template 1: plain stack for matching and evaluation</h3>
+<pre><code class="lang-js">function process(items) {
+  const stack = [];
+  for (const x of items) {
+    if (closes(x)) {                 // x resolves the most recent open item
+      if (stack.length === 0) return INVALID;
+      const open = stack.pop();
+      combine(open, x);              // check the match, or compute a value
+    } else {
+      stack.push(x);                 // x waits for its partner
+    }
+  }
+  return stack.length === 0 ? DONE : LEFTOVER;
+}</code></pre>
+<pre><code class="lang-cpp">// C++: stack&lt;T&gt; st; st.push(x); st.top(); st.pop(); st.empty();
+// Or use vector / string as a stack: push_back, back, pop_back (also lets you read all of it).
+stack&lt;char&gt; st;
+for (char x : items) {
+    if (closes(x)) {
+        if (st.empty()) return INVALID;
+        char open = st.top(); st.pop();   // pop() returns void in C++: read top() first
+        combine(open, x);
+    } else {
+        st.push(x);
+    }
+}</code></pre>
+<ol class="steps">
+  <li><b>Scan once</b> from left to right.</li>
+  <li><b>Push</b> anything that cannot be finished yet: an opener, a number, a folder name.</li>
+  <li><b>Pop</b> when the current element finishes the top item. Always check for an empty stack first.</li>
+  <li><b>At the end</b>, leftovers on the stack mean something was never finished (an unclosed bracket), or they are the answer (the remaining text).</li>
+</ol>
+<p>Time O(n), space O(n) in the worst case (everything is pushed).</p>
+
+<h3>Template 2: monotonic stack (next greater / next smaller)</h3>
+<pre><code class="lang-js">function nextGreater(nums) {
+  const ans = new Array(nums.length).fill(-1);
+  const stack = []; // indices; their values decrease from bottom to top
+  for (let i = 0; i &lt; nums.length; i++) {
+    while (stack.length &amp;&amp; nums[stack[stack.length - 1]] &lt; nums[i]) {
+      ans[stack.pop()] = nums[i];   // nums[i] is the first greater value to the right
+    }
+    stack.push(i);
+  }
+  return ans;                       // indices left on the stack keep -1
+}</code></pre>
+<pre><code class="lang-cpp">vector&lt;int&gt; nextGreater(vector&lt;int&gt;&amp; nums) {
+    int n = nums.size();
+    vector&lt;int&gt; ans(n, -1);
+    stack&lt;int&gt; st; // indices
+    for (int i = 0; i &lt; n; i++) {
+        while (!st.empty() &amp;&amp; nums[st.top()] &lt; nums[i]) {
+            ans[st.top()] = nums[i];
+            st.pop();
+        }
+        st.push(i);
+    }
+    return ans;
+}</code></pre>
+<p>Line by line: <code>ans</code> starts at the "not found" value. The stack holds indices still waiting. The <code>while</code> pops every waiting index whose value is smaller than the current value, because the current value is the first greater one to its right. Then the current index is pushed to wait for its own answer.</p>
+
+<p>Four variants come from two switches: which comparison you use when popping, and whether you record the answer when popping (next) or read the top after popping (previous).</p>
+<table>
+  <tr><th>Want</th><th>Stack order (bottom → top)</th><th>Pop while</th><th>Where the answer comes from</th></tr>
+  <tr><td>Next greater</td><td>decreasing</td><td><code>top &lt; cur</code></td><td>for each popped index: <code>cur</code></td></tr>
+  <tr><td>Next smaller</td><td>increasing</td><td><code>top &gt; cur</code></td><td>for each popped index: <code>cur</code></td></tr>
+  <tr><td>Previous greater</td><td>decreasing</td><td><code>top &lt;= cur</code></td><td>for <code>cur</code>: the top after popping (or none)</td></tr>
+  <tr><td>Previous smaller</td><td>increasing</td><td><code>top &gt;= cur</code></td><td>for <code>cur</code>: the top after popping (or none)</td></tr>
+</table>
+<div class="tip"><p>Strict or non-strict (<code>&lt;</code> vs <code>&lt;=</code>) decides what happens with equal values. "Next strictly greater" pops only on <code>&lt;</code>, so an equal value waits. In area and span problems, pick one side strict and the other non-strict so equal bars are counted once.</p></div>
+
+<h3>Template 3: monotonic deque (window max or min)</h3>
+<p>Same as the monotonic stack, plus one extra rule: the front index is removed when it slides out of the window. The full explanation and dry run are in the "Monotonic deque" section below.</p>
+<pre><code class="lang-js">for (let i = 0; i &lt; nums.length; i++) {
+  if (dq.length &amp;&amp; dq[0] &lt;= i - k) dq.shift();                        // left the window
+  while (dq.length &amp;&amp; nums[dq[dq.length - 1]] &lt;= nums[i]) dq.pop(); // keep decreasing
+  dq.push(i);
+  if (i &gt;= k - 1) res.push(nums[dq[0]]);                               // front = max
+}</code></pre>
+<pre><code class="lang-cpp">deque&lt;int&gt; dq; // indices
+for (int i = 0; i &lt; (int)nums.size(); i++) {
+    if (!dq.empty() &amp;&amp; dq.front() &lt;= i - k) dq.pop_front();
+    while (!dq.empty() &amp;&amp; nums[dq.back()] &lt;= nums[i]) dq.pop_back();
+    dq.push_back(i);
+    if (i &gt;= k - 1) res.push_back(nums[dq.front()]);
+}</code></pre>
+
+<h3>Template 4: queue for BFS-style processing</h3>
+<pre><code class="lang-js">const queue = [start];
+let head = 0;                         // read pointer: avoids O(n) shift()
+while (head &lt; queue.length) {
+  const cur = queue[head++];
+  for (const next of neighbours(cur)) if (!seen.has(next)) { seen.add(next); queue.push(next); }
+}</code></pre>
+<pre><code class="lang-cpp">queue&lt;int&gt; q; q.push(start);
+while (!q.empty()) {
+    int cur = q.front(); q.pop();
+    for (int next : neighbours(cur)) if (!seen.count(next)) { seen.insert(next); q.push(next); }
+}</code></pre>
+<div class="warn"><p>In JavaScript, <code>array.shift()</code> moves every remaining element, so it is O(n). A loop of shifts is O(n²). Use a head index (as above) or a real deque when the queue can grow large.</p></div>
+
+<details class="qa" data-level="mid">
+  <summary>In C++, why does <code>st.pop()</code> not return the value?</summary>
+  <p><code>std::stack::pop()</code> returns <code>void</code>. This is a deliberate design choice: returning the removed element by value could throw while copying after the element was already removed, losing it. So you read <code>st.top()</code> first and then call <code>st.pop()</code>.</p>
+  <details class="cross"><summary>What happens if you call top() on an empty std::stack?</summary><p>Undefined behaviour: it may crash or return garbage. Always check <code>empty()</code> first. In JavaScript, <code>[].pop()</code> just returns <code>undefined</code>, which hides the same bug.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Prove that the monotonic stack template is O(n) and not O(n²).</summary>
+  <p>Use an amortised (aggregate) argument. Each index is pushed exactly once (n pushes). An index can be popped only after it was pushed, and once popped it never returns, so there are at most n pops in total. Every iteration of the inner <code>while</code> does one pop, so the inner loop body runs at most n times across the whole run. Total work is O(n + n) = O(n).</p>
+  <details class="cross"><summary>A single step can still pop many items. Is that a problem?</summary><p>No. One step may pop n − 1 items, but then those items are gone and later steps cannot pop them. The worst case for one step is paid for by many cheap steps before it. That is what "amortised O(1) per element" means.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Plain stack: push what waits, pop when the current element finishes the top, check empty first.</li>
+  <li>Monotonic stack: <code>while (top breaks order) pop and record; push i</code>.</li>
+  <li>Next greater: decreasing stack, pop on <code>&lt;</code>. Next smaller: increasing stack, pop on <code>&gt;</code>.</li>
+  <li>Previous greater/smaller: read the top after popping.</li>
+  <li>Deque: also drop the front when it leaves the window.</li>
+  <li>C++ <code>pop()</code> returns void. JS <code>shift()</code> is O(n).</li>
+</ul></div>
+
+<h2>Stack for matching and nesting</h2>
+
+<p>When something opens and must later be closed, and openings can sit inside each other, the closer always belongs to the <b>most recent</b> opener that is still open. "Most recent still open" is exactly the top of a stack. The same idea covers "undo the last thing" (backspace, cancel) and "pairs that disappear when they meet".</p>
+
+<div class="analogy"><p>Russian nesting dolls: you can only close the doll you opened last. If you try to close an outer doll while an inner one is still open, the order is broken.</p></div>
+
+<div class="problem" data-id="valid-parentheses" data-level="easy" data-pattern="Stack for matching"
+     data-sig="bool isValid(string s)">
+<h3>Valid Parentheses <small class="dim">(LeetCode 20)</small></h3>
+<p>You get a string <code>s</code> made only of the six characters <code>( ) [ ] { }</code>. Return <code>true</code> if every bracket is closed by the same type of bracket, and brackets are closed in the correct order (an inner pair must close before its outer pair). Otherwise return <code>false</code>. Length is between 1 and 10<sup>4</sup>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": ["([]{})"], "out": true, "why": "<code>[]</code> and <code>{}</code> close inside <code>( )</code>, each in the right order."},
+ {"in": ["([)]"], "out": false, "why": "<code>)</code> arrives while <code>[</code> is the most recent open bracket."},
+ {"in": ["()"], "out": true},
+ {"in": ["("], "out": false},
+ {"in": [")"], "out": false},
+ {"in": ["{[]}"], "out": true},
+ {"in": ["((("], "out": false},
+ {"in": ["(){}}{"], "out": false},
+ {"in": ["[({})]()"], "out": true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function isValid(s) {
+  const pair = { ')': '(', ']': '[', '}': '{' };
+  const stack = [];
+  for (const ch of s) {
+    if (!(ch in pair)) {
+      stack.push(ch);
+    } else if (stack.length === 0 || stack.pop() !== pair[ch]) {
+      return false;
+    }
+  }
+  return stack.length === 0;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool isValid(string s) {
+        stack<char> st;
+        for (char ch : s) {
+            if (ch == '(' || ch == '[' || ch == '{') {
+                st.push(ch);
+            } else {
+                if (st.empty()) return false;
+                char open = st.top();
+                st.pop();
+                if ((ch == ')' && open != '(') || (ch == ']' && open != '[') ||
+                    (ch == '}' && open != '{')) return false;
+            }
+        }
+        return st.empty();
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>When you see a closing bracket, which opening bracket must it match: the first one, or the most recent one that is still open?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Push every opener. On a closer, the stack must be non-empty and its top must be the matching opener. At the end the stack must be empty.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>An opener is a promise: "I will be closed later". Promises must be kept in reverse order of making them, so the newest open promise is on top of a stack. A closer either keeps the top promise (pop) or breaks the rules (return false).</p>
+  <h4>Brute force first</h4><p>Repeatedly delete any adjacent pair <code>()</code>, <code>[]</code> or <code>{}</code> until nothing changes; the string is valid if it becomes empty. Each pass is O(n) and there can be n/2 passes, so O(n²). Correct, but slow for 10<sup>4</sup> characters and clumsy to code.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Keep a map from each closer to its opener.</li>
+    <li>For each character: if it is an opener, push it.</li>
+    <li>If it is a closer: if the stack is empty, or the popped top is not its opener, return false.</li>
+    <li>After the loop, return true only if the stack is empty (no unclosed openers).</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: s = &quot;([]{})&quot;" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function isValid(s) {","  const pair = { ')': '(', ']': '[', '}': '{' };","  const stack = [];","  for (const ch of s) {","    if (!(ch in pair)) {","      stack.push(ch);","    } else if (stack.length === 0 || stack.pop() !== pair[ch]) {","      return false;","    }","  }","  return stack.length === 0;","}"],
+  "steps": [
+    {"line":3,"arrays":{"s":"([]{})","stack (bottom→top)":[]},"note":"Openers wait on the stack. A closer must match the most recent unmatched opener, which is the top."},
+    {"line":6,"arrays":{"stack (bottom→top)":["("]},"ptr":{"s":{"i":0}},"hi":{"s":[0]},"note":"'(' is an opener. Push it: it waits for its closer."},
+    {"line":6,"arrays":{"stack (bottom→top)":["(","["]},"ptr":{"s":{"i":1}},"hi":{"s":[1]},"note":"'[' is an opener. Push it: it waits for its closer."},
+    {"line":7,"arrays":{"stack (bottom→top)":["("]},"ptr":{"s":{"i":2}},"ok":{"s":[2]},"note":"']' closes. Pop the top '[': it is the matching opener, so this pair is done."},
+    {"line":6,"arrays":{"stack (bottom→top)":["(","{"]},"ptr":{"s":{"i":3}},"hi":{"s":[3]},"note":"'{' is an opener. Push it: it waits for its closer."},
+    {"line":7,"arrays":{"stack (bottom→top)":["("]},"ptr":{"s":{"i":4}},"ok":{"s":[4]},"note":"'}' closes. Pop the top '{': it is the matching opener, so this pair is done."},
+    {"line":7,"arrays":{"stack (bottom→top)":[]},"ptr":{"s":{"i":5}},"ok":{"s":[5]},"note":"')' closes. Pop the top '(': it is the matching opener, so this pair is done."},
+    {"line":11,"note":"The stack is empty: every opener found its closer in the right order. Valid, return true."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): one pass, O(1) work per character. Space O(n): in the worst case (all openers) every character is on the stack.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>A closer first (<code>")"</code>): the stack is empty, return false. Forgetting this check is the classic crash in C++.</li>
+    <li>Only openers (<code>"((("</code>): the loop never fails, so the final empty check is what catches it.</li>
+    <li>Odd length is always invalid: you may return false early.</li>
+    <li>Follow-up: only one bracket type? Then a counter is enough (+1 for open, -1 for close, never below 0). With several types you need the order, so a stack.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="backspace-string-compare" data-level="easy" data-pattern="Stack as undo"
+     data-sig="bool backspaceCompare(string s, string t)">
+<h3>Backspace String Compare <small class="dim">(LeetCode 844)</small></h3>
+<p>Two strings <code>s</code> and <code>t</code> are typed into two empty text editors. Each character is a lowercase letter or <code>#</code>, and <code>#</code> means backspace (delete the last typed character; on an empty editor it does nothing). Return <code>true</code> if both editors end up with the same text.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": ["ab#c", "ad#c"], "out": true, "why": "Both editors end with <code>\"ac\"</code>."},
+ {"in": ["a#c", "b"], "out": false, "why": "<code>\"c\"</code> is not <code>\"b\"</code>."},
+ {"in": ["ab##", "c#d#"], "out": true},
+ {"in": ["a##c", "#a#c"], "out": true},
+ {"in": ["###", "#"], "out": true},
+ {"in": ["abc", "abc"], "out": true},
+ {"in": ["a", "b"], "out": false},
+ {"in": ["xy#z", "xzz#"], "out": true},
+ {"in": ["bxj##tw", "bxo#j##tw"], "out": true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function backspaceCompare(s, t) {
+  const build = (str) => {
+    const stack = [];
+    for (const ch of str) {
+      if (ch === '#') stack.pop(); // pop on empty does nothing
+      else stack.push(ch);
+    }
+    return stack.join('');
+  };
+  return build(s) === build(t);
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+    string build(const string& str) {
+        string st; // a string works as a stack of chars
+        for (char ch : str) {
+            if (ch == '#') {
+                if (!st.empty()) st.pop_back();
+            } else {
+                st.push_back(ch);
+            }
+        }
+        return st;
+    }
+public:
+    bool backspaceCompare(string s, string t) {
+        return build(s) == build(t);
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>What does backspace delete? Always the most recently typed character that is still on screen.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Simulate each editor with a stack: push letters, pop on <code>#</code> (if not empty). Compare the two results.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The text on screen behaves exactly like a stack: typing pushes, backspace pops the newest character. Build the final text of both editors and compare.</p>
+  <h4>Brute force first</h4><p>Use string slicing: on each <code>#</code>, rebuild the string without its last character. Each rebuild is O(n), so O(n²) overall. A stack makes each step O(1).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Write <code>build(str)</code>: for each character, pop if it is <code>#</code> (ignore on empty), otherwise push.</li>
+    <li>Return <code>build(s) === build(t)</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: s = &quot;ab#c&quot;, t = &quot;ad#c&quot;" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function backspaceCompare(s, t) {","  const build = (str) => {","    const stack = [];","    for (const ch of str) {","      if (ch === '#') stack.pop(); // pop on empty does nothing","      else stack.push(ch);","    }","    return stack.join('');","  };","  return build(s) === build(t);","}"],
+  "steps": [
+    {"line":3,"arrays":{"s":"ab#c","stack (bottom→top)":[]},"note":"Build the final text typed by s = \"ab#c\". The stack is the text on screen; '#' deletes the last character."},
+    {"line":6,"arrays":{"stack (bottom→top)":["a"]},"ptr":{"s":{"i":0}},"hi":{"s":[0]},"note":"Type 'a': push it."},
+    {"line":6,"arrays":{"stack (bottom→top)":["a","b"]},"ptr":{"s":{"i":1}},"hi":{"s":[1]},"note":"Type 'b': push it."},
+    {"line":5,"arrays":{"stack (bottom→top)":["a"]},"ptr":{"s":{"i":2}},"bad":{"s":[2]},"note":"'#' is a backspace: pop 'b', the last typed character."},
+    {"line":6,"arrays":{"stack (bottom→top)":["a","c"]},"ptr":{"s":{"i":3}},"hi":{"s":[3]},"note":"Type 'c': push it."},
+    {"line":8,"vars":{"build(s)":"\"ac\""},"note":"s produces \"ac\"."},
+    {"line":3,"arrays":{"t":"ad#c","stack (bottom→top)":[]},"note":"Build the final text typed by t = \"ad#c\". The stack is the text on screen; '#' deletes the last character."},
+    {"line":6,"arrays":{"stack (bottom→top)":["a"]},"ptr":{"t":{"i":0}},"hi":{"t":[0]},"note":"Type 'a': push it."},
+    {"line":6,"arrays":{"stack (bottom→top)":["a","d"]},"ptr":{"t":{"i":1}},"hi":{"t":[1]},"note":"Type 'd': push it."},
+    {"line":5,"arrays":{"stack (bottom→top)":["a"]},"ptr":{"t":{"i":2}},"bad":{"t":[2]},"note":"'#' is a backspace: pop 'd', the last typed character."},
+    {"line":6,"arrays":{"stack (bottom→top)":["a","c"]},"ptr":{"t":{"i":3}},"hi":{"t":[3]},"note":"Type 'c': push it."},
+    {"line":8,"vars":{"build(t)":"\"ac\""},"note":"t produces \"ac\"."},
+    {"line":10,"vars":{"result":true},"note":"\"ac\" equals \"ac\", so return true."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n + m): one pass over each string. Space O(n + m) for the two built strings.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Backspace on an empty editor (<code>"#a"</code>) does nothing. In C++ you must guard <code>pop_back()</code>; on an empty string it is undefined behaviour.</li>
+    <li>Both strings fully deleted: both build to <code>""</code>, so true.</li>
+    <li>Follow-up (asked often): solve it in O(1) extra space. Walk both strings from the end with two pointers, keep a "skip" counter for pending backspaces, and compare the next real character of each. A <code>#</code> affects only characters to its left, which is why scanning right to left works.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="remove-all-adjacent-duplicates-in-string" data-level="easy" data-pattern="Stack: pairs that cancel"
+     data-sig="string removeDuplicates(string s)">
+<h3>Remove All Adjacent Duplicates In String <small class="dim">(LeetCode 1047)</small></h3>
+<p>Given a string <code>s</code> of lowercase letters, repeatedly pick two adjacent equal letters and delete both. Keep doing this until no two adjacent letters are equal. Return the final string (it is unique, whatever order you delete in).</p>
+<script type="application/json" data-kind="tests">[
+ {"in": ["abbaca"], "out": "ca", "why": "Delete <code>bb</code> to get <code>aaca</code>, then delete <code>aa</code> to get <code>ca</code>."},
+ {"in": ["azxxzy"], "out": "ay", "why": "<code>xx</code> goes, then <code>zz</code> becomes adjacent and goes too."},
+ {"in": ["a"], "out": "a"},
+ {"in": ["aa"], "out": ""},
+ {"in": ["aaa"], "out": "a"},
+ {"in": ["abccba"], "out": ""},
+ {"in": ["abc"], "out": "abc"},
+ {"in": ["aabbcc"], "out": ""}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function removeDuplicates(s) {
+  const stack = [];
+  for (const ch of s) {
+    if (stack.length && stack[stack.length - 1] === ch) stack.pop();
+    else stack.push(ch);
+  }
+  return stack.join('');
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    string removeDuplicates(string s) {
+        string st; // the answer itself is the stack
+        for (char ch : s) {
+            if (!st.empty() && st.back() == ch) st.pop_back();
+            else st.push_back(ch);
+        }
+        return st;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>After deleting a pair, the letters on both sides become neighbours. Which letter on the left side can the next letter pair with?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep the result built so far as a stack. If the next letter equals the top, pop (both vanish); otherwise push.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>A new letter can only collide with the last surviving letter before it. The surviving letters form a stack, and a collision is a pop. Chain reactions (like <code>abba</code>) happen automatically, because after a pop the next older survivor becomes the top.</p>
+  <h4>Brute force first</h4><p>Scan for an adjacent equal pair, delete it, and start again until no pair is found. Up to n/2 deletions, each with an O(n) scan and rebuild: O(n²).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>For each character: if the stack is non-empty and its top equals the character, pop.</li>
+    <li>Otherwise push the character.</li>
+    <li>Return the stack joined bottom to top.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: s = &quot;abbaca&quot;" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function removeDuplicates(s) {","  const stack = [];","  for (const ch of s) {","    if (stack.length && stack[stack.length - 1] === ch) stack.pop();","    else stack.push(ch);","  }","  return stack.join('');","}"],
+  "steps": [
+    {"line":2,"arrays":{"s":"abbaca","stack (bottom→top)":[]},"note":"The stack is the result built so far. Its top is the character the next one could pair with."},
+    {"line":5,"arrays":{"stack (bottom→top)":["a"]},"ptr":{"s":{"i":0}},"hi":{"s":[0]},"note":"'a' has nothing before it. Push it."},
+    {"line":5,"arrays":{"stack (bottom→top)":["a","b"]},"ptr":{"s":{"i":1}},"hi":{"s":[1]},"note":"'b' differs from the top 'a'. Push it."},
+    {"line":4,"arrays":{"stack (bottom→top)":["a"]},"ptr":{"s":{"i":2}},"bad":{"s":[2]},"note":"'b' equals the top 'b'. They are adjacent duplicates: pop and drop both. Now 'a' is on top and can pair with the next character."},
+    {"line":4,"arrays":{"stack (bottom→top)":[]},"ptr":{"s":{"i":3}},"bad":{"s":[3]},"note":"'a' equals the top 'a'. They are adjacent duplicates: pop and drop both. The stack is empty again."},
+    {"line":5,"arrays":{"stack (bottom→top)":["c"]},"ptr":{"s":{"i":4}},"hi":{"s":[4]},"note":"'c' has nothing before it. Push it."},
+    {"line":5,"arrays":{"stack (bottom→top)":["c","a"]},"ptr":{"s":{"i":5}},"hi":{"s":[5]},"note":"'a' differs from the top 'c'. Push it."},
+    {"line":7,"ok":{"stack (bottom→top)":[0,1]},"vars":{"result":"\"ca\""},"note":"Read the stack from bottom to top: \"ca\". Removing \"bb\" made the two 'a's adjacent, and the stack caught that chain reaction for free."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n). Space O(n) for the stack, which is also the output.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li><code>"aaa"</code>: the first two cancel, the third survives. Only pairs vanish.</li>
+    <li>Everything cancels: return the empty string.</li>
+    <li>Follow-up: LeetCode 1209 removes groups of <code>k</code> equal letters. Store <code>[char, count]</code> on the stack, increment the count on a match, and pop when the count reaches k.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="simplify-path" data-level="medium" data-pattern="Stack of folders"
+     data-sig="string simplifyPath(string path)">
+<h3>Simplify Path <small class="dim">(LeetCode 71)</small></h3>
+<p>You get an absolute Unix-style path that starts with <code>/</code>. Return its canonical form. Rules: <code>.</code> means the current folder, <code>..</code> means the parent folder (at the root it stays at the root), several slashes in a row count as one, and any other name (including <code>...</code>) is a normal folder name. The canonical path starts with a single <code>/</code>, separates folders by one <code>/</code>, and has no trailing <code>/</code> (except the root itself, <code>"/"</code>).</p>
+<script type="application/json" data-kind="tests">[
+ {"in": ["/a/./b/../../c/"], "out": "/c", "why": "Go into a, stay, into b, up to a, up to root, into c."},
+ {"in": ["/home/"], "out": "/home", "why": "The trailing slash is removed."},
+ {"in": ["/../"], "out": "/"},
+ {"in": ["/home//foo/"], "out": "/home/foo"},
+ {"in": ["/a/../../b/../c//.//"], "out": "/c"},
+ {"in": ["/.../a/../b/c/../d/./"], "out": "/.../b/d"},
+ {"in": ["/a//b////c/d//././/.."], "out": "/a/b/c"},
+ {"in": ["/"], "out": "/"}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function simplifyPath(path) {
+  const stack = [];
+  for (const part of path.split('/')) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') stack.pop(); // go up; nothing above root
+    else stack.push(part);
+  }
+  return '/' + stack.join('/');
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    string simplifyPath(string path) {
+        vector<string> st;
+        stringstream ss(path);
+        string part;
+        while (getline(ss, part, '/')) {
+            if (part.empty() || part == ".") continue;
+            if (part == "..") {
+                if (!st.empty()) st.pop_back();
+            } else {
+                st.push_back(part);
+            }
+        }
+        string res;
+        for (const string& p : st) res += "/" + p;
+        return res.empty() ? "/" : res;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Split the path on <code>/</code>. Which parts matter, and which can you ignore?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Folder names push, <code>..</code> pops (if possible), empty parts and <code>.</code> do nothing. Join what is left.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Your position in the file system is the list of folders from the root, and <code>..</code> removes the most recently entered folder. "Remove the most recent" is a pop, so the current position is a stack.</p>
+  <h4>Brute force first</h4><p>Repeatedly use string replacement to delete <code>/./</code>, collapse <code>//</code> and remove <code>name/..</code> pairs until nothing changes. Hard to get right (what about <code>...</code>?) and O(n²). Splitting into parts removes all the special cases.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Split the path on <code>/</code>.</li>
+    <li>Skip empty parts and <code>.</code>.</li>
+    <li>On <code>..</code>, pop if the stack is not empty.</li>
+    <li>Otherwise push the part.</li>
+    <li>Return <code>"/" + parts joined by "/"</code>. An empty stack gives <code>"/"</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: path = &quot;/a/./b/../../c/&quot;" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function simplifyPath(path) {","  const stack = [];","  for (const part of path.split('/')) {","    if (part === '' || part === '.') continue;","    if (part === '..') stack.pop(); // go up; nothing above root","    else stack.push(part);","  }","  return '/' + stack.join('/');","}"],
+  "steps": [
+    {"line":3,"arrays":{"parts":["","a",".","b","..","..","c",""],"stack (bottom→top)":[]},"note":"Split on '/': [\"\",\"a\",\".\",\"b\",\"..\",\"..\",\"c\",\"\"]. Empty strings come from leading, trailing and double slashes."},
+    {"line":4,"ptr":{"parts":{"i":0}},"hi":{"parts":[0]},"dim":{"parts":[0]},"note":"Empty part: skip it."},
+    {"line":6,"arrays":{"stack (bottom→top)":["a"]},"ptr":{"parts":{"i":1}},"hi":{"parts":[1]},"note":"'a' is a folder name: push it, we go into it."},
+    {"line":4,"ptr":{"parts":{"i":2}},"hi":{"parts":[2]},"dim":{"parts":[2]},"note":"'.' means the current folder: skip it."},
+    {"line":6,"arrays":{"stack (bottom→top)":["a","b"]},"ptr":{"parts":{"i":3}},"hi":{"parts":[3]},"note":"'b' is a folder name: push it, we go into it."},
+    {"line":5,"arrays":{"stack (bottom→top)":["a"]},"ptr":{"parts":{"i":4}},"hi":{"parts":[4]},"note":"'..' means go up one folder: pop 'b'."},
+    {"line":5,"arrays":{"stack (bottom→top)":[]},"ptr":{"parts":{"i":5}},"hi":{"parts":[5]},"note":"'..' means go up one folder: pop 'a'."},
+    {"line":6,"arrays":{"stack (bottom→top)":["c"]},"ptr":{"parts":{"i":6}},"hi":{"parts":[6]},"note":"'c' is a folder name: push it, we go into it."},
+    {"line":4,"ptr":{"parts":{"i":7}},"hi":{"parts":[7]},"dim":{"parts":[7]},"note":"Empty part: skip it."},
+    {"line":8,"vars":{"result":"/c"},"note":"Join with '/' and add the root: \"/c\"."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n) to split and scan. Space O(n) for the parts and the stack.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li><code>..</code> at the root does nothing. In C++ guard <code>pop_back()</code>.</li>
+    <li><code>...</code> and names like <code>..a</code> are normal folders. Compare whole parts, never prefixes.</li>
+    <li>The root alone: the stack is empty, return <code>"/"</code>, not <code>""</code>.</li>
+    <li>Follow-up: support a relative path and a current working directory. Start the stack with the parts of the working directory, then process the relative path the same way.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="decode-string" data-level="medium" data-pattern="Stack for nesting: save outer state"
+     data-sig="string decodeString(string s)">
+<h3>Decode String <small class="dim">(LeetCode 394)</small></h3>
+<p>An encoded string uses the rule <code>k[text]</code>, meaning <code>text</code> repeated <code>k</code> times (k is a positive integer, possibly several digits). Rules can be nested. The input is always valid, digits only appear as repeat counts, and the letters are lowercase. Return the decoded string.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": ["3[a2[c]]"], "out": "accaccacc", "why": "Inner <code>2[c]</code> = <code>cc</code>, so <code>3[acc]</code> = <code>accaccacc</code>."},
+ {"in": ["3[a]2[bc]"], "out": "aaabcbc", "why": "Two groups side by side: <code>aaa</code> + <code>bcbc</code>."},
+ {"in": ["2[abc]3[cd]ef"], "out": "abcabccdcdcdef"},
+ {"in": ["abc"], "out": "abc"},
+ {"in": ["10[a]"], "out": "aaaaaaaaaa"},
+ {"in": ["2[a2[b2[c]]]"], "out": "abccbccabccbcc"},
+ {"in": ["x1[y]z"], "out": "xyz"},
+ {"in": ["ab2[]c"], "out": "abc"}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function decodeString(s) {
+  const counts = [], prefixes = [];
+  let cur = '', num = 0;
+  for (const ch of s) {
+    if (ch >= '0' && ch <= '9') {
+      num = num * 10 + Number(ch);
+    } else if (ch === '[') {
+      counts.push(num); prefixes.push(cur); // save outer state
+      num = 0; cur = '';
+    } else if (ch === ']') {
+      const k = counts.pop();
+      cur = prefixes.pop() + cur.repeat(k);
+    } else {
+      cur += ch;
+    }
+  }
+  return cur;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    string decodeString(string s) {
+        stack<int> counts;
+        stack<string> prefixes;
+        string cur;
+        int num = 0;
+        for (char ch : s) {
+            if (isdigit((unsigned char)ch)) {
+                num = num * 10 + (ch - '0');
+            } else if (ch == '[') {
+                counts.push(num);
+                prefixes.push(cur);
+                num = 0;
+                cur.clear();
+            } else if (ch == ']') {
+                int k = counts.top(); counts.pop();
+                string next = prefixes.top(); prefixes.pop();
+                for (int i = 0; i < k; i++) next += cur;
+                cur = next;
+            } else {
+                cur += ch;
+            }
+        }
+        return cur;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>When you meet <code>[</code>, you start a new, inner piece of text. What must you remember about the outer piece so you can come back to it?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>On <code>[</code>, push the repeat count and the text built so far, then reset both. On <code>]</code>, pop them and set <code>cur = savedText + cur repeated savedCount</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Each <code>[</code> pauses the outer level and starts an inner one; each <code>]</code> finishes the inner level and resumes the outer one. Pausing and resuming in reverse order is what a stack does. We save two things per level: the count that will repeat the inner text, and the outer text that comes before it.</p>
+  <h4>Brute force first</h4><p>Find an innermost <code>k[letters]</code> with a regular expression, replace it with the expanded text, and repeat until no brackets remain. Each replacement rebuilds the string, so with deep nesting it is O(depth × output length). It works but is slower and harder to reason about. Recursion (a parser that calls itself on <code>[</code>) is a fine alternative: it is the same stack, kept by the language.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Keep <code>cur</code> (text of the current level) and <code>num</code> (count being read).</li>
+    <li>Digit: <code>num = num * 10 + digit</code> (counts can have several digits).</li>
+    <li><code>[</code>: push <code>num</code> and <code>cur</code>, reset them.</li>
+    <li><code>]</code>: pop <code>k</code> and <code>prefix</code>; <code>cur = prefix + cur.repeat(k)</code>.</li>
+    <li>Letter: append to <code>cur</code>. At the end return <code>cur</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: s = &quot;3[a2[c]]&quot;" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function decodeString(s) {","  const counts = [], prefixes = [];","  let cur = '', num = 0;","  for (const ch of s) {","    if (ch >= '0' && ch <= '9') {","      num = num * 10 + Number(ch);","    } else if (ch === '[') {","      counts.push(num); prefixes.push(cur); // save outer state","      num = 0; cur = '';","    } else if (ch === ']') {","      const k = counts.pop();","      cur = prefixes.pop() + cur.repeat(k);","    } else {","      cur += ch;","    }","  }","  return cur;","}"],
+  "steps": [
+    {"line":3,"arrays":{"s":"3[a2[c]]","counts (bottom→top)":[],"prefixes (bottom→top)":[]},"vars":{"cur":"\"\"","num":0},"note":"<code>cur</code> is the text of the bracket level we are inside. The two stacks remember the outer levels."},
+    {"line":6,"ptr":{"s":{"i":0}},"hi":{"s":[0]},"vars":{"num":3},"note":"Digit '3': build the repeat count. num = 3."},
+    {"line":8,"arrays":{"counts (bottom→top)":[3],"prefixes (bottom→top)":[""]},"ptr":{"s":{"i":1}},"hi":{"s":[1]},"vars":{"cur":"\"\"","num":0},"note":"'[' opens a new level. Push the count 3 and the outer text \"\", then start fresh inside the brackets."},
+    {"line":14,"ptr":{"s":{"i":2}},"hi":{"s":[2]},"vars":{"cur":"\"a\""},"note":"Letter 'a': append to the current level."},
+    {"line":6,"ptr":{"s":{"i":3}},"hi":{"s":[3]},"vars":{"num":2},"note":"Digit '2': build the repeat count. num = 2."},
+    {"line":8,"arrays":{"counts (bottom→top)":[3,2],"prefixes (bottom→top)":["","a"]},"ptr":{"s":{"i":4}},"hi":{"s":[4]},"vars":{"cur":"\"\"","num":0},"note":"'[' opens a new level. Push the count 2 and the outer text \"a\", then start fresh inside the brackets."},
+    {"line":14,"ptr":{"s":{"i":5}},"hi":{"s":[5]},"vars":{"cur":"\"c\""},"note":"Letter 'c': append to the current level."},
+    {"line":12,"arrays":{"counts (bottom→top)":[3],"prefixes (bottom→top)":[""]},"ptr":{"s":{"i":6}},"hi":{"s":[6]},"vars":{"cur":"\"acc\""},"note":"']' closes the level. Pop k = 2 and the outer text \"a\". cur = \"a\" + \"c\" × 2 = \"acc\"."},
+    {"line":12,"arrays":{"counts (bottom→top)":[],"prefixes (bottom→top)":[]},"ptr":{"s":{"i":7}},"hi":{"s":[7]},"vars":{"cur":"\"accaccacc\""},"note":"']' closes the level. Pop k = 3 and the outer text \"\". cur = \"\" + \"acc\" × 3 = \"accaccacc\"."},
+    {"line":17,"note":"All brackets are closed and both stacks are empty. Answer \"accaccacc\"."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(output length × depth) in the worst case, because the text of an inner level is copied again when an outer level closes. Space O(output length) for the strings plus O(depth) for the stacks.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Multi-digit counts like <code>10[a]</code>: build the number digit by digit; reading only one digit is the most common bug.</li>
+    <li>Letters after a group (<code>2[a]bc</code>) are appended to the outer <code>cur</code> after the pop.</li>
+    <li>An empty group <code>2[]</code> adds nothing.</li>
+    <li>Follow-up: how would you return only the k-th character of a huge decoded string without building it (LeetCode 880)? Track lengths instead of strings and walk backwards.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>Decode String can be solved with recursion or with an explicit stack. Which do you prefer?</summary>
+  <p>Both are the same algorithm: recursion keeps the saved outer state on the call stack, the explicit version keeps it in your own stacks. Recursion reads more naturally (a function <code>parse()</code> that calls itself on <code>[</code>). The explicit stack cannot overflow the call stack on very deep nesting and is easier to step through in a debugger.</p>
+  <details class="cross"><summary>How deep would nesting need to be to overflow the call stack?</summary><p>Typically thousands to tens of thousands of frames, depending on the engine and frame size. LeetCode inputs are short (length up to 30), so it does not matter there, but a parser for user input should not trust the depth.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Openers wait on the stack; a closer must match the top. Check empty before popping.</li>
+  <li>Backspace / cancel / "remove pairs": the result text itself is the stack.</li>
+  <li>Paths: split on <code>/</code>, push names, pop on <code>..</code>, skip <code>""</code> and <code>.</code>.</li>
+  <li>Nesting with state: on <code>[</code> push the outer state and reset; on <code>]</code> pop and combine.</li>
+  <li>Multi-digit numbers: <code>num = num * 10 + d</code>.</li>
+  <li>All of these are O(n) time and O(n) space.</li>
+</ul></div>
+
+<h2>Stack for expression evaluation</h2>
+
+<p>Expressions are evaluated by keeping <b>operands</b> (numbers) on a stack until an operator can use them. In <b>postfix</b> notation (also called Reverse Polish Notation, RPN), the operator comes after its two operands: <code>3 4 +</code> means 3 + 4. Postfix needs no brackets and no precedence rules, so a single stack evaluates it. Normal <b>infix</b> notation (<code>3 + 4 * 2</code>) needs one extra trick for precedence, shown in Basic Calculator II.</p>
+
+<div class="flow" data-title="Evaluating 2 1 + 3 * in postfix">
+  <div class="step">push 2<p>Stack: [2]. Numbers always wait.</p></div>
+  <div class="step">push 1<p>Stack: [2, 1].</p></div>
+  <div class="step">+<p>Pop 1 (right) and 2 (left), push 2 + 1 = 3. Stack: [3].</p></div>
+  <div class="step">push 3<p>Stack: [3, 3].</p></div>
+  <div class="step">*<p>Pop 3 and 3, push 9. Stack: [9]. One value left: the answer.</p></div>
+</div>
+
+<div class="problem" data-id="baseball-game" data-level="easy" data-pattern="Stack of recent values"
+     data-sig="int calPoints(vector&lt;string&gt;&amp; operations)">
+<h3>Baseball Game <small class="dim">(LeetCode 682)</small></h3>
+<p>You keep a score record, starting empty. Each operation is one of: an integer <code>x</code> (record a new score x), <code>"+"</code> (record the sum of the previous two scores), <code>"D"</code> (record double the previous score), <code>"C"</code> (remove the previous score). Operations are always valid (enough previous scores exist). Return the sum of all scores left at the end.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [["5","2","C","D","+"]], "out": 30, "why": "Record 5, 2, cancel 2, double 5 = 10, add 5 + 10 = 15. Total 5 + 10 + 15 = 30."},
+ {"in": [["5","-2","4","C","D","9","+","+"]], "out": 27, "why": "Final record [5, -2, -4, 9, 5, 14]."},
+ {"in": [["1","C"]], "out": 0},
+ {"in": [["1"]], "out": 1},
+ {"in": [["-5","D"]], "out": -15},
+ {"in": [["3","4","+","+"]], "out": 25},
+ {"in": [["1","2","3","+","D","C","C"]], "out": 6},
+ {"in": [["30000","D","D","+"]], "out": 390000}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function calPoints(operations) {
+  const stack = [];
+  for (const op of operations) {
+    if (op === '+') stack.push(stack[stack.length - 1] + stack[stack.length - 2]);
+    else if (op === 'D') stack.push(2 * stack[stack.length - 1]);
+    else if (op === 'C') stack.pop();
+    else stack.push(Number(op));
+  }
+  return stack.reduce((sum, x) => sum + x, 0);
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int calPoints(vector<string>& operations) {
+        vector<int> st;
+        for (const string& op : operations) {
+            if (op == "+") st.push_back(st[st.size() - 1] + st[st.size() - 2]);
+            else if (op == "D") st.push_back(2 * st.back());
+            else if (op == "C") st.pop_back();
+            else st.push_back(stoi(op));
+        }
+        int sum = 0;
+        for (int x : st) sum += x;
+        return sum;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Every operation only looks at the last one or two valid scores. "C" removes the last one. What structure gives cheap access to "the last one"?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Use a stack of scores. <code>+</code> reads the top two, <code>D</code> reads the top, <code>C</code> pops. Sum at the end.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>"Previous score" always means "the most recent score still valid". After a cancel, the score before the cancelled one becomes "previous" again. That is exactly what a stack's top gives you.</p>
+  <h4>Brute force first</h4><p>Keep all operations and recompute the record from the start after every operation: O(n²). There is no reason to; the stack is already the simplest approach.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>For each operation: <code>+</code> pushes top + second top; <code>D</code> pushes 2 × top; <code>C</code> pops; a number is pushed.</li>
+    <li>Return the sum of the stack.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: operations = [&quot;5&quot;,&quot;2&quot;,&quot;C&quot;,&quot;D&quot;,&quot;+&quot;]" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function calPoints(operations) {","  const stack = [];","  for (const op of operations) {","    if (op === '+') stack.push(stack[stack.length - 1] + stack[stack.length - 2]);","    else if (op === 'D') stack.push(2 * stack[stack.length - 1]);","    else if (op === 'C') stack.pop();","    else stack.push(Number(op));","  }","  return stack.reduce((sum, x) => sum + x, 0);","}"],
+  "steps": [
+    {"line":2,"arrays":{"operations":["5","2","C","D","+"],"stack (bottom→top)":[]},"note":"The stack holds the valid scores so far. Every rule only looks at the last one or two scores, which are on top."},
+    {"line":7,"arrays":{"stack (bottom→top)":[5]},"ptr":{"operations":{"i":0}},"hi":{"operations":[0]},"note":"'5' is a number. Push it as a new score."},
+    {"line":7,"arrays":{"stack (bottom→top)":[5,2]},"ptr":{"operations":{"i":1}},"hi":{"operations":[1]},"note":"'2' is a number. Push it as a new score."},
+    {"line":6,"arrays":{"stack (bottom→top)":[5]},"ptr":{"operations":{"i":2}},"hi":{"operations":[2]},"note":"'C': cancel the last score. Pop 2. It no longer counts and the score before it is on top again."},
+    {"line":5,"arrays":{"stack (bottom→top)":[5,10]},"ptr":{"operations":{"i":3}},"hi":{"operations":[3]},"note":"'D': double the last score: 2 × 5 = 10. Push it."},
+    {"line":4,"arrays":{"stack (bottom→top)":[5,10,15]},"ptr":{"operations":{"i":4}},"hi":{"operations":[4]},"note":"'+': add the last two scores 5 + 10 = 15 and push it."},
+    {"line":9,"ok":{"stack (bottom→top)":[0,1,2]},"vars":{"sum":30},"note":"Sum the remaining scores: 5 + 10 + 15 = 30."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), space O(n).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Negative numbers: <code>"-2"</code> is a number, not an operator. Checking <code>op === '-'</code> would be a bug in other problems; here there is no minus operator, so parsing the token as a number is safe.</li>
+    <li>Everything cancelled: the sum of an empty stack is 0.</li>
+    <li>Follow-up: support "undo the last cancel". Keep a second stack of cancelled scores and push back from it.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="evaluate-reverse-polish-notation" data-level="medium" data-pattern="Operand stack (postfix)"
+     data-sig="int evalRPN(vector&lt;string&gt;&amp; tokens)">
+<h3>Evaluate Reverse Polish Notation <small class="dim">(LeetCode 150)</small></h3>
+<p>You get an array of tokens describing an expression in postfix notation: each token is an integer or one of <code>+ - * /</code>, and an operator applies to the two values before it. Division between integers truncates toward zero (so <code>-7 / 2 = -3</code>). The expression is valid, there is no division by zero, and every intermediate value fits in a 32-bit integer. Return the value.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [["4","13","5","/","+"]], "out": 6, "why": "13 / 5 = 2 (truncated), then 4 + 2 = 6."},
+ {"in": [["2","1","+","3","*"]], "out": 9, "why": "(2 + 1) × 3 = 9."},
+ {"in": [["10","6","9","3","+","-11","*","/","*","17","+","5","+"]], "out": 22},
+ {"in": [["7"]], "out": 7},
+ {"in": [["-7","2","/"]], "out": -3},
+ {"in": [["3","-4","-"]], "out": 7},
+ {"in": [["0","3","/"]], "out": 0},
+ {"in": [["5","1","2","+","4","*","+","3","-"]], "out": 14}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function evalRPN(tokens) {
+  const stack = [];
+  for (const t of tokens) {
+    if (t === '+' || t === '-' || t === '*' || t === '/') {
+      const b = stack.pop(); // right operand is on top
+      const a = stack.pop();
+      if (t === '+') stack.push(a + b);
+      else if (t === '-') stack.push(a - b);
+      else if (t === '*') stack.push(a * b);
+      else stack.push(Math.trunc(a / b));
+    } else {
+      stack.push(Number(t));
+    }
+  }
+  return stack[0];
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int evalRPN(vector<string>& tokens) {
+        stack<long long> st;
+        for (const string& t : tokens) {
+            if (t == "+" || t == "-" || t == "*" || t == "/") {
+                long long b = st.top(); st.pop(); // right operand
+                long long a = st.top(); st.pop(); // left operand
+                if (t == "+") st.push(a + b);
+                else if (t == "-") st.push(a - b);
+                else if (t == "*") st.push(a * b);
+                else st.push(a / b); // C++ integer division truncates toward zero
+            } else {
+                st.push(stoll(t));
+            }
+        }
+        return (int)st.top();
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>When you meet an operator, which two numbers does it use? They are the two most recent values that are not used yet.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Push numbers. On an operator pop <code>b</code> first, then <code>a</code>, and push <code>a op b</code>. Watch the order for <code>-</code> and <code>/</code>, and truncate division toward zero.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>In postfix, an operator's operands are always the two most recent unused values, and its result becomes a new value for later operators. A stack of values models this exactly, with no need for precedence or brackets.</p>
+  <h4>Brute force first</h4><p>Find the first operator, replace it and its two preceding numbers with the result in the array, and repeat. Each replacement shifts the array: O(n²). The stack does each step in O(1).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>For each token: if it is a number, push it.</li>
+    <li>If it is an operator, pop <code>b</code> (right), pop <code>a</code> (left), push <code>a op b</code>.</li>
+    <li>For <code>/</code> in JavaScript use <code>Math.trunc(a / b)</code>; <code>Math.floor</code> would be wrong for negatives.</li>
+    <li>Return the single value left.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: tokens = [&quot;4&quot;,&quot;13&quot;,&quot;5&quot;,&quot;/&quot;,&quot;+&quot;]" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function evalRPN(tokens) {","  const stack = [];","  for (const t of tokens) {","    if (t === '+' || t === '-' || t === '*' || t === '/') {","      const b = stack.pop(); // right operand is on top","      const a = stack.pop();","      if (t === '+') stack.push(a + b);","      else if (t === '-') stack.push(a - b);","      else if (t === '*') stack.push(a * b);","      else stack.push(Math.trunc(a / b));","    } else {","      stack.push(Number(t));","    }","  }","  return stack[0];","}"],
+  "steps": [
+    {"line":2,"arrays":{"tokens":["4","13","5","/","+"],"stack (bottom→top)":[]},"note":"Numbers wait on the stack. An operator always uses the two most recent numbers."},
+    {"line":12,"arrays":{"stack (bottom→top)":[4]},"ptr":{"tokens":{"i":0}},"hi":{"tokens":[0]},"note":"'4' is a number. Push 4."},
+    {"line":12,"arrays":{"stack (bottom→top)":[4,13]},"ptr":{"tokens":{"i":1}},"hi":{"tokens":[1]},"note":"'13' is a number. Push 13."},
+    {"line":12,"arrays":{"stack (bottom→top)":[4,13,5]},"ptr":{"tokens":{"i":2}},"hi":{"tokens":[2]},"note":"'5' is a number. Push 5."},
+    {"line":5,"arrays":{"stack (bottom→top)":[4]},"ptr":{"tokens":{"i":3}},"hi":{"tokens":[3]},"vars":{"a":13,"b":5},"note":"'/' is an operator. Pop b = 5 (top) and then a = 13. Order matters for - and /."},
+    {"line":10,"arrays":{"stack (bottom→top)":[4,2]},"ptr":{"tokens":{"i":3}},"ok":{"stack (bottom→top)":[1]},"vars":{"a":null,"b":null},"note":"13 / 5 = 2.6 truncated toward zero = 2. Push the result: it is now an operand for later operators."},
+    {"line":5,"arrays":{"stack (bottom→top)":[]},"ptr":{"tokens":{"i":4}},"hi":{"tokens":[4]},"vars":{"a":4,"b":2},"note":"'+' is an operator. Pop b = 2 (top) and then a = 4. Order matters for - and /."},
+    {"line":7,"arrays":{"stack (bottom→top)":[6]},"ptr":{"tokens":{"i":4}},"ok":{"stack (bottom→top)":[0]},"vars":{"a":null,"b":null},"note":"4 + 2 = 6. Push the result: it is now an operand for later operators."},
+    {"line":15,"ok":{"stack (bottom→top)":[0]},"note":"One value is left: the answer 6. This is 4 + (13 / 5) = 4 + 2."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), space O(n) for the stack (at most about n/2 + 1 numbers wait at once).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Negative numbers like <code>"-11"</code> are numbers, not the minus operator: compare the whole token, never only its first character.</li>
+    <li>Operand order: <code>["3","-4","-"]</code> is 3 − (−4) = 7. Popping in the wrong order gives −7.</li>
+    <li><code>Math.floor(-7 / 2)</code> is −4 but the problem wants −3. Use <code>Math.trunc</code>, or <code>(a / b) | 0</code> in 32-bit range.</li>
+    <li>Follow-up: convert infix to postfix. That is the shunting-yard algorithm: an operator stack that pops while the top has higher or equal precedence.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="basic-calculator-ii" data-level="medium" data-pattern="Stack of terms with precedence"
+     data-sig="int calculate(string s)">
+<h3>Basic Calculator II <small class="dim">(LeetCode 227)</small></h3>
+<p>Evaluate a string expression containing non-negative integers, the operators <code>+ - * /</code> and spaces. There are no brackets. Normal precedence applies (<code>*</code> and <code>/</code> before <code>+</code> and <code>-</code>, left to right within the same level) and division truncates toward zero. The expression is valid and every value fits in a 32-bit integer. You may not use a built-in <code>eval</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": ["3+2*2"], "out": 7, "why": "2 * 2 is done first: 3 + 4 = 7."},
+ {"in": [" 3+5 / 2 "], "out": 5, "why": "5 / 2 = 2, then 3 + 2 = 5. Spaces are ignored."},
+ {"in": [" 3/2 "], "out": 1},
+ {"in": ["42"], "out": 42},
+ {"in": ["14-3/2"], "out": 13},
+ {"in": ["2*3*4"], "out": 24},
+ {"in": ["1-1+1"], "out": 1},
+ {"in": ["100/10/3"], "out": 3},
+ {"in": ["1+2*5/3+6/4*2"], "out": 6}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function calculate(s) {
+  const stack = []; // terms to add at the end
+  let num = 0, op = '+';  // op is the operator BEFORE num
+  for (let i = 0; i <= s.length; i++) {
+    const ch = i < s.length ? s[i] : '+'; // sentinel flushes the last num
+    if (ch >= '0' && ch <= '9') { num = num * 10 + Number(ch); continue; }
+    if (ch === ' ') continue;
+    if (op === '+') stack.push(num);
+    else if (op === '-') stack.push(-num);
+    else if (op === '*') stack.push(stack.pop() * num);
+    else stack.push(Math.trunc(stack.pop() / num));
+    op = ch;
+    num = 0;
+  }
+  return stack.reduce((a, b) => a + b, 0);
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int calculate(string s) {
+        vector<long long> st; // terms to add at the end
+        long long num = 0;
+        char op = '+';        // operator before num
+        for (size_t i = 0; i <= s.size(); i++) {
+            char ch = i < s.size() ? s[i] : '+'; // sentinel flushes the last number
+            if (isdigit((unsigned char)ch)) { num = num * 10 + (ch - '0'); continue; }
+            if (ch == ' ') continue;
+            if (op == '+') st.push_back(num);
+            else if (op == '-') st.push_back(-num);
+            else if (op == '*') st.back() *= num;
+            else st.back() /= num; // truncates toward zero
+            op = ch;
+            num = 0;
+        }
+        long long sum = 0;
+        for (long long x : st) sum += x;
+        return (int)sum;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Split the expression into terms separated by <code>+</code> and <code>-</code>. Each term is a product or quotient. The answer is the sum of the terms.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Remember the operator that came <b>before</b> the current number. When the number ends: for <code>+</code> push it, for <code>-</code> push its negative, for <code>*</code> or <code>/</code> combine it with the top of the stack. Sum the stack at the end.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p><code>*</code> and <code>/</code> bind tighter, so they must be applied to the most recent number immediately. <code>+</code> and <code>-</code> can wait, because addition at the end handles them. So the stack holds signed terms; multiplication and division modify the top term in place. Turning <code>a - b</code> into the term <code>-b</code> means the end is always a plain sum.</p>
+  <h4>Brute force first</h4><p>First pass: tokenize. Second pass: repeatedly find the leftmost <code>*</code> or <code>/</code>, replace it and its neighbours with the result. Third pass: do the same for <code>+</code> and <code>-</code>. Replacing inside an array is O(n) each time, so O(n²).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Keep <code>num</code> (number being read) and <code>op</code> (operator before it, initially <code>+</code>).</li>
+    <li>Digits extend <code>num</code>. Spaces are skipped.</li>
+    <li>At an operator, or at the end (a sentinel <code>+</code>): apply <code>op</code> to <code>num</code> against the stack, then set <code>op</code> to the new operator and reset <code>num</code>.</li>
+    <li>Return the sum of the stack.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: s = &quot;3+2*2&quot;" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function calculate(s) {","  const stack = []; // terms to add at the end","  let num = 0, op = '+';  // op is the operator BEFORE num","  for (let i = 0; i <= s.length; i++) {","    const ch = i < s.length ? s[i] : '+'; // sentinel flushes the last num","    if (ch >= '0' && ch <= '9') { num = num * 10 + Number(ch); continue; }","    if (ch === ' ') continue;","    if (op === '+') stack.push(num);","    else if (op === '-') stack.push(-num);","    else if (op === '*') stack.push(stack.pop() * num);","    else stack.push(Math.trunc(stack.pop() / num));","    op = ch;","    num = 0;","  }","  return stack.reduce((a, b) => a + b, 0);","}"],
+  "steps": [
+    {"line":3,"arrays":{"s":"3+2*2","stack (bottom→top)":[]},"vars":{"num":0,"op":"'+'"},"note":"Idea: + and - terms wait on the stack; * and / are applied at once to the top term, because they bind tighter. At the end, add the stack."},
+    {"line":6,"ptr":{"s":{"i":0}},"hi":{"s":[0]},"vars":{"num":3},"note":"Digit '3': num = 3."},
+    {"line":8,"arrays":{"stack (bottom→top)":[3]},"ptr":{"s":{"i":1}},"hi":{"s":[1]},"vars":{"num":0,"op":"'+'"},"note":"Reached '+'. Operator before 3 was '+': push 3 as a separate term. Remember '+' for the next number."},
+    {"line":6,"ptr":{"s":{"i":2}},"hi":{"s":[2]},"vars":{"num":2},"note":"Digit '2': num = 2."},
+    {"line":8,"arrays":{"stack (bottom→top)":[3,2]},"ptr":{"s":{"i":3}},"hi":{"s":[3]},"vars":{"num":0,"op":"'*'"},"note":"Reached '*'. Operator before 2 was '+': push 2 as a separate term. Remember '*' for the next number."},
+    {"line":6,"ptr":{"s":{"i":4}},"hi":{"s":[4]},"vars":{"num":2},"note":"Digit '2': num = 2."},
+    {"line":10,"arrays":{"stack (bottom→top)":[3,4]},"ptr":{"s":{"i":5}},"vars":{"num":0,"op":"'+'"},"note":"End of string (sentinel). '*' before 2: it binds tighter, so pop 2 and push 2 × 2 = 4 right away."},
+    {"line":15,"ok":{"stack (bottom→top)":[0,1]},"vars":{"result":7},"note":"Add the terms: 3 + 4 = 7."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n). Space O(n) for the stack. It can be O(1): keep only the running total and the last term, because only the last term is ever modified.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Forgetting to process the last number is the classic bug; the sentinel (treating the end as an operator) fixes it without duplicated code.</li>
+    <li>A space must not trigger the "apply operator" step, or <code>"3 + 2"</code> applies <code>op</code> twice.</li>
+    <li>Division truncates toward zero, and the top can be negative (<code>"14-3/2"</code> stores −3, then −3 / 2 = −1). Use <code>Math.trunc</code>.</li>
+    <li>Follow-up: Basic Calculator I and III add brackets. On <code>(</code> push the current state (or recurse), on <code>)</code> finish the inner value and combine, the same idea as Decode String.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>Why does Basic Calculator II push <code>-num</code> instead of handling subtraction at the end?</summary>
+  <p>Subtraction is not associative: <code>10 - 3 - 2</code> must be <code>(10 - 3) - 2</code>. If you stored <code>3</code> and <code>2</code> with a pending minus, you would need to remember which sign belongs to which term. Storing signed terms (10, −3, −2) turns everything into addition, which is associative and order-free.</p>
+  <details class="cross"><summary>Then why not do the same trick for division?</summary><p>Division cannot be turned into "multiply by an integer". Instead it is applied immediately to the top term, which keeps left-to-right order among <code>*</code> and <code>/</code>: <code>100/10/3</code> becomes 10, then 3.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Postfix: push numbers; on an operator pop <code>b</code> then <code>a</code>, push <code>a op b</code>.</li>
+  <li>Division truncates toward zero: <code>Math.trunc</code>, not <code>Math.floor</code>. C++ <code>/</code> already truncates.</li>
+  <li>Compare whole tokens: <code>"-11"</code> is a number.</li>
+  <li>Infix without brackets: remember the previous operator, push signed terms, apply <code>*</code> and <code>/</code> to the top, sum at the end.</li>
+  <li>Use a sentinel to flush the last number.</li>
+</ul></div>
+
+<h2>Stack with extra state and simulation</h2>
+
+<p>Sometimes the stack must answer a question about <b>all</b> its items (what is the minimum?) in O(1). The trick: a stack only changes at the top, so the answer for "everything up to this entry" never changes while that entry is on the stack. Compute it once at push time and store it inside the entry. Other problems are <b>simulations</b>: objects arrive one by one and interact only with the most recent survivor, so the survivors form a stack.</p>
+
+<div class="stack3d" data-title="Min stack: each entry stores the minimum below and including it">
+  <div class="layer"><b>top: -3 (min -3)</b><span>Pushed last. min(-3, previous min -2) = -3. getMin() reads this field.</span></div>
+  <div class="layer"><b>0 (min -2)</b><span>When -3 is popped, this entry becomes the top and already knows the minimum of what is left: -2.</span></div>
+  <div class="layer"><b>bottom: -2 (min -2)</b><span>The first entry is its own minimum.</span></div>
+</div>
+
+<div class="problem" data-id="min-stack" data-level="medium" data-pattern="Stack with extra state"
+     data-design="MinStack(); void push(int val); void pop(); int top(); int getMin()">
+<h3>Min Stack <small class="dim">(LeetCode 155)</small></h3>
+<p>Design a class <code>MinStack</code> with <code>push(val)</code>, <code>pop()</code>, <code>top()</code> and <code>getMin()</code> (the smallest value currently in the stack). Every method must run in O(1) time. <code>pop</code>, <code>top</code> and <code>getMin</code> are only called on a non-empty stack. Tests list the method calls, their arguments and the expected return values (<code>null</code> for the constructor and for <code>void</code> methods).</p>
+<script type="application/json" data-kind="tests">[
+ {"ops": ["MinStack","push","push","push","getMin","pop","top","getMin"], "args": [[],[-2],[0],[-3],[],[],[],[]], "out": [null,null,null,null,-3,null,0,-2], "why": "After popping -3, the minimum goes back to -2."},
+ {"ops": ["MinStack","push","getMin","top"], "args": [[],[5],[],[]], "out": [null,null,5,5], "why": "One value is both the top and the minimum."},
+ {"ops": ["MinStack","push","push","push","getMin","pop","getMin"], "args": [[],[0],[1],[0],[],[],[]], "out": [null,null,null,null,0,null,0]},
+ {"ops": ["MinStack","push","push","getMin","pop","getMin"], "args": [[],[2],[1],[],[],[]], "out": [null,null,null,1,null,2]},
+ {"ops": ["MinStack","push","push","push","getMin","pop","getMin","pop","getMin"], "args": [[],[3],[3],[3],[],[],[],[],[]], "out": [null,null,null,null,3,null,3,null,3]},
+ {"ops": ["MinStack","push","push","push","top","getMin"], "args": [[],[1],[2],[3],[],[]], "out": [null,null,null,null,3,1]},
+ {"ops": ["MinStack","push","push","getMin","pop","push","getMin","top"], "args": [[],[-2147483648],[2147483647],[],[],[7],[],[]], "out": [null,null,null,-2147483648,null,null,-2147483648,7]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+class MinStack {
+  constructor() {
+    this.stack = []; // pairs [value, min of everything up to here]
+  }
+  push(val) {
+    const min = this.stack.length ? Math.min(val, this.getMin()) : val;
+    this.stack.push([val, min]);
+  }
+  pop() {
+    this.stack.pop();
+  }
+  top() {
+    return this.stack[this.stack.length - 1][0];
+  }
+  getMin() {
+    return this.stack[this.stack.length - 1][1];
+  }
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class MinStack {
+    vector<pair<int, int>> st; // {value, min of everything up to here}
+public:
+    MinStack() {}
+    void push(int val) {
+        int mn = st.empty() ? val : min(val, st.back().second);
+        st.push_back({val, mn});
+    }
+    void pop() { st.pop_back(); }
+    int top() { return st.back().first; }
+    int getMin() { return st.back().second; }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>A single "current minimum" variable breaks when you pop the minimum: what is the new minimum? You would have to scan.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>The entries below the top never change while the top is there. Store with each entry the minimum of itself and everything below it.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>A stack is a series of snapshots: after popping, the stack is exactly what it was before the last push. So if every entry remembers "the minimum at the time I was pushed", popping automatically restores the previous minimum.</p>
+  <h4>Brute force first</h4><p>Use a normal stack and scan all values in <code>getMin</code>: O(n) per call. Keeping one <code>min</code> variable makes <code>getMin</code> O(1) but <code>pop</code> O(n) when the minimum is removed. Neither meets the O(1) requirement.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>push(val)</code>: <code>min = stack empty ? val : Math.min(val, current min)</code>; push <code>[val, min]</code>.</li>
+    <li><code>pop()</code>: pop the pair.</li>
+    <li><code>top()</code>: first field of the top pair. <code>getMin()</code>: second field.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: push(-2), push(0), push(-3), getMin(), pop(), top(), getMin()" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["class MinStack {","  constructor() {","    this.stack = []; // pairs [value, min of everything up to here]","  }","  push(val) {","    const min = this.stack.length ? Math.min(val, this.getMin()) : val;","    this.stack.push([val, min]);","  }","  pop() {","    this.stack.pop();","  }","  top() {","    return this.stack[this.stack.length - 1][0];","  }","  getMin() {","    return this.stack[this.stack.length - 1][1];","  }","}"],
+  "steps": [
+    {"line":3,"arrays":{"stack (bottom→top)":[]},"note":"MinStack(): an empty stack. Each entry will store the value and the minimum of the stack at the moment it was pushed."},
+    {"line":7,"arrays":{"stack (bottom→top)":["-2 (min -2)"]},"hi":{"stack (bottom→top)":[0]},"vars":{"val":-2,"min":-2},"note":"push(-2): first value, so it is its own minimum."},
+    {"line":7,"arrays":{"stack (bottom→top)":["-2 (min -2)","0 (min -2)"]},"hi":{"stack (bottom→top)":[1]},"vars":{"val":0,"min":-2},"note":"push(0): new min = min(0, previous min -2) = -2."},
+    {"line":7,"arrays":{"stack (bottom→top)":["-2 (min -2)","0 (min -2)","-3 (min -3)"]},"hi":{"stack (bottom→top)":[2]},"vars":{"val":-3,"min":-3},"note":"push(-3): new min = min(-3, previous min -2) = -3."},
+    {"line":16,"ok":{"stack (bottom→top)":[2]},"vars":{"val":null,"min":null,"result":-3},"note":"getMin(): read the min saved in the top entry. O(1), no scan: returns -3."},
+    {"line":10,"arrays":{"stack (bottom→top)":["-2 (min -2)","0 (min -2)"]},"vars":{"result":null},"note":"pop(): remove the top entry. Its saved min goes with it, and the new top already knows the min of what is left."},
+    {"line":13,"ok":{"stack (bottom→top)":[1]},"vars":{"result":0},"note":"top(): the value of the top entry is 0."},
+    {"line":16,"ok":{"stack (bottom→top)":[1]},"vars":{"result":-2},"note":"getMin(): the top entry says the min of [-2, 0] is -2. Correct after the -3 was popped, without any recomputation."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Every operation is O(1) time. Space O(n): two numbers per entry.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Duplicate minimums (push 0, 1, 0, pop): the pair design handles them. The "two stacks" variant must push onto the min stack when <code>val &lt;= min</code> (not only <code>&lt;</code>), or popping one 0 loses the other.</li>
+    <li>Extreme values like −2<sup>31</sup>: no arithmetic is done on values, so no overflow.</li>
+    <li>Follow-up: save memory. Keep a second stack that only stores a new minimum when <code>val &lt;= current min</code>, and pop it when the popped value equals its top. Another trick stores differences from the minimum in one stack and needs 64-bit integers to avoid overflow.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="asteroid-collision" data-level="medium" data-pattern="Simulation with a stack of survivors"
+     data-sig="vector&lt;int&gt; asteroidCollision(vector&lt;int&gt;&amp; asteroids)">
+<h3>Asteroid Collision <small class="dim">(LeetCode 735)</small></h3>
+<p>Asteroids sit in a row. The absolute value is the size, the sign is the direction (positive moves right, negative moves left); all move at the same speed and no value is 0. When two meet, the smaller one explodes; equal sizes both explode. Two asteroids moving in the same direction never meet. Return the asteroids left after all collisions, in their original order.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [[10,2,-5]], "out": [10], "why": "-5 destroys 2, then 10 destroys -5."},
+ {"in": [[5,10,-5]], "out": [5,10], "why": "10 destroys -5; 5 and 10 move the same way."},
+ {"in": [[8,-8]], "out": []},
+ {"in": [[-2,-1,1,2]], "out": [-2,-1,1,2]},
+ {"in": [[1,-2,-2,-2]], "out": [-2,-2,-2]},
+ {"in": [[5]], "out": [5]},
+ {"in": [[3,5,-6,2,-1,4]], "out": [-6,2,4]},
+ {"in": [[-5,5]], "out": [-5,5]},
+ {"in": [[1,1,-1,-2]], "out": [-2]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function asteroidCollision(asteroids) {
+  const stack = [];
+  for (const a of asteroids) {
+    let alive = true;
+    while (alive && a < 0 && stack.length && stack[stack.length - 1] > 0) {
+      const top = stack[stack.length - 1];
+      if (top < -a) stack.pop();                       // top explodes
+      else if (top === -a) { stack.pop(); alive = false; } // both explode
+      else alive = false;                              // a explodes
+    }
+    if (alive) stack.push(a);
+  }
+  return stack;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> asteroidCollision(vector<int>& asteroids) {
+        vector<int> st; // survivors, in order
+        for (int a : asteroids) {
+            bool alive = true;
+            while (alive && a < 0 && !st.empty() && st.back() > 0) {
+                int top = st.back();
+                if (top < -a) st.pop_back();                          // top explodes
+                else if (top == -a) { st.pop_back(); alive = false; } // both explode
+                else alive = false;                                   // a explodes
+            }
+            if (alive) st.push_back(a);
+        }
+        return st;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>A collision only happens when a right-mover is on the left and a left-mover is on the right. When a left-mover arrives, which earlier asteroid does it hit first?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep survivors on a stack. While the new asteroid moves left and the top moves right, compare sizes: pop the top, or destroy the new one, or both. Push the new one if it survives.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>A left-moving asteroid first hits the nearest right-moving survivor to its left, which is the top of the stack. If it wins, the next survivor becomes the top and it fights again. Left-movers on the stack, or a right-mover arriving, never cause a collision.</p>
+  <h4>Brute force first</h4><p>Simulate rounds: in each round, scan for an adjacent pair <code>(positive, negative)</code>, resolve it, and repeat until no such pair exists. Up to n rounds of O(n): O(n²).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>For each asteroid <code>a</code>, set <code>alive = true</code>.</li>
+    <li>While alive, <code>a &lt; 0</code>, and the top is positive: if top is smaller, pop and continue; if equal, pop and set alive false; if larger, set alive false.</li>
+    <li>If still alive, push <code>a</code>.</li>
+    <li>Return the stack.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: asteroids = [10, 2, -5]" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function asteroidCollision(asteroids) {","  const stack = [];","  for (const a of asteroids) {","    let alive = true;","    while (alive && a < 0 && stack.length && stack[stack.length - 1] > 0) {","      const top = stack[stack.length - 1];","      if (top < -a) stack.pop();                       // top explodes","      else if (top === -a) { stack.pop(); alive = false; } // both explode","      else alive = false;                              // a explodes","    }","    if (alive) stack.push(a);","  }","  return stack;","}"],
+  "steps": [
+    {"line":2,"arrays":{"asteroids":[10,2,-5],"stack (bottom→top)":[]},"note":"The stack holds survivors in order. Only a left-mover (negative) arriving after right-movers (positive) on top can collide."},
+    {"line":11,"arrays":{"stack (bottom→top)":[10]},"ptr":{"asteroids":{"i":0}},"hi":{"asteroids":[0]},"note":"10 moves right: it cannot hit anything already on the stack. Push it."},
+    {"line":11,"arrays":{"stack (bottom→top)":[10,2]},"ptr":{"asteroids":{"i":1}},"hi":{"asteroids":[1]},"note":"2 moves right: it cannot hit anything already on the stack. Push it."},
+    {"line":7,"arrays":{"stack (bottom→top)":[10]},"ptr":{"asteroids":{"i":2}},"hi":{"asteroids":[2]},"note":"-5 meets 2. |-5| > 2, so 2 explodes. Pop it and check the next one."},
+    {"line":9,"ptr":{"asteroids":{"i":2}},"hi":{"asteroids":[2]},"bad":{"asteroids":[2]},"note":"-5 meets 10. 10 is bigger, so -5 explodes. Stop."},
+    {"line":13,"ok":{"stack (bottom→top)":[0]},"note":"Survivors: [10]."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): each asteroid is pushed once and popped at most once. Space O(n).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li><code>[-5, 5]</code>: they move apart, no collision. Only "positive on the stack, negative arriving" collides.</li>
+    <li>Equal sizes: both vanish, and the loop must stop (the arriving asteroid is gone).</li>
+    <li>A big left-mover can destroy many right-movers in one step (<code>[1,1,-1,-2]</code> → <code>[-2]</code>).</li>
+    <li>Follow-up: what if asteroids could have different speeds? Then order of collisions depends on time, and you need an event-based simulation (priority queue of collision times), not a stack.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="senior">
+  <summary>Min Stack with two stacks: what goes wrong if you push onto the min stack only when <code>val &lt; min</code>?</summary>
+  <p>Duplicate minimums break it. Push 0, push 0: the min stack holds one 0. Pop: the popped value equals the min stack top, so you pop the min stack too, and now <code>getMin</code> on a stack that still contains 0 finds an empty min stack. Using <code>val &lt;= min</code> stores one copy per duplicate and keeps the counts in sync.</p>
+  <details class="cross"><summary>Is the pair version always better?</summary><p>It is simpler and harder to get wrong, at the cost of storing a min for every entry. The two-stack version saves memory when the minimum changes rarely. In an interview, start with pairs, then mention the optimisation.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Need an aggregate of the whole stack in O(1)? Store it in each entry at push time.</li>
+  <li>Popping restores the previous state for free, because entries below never change.</li>
+  <li>Two-stack min variant: push when <code>val &lt;= min</code>, pop when equal.</li>
+  <li>Simulation: survivors on a stack, the arriving object fights the top in a <code>while</code> loop.</li>
+  <li>Asteroids: only positive top + negative arrival collide; equal sizes both explode.</li>
+</ul></div>
+
+<h2>Queue via stacks, stack via queues, and BFS-style queues</h2>
+
+<p>These two design problems test whether you really understand LIFO and FIFO. Reversing a stack turns the newest item into the oldest, so <b>two stacks make a queue</b>. Rotating a queue moves the newest item to the front, so <b>one queue makes a stack</b>. Both are asked often as warm-ups, and the follow-up is always "what is the amortised cost?".</p>
+
+<p>A queue on its own is the engine of <b>breadth-first search (BFS)</b>: you process items in the order they were discovered, so everything at distance 1 is processed before anything at distance 2. Level-order tree traversal, shortest path in an unweighted grid and "rotting oranges" are all BFS. They live on the <a href="09-graphs.html">graphs page</a> and the <a href="07-trees-bst.html">trees page</a>; here we only need the queue itself.</p>
+
+<div class="flow" data-title="BFS processes a queue level by level">
+  <div class="step">Start<p>Queue: [A]. Mark A as seen.</p></div>
+  <div class="step">Take A<p>Dequeue A from the front. Enqueue its unseen neighbours B and C at the back. Queue: [B, C].</p></div>
+  <div class="step">Take B<p>Dequeue B, enqueue D. Queue: [C, D]. C (distance 1) still comes before D (distance 2).</p></div>
+  <div class="step">Take C<p>Dequeue C, enqueue E. Queue: [D, E].</p></div>
+  <div class="step">Level order<p>Because of FIFO, nodes leave in order of distance from A. That is why BFS finds shortest paths in unweighted graphs.</p></div>
+</div>
+
+<div class="problem" data-id="implement-queue-using-stacks" data-level="easy" data-pattern="Two stacks make a queue"
+     data-design="MyQueue(); void push(int x); int pop(); int peek(); bool empty()">
+<h3>Implement Queue using Stacks <small class="dim">(LeetCode 232)</small></h3>
+<p>Build a first-in-first-out queue <code>MyQueue</code> using only stack operations (push to top, pop from top, peek at top, size, is empty). Methods: <code>push(x)</code> adds to the back, <code>pop()</code> removes and returns the front, <code>peek()</code> returns the front, <code>empty()</code> says whether the queue is empty. <code>pop</code> and <code>peek</code> are only called on a non-empty queue. Aim for O(1) amortised time per operation.</p>
+<script type="application/json" data-kind="tests">[
+ {"ops": ["MyQueue","push","push","peek","pop","empty"], "args": [[],[1],[2],[],[],[]], "out": [null,null,null,1,1,false], "why": "1 was pushed first, so it is at the front."},
+ {"ops": ["MyQueue","push","push","push","peek","pop","push","pop","pop","peek"], "args": [[],[1],[2],[3],[],[],[4],[],[],[]], "out": [null,null,null,null,1,1,null,2,3,4], "why": "4 arrives late, so 2 and 3 leave before it."},
+ {"ops": ["MyQueue","empty"], "args": [[],[]], "out": [null,true]},
+ {"ops": ["MyQueue","push","pop","empty"], "args": [[],[7],[],[]], "out": [null,null,7,true]},
+ {"ops": ["MyQueue","push","push","pop","push","pop","pop","empty"], "args": [[],[1],[2],[],[3],[],[],[]], "out": [null,null,null,1,null,2,3,true]},
+ {"ops": ["MyQueue","push","push","push","pop","pop","pop"], "args": [[],[5],[6],[7],[],[],[]], "out": [null,null,null,null,5,6,7]},
+ {"ops": ["MyQueue","push","peek","push","peek","pop","peek"], "args": [[],[9],[],[8],[],[],[]], "out": [null,null,9,null,9,9,8]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+class MyQueue {
+  constructor() {
+    this.inbox = [];  // new items are pushed here
+    this.outbox = []; // items leave from here (oldest on top)
+  }
+  push(x) {
+    this.inbox.push(x);
+  }
+  shiftIfNeeded() {
+    if (this.outbox.length === 0) {
+      while (this.inbox.length) this.outbox.push(this.inbox.pop());
+    }
+  }
+  pop() {
+    this.shiftIfNeeded();
+    return this.outbox.pop();
+  }
+  peek() {
+    this.shiftIfNeeded();
+    return this.outbox[this.outbox.length - 1];
+  }
+  empty() {
+    return this.inbox.length === 0 && this.outbox.length === 0;
+  }
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class MyQueue {
+    stack<int> inbox, outbox;
+    void shiftIfNeeded() {
+        if (outbox.empty()) {
+            while (!inbox.empty()) { outbox.push(inbox.top()); inbox.pop(); }
+        }
+    }
+public:
+    MyQueue() {}
+    void push(int x) { inbox.push(x); }
+    int pop() { shiftIfNeeded(); int x = outbox.top(); outbox.pop(); return x; }
+    int peek() { shiftIfNeeded(); return outbox.top(); }
+    bool empty() { return inbox.empty() && outbox.empty(); }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>If you pop every item of a stack and push it onto a second stack, what is on top of the second stack?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Push into an <code>inbox</code> stack. Serve pops from an <code>outbox</code> stack, and refill it from the inbox only when it is empty.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Pouring one stack into another reverses the order, so the oldest item ends on top of the outbox. As long as the outbox has items, they are older than anything in the inbox, so you must not pour again until it is empty.</p>
+  <h4>Brute force first</h4><p>Keep one stack in queue order: on every push, move all items to a helper stack, push the new item, and move them back. Push becomes O(n) every time. The lazy two-stack version makes every operation O(1) amortised.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>push(x)</code>: push onto inbox.</li>
+    <li><code>pop()</code> / <code>peek()</code>: if outbox is empty, move every item from inbox to outbox. Then pop / read the outbox top.</li>
+    <li><code>empty()</code>: both stacks are empty.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: push 1, 2, 3, peek, pop, push 4, pop, pop, peek" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["class MyQueue {","  constructor() {","    this.inbox = [];  // new items are pushed here","    this.outbox = []; // items leave from here (oldest on top)","  }","  push(x) {","    this.inbox.push(x);","  }","  shiftIfNeeded() {","    if (this.outbox.length === 0) {","      while (this.inbox.length) this.outbox.push(this.inbox.pop());","    }","  }","  pop() {","    this.shiftIfNeeded();","    return this.outbox.pop();","  }","  peek() {","    this.shiftIfNeeded();","    return this.outbox[this.outbox.length - 1];","  }","  empty() {","    return this.inbox.length === 0 && this.outbox.length === 0;","  }","}"],
+  "steps": [
+    {"line":3,"arrays":{"inbox (bottom→top)":[],"outbox (bottom→top)":[]},"note":"Two stacks. inbox takes new items. outbox hands out old items. Reversing a stack once turns last-in-first-out into first-in-first-out."},
+    {"line":7,"arrays":{"inbox (bottom→top)":[1]},"hi":{"inbox (bottom→top)":[0]},"note":"push(1): just push onto inbox. O(1)."},
+    {"line":7,"arrays":{"inbox (bottom→top)":[1,2]},"hi":{"inbox (bottom→top)":[1]},"note":"push(2): just push onto inbox. O(1)."},
+    {"line":7,"arrays":{"inbox (bottom→top)":[1,2,3]},"hi":{"inbox (bottom→top)":[2]},"note":"push(3): just push onto inbox. O(1)."},
+    {"line":11,"arrays":{"inbox (bottom→top)":[],"outbox (bottom→top)":[3,2,1]},"note":"peek(): outbox is empty, so pour inbox into outbox. 3 is popped first and lands at the bottom; 1, the oldest, ends on top."},
+    {"line":20,"ok":{"outbox (bottom→top)":[2]},"vars":{"result":1},"note":"peek() returns the top of outbox: 1, the oldest item. Correct queue order."},
+    {"line":16,"arrays":{"outbox (bottom→top)":[3,2]},"vars":{"result":1},"note":"pop(): outbox is not empty, so no pouring. Pop 1."},
+    {"line":7,"arrays":{"inbox (bottom→top)":[4]},"hi":{"inbox (bottom→top)":[0]},"vars":{"result":null},"note":"push(4): goes to inbox. We do NOT pour now: 2 and 3 in outbox are older than 4 and must leave first."},
+    {"line":16,"arrays":{"outbox (bottom→top)":[3]},"vars":{"result":2},"note":"pop(): outbox still has items, so pop 2 straight away."},
+    {"line":16,"arrays":{"outbox (bottom→top)":[]},"vars":{"result":3},"note":"pop(): pop 3. outbox is now empty."},
+    {"line":11,"arrays":{"inbox (bottom→top)":[],"outbox (bottom→top)":[4]},"vars":{"result":null},"note":"peek(): outbox is empty, so pour again. 4 moves across."},
+    {"line":20,"ok":{"outbox (bottom→top)":[0]},"vars":{"result":4},"note":"peek() returns 4. Each item moved across at most once in its life, so every operation is O(1) amortized."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Push O(1). Pop and peek O(1) amortised: an item is moved from inbox to outbox at most once in its life, so n operations cost O(n) in total, even though one pop can take O(n). Space O(n).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Pouring when the outbox is not empty breaks the order: new items would land on top of older ones.</li>
+    <li><code>empty()</code> must check both stacks.</li>
+    <li>Follow-up: "amortised" vs "worst case". A single pop can still be O(n). If a hard per-operation bound is required (real-time systems), use a real deque or a circular buffer instead.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="implement-stack-using-queues" data-level="easy" data-pattern="One queue makes a stack"
+     data-design="MyStack(); void push(int x); int pop(); int top(); bool empty()">
+<h3>Implement Stack using Queues <small class="dim">(LeetCode 225)</small></h3>
+<p>Build a last-in-first-out stack <code>MyStack</code> using only queue operations (add to back, remove from front, look at front, size, is empty). Methods: <code>push(x)</code>, <code>pop()</code> (remove and return the top), <code>top()</code>, <code>empty()</code>. <code>pop</code> and <code>top</code> are only called on a non-empty stack.</p>
+<script type="application/json" data-kind="tests">[
+ {"ops": ["MyStack","push","push","top","pop","empty"], "args": [[],[1],[2],[],[],[]], "out": [null,null,null,2,2,false], "why": "2 was pushed last, so it is the top."},
+ {"ops": ["MyStack","push","push","push","top","pop","empty"], "args": [[],[1],[2],[3],[],[],[]], "out": [null,null,null,null,3,3,false]},
+ {"ops": ["MyStack","empty"], "args": [[],[]], "out": [null,true]},
+ {"ops": ["MyStack","push","pop","empty"], "args": [[],[4],[],[]], "out": [null,null,4,true]},
+ {"ops": ["MyStack","push","push","pop","push","top","pop","pop","empty"], "args": [[],[1],[2],[],[3],[],[],[],[]], "out": [null,null,null,2,null,3,3,1,true]},
+ {"ops": ["MyStack","push","push","push","pop","pop","pop"], "args": [[],[5],[6],[7],[],[],[]], "out": [null,null,null,null,7,6,5]},
+ {"ops": ["MyStack","push","top","push","top"], "args": [[],[9],[],[8],[]], "out": [null,null,9,null,8]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+class MyStack {
+  constructor() {
+    this.q = []; // front of the queue = top of the stack
+  }
+  push(x) {
+    this.q.push(x);
+    for (let i = 0; i < this.q.length - 1; i++) {
+      this.q.push(this.q.shift()); // move older items behind x
+    }
+  }
+  pop() {
+    return this.q.shift();
+  }
+  top() {
+    return this.q[0];
+  }
+  empty() {
+    return this.q.length === 0;
+  }
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class MyStack {
+    queue<int> q; // front of the queue = top of the stack
+public:
+    MyStack() {}
+    void push(int x) {
+        q.push(x);
+        for (size_t i = 0; i + 1 < q.size(); i++) { // move older items behind x
+            q.push(q.front());
+            q.pop();
+        }
+    }
+    int pop() { int x = q.front(); q.pop(); return x; }
+    int top() { return q.front(); }
+    bool empty() { return q.empty(); }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>A queue removes from the front. Can you arrange the queue so that the newest item is always at the front?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>After enqueueing x, dequeue and re-enqueue the other <code>size - 1</code> items. Now x is at the front.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>If the queue is always kept in "newest first" order, then a normal dequeue removes the newest item, which is exactly a stack pop. Adding x at the back and then rotating everything else behind it restores that order.</p>
+  <h4>Brute force first</h4><p>The two-queue version: push to queue A; on pop, move all but the last item to queue B, take the last item, then swap A and B. Pop is O(n) and the code is longer. One queue with rotation is simpler.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>push(x)</code>: enqueue x, then repeat <code>size - 1</code> times: enqueue(dequeue()).</li>
+    <li><code>pop()</code>: dequeue. <code>top()</code>: front. <code>empty()</code>: size is 0.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: push 1, push 2, push 3, top, pop, empty" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["class MyStack {","  constructor() {","    this.q = []; // front of the queue = top of the stack","  }","  push(x) {","    this.q.push(x);","    for (let i = 0; i < this.q.length - 1; i++) {","      this.q.push(this.q.shift()); // move older items behind x","    }","  }","  pop() {","    return this.q.shift();","  }","  top() {","    return this.q[0];","  }","  empty() {","    return this.q.length === 0;","  }","}"],
+  "steps": [
+    {"line":3,"arrays":{"queue (front→back)":[]},"note":"One queue. Goal: keep the newest item at the front, so a normal dequeue removes the newest item, like a stack pop."},
+    {"line":6,"arrays":{"queue (front→back)":[1]},"hi":{"queue (front→back)":[0]},"note":"push(1): enqueue 1 at the back. It is alone, so it is already at the front."},
+    {"line":6,"arrays":{"queue (front→back)":[1,2]},"hi":{"queue (front→back)":[1]},"note":"push(2): enqueue 2 at the back. Now 2 is behind 1 older item(s)."},
+    {"line":8,"arrays":{"queue (front→back)":[2,1]},"hi":{"queue (front→back)":[1]},"note":"Rotate: dequeue 1 from the front and enqueue it at the back (rotation 1 of 1)."},
+    {"line":6,"arrays":{"queue (front→back)":[2,1,3]},"hi":{"queue (front→back)":[2]},"note":"push(3): enqueue 3 at the back. Now 3 is behind 2 older item(s)."},
+    {"line":8,"arrays":{"queue (front→back)":[1,3,2]},"hi":{"queue (front→back)":[2]},"note":"Rotate: dequeue 2 from the front and enqueue it at the back (rotation 1 of 2)."},
+    {"line":8,"arrays":{"queue (front→back)":[3,2,1]},"hi":{"queue (front→back)":[2]},"note":"Rotate: dequeue 1 from the front and enqueue it at the back (rotation 2 of 2)."},
+    {"line":15,"ok":{"queue (front→back)":[0]},"vars":{"result":3},"note":"top(): the front is 3, the newest item. Correct stack order."},
+    {"line":12,"arrays":{"queue (front→back)":[2,1]},"vars":{"result":3},"note":"pop(): dequeue the front, 3. The queue is still in newest-first order: 2, then 1."},
+    {"line":18,"vars":{"result":false},"note":"empty(): two items remain, so false. push is O(n) because of the rotation; pop and top are O(1)."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Push O(n) because of the rotation; pop, top and empty O(1). Space O(n). (In JavaScript, <code>Array.prototype.shift</code> is itself O(n); a real queue would make it O(1), and the problem is about the queue interface.)</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Rotate exactly <code>size - 1</code> times, not <code>size</code>, or x goes back to the end.</li>
+    <li>Follow-up: make push O(1) instead. Then pop must rotate <code>size - 1</code> items to reach the newest one, so pop becomes O(n). You choose which operation pays, depending on which is more frequent.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="basic">
+  <summary>Why is a JavaScript array a good stack but a poor queue?</summary>
+  <p><code>push</code> and <code>pop</code> work at the end of the array, so nothing else moves: O(1). <code>shift</code> removes the first element, and the engine must move every other element one place left: O(n). A queue built on <code>shift</code> is O(n²) for n operations.</p>
+  <details class="cross"><summary>How do you write an O(1) queue in JavaScript then?</summary><p>Keep a head index and read <code>arr[head++]</code> instead of shifting (compact the array once in a while if memory matters), or use a linked list, or a circular buffer with head and tail indices.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Queue from two stacks: inbox for push, outbox for pop; pour only when outbox is empty. O(1) amortised.</li>
+  <li>Stack from one queue: enqueue, then rotate <code>size - 1</code> items. Push O(n), pop O(1).</li>
+  <li>Amortised O(1) means total O(n) over n operations; one operation can still be O(n).</li>
+  <li>BFS = queue. FIFO gives level order and shortest paths with equal edge weights.</li>
+  <li>In JS, avoid <code>shift()</code> in hot loops; use a head index.</li>
+</ul></div>
+
+<h2>Monotonic stack: next greater, next smaller and greedy removal</h2>
+
+<p>The question "for each element, what is the first element to its right that is greater (or smaller)?" has an O(n²) brute force: for each i, scan right. The monotonic stack answers it for all elements in one O(n) pass. The elements on the stack are the ones still waiting for an answer. They are always in decreasing order (for "next greater"), because if a bigger element arrived after a smaller one, the smaller one would already have been answered and popped.</p>
+
+<div class="key"><p>Each pop is the moment an element meets its answer. For "next greater", the element that causes the pop is the answer. For "previous greater/smaller", the element left on top after popping is the answer for the current element.</p></div>
+
+<div class="problem" data-id="next-greater-element-i" data-level="easy" data-pattern="Monotonic stack + hash map"
+     data-sig="vector&lt;int&gt; nextGreaterElement(vector&lt;int&gt;&amp; nums1, vector&lt;int&gt;&amp; nums2)">
+<h3>Next Greater Element I <small class="dim">(LeetCode 496)</small></h3>
+<p>You get two arrays of distinct integers, where <code>nums1</code> is a subset of <code>nums2</code>. For each value <code>x</code> in <code>nums1</code>, find where <code>x</code> is in <code>nums2</code> and return the first value to its right in <code>nums2</code> that is greater than <code>x</code>, or <code>-1</code> if none exists. Return the answers in the order of <code>nums1</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [[4,1,2], [1,3,4,2]], "out": [-1,3,-1], "why": "Nothing after 4 is bigger. After 1 comes 3. Nothing after 2."},
+ {"in": [[2,4], [1,2,3,4]], "out": [3,-1], "why": "After 2 comes 3. 4 is last."},
+ {"in": [[1], [1]], "out": [-1]},
+ {"in": [[5,1], [1,5]], "out": [-1,5]},
+ {"in": [[3,1,2], [3,2,1]], "out": [-1,-1,-1]},
+ {"in": [[1,2,3], [1,2,3]], "out": [2,3,-1]},
+ {"in": [[6,2], [2,6,4,8]], "out": [8,6]},
+ {"in": [[-1,0], [0,-1,5]], "out": [5,5]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function nextGreaterElement(nums1, nums2) {
+  const next = new Map(); // value -> next greater value in nums2
+  const stack = [];
+  for (const x of nums2) {
+    while (stack.length && stack[stack.length - 1] < x) {
+      next.set(stack.pop(), x);
+    }
+    stack.push(x);
+  }
+  return nums1.map(x => (next.has(x) ? next.get(x) : -1));
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> nextGreaterElement(vector<int>& nums1, vector<int>& nums2) {
+        unordered_map<int, int> next; // value -> next greater value
+        stack<int> st;                // values, decreasing
+        for (int x : nums2) {
+            while (!st.empty() && st.top() < x) {
+                next[st.top()] = x;
+                st.pop();
+            }
+            st.push(x);
+        }
+        vector<int> res;
+        for (int x : nums1) res.push_back(next.count(x) ? next[x] : -1);
+        return res;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Answer the question for every value of <code>nums2</code> first, then look up the values of <code>nums1</code>. Values are distinct, so a hash map from value to answer works.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Scan <code>nums2</code> with a decreasing stack. When <code>x</code> is bigger than the top, the top's next greater value is <code>x</code>: pop and store it.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>This is the template exactly, with two small changes: we push values (they are distinct) and record answers in a map, because the questions come from a different array.</p>
+  <h4>Brute force first</h4><p>For each x in nums1, find it in nums2, then scan right for a greater value. O(m × n). Fine for the small LeetCode limits, but the follow-up asks for O(m + n).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>For each x in nums2: while the top is smaller than x, pop it and set <code>next[top] = x</code>. Push x.</li>
+    <li>For each x in nums1, return <code>next[x]</code> or -1.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums1 = [4,1,2], nums2 = [1,3,4,2]" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function nextGreaterElement(nums1, nums2) {","  const next = new Map(); // value -> next greater value in nums2","  const stack = [];","  for (const x of nums2) {","    while (stack.length && stack[stack.length - 1] < x) {","      next.set(stack.pop(), x);","    }","    stack.push(x);","  }","  return nums1.map(x => (next.has(x) ? next.get(x) : -1));","}"],
+  "steps": [
+    {"line":2,"arrays":{"nums1":[4,1,2],"nums2":[1,3,4,2],"stack (bottom→top)":[]},"vars":{"next":"{}"},"note":"Scan nums2 once with a decreasing stack and record every value's next greater value in a map. Then answer nums1 by lookup."},
+    {"line":8,"arrays":{"stack (bottom→top)":[1]},"ptr":{"nums2":{"i":0}},"hi":{"nums2":[0]},"note":"Push 1. It waits for something bigger."},
+    {"line":6,"arrays":{"stack (bottom→top)":[]},"ptr":{"nums2":{"i":1}},"hi":{"nums2":[1]},"vars":{"next":"{1→3}"},"note":"3 is greater than 1 on top. Pop and record 1→3."},
+    {"line":8,"arrays":{"stack (bottom→top)":[3]},"ptr":{"nums2":{"i":1}},"hi":{"nums2":[1]},"note":"Push 3. It waits for something bigger."},
+    {"line":6,"arrays":{"stack (bottom→top)":[]},"ptr":{"nums2":{"i":2}},"hi":{"nums2":[2]},"vars":{"next":"{1→3, 3→4}"},"note":"4 is greater than 3 on top. Pop and record 3→4."},
+    {"line":8,"arrays":{"stack (bottom→top)":[4]},"ptr":{"nums2":{"i":2}},"hi":{"nums2":[2]},"note":"Push 4. It waits for something bigger."},
+    {"line":8,"arrays":{"stack (bottom→top)":[4,2]},"ptr":{"nums2":{"i":3}},"hi":{"nums2":[3]},"note":"Push 2. It waits for something bigger."},
+    {"line":10,"arrays":{"answer":[-1,3,-1]},"ok":{"answer":[0,1,2]},"note":"Values left on the stack (4, 2) have no greater value. Lookup: 4→-1, 1→3, 2→-1."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n + m): each value of nums2 is pushed and popped at most once, plus m lookups. Space O(n) for the map and the stack.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>The maximum of nums2 and everything after it that never sees a bigger value stay on the stack: they get -1.</li>
+    <li>Values are distinct; with duplicates a value-keyed map would be ambiguous, so you would store indices instead.</li>
+    <li>Follow-up: next <b>smaller</b> element: flip the comparison, the stack becomes increasing.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="daily-temperatures" data-level="medium" data-pattern="Monotonic decreasing stack of indices"
+     data-sig="vector&lt;int&gt; dailyTemperatures(vector&lt;int&gt;&amp; temperatures)">
+<h3>Daily Temperatures <small class="dim">(LeetCode 739)</small></h3>
+<p>Given daily temperatures, return an array where <code>answer[i]</code> is the number of days you must wait after day <code>i</code> to get a strictly warmer temperature. If no warmer day comes, <code>answer[i] = 0</code>. Up to 10<sup>5</sup> days, so O(n²) is too slow.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [[73,74,75,71,69,72,76,73]], "out": [1,1,4,2,1,1,0,0], "why": "Day 2 (75) waits until day 6 (76): 4 days."},
+ {"in": [[30,40,50,60]], "out": [1,1,1,0], "why": "Each next day is warmer."},
+ {"in": [[30,60,90]], "out": [1,1,0]},
+ {"in": [[50]], "out": [0]},
+ {"in": [[70,70,70]], "out": [0,0,0]},
+ {"in": [[90,80,70,60]], "out": [0,0,0,0]},
+ {"in": [[60,50,70]], "out": [2,1,0]},
+ {"in": [[55,38,53,81,61,93,97,32,43,78]], "out": [3,1,1,2,1,1,0,1,1,0]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function dailyTemperatures(temperatures) {
+  const n = temperatures.length;
+  const answer = new Array(n).fill(0);
+  const stack = []; // indices of days still waiting for a warmer day
+  for (let i = 0; i < n; i++) {
+    while (stack.length && temperatures[stack[stack.length - 1]] < temperatures[i]) {
+      const j = stack.pop();
+      answer[j] = i - j;
+    }
+    stack.push(i);
+  }
+  return answer;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> dailyTemperatures(vector<int>& temperatures) {
+        int n = temperatures.size();
+        vector<int> answer(n, 0);
+        stack<int> st; // indices of days still waiting for a warmer day
+        for (int i = 0; i < n; i++) {
+            while (!st.empty() && temperatures[st.top()] < temperatures[i]) {
+                int j = st.top(); st.pop();
+                answer[j] = i - j;
+            }
+            st.push(i);
+        }
+        return answer;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>This is "next greater element", but the answer is a distance in days. What do you need on the stack to compute a distance?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Push indices. When day <code>i</code> is warmer than the day on top, pop <code>j</code> and set <code>answer[j] = i - j</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Days that have not yet seen a warmer day wait on the stack, coldest on top. A warm day answers every colder waiting day on top of the stack at once, and it stops at the first waiting day that is at least as warm, because everything below that is even warmer.</p>
+  <h4>Brute force first</h4><p>For each day, scan forward until a warmer day: O(n²), which is 10<sup>10</sup> steps for 10<sup>5</sup> days. Too slow.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>answer</code> filled with 0, empty stack of indices.</li>
+    <li>For each day i: while the top day is colder than day i, pop j and set <code>answer[j] = i - j</code>.</li>
+    <li>Push i.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: temperatures = [73,74,75,71,69,72,76,73]" data-speed="1500">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function dailyTemperatures(temperatures) {","  const n = temperatures.length;","  const answer = new Array(n).fill(0);","  const stack = []; // indices of days still waiting for a warmer day","  for (let i = 0; i < n; i++) {","    while (stack.length && temperatures[stack[stack.length - 1]] < temperatures[i]) {","      const j = stack.pop();","      answer[j] = i - j;","    }","    stack.push(i);","  }","  return answer;","}"],
+  "steps": [
+    {"line":3,"arrays":{"temperatures":[73,74,75,71,69,72,76,73],"answer":[0,0,0,0,0,0,0,0],"stack (bottom→top) (indices)":[]},"note":"Default answer 0 means \"no warmer day\". The stack keeps waiting days; their temperatures decrease from bottom to top."},
+    {"line":10,"arrays":{"stack (bottom→top) (indices)":[0]},"ptr":{"temperatures":{"i":0}},"hi":{"temperatures":[0]},"note":"Push day 0 (73°): it now waits for a warmer day."},
+    {"line":8,"arrays":{"answer":[1,0,0,0,0,0,0,0],"stack (bottom→top) (indices)":[]},"ptr":{"temperatures":{"i":1}},"hi":{"temperatures":[1]},"ok":{"answer":[0]},"note":"Day 1 is 74°. It is warmer than waiting day(s) 0 (73°). Pop each and set answer[j] = 1 − j."},
+    {"line":10,"arrays":{"stack (bottom→top) (indices)":[1]},"ptr":{"temperatures":{"i":1}},"hi":{"temperatures":[1]},"note":"Push day 1 (74°): it now waits for a warmer day."},
+    {"line":8,"arrays":{"answer":[1,1,0,0,0,0,0,0],"stack (bottom→top) (indices)":[]},"ptr":{"temperatures":{"i":2}},"hi":{"temperatures":[2]},"ok":{"answer":[1]},"note":"Day 2 is 75°. It is warmer than waiting day(s) 1 (74°). Pop each and set answer[j] = 2 − j."},
+    {"line":10,"arrays":{"stack (bottom→top) (indices)":[2]},"ptr":{"temperatures":{"i":2}},"hi":{"temperatures":[2]},"note":"Push day 2 (75°): it now waits for a warmer day."},
+    {"line":10,"arrays":{"stack (bottom→top) (indices)":[2,3]},"ptr":{"temperatures":{"i":3}},"hi":{"temperatures":[3]},"note":"Push day 3 (71°): it now waits for a warmer day. The day below it (75°) is not colder, so it stays."},
+    {"line":10,"arrays":{"stack (bottom→top) (indices)":[2,3,4]},"ptr":{"temperatures":{"i":4}},"hi":{"temperatures":[4]},"note":"Push day 4 (69°): it now waits for a warmer day. The day below it (71°) is not colder, so it stays."},
+    {"line":8,"arrays":{"answer":[1,1,0,2,1,0,0,0],"stack (bottom→top) (indices)":[2]},"ptr":{"temperatures":{"i":5}},"hi":{"temperatures":[5]},"ok":{"answer":[4,3]},"note":"Day 5 is 72°. It is warmer than waiting day(s) 4, 3 (69°, 71°). Pop each and set answer[j] = 5 − j."},
+    {"line":10,"arrays":{"stack (bottom→top) (indices)":[2,5]},"ptr":{"temperatures":{"i":5}},"hi":{"temperatures":[5]},"note":"Push day 5 (72°): it now waits for a warmer day. The day below it (75°) is not colder, so it stays."},
+    {"line":8,"arrays":{"answer":[1,1,4,2,1,1,0,0],"stack (bottom→top) (indices)":[]},"ptr":{"temperatures":{"i":6}},"hi":{"temperatures":[6]},"ok":{"answer":[5,2]},"note":"Day 6 is 76°. It is warmer than waiting day(s) 5, 2 (72°, 75°). Pop each and set answer[j] = 6 − j."},
+    {"line":10,"arrays":{"stack (bottom→top) (indices)":[6]},"ptr":{"temperatures":{"i":6}},"hi":{"temperatures":[6]},"note":"Push day 6 (76°): it now waits for a warmer day."},
+    {"line":10,"arrays":{"stack (bottom→top) (indices)":[6,7]},"ptr":{"temperatures":{"i":7}},"hi":{"temperatures":[7]},"note":"Push day 7 (73°): it now waits for a warmer day. The day below it (76°) is not colder, so it stays."},
+    {"line":12,"ok":{"answer":[0,1,2,3,4,5,6,7]},"note":"Days 6, 7 are still on the stack: no warmer day ever came, so they keep 0."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), each index pushed and popped at most once. Space O(n) for the stack (a strictly decreasing input keeps everything on it).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Equal temperatures are not "warmer": pop only on <code>&lt;</code>. Using <code>&lt;=</code> would give <code>[1,1,0]</code> for <code>[70,70,70]</code>.</li>
+    <li>Days never answered keep the default 0.</li>
+    <li>Follow-up: solve it right to left with O(1) extra space besides the answer: for day i, jump with <code>j += answer[j]</code> from i + 1 until a warmer day is found. It is amortised O(n) too.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="next-greater-element-ii" data-level="medium" data-pattern="Monotonic stack on a circular array"
+     data-sig="vector&lt;int&gt; nextGreaterElements(vector&lt;int&gt;&amp; nums)">
+<h3>Next Greater Element II <small class="dim">(LeetCode 503)</small></h3>
+<p>Given a <b>circular</b> array (the element after the last one is the first one), return for every element the first greater value you meet when walking forward around the circle, or <code>-1</code> if there is none. Values can repeat and can be negative.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [[1,2,1]], "out": [2,-1,2], "why": "The last 1 wraps around and finds 2."},
+ {"in": [[1,2,3,4,3]], "out": [2,3,4,-1,4], "why": "The last 3 wraps around and finds 4."},
+ {"in": [[5]], "out": [-1]},
+ {"in": [[3,3,3]], "out": [-1,-1,-1]},
+ {"in": [[5,4,3,2,1]], "out": [-1,5,5,5,5]},
+ {"in": [[2,1,2,4,3]], "out": [4,2,4,-1,4]},
+ {"in": [[-1,0]], "out": [0,-1]},
+ {"in": [[1,5,3,6,8]], "out": [5,6,6,8,-1]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function nextGreaterElements(nums) {
+  const n = nums.length;
+  const ans = new Array(n).fill(-1);
+  const stack = []; // indices still waiting
+  for (let k = 0; k < 2 * n; k++) {
+    const i = k % n; // second lap wraps around
+    while (stack.length && nums[stack[stack.length - 1]] < nums[i]) {
+      ans[stack.pop()] = nums[i];
+    }
+    if (k < n) stack.push(i); // push each index only once
+  }
+  return ans;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> nextGreaterElements(vector<int>& nums) {
+        int n = nums.size();
+        vector<int> ans(n, -1);
+        stack<int> st; // indices still waiting
+        for (int k = 0; k < 2 * n; k++) {
+            int i = k % n;
+            while (!st.empty() && nums[st.top()] < nums[i]) {
+                ans[st.top()] = nums[i];
+                st.pop();
+            }
+            if (k < n) st.push(i);
+        }
+        return ans;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>A simple way to handle "circular": imagine the array written twice, <code>nums + nums</code>.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Loop k from 0 to 2n − 1 with <code>i = k % n</code>. Pop and answer as usual, but push indices only during the first lap.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>After the first lap, the indices still waiting need to look at the elements before them. A second lap over the same array lets the waiting indices see those elements. The second lap only answers; it never adds new waiting indices.</p>
+  <h4>Brute force first</h4><p>For each i, walk up to n − 1 steps around the circle: O(n²).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>ans</code> filled with -1.</li>
+    <li>For k in 0 .. 2n − 1, let <code>i = k % n</code>. While the top index has a smaller value than <code>nums[i]</code>, pop it and set its answer to <code>nums[i]</code>.</li>
+    <li>If <code>k &lt; n</code>, push i.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [1, 2, 1] (circular)" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function nextGreaterElements(nums) {","  const n = nums.length;","  const ans = new Array(n).fill(-1);","  const stack = []; // indices still waiting","  for (let k = 0; k < 2 * n; k++) {","    const i = k % n; // second lap wraps around","    while (stack.length && nums[stack[stack.length - 1]] < nums[i]) {","      ans[stack.pop()] = nums[i];","    }","    if (k < n) stack.push(i); // push each index only once","  }","  return ans;","}"],
+  "steps": [
+    {"line":3,"arrays":{"nums":[1,2,1],"ans":[-1,-1,-1],"stack (bottom→top) (indices)":[]},"note":"Circular array: the element after the last one is the first one. Walk the array twice, so every element can see the elements before it too."},
+    {"line":10,"arrays":{"stack (bottom→top) (indices)":[0]},"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"k":0},"note":"k = 0, first lap: push index 0 (value 1) to wait."},
+    {"line":8,"arrays":{"ans":[2,-1,-1],"stack (bottom→top) (indices)":[]},"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"ok":{"ans":[0]},"vars":{"k":1},"note":"k = 1, i = 1: 2 is greater than nums at index 0. Pop and set ans = 2."},
+    {"line":10,"arrays":{"stack (bottom→top) (indices)":[1]},"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"k":1},"note":"k = 1, first lap: push index 1 (value 2) to wait."},
+    {"line":10,"arrays":{"stack (bottom→top) (indices)":[1,2]},"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"k":2},"note":"k = 2, first lap: push index 2 (value 1) to wait."},
+    {"line":6,"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"k":3},"note":"k = 3, second lap, i = 0: 1 does not beat the top. Nothing is pushed in the second lap."},
+    {"line":8,"arrays":{"ans":[2,-1,2],"stack (bottom→top) (indices)":[1]},"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"ok":{"ans":[2]},"vars":{"k":4},"note":"k = 4, i = 1: 2 is greater than nums at index 2. Pop and set ans = 2."},
+    {"line":6,"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"k":5},"note":"k = 5, second lap, i = 2: 1 does not beat the top. Nothing is pushed in the second lap."},
+    {"line":12,"ok":{"ans":[0,1,2]},"note":"Index 1 (value 2, the maximum) is still on the stack: no greater value anywhere, so -1."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): 2n iterations, at most n pushes and n pops. Space O(n).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>The maximum value (and its duplicates) never gets an answer: -1.</li>
+    <li>Pushing in the second lap too is harmless for correctness here, but it doubles stack work; the <code>k &lt; n</code> guard keeps it clean.</li>
+    <li>Follow-up: why exactly two laps? Any element's next greater value, if it exists, is within the next n − 1 positions, and two laps cover that for every start.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="car-fleet" data-level="medium" data-pattern="Sort, then monotonic stack of arrival times"
+     data-sig="int carFleet(int target, vector&lt;int&gt;&amp; position, vector&lt;int&gt;&amp; speed)">
+<h3>Car Fleet <small class="dim">(LeetCode 853)</small></h3>
+<p>Cars drive along a one-lane road toward mile <code>target</code>. Car i starts at <code>position[i]</code> (all different, all less than target) with constant <code>speed[i]</code>. A car can never pass another one: when it catches up, it slows down and drives at the slower car's speed, and the two form a <b>fleet</b>. A car that catches a fleet exactly at the target also joins it. Return how many fleets arrive at the target.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [12, [10,8,0,5,3], [2,4,1,1,3]], "out": 3, "why": "Cars at 10 and 8 both arrive at time 1. Car at 3 catches car at 5 (time 7). Car at 0 arrives alone (time 12)."},
+ {"in": [10, [3], [3]], "out": 1, "why": "One car is one fleet."},
+ {"in": [100, [0,2,4], [4,2,1]], "out": 1},
+ {"in": [10, [6,8], [3,2]], "out": 2},
+ {"in": [10, [0,4,2], [2,1,3]], "out": 1},
+ {"in": [20, [6,2,17], [3,9,2]], "out": 2},
+ {"in": [10, [8,7], [2,3]], "out": 1},
+ {"in": [10, [1,2,3,4], [1,1,1,1]], "out": 4}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function carFleet(target, position, speed) {
+  const cars = position.map((p, i) => [p, (target - p) / speed[i]]);
+  cars.sort((a, b) => b[0] - a[0]); // closest to target first
+  const stack = []; // arrival time of each fleet
+  for (const [, time] of cars) {
+    if (stack.length === 0 || time > stack[stack.length - 1]) {
+      stack.push(time); // slower than the fleet ahead: new fleet
+    } // else it catches the fleet ahead and joins it
+  }
+  return stack.length;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int carFleet(int target, vector<int>& position, vector<int>& speed) {
+        int n = position.size();
+        vector<pair<int, double>> cars(n); // {position, time to reach target}
+        for (int i = 0; i < n; i++)
+            cars[i] = {position[i], double(target - position[i]) / speed[i]};
+        sort(cars.rbegin(), cars.rend()); // closest to target first
+        vector<double> st;                // arrival time of each fleet
+        for (auto& car : cars) {
+            if (st.empty() || car.second > st.back()) st.push_back(car.second);
+        }
+        return st.size();
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Ignore speeds for a moment and think in arrival times: if a car behind would arrive earlier than the car ahead of it, what happens?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Sort cars by position, nearest to the target first. Compute each car's time. A car whose time is not greater than the fleet ahead of it joins that fleet; otherwise it starts a new fleet (push its time).</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>A car can only be slowed by the cars ahead of it. If a car on its own would arrive no later than the fleet directly ahead, it must catch that fleet before or at the target and then arrives at the fleet's time. If it would arrive later, it never catches anyone and leads a new, slower fleet. Fleet arrival times on the stack therefore strictly increase from the target backwards: it is a monotonic stack.</p>
+  <h4>Brute force first</h4><p>Simulate time in small steps, moving cars and merging when they touch. It is slow and floating-point steps can miss exact meeting points. Reasoning with arrival times avoids simulation entirely.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>For each car compute <code>time = (target - position) / speed</code>.</li>
+    <li>Sort cars by position in decreasing order.</li>
+    <li>For each car: if the stack is empty or <code>time &gt; top</code>, push time (new fleet). Otherwise it joins the fleet ahead, do nothing.</li>
+    <li>Return the stack size.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: target = 12, position = [10,8,0,5,3], speed = [2,4,1,1,3]" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function carFleet(target, position, speed) {","  const cars = position.map((p, i) => [p, (target - p) / speed[i]]);","  cars.sort((a, b) => b[0] - a[0]); // closest to target first","  const stack = []; // arrival time of each fleet","  for (const [, time] of cars) {","    if (stack.length === 0 || time > stack[stack.length - 1]) {","      stack.push(time); // slower than the fleet ahead: new fleet","    } // else it catches the fleet ahead and joins it","  }","  return stack.length;","}"],
+  "steps": [
+    {"line":3,"arrays":{"position (sorted, nearest first)":[10,8,5,3,0],"time to reach target":[1,1,7,3,12],"stack (bottom→top) (fleet times)":[]},"vars":{"target":12},"note":"time = (target − position) / speed. Sort by position, nearest to the target first. A car can only be blocked by cars ahead of it."},
+    {"line":7,"arrays":{"stack (bottom→top) (fleet times)":[1]},"ptr":{"time to reach target":{"i":0}},"hi":{"time to reach target":[0]},"note":"Car at 10 needs 1. Nothing is ahead: it leads the first fleet."},
+    {"line":5,"ptr":{"time to reach target":{"i":1}},"hi":{"time to reach target":[1]},"ok":{"stack (bottom→top) (fleet times)":[0]},"note":"Car at 8 would need only 1, which is ≤ 1 of the fleet ahead. It catches that fleet before the target and then moves at its speed: it joins, no push."},
+    {"line":7,"arrays":{"stack (bottom→top) (fleet times)":[1,7]},"ptr":{"time to reach target":{"i":2}},"hi":{"time to reach target":[2]},"note":"Car at 5 needs 7, more than the fleet ahead (1). It never catches up: a new fleet."},
+    {"line":5,"ptr":{"time to reach target":{"i":3}},"hi":{"time to reach target":[3]},"ok":{"stack (bottom→top) (fleet times)":[1]},"note":"Car at 3 would need only 3, which is ≤ 7 of the fleet ahead. It catches that fleet before the target and then moves at its speed: it joins, no push."},
+    {"line":7,"arrays":{"stack (bottom→top) (fleet times)":[1,7,12]},"ptr":{"time to reach target":{"i":4}},"hi":{"time to reach target":[4]},"note":"Car at 0 needs 12, more than the fleet ahead (7). It never catches up: a new fleet."},
+    {"line":10,"vars":{"fleets":3},"note":"3 fleets reach the target."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log n) for sorting; the scan is O(n). Space O(n).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Equal times: the car behind catches the one ahead exactly at the target, which counts as one fleet. So join on <code>time &lt;= top</code> and push only on <code>&gt;</code>.</li>
+    <li>Only the top of the stack is ever compared, so a single variable "slowest arrival time so far" also works. The stack view still helps you explain it.</li>
+    <li>Floating point: to avoid division, compare <code>(target - p1) * s2</code> with <code>(target - p2) * s1</code> using integers (64-bit if values are large).</li>
+    <li>Follow-up: Car Fleet II (LeetCode 1776) asks when each car collides; it uses a monotonic stack on the cars ahead with collision times.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="remove-k-digits" data-level="medium" data-pattern="Monotonic increasing stack, greedy"
+     data-sig="string removeKdigits(string num, int k)">
+<h3>Remove K Digits <small class="dim">(LeetCode 402)</small></h3>
+<p>Given a non-negative integer as a string <code>num</code> (no leading zeros unless it is <code>"0"</code>) and an integer <code>k</code> (at most the length of num), remove exactly <code>k</code> digits so the remaining number is as small as possible. Keep the order of the remaining digits. Return it without leading zeros, and return <code>"0"</code> if nothing is left.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": ["1432219", 3], "out": "1219", "why": "Remove 4, 3 and one 2."},
+ {"in": ["10200", 1], "out": "200", "why": "Removing 1 leaves 0200, which is 200 without the leading zero."},
+ {"in": ["10", 2], "out": "0"},
+ {"in": ["9", 1], "out": "0"},
+ {"in": ["112", 1], "out": "11"},
+ {"in": ["12345", 2], "out": "123"},
+ {"in": ["54321", 2], "out": "321"},
+ {"in": ["100", 1], "out": "0"},
+ {"in": ["1234567890", 9], "out": "0"},
+ {"in": ["10001", 1], "out": "1"}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function removeKdigits(num, k) {
+  const stack = []; // digits kept so far, non-decreasing
+  for (const d of num) {
+    while (k > 0 && stack.length && stack[stack.length - 1] > d) {
+      stack.pop(); // a smaller digit can move left: better number
+      k--;
+    }
+    stack.push(d);
+  }
+  while (k > 0) { stack.pop(); k--; } // still need removals: cut the end
+  let i = 0;
+  while (i < stack.length - 1 && stack[i] === '0') i++; // strip leading zeros
+  return stack.slice(i).join('') || '0';
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    string removeKdigits(string num, int k) {
+        string st; // digits kept so far, non-decreasing
+        for (char d : num) {
+            while (k > 0 && !st.empty() && st.back() > d) {
+                st.pop_back();
+                k--;
+            }
+            st.push_back(d);
+        }
+        while (k > 0 && !st.empty()) { st.pop_back(); k--; } // cut the end
+        size_t i = 0;
+        while (i + 1 < st.size() && st[i] == '0') i++;         // strip leading zeros
+        string res = st.substr(i);
+        return res.empty() ? "0" : res;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Compare <code>1432</code> without the 4 and without the 3. Which position matters most for making a number small?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Scan left to right. While you still may remove digits and the last kept digit is bigger than the current one, remove the last kept digit. Use a stack for the kept digits. If removals are left at the end, cut from the end.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>A number is smaller when its leftmost digits are smaller. If a digit is followed by a smaller digit, deleting the bigger one lets the smaller one move left, which is always the best use of a deletion at that point. After this, the kept digits never decrease (a monotonic increasing stack). If deletions remain, the largest digits are at the end, so cut the tail.</p>
+  <h4>Brute force first</h4><p>Try every way to choose k digits to delete: C(n, k) options, exponential. A slightly better brute force deletes one digit k times, each time trying all n positions: O(k × n²). The stack is O(n).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>For each digit d: while <code>k &gt; 0</code> and the top is greater than d, pop and decrease k. Push d.</li>
+    <li>While <code>k &gt; 0</code>, pop from the end.</li>
+    <li>Skip leading zeros (keep at least one digit). Return the rest, or <code>"0"</code> if empty.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: num = &quot;1432219&quot;, k = 3" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function removeKdigits(num, k) {","  const stack = []; // digits kept so far, non-decreasing","  for (const d of num) {","    while (k > 0 && stack.length && stack[stack.length - 1] > d) {","      stack.pop(); // a smaller digit can move left: better number","      k--;","    }","    stack.push(d);","  }","  while (k > 0) { stack.pop(); k--; } // still need removals: cut the end","  let i = 0;","  while (i < stack.length - 1 && stack[i] === '0') i++; // strip leading zeros","  return stack.slice(i).join('') || '0';","}"],
+  "steps": [
+    {"line":2,"arrays":{"num":"1432219","stack (bottom→top)":[]},"vars":{"k":3},"note":"Greedy: the leftmost digits matter most. Whenever a smaller digit arrives and the top digit is bigger, removing the top makes the number smaller."},
+    {"line":8,"arrays":{"stack (bottom→top)":["1"]},"ptr":{"num":{"i":0}},"hi":{"num":[0]},"vars":{"k":3},"note":"Push '1'."},
+    {"line":8,"arrays":{"stack (bottom→top)":["1","4"]},"ptr":{"num":{"i":1}},"hi":{"num":[1]},"vars":{"k":3},"note":"Push '4'. The top '1' is not bigger, so nothing to remove."},
+    {"line":5,"arrays":{"stack (bottom→top)":["1"]},"ptr":{"num":{"i":2}},"hi":{"num":[2]},"vars":{"k":2},"note":"'3' is smaller than top '4'. Remove it so '3' moves left. k = 2."},
+    {"line":8,"arrays":{"stack (bottom→top)":["1","3"]},"ptr":{"num":{"i":2}},"hi":{"num":[2]},"vars":{"k":2},"note":"Push '3'."},
+    {"line":5,"arrays":{"stack (bottom→top)":["1"]},"ptr":{"num":{"i":3}},"hi":{"num":[3]},"vars":{"k":1},"note":"'2' is smaller than top '3'. Remove it so '2' moves left. k = 1."},
+    {"line":8,"arrays":{"stack (bottom→top)":["1","2"]},"ptr":{"num":{"i":3}},"hi":{"num":[3]},"vars":{"k":1},"note":"Push '2'."},
+    {"line":8,"arrays":{"stack (bottom→top)":["1","2","2"]},"ptr":{"num":{"i":4}},"hi":{"num":[4]},"vars":{"k":1},"note":"Push '2'. The top '2' is not bigger, so nothing to remove."},
+    {"line":5,"arrays":{"stack (bottom→top)":["1","2"]},"ptr":{"num":{"i":5}},"hi":{"num":[5]},"vars":{"k":0},"note":"'1' is smaller than top '2'. Remove it so '1' moves left. k = 0."},
+    {"line":8,"arrays":{"stack (bottom→top)":["1","2","1"]},"ptr":{"num":{"i":5}},"hi":{"num":[5]},"vars":{"k":0},"note":"Push '1'."},
+    {"line":8,"arrays":{"stack (bottom→top)":["1","2","1","9"]},"ptr":{"num":{"i":6}},"hi":{"num":[6]},"vars":{"k":0},"note":"k is 0, no more removals allowed. Keep '9'."},
+    {"line":13,"ok":{"stack (bottom→top)":[0,1,2,3]},"vars":{"k":0,"result":"\"1219\""},"note":"k reached 0 and there are no leading zeros. Answer \"1219\"."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): each digit is pushed and popped at most once. Space O(n) for the stack.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Already increasing (<code>"12345"</code>): no pops during the scan, so remove the last k digits.</li>
+    <li>Leading zeros after removal (<code>"10200"</code> → <code>"0200"</code> → <code>"200"</code>).</li>
+    <li>Everything removed, or only zeros left: return <code>"0"</code>, not <code>""</code>.</li>
+    <li>Equal digits (<code>"112"</code>): do not pop on equality; popping a 1 for a 1 changes nothing and wastes a removal.</li>
+    <li>Follow-up: Remove Duplicate Letters (LeetCode 316) uses the same increasing stack, plus a "last occurrence" check before popping.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>In Daily Temperatures, why do we stop popping at the first day that is not colder?</summary>
+  <p>The stack is decreasing from bottom to top. If the top is at least as warm as today, everything below it is even warmer (or equal), so today cannot be the answer for any of them. Stopping there is both correct and what keeps the algorithm O(n).</p>
+  <details class="cross"><summary>What breaks if you use a queue instead of a stack?</summary><p>The day that can be answered first is the most recent colder day, not the oldest one. With a queue the oldest waiting day is at the front; it may be warm and block younger, colder days that today could answer. LIFO order is what makes the waiting days sorted.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Remove K Digits is greedy. How do you argue the greedy choice is safe?</summary>
+  <p>Exchange argument: take the first position where a digit is followed by a smaller digit (<code>num[i] &gt; num[i+1]</code>). Any solution that keeps <code>num[i]</code> and removes something later produces, at position i, a digit greater than or equal to what removing <code>num[i]</code> produces (removing it puts the smaller <code>num[i+1]</code> there). So removing <code>num[i]</code> is never worse. Repeating this argument k times gives the stack algorithm; if no such position exists, the digits are non-decreasing and removing from the end is best.</p>
+  <details class="cross"><summary>Why does the stack not need to restart from the beginning after each removal?</summary><p>Everything below the top is already non-decreasing, so after a pop the only new adjacent pair to check is (new top, current digit). The <code>while</code> loop checks exactly that.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Next greater: decreasing stack, pop on <code>top &lt; cur</code>, the popped element's answer is <code>cur</code>.</li>
+  <li>Need distances: store indices and use <code>i - j</code>.</li>
+  <li>Circular array: loop <code>2n</code> times with <code>i = k % n</code>, push only in the first lap.</li>
+  <li>Different array asks the questions: build a value → answer map first.</li>
+  <li>Car fleet: sort by position from the target, push arrival time only if it is greater than the top.</li>
+  <li>Smallest number after k removals: increasing stack, pop while top &gt; d and k &gt; 0, then trim the tail and leading zeros.</li>
+</ul></div>
+
+<h2>Monotonic stack: spans and areas</h2>
+
+<p>The second family uses the monotonic stack to measure <b>how far</b> something reaches. For a bar of a histogram, the widest rectangle of its height stretches left until the previous smaller bar and right until the next smaller bar. A monotonic increasing stack gives both limits at the moment the bar is popped: the current index is the right limit, and the new top is the left limit. A "span" (how many consecutive days up to today had a price not above today's) is the same idea looking left, and can be computed online by merging the spans of popped entries.</p>
+
+<figure class="fig">
+  <svg viewBox="0 0 640 230" width="640" role="img" aria-label="Histogram 2,1,5,6,2,3 with the largest rectangle of height 5 over bars 2 and 3">
+    <line class="svg-line" x1="30" y1="200" x2="420" y2="200"/>
+    <rect class="svg-box" x="40" y="140" width="50" height="60"/><text class="svg-txt" x="65" y="220" text-anchor="middle">2</text>
+    <rect class="svg-box" x="100" y="170" width="50" height="30"/><text class="svg-txt" x="125" y="220" text-anchor="middle">1</text>
+    <rect class="svg-ok" x="160" y="50" width="50" height="150"/><text class="svg-txt" x="185" y="220" text-anchor="middle">5</text>
+    <rect class="svg-ok" x="220" y="20" width="50" height="180"/><text class="svg-txt" x="245" y="220" text-anchor="middle">6</text>
+    <rect class="svg-box" x="280" y="140" width="50" height="60"/><text class="svg-txt" x="305" y="220" text-anchor="middle">2</text>
+    <rect class="svg-box" x="340" y="110" width="50" height="90"/><text class="svg-txt" x="365" y="220" text-anchor="middle">3</text>
+    <rect class="svg-acc pulse" x="160" y="50" width="110" height="150" fill-opacity="0.35"/>
+    <text class="svg-txt" x="215" y="40" text-anchor="middle">area 5 × 2 = 10</text>
+    <text class="svg-dim" x="440" y="70">For bar 5 (index 2):</text>
+    <text class="svg-dim" x="440" y="95">previous smaller = index 1</text>
+    <text class="svg-dim" x="440" y="120">next smaller = index 4</text>
+    <text class="svg-dim" x="440" y="145">width = 4 − 1 − 1 = 2</text>
+  </svg>
+  <figcaption>Each bar's best rectangle is bounded by the nearest smaller bar on each side.</figcaption>
+</figure>
+
+<div class="problem" data-id="online-stock-span" data-level="medium" data-pattern="Monotonic stack with merged spans (online)"
+     data-design="StockSpanner(); int next(int price)">
+<h3>Online Stock Span <small class="dim">(LeetCode 901)</small></h3>
+<p>Design <code>StockSpanner</code>. Prices arrive one per day through <code>next(price)</code>. For each price, return its <b>span</b>: the number of consecutive days, ending today and going backwards, on which the price was less than or equal to today's price (today counts, so the span is at least 1).</p>
+<script type="application/json" data-kind="tests">[
+ {"ops": ["StockSpanner","next","next","next","next","next","next","next"], "args": [[],[100],[80],[60],[70],[60],[75],[85]], "out": [null,1,1,1,2,1,4,6], "why": "75 covers 60, 70, 60 and itself: 4. 85 covers everything after 100: 6."},
+ {"ops": ["StockSpanner","next","next","next"], "args": [[],[5],[5],[5]], "out": [null,1,2,3], "why": "Equal prices count, so the span grows."},
+ {"ops": ["StockSpanner","next"], "args": [[],[10]], "out": [null,1]},
+ {"ops": ["StockSpanner","next","next","next","next"], "args": [[],[1],[2],[3],[4]], "out": [null,1,2,3,4]},
+ {"ops": ["StockSpanner","next","next","next","next"], "args": [[],[4],[3],[2],[1]], "out": [null,1,1,1,1]},
+ {"ops": ["StockSpanner","next","next","next","next","next"], "args": [[],[31],[41],[48],[59],[79]], "out": [null,1,2,3,4,5]},
+ {"ops": ["StockSpanner","next","next","next","next","next","next"], "args": [[],[28],[14],[28],[35],[46],[53]], "out": [null,1,1,3,4,5,6]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+class StockSpanner {
+  constructor() {
+    this.stack = []; // [price, span], prices strictly decreasing
+  }
+  next(price) {
+    let span = 1; // today
+    while (this.stack.length && this.stack[this.stack.length - 1][0] <= price) {
+      span += this.stack.pop()[1]; // absorb the days it covered
+    }
+    this.stack.push([price, span]);
+    return span;
+  }
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class StockSpanner {
+    vector<pair<int, int>> st; // {price, span}, prices strictly decreasing
+public:
+    StockSpanner() {}
+    int next(int price) {
+        int span = 1; // today
+        while (!st.empty() && st.back().first <= price) {
+            span += st.back().second; // absorb the days it covered
+            st.pop_back();
+        }
+        st.push_back({price, span});
+        return span;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The span ends at the previous day with a strictly <b>greater</b> price. That is "previous greater element".</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Prices arrive one by one, so keep a stack of <code>[price, span]</code>. Pop every entry with price ≤ today and add its span to today's span. Push today.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Once a higher or equal price arrives, the lower days before it can never stop a future span on their own: any future span that reaches them must first pass today, which is at least as high. So we merge those days into today's entry, recording how many days today now covers. The stack then holds only "walls" of strictly decreasing prices.</p>
+  <h4>Brute force first</h4><p>Store all prices; for each new price, walk back while the price is ≤ today. A falling-then-rising sequence makes this O(n) per call, O(n²) total.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>span = 1</code>.</li>
+    <li>While the top price ≤ today's price: pop it and add its span.</li>
+    <li>Push <code>[price, span]</code> and return span.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: next() called with 100, 80, 60, 70, 60, 75, 85" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["class StockSpanner {","  constructor() {","    this.stack = []; // [price, span], prices strictly decreasing","  }","  next(price) {","    let span = 1; // today","    while (this.stack.length && this.stack[this.stack.length - 1][0] <= price) {","      span += this.stack.pop()[1]; // absorb the days it covered","    }","    this.stack.push([price, span]);","    return span;","  }","}"],
+  "steps": [
+    {"line":3,"arrays":{"prices":[100,80,60,70,60,75,85],"stack (bottom→top)":[]},"note":"Each stack entry is a price with the number of days it already covers. A cheaper or equal day hidden under a higher price is merged into it."},
+    {"line":11,"arrays":{"stack (bottom→top)":["100 (span 1)"]},"ptr":{"prices":{"i":0}},"hi":{"prices":[0]},"ok":{"stack (bottom→top)":[0]},"vars":{"span":1},"note":"next(100): the top price is higher, so the span is just today. Push [100, 1] and return 1."},
+    {"line":11,"arrays":{"stack (bottom→top)":["100 (span 1)","80 (span 1)"]},"ptr":{"prices":{"i":1}},"hi":{"prices":[1]},"ok":{"stack (bottom→top)":[1]},"vars":{"span":1},"note":"next(80): the top price is higher, so the span is just today. Push [80, 1] and return 1."},
+    {"line":11,"arrays":{"stack (bottom→top)":["100 (span 1)","80 (span 1)","60 (span 1)"]},"ptr":{"prices":{"i":2}},"hi":{"prices":[2]},"ok":{"stack (bottom→top)":[2]},"vars":{"span":1},"note":"next(60): the top price is higher, so the span is just today. Push [60, 1] and return 1."},
+    {"line":8,"arrays":{"stack (bottom→top)":["100 (span 1)","80 (span 1)"]},"ptr":{"prices":{"i":3}},"hi":{"prices":[3]},"vars":{"span":2},"note":"next(70): pop 60 (span 1). Those days are all ≤ 70, so their spans add up: span = 1 + 1 = 2."},
+    {"line":11,"arrays":{"stack (bottom→top)":["100 (span 1)","80 (span 1)","70 (span 2)"]},"ptr":{"prices":{"i":3}},"hi":{"prices":[3]},"ok":{"stack (bottom→top)":[2]},"vars":{"span":2},"note":"Push [70, 2] and return 2."},
+    {"line":11,"arrays":{"stack (bottom→top)":["100 (span 1)","80 (span 1)","70 (span 2)","60 (span 1)"]},"ptr":{"prices":{"i":4}},"hi":{"prices":[4]},"ok":{"stack (bottom→top)":[3]},"vars":{"span":1},"note":"next(60): the top price is higher, so the span is just today. Push [60, 1] and return 1."},
+    {"line":8,"arrays":{"stack (bottom→top)":["100 (span 1)","80 (span 1)"]},"ptr":{"prices":{"i":5}},"hi":{"prices":[5]},"vars":{"span":4},"note":"next(75): pop 60 (span 1), 70 (span 2). Those days are all ≤ 75, so their spans add up: span = 1 + 1 + 2 = 4."},
+    {"line":11,"arrays":{"stack (bottom→top)":["100 (span 1)","80 (span 1)","75 (span 4)"]},"ptr":{"prices":{"i":5}},"hi":{"prices":[5]},"ok":{"stack (bottom→top)":[2]},"vars":{"span":4},"note":"Push [75, 4] and return 4."},
+    {"line":8,"arrays":{"stack (bottom→top)":["100 (span 1)"]},"ptr":{"prices":{"i":6}},"hi":{"prices":[6]},"vars":{"span":6},"note":"next(85): pop 75 (span 4), 80 (span 1). Those days are all ≤ 85, so their spans add up: span = 1 + 4 + 1 = 6."},
+    {"line":11,"arrays":{"stack (bottom→top)":["100 (span 1)","85 (span 6)"]},"ptr":{"prices":{"i":6}},"hi":{"prices":[6]},"ok":{"stack (bottom→top)":[1]},"vars":{"span":6},"note":"Push [85, 6] and return 6."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>O(1) amortised per call: each price is pushed once and popped at most once. Space O(n) in the worst case (strictly falling prices).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Equal prices are included in the span, so pop on <code>&lt;=</code>, not <code>&lt;</code>.</li>
+    <li>The very first call has an empty stack: span 1.</li>
+    <li>Follow-up: same idea offline over an array: store indices and compute <code>span = i - previousGreaterIndex</code>, with -1 when there is no previous greater value.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="largest-rectangle-in-histogram" data-level="hard" data-pattern="Monotonic increasing stack: area on pop"
+     data-sig="int largestRectangleArea(vector&lt;int&gt;&amp; heights)">
+<h3>Largest Rectangle in Histogram <small class="dim">(LeetCode 84)</small></h3>
+<p>The array <code>heights</code> describes a histogram: bar i has width 1 and height <code>heights[i]</code> (0 or more). Return the area of the largest rectangle that fits entirely inside the histogram (it must sit on the base line and be made of whole bars). Up to 10<sup>5</sup> bars.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [[2,1,5,6,2,3]], "out": 10, "why": "Height 5 over bars 2 and 3: 5 × 2 = 10."},
+ {"in": [[2,4]], "out": 4, "why": "Either the 4 alone, or height 2 over both bars."},
+ {"in": [[1]], "out": 1},
+ {"in": [[0]], "out": 0},
+ {"in": [[2,2,2]], "out": 6},
+ {"in": [[5,4,3,2,1]], "out": 9},
+ {"in": [[1,2,3,4,5]], "out": 9},
+ {"in": [[6,2,5,4,5,1,6]], "out": 12},
+ {"in": [[0,9]], "out": 9},
+ {"in": [[2,1,2]], "out": 3}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function largestRectangleArea(heights) {
+  const stack = []; // indices, heights increasing
+  let best = 0;
+  for (let i = 0; i <= heights.length; i++) {
+    const h = i === heights.length ? 0 : heights[i]; // 0 flushes the stack
+    while (stack.length && heights[stack[stack.length - 1]] >= h) {
+      const height = heights[stack.pop()];
+      const left = stack.length ? stack[stack.length - 1] : -1;
+      best = Math.max(best, height * (i - left - 1));
+    }
+    stack.push(i);
+  }
+  return best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int largestRectangleArea(vector<int>& heights) {
+        int n = heights.size(), best = 0;
+        stack<int> st; // indices, heights increasing
+        for (int i = 0; i <= n; i++) {
+            int h = (i == n) ? 0 : heights[i]; // 0 at the end flushes the stack
+            while (!st.empty() && heights[st.top()] >= h) {
+                int height = heights[st.top()];
+                st.pop();
+                int left = st.empty() ? -1 : st.top();
+                best = max(best, height * (i - left - 1));
+            }
+            st.push(i);
+        }
+        return best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Fix one bar as the shortest bar of the rectangle. How far left and right can the rectangle extend? Until the first strictly smaller bar on each side.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep an increasing stack of indices. When bar i is lower than the top, pop the top: i is its right limit, the new top is its left limit, width = <code>i - left - 1</code>. Add a height-0 bar at the end so every bar gets popped.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The best rectangle uses some bar as its shortest bar. For bar j that rectangle spans from just after the previous smaller bar to just before the next smaller bar. An increasing stack discovers both at once: bar j is popped exactly when the next smaller (or equal) bar i arrives, and the bar under j on the stack is the previous smaller (or equal) bar. Every bar that sat between them was popped earlier, which only happens to bars at least as tall as j, so the rectangle of height <code>heights[j]</code> covers all of them.</p>
+  <h4>Brute force first</h4><p>For every pair (l, r), the rectangle height is the minimum of <code>heights[l..r]</code>. Extending r while tracking the running minimum gives O(n²). With 10<sup>5</sup> bars that is 10<sup>10</sup> steps: too slow.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Loop i from 0 to n, using height 0 at i = n (the sentinel).</li>
+    <li>While the top bar's height ≥ the current height: pop it as <code>height</code>; <code>left</code> = new top, or -1 if empty; area = <code>height × (i - left - 1)</code>; update best.</li>
+    <li>Push i.</li>
+    <li>Return best.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: heights = [2,1,5,6,2,3]" data-speed="1900">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function largestRectangleArea(heights) {","  const stack = []; // indices, heights increasing","  let best = 0;","  for (let i = 0; i <= heights.length; i++) {","    const h = i === heights.length ? 0 : heights[i]; // 0 flushes the stack","    while (stack.length && heights[stack[stack.length - 1]] >= h) {","      const height = heights[stack.pop()];","      const left = stack.length ? stack[stack.length - 1] : -1;","      best = Math.max(best, height * (i - left - 1));","    }","    stack.push(i);","  }","  return best;","}"],
+  "steps": [
+    {"line":3,"arrays":{"heights":[2,1,5,6,2,3],"stack (bottom→top) (indices)":[]},"vars":{"best":0},"note":"Keep bar indices with increasing heights. When a lower bar arrives, each taller bar on the stack has found its right limit, and the bar below it on the stack is its left limit."},
+    {"line":11,"arrays":{"stack (bottom→top) (indices)":[0]},"ptr":{"heights":{"i":0}},"hi":{"heights":[0]},"vars":{"h":2,"best":0},"note":"Push bar 0 (h = 2). Heights on the stack: 2."},
+    {"line":9,"arrays":{"stack (bottom→top) (indices)":[]},"ptr":{"heights":{"i":1,"left":-1}},"ok":{"heights":[0]},"bad":{"heights":[0]},"vars":{"h":1,"best":2},"note":"Bar 1 (h = 1) is not taller than bar 0 (2). Pop 0: its rectangle spans from left = -1 to i = 1 (exclusive), width 1, area 2 × 1 = 2."},
+    {"line":11,"arrays":{"stack (bottom→top) (indices)":[1]},"ptr":{"heights":{"i":1}},"hi":{"heights":[1]},"vars":{"h":1,"best":2},"note":"Push bar 1 (h = 1). Heights on the stack: 1."},
+    {"line":11,"arrays":{"stack (bottom→top) (indices)":[1,2]},"ptr":{"heights":{"i":2}},"hi":{"heights":[2]},"vars":{"h":5,"best":2},"note":"Push bar 2 (h = 5). Heights on the stack: 1 < 5."},
+    {"line":11,"arrays":{"stack (bottom→top) (indices)":[1,2,3]},"ptr":{"heights":{"i":3}},"hi":{"heights":[3]},"vars":{"h":6,"best":2},"note":"Push bar 3 (h = 6). Heights on the stack: 1 < 5 < 6."},
+    {"line":9,"arrays":{"stack (bottom→top) (indices)":[1,2]},"ptr":{"heights":{"i":4,"left":2}},"ok":{"heights":[3]},"bad":{"heights":[3]},"vars":{"h":2,"best":6},"note":"Bar 4 (h = 2) is not taller than bar 3 (6). Pop 3: its rectangle spans from left = 2 to i = 4 (exclusive), width 1, area 6 × 1 = 6."},
+    {"line":9,"arrays":{"stack (bottom→top) (indices)":[1]},"ptr":{"heights":{"i":4,"left":1}},"ok":{"heights":[2,3]},"bad":{"heights":[2]},"vars":{"h":2,"best":10},"note":"Bar 4 (h = 2) is not taller than bar 2 (5). Pop 2: its rectangle spans from left = 1 to i = 4 (exclusive), width 2, area 5 × 2 = 10."},
+    {"line":11,"arrays":{"stack (bottom→top) (indices)":[1,4]},"ptr":{"heights":{"i":4}},"hi":{"heights":[4]},"vars":{"h":2,"best":10},"note":"Push bar 4 (h = 2). Heights on the stack: 1 < 2."},
+    {"line":11,"arrays":{"stack (bottom→top) (indices)":[1,4,5]},"ptr":{"heights":{"i":5}},"hi":{"heights":[5]},"vars":{"h":3,"best":10},"note":"Push bar 5 (h = 3). Heights on the stack: 1 < 2 < 3."},
+    {"line":9,"arrays":{"stack (bottom→top) (indices)":[1,4]},"ptr":{"heights":{"i":6,"left":4}},"ok":{"heights":[5]},"bad":{"heights":[5]},"vars":{"h":0,"best":10},"note":"End sentinel h = 0 is not taller than bar 5 (3). Pop 5: its rectangle spans from left = 4 to i = 6 (exclusive), width 1, area 3 × 1 = 3."},
+    {"line":9,"arrays":{"stack (bottom→top) (indices)":[1]},"ptr":{"heights":{"i":6,"left":1}},"ok":{"heights":[2,3,4,5]},"bad":{"heights":[4]},"vars":{"h":0,"best":10},"note":"End sentinel h = 0 is not taller than bar 4 (2). Pop 4: its rectangle spans from left = 1 to i = 6 (exclusive), width 4, area 2 × 4 = 8."},
+    {"line":9,"arrays":{"stack (bottom→top) (indices)":[]},"ptr":{"heights":{"i":6,"left":-1}},"ok":{"heights":[0,1,2,3,4,5]},"bad":{"heights":[1]},"vars":{"h":0,"best":10},"note":"End sentinel h = 0 is not taller than bar 1 (1). Pop 1: its rectangle spans from left = -1 to i = 6 (exclusive), width 6, area 1 × 6 = 6."},
+    {"line":13,"vars":{"h":null,"best":10},"note":"The sentinel 0 at i = 6 flushed every bar. Largest area: 10 (bars 2 and 3, height 5, width 2)."}
+  ]
+}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): every index is pushed and popped once. Space O(n) for the stack.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Without the sentinel, an increasing histogram (<code>[1,2,3,4,5]</code>) never pops and you return 0. The extra height-0 step flushes everything.</li>
+    <li>Equal heights: popping on <code>&gt;=</code> computes a too-short width for the first of two equal bars, but the last equal bar popped gets the full width, so the maximum is still right.</li>
+    <li>An empty stack after popping means no smaller bar exists to the left, so the rectangle starts at index 0 (<code>left = -1</code>).</li>
+    <li>Follow-up: Maximal Rectangle (LeetCode 85) in a 0/1 matrix: for each row build a histogram of consecutive 1s above and run this algorithm on it, O(rows × cols).</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="senior">
+  <summary>In Largest Rectangle, why is the element under the popped bar its "previous smaller" bar?</summary>
+  <p>Let t be the index under j on the stack, so <code>t &lt; j</code> and <code>height[t] ≤ height[j]</code>. Take any index k with <code>t &lt; k &lt; j</code>. It was pushed after t, yet j now sits directly on t, so k was popped no later than when j arrived, by some bar p with <code>k &lt; p ≤ j</code> and <code>height[p] ≤ height[k]</code>. If p is j, then <code>height[k] ≥ height[j]</code>. Otherwise p also lies between t and j and is closer to j, so by the same argument <code>height[p] ≥ height[j]</code>, and again <code>height[k] ≥ height[j]</code>. So every bar strictly between t and j is at least as tall as j, and the rectangle of height <code>height[j]</code> extends over all of them. The left limit is t.</p>
+  <details class="cross"><summary>So why "≤" and not strictly smaller?</summary><p>With equal heights the new top may have the same height as j. Then j's computed width is too small, but the equal bar on the stack will be popped later and computes the full width. The maximum is still correct, which is what the problem asks for.</p></details>
+  <details class="cross"><summary>How would you compute both limits explicitly instead?</summary><p>Two passes: one left-to-right monotonic stack for "previous smaller index" into array L, one right-to-left for "next smaller index" into array R, then area = <code>h[i] × (R[i] - L[i] - 1)</code>. Same O(n), easier to explain, twice the code.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Span = distance back to the previous greater value. Online: stack of <code>[price, span]</code>, pop on ≤ and add spans.</li>
+  <li>Histogram: increasing stack of indices; on pop, right limit = i, left limit = new top (or -1).</li>
+  <li>Area on pop = <code>height × (i - left - 1)</code>.</li>
+  <li>A sentinel height 0 at the end flushes the stack.</li>
+  <li>Every index pushed once, popped once: O(n).</li>
+</ul></div>
+
+<h2>Monotonic deque</h2>
+
+<p>A monotonic stack answers "next greater" for a growing prefix. When the question is about a <b>sliding window</b> (the maximum of every k consecutive elements), old elements must also leave from the other end once they fall out of the window. A <b>deque</b> supports both: pop from the back to keep the values decreasing, pop from the front when the front index is outside the window. The front is then always the window maximum.</p>
+
+<div class="analogy"><p>A queue of job candidates ordered by skill, where each candidate has a contract that ends after k days. When a stronger candidate joins, every weaker candidate who joined earlier is let go (they will never be the best again, and they leave sooner). The best candidate is at the front, until their contract ends.</p></div>
+
+<div class="trace" data-title="Template dry run: window maximum of [1, 3, -1, -3, 5, 3, 6], k = 3" data-speed="1700">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function maxSlidingWindow(nums, k) {","  const dq = []; // indices, values decreasing front→back","  const res = [];","  for (let i = 0; i < nums.length; i++) {","    if (dq.length && dq[0] <= i - k) dq.shift();        // front left the window","    while (dq.length && nums[dq[dq.length - 1]] <= nums[i]) dq.pop(); // useless now","    dq.push(i);","    if (i >= k - 1) res.push(nums[dq[0]]);              // front is the max","  }","  return res;","}"],
+  "steps": [
+    {"line":2,"arrays":{"nums":[1,3,-1,-3,5,3,6],"deque (front→back, indices)":[],"res":[]},"vars":{"k":3},"note":"The deque holds indices of values that could still become a window maximum. Their values decrease from front to back, so the front is always the current maximum."},
+    {"line":7,"arrays":{"deque (front→back, indices)":[0]},"ptr":{"nums":{"i":0}},"dim":{"nums":[1,2,3,4,5,6]},"note":"Push index 0. The first window is not full yet (need 3 elements), so no answer."},
+    {"line":6,"arrays":{"deque (front→back, indices)":[]},"ptr":{"nums":{"i":1}},"bad":{"nums":[0]},"dim":{"nums":[2,3,4,5,6]},"note":"nums[1] = 3 is at least as big as 1. Those values are older and smaller, so they can never be a maximum again. Pop them from the back."},
+    {"line":7,"arrays":{"deque (front→back, indices)":[1]},"ptr":{"nums":{"i":1}},"dim":{"nums":[2,3,4,5,6]},"note":"Push index 1. The first window is not full yet (need 3 elements), so no answer."},
+    {"line":8,"arrays":{"deque (front→back, indices)":[1,2],"res":[3]},"ptr":{"nums":{"i":2,"max":1}},"ok":{"nums":[1]},"dim":{"nums":[3,4,5,6]},"note":"Push index 2. The window [0..2] is full, and the front index 1 holds its maximum 3."},
+    {"line":8,"arrays":{"deque (front→back, indices)":[1,2,3],"res":[3,3]},"ptr":{"nums":{"i":3,"max":1}},"ok":{"nums":[1]},"dim":{"nums":[0,4,5,6]},"note":"Push index 3. The window [1..3] is full, and the front index 1 holds its maximum 3."},
+    {"line":5,"arrays":{"deque (front→back, indices)":[2,3]},"ptr":{"nums":{"i":4}},"bad":{"nums":[1]},"dim":{"nums":[0,1,5,6]},"note":"i = 4: the window is now [2..4]. Front index 1 is outside it, so remove it from the front."},
+    {"line":6,"arrays":{"deque (front→back, indices)":[]},"ptr":{"nums":{"i":4}},"bad":{"nums":[3,2]},"dim":{"nums":[0,1,5,6]},"note":"nums[4] = 5 is at least as big as -3, -1. Those values are older and smaller, so they can never be a maximum again. Pop them from the back."},
+    {"line":8,"arrays":{"deque (front→back, indices)":[4],"res":[3,3,5]},"ptr":{"nums":{"i":4,"max":4}},"ok":{"nums":[4]},"dim":{"nums":[0,1,5,6]},"note":"Push index 4. The window [2..4] is full, and the front index 4 holds its maximum 5."},
+    {"line":8,"arrays":{"deque (front→back, indices)":[4,5],"res":[3,3,5,5]},"ptr":{"nums":{"i":5,"max":4}},"ok":{"nums":[4]},"dim":{"nums":[0,1,2,6]},"note":"Push index 5. The window [3..5] is full, and the front index 4 holds its maximum 5."},
+    {"line":6,"arrays":{"deque (front→back, indices)":[]},"ptr":{"nums":{"i":6}},"bad":{"nums":[5,4]},"dim":{"nums":[0,1,2,3]},"note":"nums[6] = 6 is at least as big as 3, 5. Those values are older and smaller, so they can never be a maximum again. Pop them from the back."},
+    {"line":8,"arrays":{"deque (front→back, indices)":[6],"res":[3,3,5,5,6]},"ptr":{"nums":{"i":6,"max":6}},"ok":{"nums":[6]},"dim":{"nums":[0,1,2,3]},"note":"Push index 6. The window [4..6] is full, and the front index 6 holds its maximum 6."},
+    {"line":10,"ok":{"res":[0,1,2,3,4]},"note":"Every index enters and leaves the deque at most once, so the whole scan is O(n), not O(n·k)."}
+  ]
+}</script>
+</div>
+
+<pre><code class="lang-js">function maxSlidingWindow(nums, k) {
+  const dq = new Array(nums.length); // indices; head/tail pointers avoid O(n) shift()
+  let head = 0, tail = 0;
+  const res = [];
+  for (let i = 0; i &lt; nums.length; i++) {
+    if (head &lt; tail &amp;&amp; dq[head] &lt;= i - k) head++;                   // front left the window
+    while (head &lt; tail &amp;&amp; nums[dq[tail - 1]] &lt;= nums[i]) tail--;    // drop smaller, older
+    dq[tail++] = i;
+    if (i &gt;= k - 1) res.push(nums[dq[head]]);
+  }
+  return res;
+}</code></pre>
+<pre><code class="lang-cpp">vector&lt;int&gt; maxSlidingWindow(vector&lt;int&gt;&amp; nums, int k) {
+    deque&lt;int&gt; dq; // indices, values decreasing front to back
+    vector&lt;int&gt; res;
+    for (int i = 0; i &lt; (int)nums.size(); i++) {
+        if (!dq.empty() &amp;&amp; dq.front() &lt;= i - k) dq.pop_front();
+        while (!dq.empty() &amp;&amp; nums[dq.back()] &lt;= nums[i]) dq.pop_back();
+        dq.push_back(i);
+        if (i &gt;= k - 1) res.push_back(nums[dq.front()]);
+    }
+    return res;
+}</code></pre>
+<p>Time O(n): each index enters and leaves the deque once. Space O(k): the deque never holds more than one window. This is LeetCode 239 (Sliding Window Maximum), drilled on the <a href="03-sliding-window.html">Sliding Window page</a>. The same deque also powers "longest subarray where max − min ≤ limit" (LeetCode 1438, two deques: one for max, one for min) and "shortest subarray with sum at least K" (LeetCode 862, an increasing deque of prefix sums).</p>
+
+<details class="qa" data-level="mid">
+  <summary>Why not use a heap for the sliding window maximum?</summary>
+  <p>A max-heap gives the maximum, but removing an element that leaves the window is O(k) to find (or you use lazy deletion: keep <code>[value, index]</code> and discard the top while its index is out of the window). That gives O(n log n). The deque is O(n) and simpler once you know it.</p>
+  <details class="cross"><summary>When is the heap still the better choice?</summary><p>When the window is not a contiguous range that slides in one direction, for example when arbitrary elements can be removed, or when you need the k-th largest rather than the largest. The deque only works because elements leave in the same order they arrived.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Why do we pop from the back on <code>&lt;=</code> and not only on <code>&lt;</code>?</summary>
+  <p>An older element equal to the new one can never be the unique answer: the new one is just as big and stays in the window longer. Popping it keeps the deque smaller. Using <code>&lt;</code> is also correct (equal values both stay), it just keeps extra entries.</p>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Deque = monotonic stack + removal of expired indices from the front.</li>
+  <li>Order of steps: expire front, pop smaller from back, push i, read front.</li>
+  <li>Store indices so you can tell when the front left the window (<code>front &lt;= i - k</code>).</li>
+  <li>O(n) time, O(k) space. A heap would be O(n log n).</li>
+  <li>Min of window: keep the deque increasing instead.</li>
+</ul></div>
+
+<h2>Pattern recognition drill</h2>
+
+<p>Read each short problem and pick the pattern before looking at the answer.</p>
+
+<div class="quiz">
+  <p>For each building in a row, find how many buildings to its right it can see over before a taller or equal building blocks the view.</p>
+  <ul><li>Two pointers</li><li data-correct>Monotonic stack (next greater or equal)</li><li>Min stack</li><li>Queue (BFS)</li></ul>
+  <p class="why">"First building to the right that is at least as tall" is a next-greater-or-equal query. The distance in indices gives the count, so push indices.</p>
+</div>
+
+<div class="quiz">
+  <p>Check whether an HTML-like string with tags such as <code>&lt;b&gt;</code> and <code>&lt;/b&gt;</code> is properly nested.</p>
+  <ul><li data-correct>Stack for matching</li><li>Monotonic deque</li><li>Hash map counting only</li><li>Sliding window</li></ul>
+  <p class="why">A closing tag must match the most recent open tag. Counting tag names cannot catch <code>&lt;b&gt;&lt;i&gt;&lt;/b&gt;&lt;/i&gt;</code>; the order needs a stack.</p>
+</div>
+
+<div class="quiz">
+  <p>Given an array, for each element find the nearest element to its <b>left</b> that is smaller than it.</p>
+  <ul><li>Next greater element template, unchanged</li><li data-correct>Increasing monotonic stack, read the top after popping</li><li>Sort the array first</li><li>Two stacks as a queue</li></ul>
+  <p class="why">Previous smaller: pop while <code>top &gt;= cur</code>, then the top (if any) is the answer for <code>cur</code>. Then push <code>cur</code>.</p>
+</div>
+
+<div class="quiz">
+  <p>Return the maximum temperature in every 7-day window of a year of readings.</p>
+  <ul><li>Monotonic stack</li><li>Min stack</li><li data-correct>Monotonic deque</li><li>Expression stack</li></ul>
+  <p class="why">A fixed-size sliding window with max: elements expire from the front, so a deque, not a stack.</p>
+</div>
+
+<div class="quiz">
+  <p>Design a stack that also returns the maximum in O(1).</p>
+  <ul><li data-correct>Store the max so far with each entry</li><li>Use a max-heap only</li><li>Sort on each push</li><li>Monotonic deque</li></ul>
+  <p class="why">Same as Min Stack with <code>max</code>. A heap alone cannot pop the most recently pushed element in O(1).</p>
+</div>
+
+<div class="quiz">
+  <p>Evaluate <code>"2*(3+4)-5"</code> with brackets, without <code>eval</code>.</p>
+  <ul><li>Monotonic stack</li><li data-correct>Expression stack, saving state at each bracket (or recursion)</li><li>Queue</li><li>Two pointers</li></ul>
+  <p class="why">Basic Calculator II handles precedence; brackets are nesting, so push the outer state on <code>(</code> and combine on <code>)</code>, as in Decode String.</p>
+</div>
+
+<div class="quiz">
+  <p>Make the lexicographically smallest subsequence of a string that contains every distinct letter exactly once.</p>
+  <ul><li>Sliding window</li><li>Min stack</li><li data-correct>Monotonic increasing stack with a greedy pop condition</li><li>Queue</li></ul>
+  <p class="why">Like Remove K Digits: pop a bigger top when a smaller letter arrives, but only if the top letter appears again later. That is LeetCode 316 / 1081.</p>
+</div>
+
+<div class="quiz">
+  <p>Find the minimum number of moves for a knight to reach a square on a chessboard.</p>
+  <ul><li>Stack (DFS)</li><li data-correct>Queue (BFS)</li><li>Monotonic stack</li><li>Deque of maximums</li></ul>
+  <p class="why">Every move costs 1, so BFS with a queue visits squares in order of distance and finds the minimum.</p>
+</div>
+
+<div class="quiz">
+  <p>For each element, add up the minimum of every subarray (sum of subarray minimums).</p>
+  <ul><li>Brute force only</li><li data-correct>Monotonic stack: previous smaller and next smaller give each element's count of subarrays</li><li>Min stack</li><li>Prefix sums only</li></ul>
+  <p class="why">Element i is the minimum of <code>(i - prevSmaller) × (nextSmaller - i)</code> subarrays, exactly the two limits a monotonic stack finds (LeetCode 907). Use strict on one side and non-strict on the other for duplicates.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>"Most recent open thing" → stack. "Oldest waiting thing" → queue.</li>
+  <li>"Next/previous greater/smaller", "span", "until blocked" → monotonic stack.</li>
+  <li>"Widest/largest area bounded by smaller values" → increasing stack, measure on pop.</li>
+  <li>"Max/min of every window" → monotonic deque.</li>
+  <li>"O(1) aggregate with push/pop" → store it per entry.</li>
+  <li>"Smallest result by removing" → increasing stack with greedy pops.</li>
+</ul></div>
+
+<h2>Common mistakes and edge cases</h2>
+
+<div class="trap"><p><b>Popping an empty stack.</b> In JavaScript <code>[].pop()</code> returns <code>undefined</code> silently; in C++ <code>top()</code> or <code>pop()</code> on an empty <code>std::stack</code> is undefined behaviour. Check <code>stack.length</code> / <code>empty()</code> before every pop, especially for a closer at the start (<code>")("</code>) or <code>..</code> at the root.</p></div>
+
+<div class="trap"><p><b>Forgetting the leftovers.</b> Valid Parentheses must check the stack is empty at the end. Next-greater problems must give leftovers the default (-1 or 0). Largest Rectangle needs a sentinel to process the bars that never got popped.</p></div>
+
+<div class="trap"><p><b>Wrong comparison for equal values.</b> Daily Temperatures wants strictly warmer (<code>&lt;</code>); Stock Span counts equal prices (<code>&lt;=</code>); Remove K Digits must not pop on equal digits. Decide what an equal value means before writing the <code>while</code>.</p></div>
+
+<div class="trap"><p><b>Operand order in expressions.</b> The first pop is the right operand. <code>a - b</code> and <code>a / b</code> become wrong if you swap them. And division truncates toward zero: <code>Math.trunc</code>, not <code>Math.floor</code>.</p></div>
+
+<div class="trap"><p><b>Values vs indices.</b> If you need a distance, a width or the answer slot, push indices. Pushing values works only when values are distinct and the answer is keyed by value.</p></div>
+
+<div class="trap"><p><b>Thinking the nested loop is O(n²).</b> An interviewer may ask "isn't this quadratic?". The right answer: each element is pushed once and popped at most once, so the inner loop runs at most n times in total. Say "amortised O(1) per element".</p></div>
+
+<div class="trap"><p><b>Using <code>shift()</code> as a queue in a hot loop.</b> It is O(n) per call in JavaScript. Use a head index or a deque structure.</p></div>
+
+<div class="trap"><p><b>Multi-digit numbers and signs.</b> <code>"10[a]"</code> and <code>"42"</code> need <code>num = num * 10 + d</code>. A token <code>"-3"</code> is a number, not the minus operator: compare whole tokens.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>How do you choose between an increasing and a decreasing monotonic stack?</summary>
+  <p>Ask what should pop an element. If a <b>greater</b> value answers it (next greater), elements wait until something bigger comes, so smaller values sit on top: decreasing stack. If a <b>smaller</b> value answers it (next smaller, histogram limits), bigger values sit on top: increasing stack.</p>
+  <details class="cross"><summary>How do you remember it under pressure?</summary><p>Write the pop condition first in words: "pop while the top is smaller than current" for next greater. The stack order follows from it automatically.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Check empty before pop and top.</li>
+  <li>Handle what is left on the stack at the end (default answers or a sentinel).</li>
+  <li>Decide strict vs non-strict comparison from the definition of the answer.</li>
+  <li>First pop is the right operand; truncate division toward zero.</li>
+  <li>Push indices when distances or widths are needed.</li>
+  <li>Monotonic stack is O(n) amortised, not O(n²).</li>
+</ul></div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Stack = most recent unfinished item. Queue = oldest waiting item. Deque = both ends.</li>
+  <li>Matching and nesting: push openers or saved state, pop on closers, check empty.</li>
+  <li>Expressions: operand stack; postfix pops b then a; infix keeps signed terms and applies * and / at once.</li>
+  <li>Extra state: store the aggregate (min, span) inside each entry.</li>
+  <li>Monotonic stack: pop while the top breaks the order; each pop is an answer. O(n).</li>
+  <li>Areas: increasing stack, on pop width = <code>i - newTop - 1</code>, sentinel 0 at the end.</li>
+  <li>Window max/min: monotonic deque, expire the front.</li>
+</ul></div>
+
+<table>
+  <tr><th>Problem</th><th>Key idea in one line</th><th>Time</th><th>Space</th></tr>
+  <tr><td>Valid Parentheses (20)</td><td>Push openers; a closer must match the popped top; stack empty at the end.</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Backspace String Compare (844)</td><td>Build each text with a stack (pop on #) and compare. O(1) space: scan from the right.</td><td>O(n + m)</td><td>O(n + m)</td></tr>
+  <tr><td>Remove Adjacent Duplicates (1047)</td><td>Pop if the top equals the current letter, else push.</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Simplify Path (71)</td><td>Split on /, push names, pop on .., skip "" and ".".</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Decode String (394)</td><td>On [ push (count, outer text); on ] pop and set cur = outer + cur × count.</td><td>O(output)</td><td>O(output)</td></tr>
+  <tr><td>Baseball Game (682)</td><td>Stack of scores; +, D read the top, C pops.</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Evaluate RPN (150)</td><td>Push numbers; operator pops b then a, pushes a op b; truncate division.</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Basic Calculator II (227)</td><td>Remember the previous operator; push ±num, apply * and / to the top; sum.</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Min Stack (155)</td><td>Each entry stores [value, min so far].</td><td>O(1) per op</td><td>O(n)</td></tr>
+  <tr><td>Asteroid Collision (735)</td><td>Survivor stack; a negative arrival fights positive tops in a loop.</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Queue using Stacks (232)</td><td>Inbox and outbox; pour only when outbox is empty.</td><td>O(1) amortised</td><td>O(n)</td></tr>
+  <tr><td>Stack using Queues (225)</td><td>Enqueue then rotate size − 1 items so the newest is in front.</td><td>push O(n), pop O(1)</td><td>O(n)</td></tr>
+  <tr><td>Next Greater Element I (496)</td><td>Decreasing stack over nums2 fills a value → next greater map.</td><td>O(n + m)</td><td>O(n)</td></tr>
+  <tr><td>Daily Temperatures (739)</td><td>Decreasing stack of indices; on pop answer[j] = i − j.</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Next Greater Element II (503)</td><td>Loop 2n with i = k % n; push only in the first lap.</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Car Fleet (853)</td><td>Sort by position from the target; push arrival time if greater than the top.</td><td>O(n log n)</td><td>O(n)</td></tr>
+  <tr><td>Remove K Digits (402)</td><td>Increasing stack, pop bigger tops while k &gt; 0; trim tail and leading zeros.</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Online Stock Span (901)</td><td>Stack of [price, span]; pop prices ≤ today and add their spans.</td><td>O(1) amortised</td><td>O(n)</td></tr>
+  <tr><td>Largest Rectangle (84)</td><td>Increasing stack of indices; on pop area = h × (i − newTop − 1); sentinel 0.</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Sliding Window Maximum (239)</td><td>Decreasing deque of indices; expire the front; front is the max.</td><td>O(n)</td><td>O(k)</td></tr>
+</table>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

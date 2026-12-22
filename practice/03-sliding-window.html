@@ -1,0 +1,1686 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sliding Window · DSA Practice Lab · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">DSA Practice · Sliding Window</span>
+  <h1>Sliding Window</h1>
+  <p class="lead">Learn to spot "best contiguous subarray or substring" problems and solve them in one pass with two moving edges. You will drill fixed windows, longest and shortest variable windows, frequency maps, the "at most K" counting trick and the monotonic deque, with runnable tests in JavaScript and C++.</p>
+  <div class="meta"><span>⏱ 3 sessions</span><span>Level: easy → hard</span><span>Prereq: Arrays, Hashing &amp; Two Pointers</span></div>
+</header>
+
+<h2>How to recognise this pattern</h2>
+<p>A <b>window</b> is a contiguous part of an array or string: every element from index <code>l</code> (left edge) to index <code>r</code> (right edge). A <b>subarray</b> is a contiguous slice of an array, and a <b>substring</b> is a contiguous slice of a string. Sliding window means: instead of looking at every window separately (that is O(n²) windows, often O(n³) work), you keep one window and move its edges forward, updating a small summary (a sum, a count, a map) in O(1) per move.</p>
+
+<div class="analogy"><p>Think of a train window. As the train moves, one tree appears on the right and one tree disappears on the left. You do not re-count every tree you can see. You add the new one and forget the old one. That is the whole trick: <b>add what enters, remove what leaves</b>.</p></div>
+
+<h3>Signals in the problem text</h3>
+<ul>
+  <li>The input is an <b>array or string</b>, and the answer is about a <b>contiguous</b> part: "subarray", "substring", "consecutive", "window", "k consecutive days".</li>
+  <li>The question asks for a <b>longest</b>, <b>shortest</b>, <b>maximum sum</b>, or <b>number of</b> such parts that satisfy a condition.</li>
+  <li>The condition is <b>monotonic</b>: if a window is valid, shrinking it keeps it valid (for "longest") or growing it keeps it valid (for "shortest"). This is the property that lets edges only move forward.</li>
+  <li>A fixed number <code>k</code> appears as "size k", "length k" or "within k positions".</li>
+</ul>
+<p>The opposite signals: "subsequence" (not contiguous, think DP), negative numbers with a sum target (the condition is not monotonic, think prefix sums plus a hash map), or "any pair" (think two pointers or hashing).</p>
+
+<div class="flow" data-dir="v" data-title="Which window do I need?">
+  <div class="step">Contiguous part?<p>The problem asks about a subarray or substring. If it says subsequence, sliding window does not apply.</p></div>
+  <div class="step">Size is given<p>"Length k", "size k", "k consecutive". Use a <b>fixed-size window</b>: add the right element, drop the element at <code>r - k</code>.</p></div>
+  <div class="step">Longest valid<p>Valid stays valid when you shrink. Expand <code>r</code>, then <b>shrink while invalid</b>, then record the length.</p></div>
+  <div class="step">Shortest valid<p>Valid stays valid when you grow. Expand <code>r</code>, then <b>while valid</b>: record, then shrink.</p></div>
+  <div class="step">Count exactly K<p>Counting windows with exactly K of something: <code>atMost(K) - atMost(K - 1)</code>.</p></div>
+  <div class="step">Max or min of each window<p>Keep a <b>monotonic deque</b> of indices so the front is always the answer.</p></div>
+  <div class="step">Not monotonic?<p>Negative numbers with a sum target break the "shrink" logic. Switch to prefix sums with a hash map.</p></div>
+</div>
+
+<h3>The core idea in a picture</h3>
+<p>Below is the fixed-size template on <code>nums = [2,1,5,1,3,2]</code> with <code>k = 3</code>, finding the largest window sum. Faded cells are outside the window. The red cell is the one that just left. Notice that each step does one addition and one subtraction, no matter how big <code>k</code> is.</p>
+<div class="trace" data-title="Template dry run: largest sum of a size-3 window" data-speed="1600">
+<script type="application/json">{"lang":"js","code":["function maxSumK(nums, k) {","  let sum = 0;","  for (let i = 0; i < k; i++) sum += nums[i];   // first window","  let best = sum;","  for (let r = k; r < nums.length; r++) {","    sum += nums[r] - nums[r - k];   // add right, drop left","    best = Math.max(best, sum);","  }","  return best;","}"],"steps":[{"line":3,"arrays":{"nums":[2,1,5,1,3,2]},"ptr":{"nums":{"l":0,"r":0}},"hi":{"nums":[0]},"dim":{"nums":[1,2,3,4,5]},"vars":{"k":3,"sum":2},"note":"Build the first window: add nums[0] = 2. sum = 2."},{"line":3,"ptr":{"nums":{"l":0,"r":1}},"hi":{"nums":[1]},"dim":{"nums":[2,3,4,5]},"vars":{"k":3,"sum":3},"note":"Build the first window: add nums[1] = 1. sum = 3."},{"line":3,"ptr":{"nums":{"l":0,"r":2}},"hi":{"nums":[2]},"dim":{"nums":[3,4,5]},"vars":{"k":3,"sum":8},"note":"Build the first window: add nums[2] = 5. sum = 8."},{"line":4,"ptr":{"nums":{"l":0,"r":2}},"ok":{"nums":[0,1,2]},"dim":{"nums":[3,4,5]},"vars":{"best":8},"note":"The first full window [0..2] has sum 8. That is our best so far."},{"line":6,"ptr":{"nums":{"l":1,"r":3}},"hi":{"nums":[3]},"bad":{"nums":[0]},"dim":{"nums":[4,5]},"vars":{"sum":7},"note":"Slide: add nums[3] = 1, drop nums[0] = 2. sum = 7. One addition and one subtraction, not a full re-sum."},{"line":7,"ptr":{"nums":{"l":1,"r":3}},"dim":{"nums":[0,4,5]},"vars":{"best":8},"note":"7 does not beat 8. Keep best."},{"line":6,"ptr":{"nums":{"l":2,"r":4}},"hi":{"nums":[4]},"bad":{"nums":[1]},"dim":{"nums":[0,5]},"vars":{"sum":9},"note":"Slide: add nums[4] = 3, drop nums[1] = 1. sum = 9. One addition and one subtraction, not a full re-sum."},{"line":7,"ptr":{"nums":{"l":2,"r":4}},"ok":{"nums":[2,3,4]},"dim":{"nums":[0,1,5]},"vars":{"best":9},"note":"9 beats 8: new best."},{"line":6,"ptr":{"nums":{"l":3,"r":5}},"hi":{"nums":[5]},"bad":{"nums":[2]},"dim":{"nums":[0,1]},"vars":{"sum":6},"note":"Slide: add nums[5] = 2, drop nums[2] = 5. sum = 6. One addition and one subtraction, not a full re-sum."},{"line":7,"ptr":{"nums":{"l":3,"r":5}},"dim":{"nums":[0,1,2]},"vars":{"best":9},"note":"6 does not beat 9. Keep best."},{"line":9,"ptr":{"nums":{}},"vars":{"best":9},"note":"Every window of size 3 was seen once. Answer 9."}]}</script>
+</div>
+
+<figure class="fig">
+  <svg viewBox="0 0 640 200" width="640" role="img" aria-label="A window over an array: the right edge adds an element and the left edge removes one">
+    <rect class="svg-box" x="20" y="70" width="70" height="50" rx="8"/><text class="svg-dim" x="55" y="100" text-anchor="middle">2</text>
+    <rect class="svg-acc" x="100" y="70" width="70" height="50" rx="8"/><text class="svg-txt" x="135" y="100" text-anchor="middle">1</text>
+    <rect class="svg-acc" x="180" y="70" width="70" height="50" rx="8"/><text class="svg-txt" x="215" y="100" text-anchor="middle">5</text>
+    <rect class="svg-acc" x="260" y="70" width="70" height="50" rx="8"/><text class="svg-txt" x="295" y="100" text-anchor="middle">1</text>
+    <rect class="svg-box" x="340" y="70" width="70" height="50" rx="8"/><text class="svg-dim" x="375" y="100" text-anchor="middle">3</text>
+    <rect class="svg-box" x="420" y="70" width="70" height="50" rx="8"/><text class="svg-dim" x="455" y="100" text-anchor="middle">2</text>
+    <text class="svg-txt" x="135" y="55" text-anchor="middle">l</text>
+    <text class="svg-txt" x="295" y="55" text-anchor="middle">r</text>
+    <path class="svg-flow" d="M55 150 H135"/><text class="svg-dim" x="95" y="175" text-anchor="middle">left edge leaves: subtract</text>
+    <path class="svg-flow" d="M295 150 H375"/><text class="svg-dim" x="335" y="175" text-anchor="middle">right edge enters: add</text>
+    <rect class="svg-ok" x="520" y="70" width="100" height="50" rx="8"/><text class="svg-txt" x="570" y="100" text-anchor="middle">sum = 7</text>
+  </svg>
+  <figcaption>The window [1..3] holds 1, 5, 1. Both edges only ever move to the right.</figcaption>
+</figure>
+
+<div class="key"><p>Sliding window is two pointers that both move in the <b>same direction</b>. Because <code>l</code> and <code>r</code> each move at most n times, the total work is O(n), even when there is a <code>while</code> loop inside the <code>for</code> loop.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>Why is a <code>while</code> loop inside a <code>for</code> loop still O(n) here?</summary>
+  <p>Count moves, not loops. The <code>for</code> loop moves <code>r</code> from 0 to n - 1. The inner <code>while</code> moves <code>l</code> forward, and <code>l</code> never moves back and never passes n. So across the whole run the inner loop runs at most n times in total. That is amortised analysis: n moves of <code>r</code> plus at most n moves of <code>l</code> = O(2n) = O(n).</p>
+  <details class="cross"><summary>When would the same shape be O(n²)?</summary><p>If <code>l</code> is reset backwards (for example <code>l = 0</code> for every <code>r</code>), or if the work per move is not O(1), such as re-summing the window or copying a map each time.</p></details>
+</details>
+<details class="qa" data-level="mid">
+  <summary>Why does sliding window fail on "longest subarray with sum = k" when numbers can be negative?</summary>
+  <p>The shrink rule depends on monotonicity: with only positive numbers, adding an element always increases the sum and removing one always decreases it. With negatives, a window whose sum is too big can become valid again by <b>adding</b> more (a negative) element, so "shrink while too big" can throw away a window that would have become an answer. Use prefix sums with a hash map of first seen prefix values instead.</p>
+  <details class="cross"><summary>Then why does Maximum Average Subarray work with negatives?</summary><p>Because its window size is fixed. There is no decision about when to shrink. Every window of size k is visited, so the sign of the numbers does not matter.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Window = contiguous range <code>[l..r]</code>. Both edges move only to the right.</li>
+  <li>Keep a summary (sum, count map, counter) updated in O(1) when an element enters or leaves.</li>
+  <li>Fixed size k: drop index <code>r - k</code> when adding index <code>r</code>.</li>
+  <li>Longest: shrink while invalid. Shortest: shrink while valid.</li>
+  <li>Needs monotonicity. Negative numbers with a sum target break it: use prefix sums.</li>
+  <li>Total work O(n) because each pointer moves at most n times.</li>
+</ul></div>
+
+<h2>The template</h2>
+<p>There are three shapes. Learn them as code you can type without thinking, then each problem only changes <b>what the summary is</b> and <b>what "valid" means</b>.</p>
+
+<h3>Template A: fixed-size window</h3>
+<pre><code class="lang-js">function fixedWindow(nums, k) {
+  let sum = 0, best = -Infinity;
+  for (let r = 0; r &lt; nums.length; r++) {
+    sum += nums[r];                 // 1. add the element entering on the right
+    if (r &gt;= k) sum -= nums[r - k]; // 2. drop the element that left on the left
+    if (r &gt;= k - 1) best = Math.max(best, sum); // 3. a full window: use it
+  }
+  return best;
+}</code></pre>
+<pre><code class="lang-cpp">long long fixedWindow(vector&lt;int&gt;&amp; nums, int k) {
+    long long sum = 0, best = LLONG_MIN;
+    for (int r = 0; r &lt; (int)nums.size(); r++) {
+        sum += nums[r];
+        if (r &gt;= k) sum -= nums[r - k];
+        if (r &gt;= k - 1) best = max(best, sum);
+    }
+    return best;
+}</code></pre>
+<ol class="steps">
+  <li><b>Add right:</b> the element at <code>r</code> enters the window.</li>
+  <li><b>Drop left:</b> once <code>r &gt;= k</code>, the window would hold k + 1 elements, so remove index <code>r - k</code>. The window is now <code>[r - k + 1 .. r]</code>.</li>
+  <li><b>Use:</b> from <code>r = k - 1</code> on, the window is full. Compare or record.</li>
+</ol>
+<p>Time O(n), space O(1) (or O(alphabet) if the summary is a count array).</p>
+
+<h3>Template B: variable window, longest valid (shrink while invalid)</h3>
+<pre><code class="lang-js">function longest(nums) {
+  let l = 0, best = 0;
+  for (let r = 0; r &lt; nums.length; r++) {
+    add(nums[r]);                       // expand
+    while (!valid()) remove(nums[l++]); // shrink until valid again
+    best = Math.max(best, r - l + 1);   // [l..r] is the longest valid window ending at r
+  }
+  return best;
+}</code></pre>
+<pre><code class="lang-cpp">int longest(vector&lt;int&gt;&amp; nums) {
+    int l = 0, best = 0;
+    for (int r = 0; r &lt; (int)nums.size(); r++) {
+        add(nums[r]);
+        while (!valid()) remove(nums[l++]);
+        best = max(best, r - l + 1);
+    }
+    return best;
+}</code></pre>
+<p>Why it is correct: for each right edge <code>r</code>, the loop finds the <b>smallest</b> <code>l</code> that makes <code>[l..r]</code> valid. Moving <code>l</code> back later is never needed, because if <code>[l-1..r]</code> was invalid, then <code>[l-1..r+1]</code> is also invalid (growing an invalid window keeps it invalid). The dry run below finds the longest subarray of <code>[3,1,2,1,4,1]</code> whose sum is at most 5.</p>
+<div class="trace" data-title="Template dry run: longest subarray with sum ≤ 5" data-speed="1500">
+<script type="application/json">{"lang":"js","code":["function longestSumAtMost(nums, S) {","  let l = 0, sum = 0, best = 0;","  for (let r = 0; r < nums.length; r++) {","    sum += nums[r];                 // 1. expand: take nums[r]","    while (sum > S) {               // 2. shrink while invalid","      sum -= nums[l];","      l++;","    }","    best = Math.max(best, r - l + 1);   // 3. window is valid: record","  }","  return best;","}"],"steps":[{"line":2,"arrays":{"nums":[3,1,2,1,4,1]},"ptr":{"nums":{"l":0}},"dim":{"nums":[0,1,2,3,4,5]},"vars":{"S":5,"sum":0,"best":0},"note":"Empty window. l is the left edge, r will be the right edge."},{"line":4,"ptr":{"nums":{"l":0,"r":0}},"hi":{"nums":[0]},"dim":{"nums":[1,2,3,4,5]},"vars":{"sum":3},"note":"Expand: take nums[0] = 3. sum = 3. Still at most 5."},{"line":9,"ptr":{"nums":{"l":0,"r":0}},"ok":{"nums":[0]},"dim":{"nums":[1,2,3,4,5]},"vars":{"best":1},"note":"Window [0..0] is valid with length 1. New best."},{"line":4,"ptr":{"nums":{"l":0,"r":1}},"hi":{"nums":[1]},"dim":{"nums":[2,3,4,5]},"vars":{"sum":4},"note":"Expand: take nums[1] = 1. sum = 4. Still at most 5."},{"line":9,"ptr":{"nums":{"l":0,"r":1}},"ok":{"nums":[0,1]},"dim":{"nums":[2,3,4,5]},"vars":{"best":2},"note":"Window [0..1] is valid with length 2. New best."},{"line":4,"ptr":{"nums":{"l":0,"r":2}},"hi":{"nums":[2]},"dim":{"nums":[3,4,5]},"vars":{"sum":6},"note":"Expand: take nums[2] = 2. sum = 6. That is more than 5, so the window is invalid."},{"line":[6,7],"ptr":{"nums":{"l":1,"r":2}},"bad":{"nums":[0]},"dim":{"nums":[3,4,5]},"vars":{"sum":3},"note":"Shrink: drop nums[0] = 3. sum = 3. Valid again, stop shrinking."},{"line":9,"ptr":{"nums":{"l":1,"r":2}},"ok":{"nums":[1,2]},"dim":{"nums":[0,3,4,5]},"vars":{"best":2},"note":"Window [1..2] is valid with length 2. Best stays 2."},{"line":4,"ptr":{"nums":{"l":1,"r":3}},"hi":{"nums":[3]},"dim":{"nums":[0,4,5]},"vars":{"sum":4},"note":"Expand: take nums[3] = 1. sum = 4. Still at most 5."},{"line":9,"ptr":{"nums":{"l":1,"r":3}},"ok":{"nums":[1,2,3]},"dim":{"nums":[0,4,5]},"vars":{"best":3},"note":"Window [1..3] is valid with length 3. New best."},{"line":4,"ptr":{"nums":{"l":1,"r":4}},"hi":{"nums":[4]},"dim":{"nums":[0,5]},"vars":{"sum":8},"note":"Expand: take nums[4] = 4. sum = 8. That is more than 5, so the window is invalid."},{"line":[6,7],"ptr":{"nums":{"l":2,"r":4}},"bad":{"nums":[1]},"dim":{"nums":[0,5]},"vars":{"sum":7},"note":"Shrink: drop nums[1] = 1. sum = 7. Still too big, keep shrinking."},{"line":[6,7],"ptr":{"nums":{"l":3,"r":4}},"bad":{"nums":[2]},"dim":{"nums":[0,1,5]},"vars":{"sum":5},"note":"Shrink: drop nums[2] = 2. sum = 5. Valid again, stop shrinking."},{"line":9,"ptr":{"nums":{"l":3,"r":4}},"ok":{"nums":[3,4]},"dim":{"nums":[0,1,2,5]},"vars":{"best":3},"note":"Window [3..4] is valid with length 2. Best stays 3."},{"line":4,"ptr":{"nums":{"l":3,"r":5}},"hi":{"nums":[5]},"dim":{"nums":[0,1,2]},"vars":{"sum":6},"note":"Expand: take nums[5] = 1. sum = 6. That is more than 5, so the window is invalid."},{"line":[6,7],"ptr":{"nums":{"l":4,"r":5}},"bad":{"nums":[3]},"dim":{"nums":[0,1,2]},"vars":{"sum":5},"note":"Shrink: drop nums[3] = 1. sum = 5. Valid again, stop shrinking."},{"line":9,"ptr":{"nums":{"l":4,"r":5}},"ok":{"nums":[4,5]},"dim":{"nums":[0,1,2,3]},"vars":{"best":3},"note":"Window [4..5] is valid with length 2. Best stays 3."},{"line":11,"ptr":{"nums":{}},"vars":{"best":3},"note":"Each index entered once and left at most once: O(n). Answer 3."}]}</script>
+</div>
+
+<h3>Template C: variable window, shortest valid (shrink while valid)</h3>
+<pre><code class="lang-js">function shortest(nums) {
+  let l = 0, best = Infinity;
+  for (let r = 0; r &lt; nums.length; r++) {
+    add(nums[r]);
+    while (valid()) {                   // record first, then try a smaller window
+      best = Math.min(best, r - l + 1);
+      remove(nums[l++]);
+    }
+  }
+  return best === Infinity ? 0 : best;
+}</code></pre>
+<pre><code class="lang-cpp">int shortest(vector&lt;int&gt;&amp; nums) {
+    int l = 0, best = INT_MAX;
+    for (int r = 0; r &lt; (int)nums.size(); r++) {
+        add(nums[r]);
+        while (valid()) {
+            best = min(best, r - l + 1);
+            remove(nums[l++]);
+        }
+    }
+    return best == INT_MAX ? 0 : best;
+}</code></pre>
+<p>The difference from Template B is one word: <code>while (!valid())</code> becomes <code>while (valid())</code>, and the answer is recorded <b>inside</b> the loop, before the shrink.</p>
+
+<h3>Variant: counting windows</h3>
+<p>To count all valid subarrays of a "longest" type condition, add <code>r - l + 1</code> at each <code>r</code>: every start from <code>l</code> to <code>r</code> gives a valid subarray ending at <code>r</code>. To count "exactly K", use <code>atMost(K) - atMost(K - 1)</code>. For a "shortest" type condition, add <code>l</code> after shrinking: every start before <code>l</code> was valid.</p>
+
+<table>
+  <tr><th>Shape</th><th>Loop</th><th>Record where</th><th>Classic problems</th></tr>
+  <tr><td>Fixed size k</td><td><code>if (r &gt;= k) drop(r - k)</code></td><td>when <code>r &gt;= k - 1</code></td><td>643, 2461, 567, 438, 219</td></tr>
+  <tr><td>Longest valid</td><td><code>while (!valid) shrink</code></td><td>after the while</td><td>3, 424, 1004, 904, 340</td></tr>
+  <tr><td>Shortest valid</td><td><code>while (valid) record; shrink</code></td><td>inside the while</td><td>209, 76</td></tr>
+  <tr><td>Count at most K</td><td><code>while (!valid) shrink</code></td><td><code>total += r - l + 1</code></td><td>992, 1248</td></tr>
+  <tr><td>Window max / min</td><td>monotonic deque</td><td>front of deque</td><td>239</td></tr>
+</table>
+
+<details class="qa" data-level="mid">
+  <summary>In the "longest" template, why do we record after the while loop and not before?</summary>
+  <p>Before the loop the window may be invalid (we just added an element that broke the rule). After the loop it is guaranteed valid, and it is the widest valid window ending at <code>r</code>. Recording before would count invalid windows.</p>
+  <details class="cross"><summary>And why record inside the loop for "shortest"?</summary><p>Each pass of the shrink loop starts with a valid window, and the next shrink might make it invalid. The last valid window before it breaks is the shortest one ending at <code>r</code>, and we only see it inside the loop.</p></details>
+</details>
+<details class="qa" data-level="senior">
+  <summary>Can you always replace the inner <code>while</code> with an <code>if</code>?</summary>
+  <p>For "longest" problems, yes, with a twist: if you only shrink by one when invalid, the window never gets smaller, it just slides. Its length is then the best length seen so far, so <code>r - l</code> at the end is the answer. LeetCode 424 often uses this. It is correct but harder to explain, so in interviews write the <code>while</code> and mention the <code>if</code> version as an optimisation of the idea, not of the complexity.</p>
+  <details class="cross"><summary>Does the <code>if</code> trick work for "shortest" problems?</summary><p>No. For shortest you must keep shrinking while the window is still valid to find the smallest one, so the window has to be able to get smaller.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Fixed: add r, drop r - k, use when r &gt;= k - 1.</li>
+  <li>Longest: add, <code>while (!valid) shrink</code>, record after.</li>
+  <li>Shortest: add, <code>while (valid) { record; shrink }</code>.</li>
+  <li>Count with "at most": <code>total += r - l + 1</code>. Exactly K: <code>atMost(K) - atMost(K-1)</code>.</li>
+  <li>Window max: monotonic deque, front holds the max index.</li>
+  <li>Each problem changes only the summary and the meaning of valid.</li>
+</ul></div>
+
+<h2>Fixed-size window</h2>
+<p>The window length is given as <code>k</code>. You never decide when to shrink: every step adds index <code>r</code> and removes index <code>r - k</code>. The only design question is what summary to keep (a sum, a count map, a set) so that both updates are O(1).</p>
+
+<div class="problem" data-id="maximum-average-subarray-i" data-level="easy" data-pattern="Fixed window: running sum"
+     data-sig="double findMaxAverage(vector&lt;int&gt;&amp; nums, int k)" data-compare="float">
+<h3>Maximum Average Subarray I <small class="dim">(LeetCode 643)</small></h3>
+<p>You get an integer array <code>nums</code> (values may be negative) and an integer <code>k</code> with <code>1 ≤ k ≤ nums.length</code>. Look at every block of exactly <code>k</code> neighbouring elements. Return the largest average among these blocks as a decimal number. Answers within 10<sup>-5</sup> are accepted.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,12,-5,-6,50,3],4],"out":12.75,"why":"Window [12,-5,-6,50] has sum 51, average 51 / 4 = 12.75."},
+ {"in":[[5],1],"out":5},
+ {"in":[[0,1,1,3,3],4],"out":2},
+ {"in":[[-1],1],"out":-1},
+ {"in":[[4,0,4,3,3],5],"out":2.8},
+ {"in":[[-3,-1,-2,-5],2],"out":-1.5},
+ {"in":[[7,7,7,7],2],"out":7},
+ {"in":[[1,2,3,4,5,6,7,8,9,10],3],"out":9}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function findMaxAverage(nums, k) {
+  let sum = 0;
+  for (let i = 0; i < k; i++) sum += nums[i];   // first window
+  let best = sum;
+  for (let r = k; r < nums.length; r++) {
+    sum += nums[r] - nums[r - k];   // add new, drop old
+    best = Math.max(best, sum);
+  }
+  return best / k;   // divide once, at the end
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    double findMaxAverage(vector<int>& nums, int k) {
+        long long sum = 0;
+        for (int i = 0; i < k; i++) sum += nums[i];   // first window
+        long long best = sum;
+        for (int r = k; r < (int)nums.size(); r++) {
+            sum += nums[r] - nums[r - k];             // add new, drop old
+            best = max(best, sum);
+        }
+        return (double)best / k;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>All blocks have the same length k. So the block with the largest average is the block with the largest sum.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Moving the block one step right adds one element and removes one element. Update the sum instead of recomputing it.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Dividing by a constant k does not change which sum is largest, so work with integer sums and divide once at the end. Two neighbouring windows share k - 1 elements, so the new sum is the old sum plus the entering element minus the leaving one.</p>
+  <h4>Brute force first</h4><p>For every start i, add up <code>nums[i..i+k-1]</code>. That is (n - k + 1) windows times k additions: O(n·k), which is O(n²) when k is about n/2. With n = 10<sup>5</sup> that is billions of operations.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Sum the first k elements. That is the first window and the current best.</li>
+    <li>For <code>r</code> from k to n - 1: <code>sum += nums[r] - nums[r - k]</code>, then <code>best = max(best, sum)</code>.</li>
+    <li>Return <code>best / k</code> as a floating point number.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: nums = [1,12,-5,-6,50,3], k = 4" data-speed="1600">
+<script type="application/json">{"lang":"js","code":["function findMaxAverage(nums, k) {","  let sum = 0;","  for (let i = 0; i < k; i++) sum += nums[i];   // first window","  let best = sum;","  for (let r = k; r < nums.length; r++) {","    sum += nums[r] - nums[r - k];   // add new, drop old","    best = Math.max(best, sum);","  }","  return best / k;   // divide once, at the end","}"],"steps":[{"line":3,"arrays":{"nums":[1,12,-5,-6,50,3]},"ptr":{"nums":{"l":0,"r":0}},"hi":{"nums":[0]},"dim":{"nums":[1,2,3,4,5]},"vars":{"k":4,"sum":1},"note":"First window: add nums[0] = 1. sum = 1."},{"line":3,"ptr":{"nums":{"l":0,"r":1}},"hi":{"nums":[1]},"dim":{"nums":[2,3,4,5]},"vars":{"k":4,"sum":13},"note":"First window: add nums[1] = 12. sum = 13."},{"line":3,"ptr":{"nums":{"l":0,"r":2}},"hi":{"nums":[2]},"dim":{"nums":[3,4,5]},"vars":{"k":4,"sum":8},"note":"First window: add nums[2] = -5. sum = 8."},{"line":3,"ptr":{"nums":{"l":0,"r":3}},"hi":{"nums":[3]},"dim":{"nums":[4,5]},"vars":{"k":4,"sum":2},"note":"First window: add nums[3] = -6. sum = 2."},{"line":4,"ptr":{"nums":{"l":0,"r":3}},"ok":{"nums":[0,1,2,3]},"dim":{"nums":[4,5]},"vars":{"best":2},"note":"Window [0..3] sum is 2. We compare sums, not averages, because k is fixed."},{"line":6,"ptr":{"nums":{"l":1,"r":4}},"hi":{"nums":[4]},"bad":{"nums":[0]},"dim":{"nums":[5]},"vars":{"sum":51},"note":"Add nums[4] = 50, drop nums[0] = 1. sum = 51."},{"line":7,"ptr":{"nums":{"l":1,"r":4}},"ok":{"nums":[1,2,3,4]},"dim":{"nums":[0,5]},"vars":{"best":51},"note":"51 &gt; 2: new best window [1..4]."},{"line":6,"ptr":{"nums":{"l":2,"r":5}},"hi":{"nums":[5]},"bad":{"nums":[1]},"dim":{"nums":[0]},"vars":{"sum":42},"note":"Add nums[5] = 3, drop nums[1] = 12. sum = 42."},{"line":7,"ptr":{"nums":{"l":2,"r":5}},"dim":{"nums":[0,1]},"vars":{"best":51},"note":"42 is not better than 51."},{"line":9,"ptr":{"nums":{}},"vars":{"answer":12.75},"note":"best / k = 51 / 4 = 12.75."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): each index is added once and removed once. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>k = n: only one window, the loop body never runs.</li>
+    <li>All negative values: start <code>best</code> from the first window, never from 0.</li>
+    <li>In C++ keep the sum in <code>long long</code> and cast to <code>double</code> only at the end; <code>best / k</code> with two integers would truncate.</li>
+    <li><b>Follow-up:</b> Maximum Average Subarray II asks for length <b>at least</b> k. That needs binary search on the answer plus prefix sums, not a plain window.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="maximum-sum-of-distinct-subarrays-with-length-k" data-level="medium" data-pattern="Fixed window: sum plus count map"
+     data-sig="long long maximumSubarraySum(vector&lt;int&gt;&amp; nums, int k)">
+<h3>Maximum Sum of Distinct Subarrays With Length K <small class="dim">(LeetCode 2461)</small></h3>
+<p>You get an array of positive integers <code>nums</code> and an integer <code>k</code>. Consider every subarray of length exactly <code>k</code> whose elements are <b>all different</b>. Return the largest sum among them, or 0 if no such subarray exists. Values are up to 10<sup>5</sup> and n up to 10<sup>5</sup>, so the sum can exceed 32 bits.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,5,4,2,9,9,9],3],"out":15,"why":"[1,5,4] = 10, [5,4,2] = 11, [4,2,9] = 15. [2,9,9] and [9,9,9] repeat a value."},
+ {"in":[[4,4,4],3],"out":0},
+ {"in":[[1,2,3],1],"out":3},
+ {"in":[[1,1,1,7,8,9],3],"out":24},
+ {"in":[[9,9,9,1,2,3],3],"out":12},
+ {"in":[[1,2,1,3,4],2],"out":7},
+ {"in":[[100000,100000,99999,100000],2],"out":199999},
+ {"in":[[5,3,3,1,1],3],"out":0}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function maximumSubarraySum(nums, k) {
+  const count = new Map();
+  let sum = 0, best = 0;
+  for (let r = 0; r < nums.length; r++) {
+    count.set(nums[r], (count.get(nums[r]) || 0) + 1);   // add right
+    sum += nums[r];
+    if (r >= k) {                       // window too big: drop nums[r - k]
+      const old = nums[r - k];
+      count.set(old, count.get(old) - 1);
+      if (count.get(old) === 0) count.delete(old);
+      sum -= old;
+    }
+    if (r >= k - 1 && count.size === k) best = Math.max(best, sum);
+  }
+  return best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    long long maximumSubarraySum(vector<int>& nums, int k) {
+        unordered_map<int, int> count;
+        long long sum = 0, best = 0;
+        for (int r = 0; r < (int)nums.size(); r++) {
+            count[nums[r]]++;
+            sum += nums[r];
+            if (r >= k) {                         // drop nums[r - k]
+                int old = nums[r - k];
+                if (--count[old] == 0) count.erase(old);
+                sum -= old;
+            }
+            if (r >= k - 1 && (int)count.size() == k) best = max(best, sum);
+        }
+        return best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Slide a window of size k and keep its sum. You also need to know quickly whether the window has a repeated value.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep a map value → count. Remove a key when its count reaches 0. The window has no repeats exactly when the map has k keys.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>This is Template A with two summaries at once: the running sum and a count map. "All distinct" is the same as "the number of distinct keys equals k", and the map size gives that in O(1).</p>
+  <h4>Brute force first</h4><p>For every window build a set and a sum: O(n·k) time. Too slow when n and k are both large.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>For each <code>r</code>: increment <code>count[nums[r]]</code> and add to <code>sum</code>.</li>
+    <li>If <code>r &gt;= k</code>: decrement the count of <code>nums[r - k]</code>, delete the key at 0, subtract it from <code>sum</code>.</li>
+    <li>If the window is full and <code>count.size === k</code>, update <code>best</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: nums = [1,5,4,2,9,9,9], k = 3" data-speed="1600">
+<script type="application/json">{"lang":"js","code":["function maximumSubarraySum(nums, k) {","  const count = new Map();","  let sum = 0, best = 0;","  for (let r = 0; r < nums.length; r++) {","    count.set(nums[r], (count.get(nums[r]) || 0) + 1);   // add right","    sum += nums[r];","    if (r >= k) {                       // window too big: drop nums[r - k]","      const old = nums[r - k];","      count.set(old, count.get(old) - 1);","      if (count.get(old) === 0) count.delete(old);","      sum -= old;","    }","    if (r >= k - 1 && count.size === k) best = Math.max(best, sum);","  }","  return best;","}"],"steps":[{"line":5,"arrays":{"nums":[1,5,4,2,9,9,9]},"ptr":{"nums":{"l":0,"r":0}},"hi":{"nums":[0]},"dim":{"nums":[1,2,3,4,5,6]},"vars":{"k":3,"sum":1,"count":"{1:1}"},"note":"Add nums[0] = 1. sum = 1."},{"line":5,"ptr":{"nums":{"l":0,"r":1}},"hi":{"nums":[1]},"dim":{"nums":[2,3,4,5,6]},"vars":{"k":3,"sum":6,"count":"{1:1, 5:1}"},"note":"Add nums[1] = 5. sum = 6."},{"line":5,"ptr":{"nums":{"l":0,"r":2}},"hi":{"nums":[2]},"dim":{"nums":[3,4,5,6]},"vars":{"k":3,"sum":10,"count":"{1:1, 5:1, 4:1}"},"note":"Add nums[2] = 4. sum = 10."},{"line":13,"ptr":{"nums":{"l":0,"r":2}},"ok":{"nums":[0,1,2]},"dim":{"nums":[3,4,5,6]},"vars":{"best":10},"note":"3 distinct keys = k, so all values differ. Candidate 10. New best."},{"line":[5,11],"ptr":{"nums":{"l":1,"r":3}},"hi":{"nums":[3]},"dim":{"nums":[4,5,6]},"vars":{"k":3,"sum":11,"count":"{5:1, 4:1, 2:1}"},"bad":{"nums":[0]},"note":"Add nums[3] = 2. sum = 12. The window would have 4 items, so drop nums[0] = 1. sum = 11."},{"line":13,"ptr":{"nums":{"l":1,"r":3}},"ok":{"nums":[1,2,3]},"dim":{"nums":[0,4,5,6]},"vars":{"best":11},"note":"3 distinct keys = k, so all values differ. Candidate 11. New best."},{"line":[5,11],"ptr":{"nums":{"l":2,"r":4}},"hi":{"nums":[4]},"dim":{"nums":[0,5,6]},"vars":{"k":3,"sum":15,"count":"{4:1, 2:1, 9:1}"},"bad":{"nums":[1]},"note":"Add nums[4] = 9. sum = 20. The window would have 4 items, so drop nums[1] = 5. sum = 15."},{"line":13,"ptr":{"nums":{"l":2,"r":4}},"ok":{"nums":[2,3,4]},"dim":{"nums":[0,1,5,6]},"vars":{"best":15},"note":"3 distinct keys = k, so all values differ. Candidate 15. New best."},{"line":[5,11],"ptr":{"nums":{"l":3,"r":5}},"hi":{"nums":[5]},"dim":{"nums":[0,1,6]},"vars":{"k":3,"sum":20,"count":"{2:1, 9:2}"},"bad":{"nums":[2]},"note":"Add nums[5] = 9. sum = 24. The window would have 4 items, so drop nums[2] = 4. sum = 20."},{"line":13,"ptr":{"nums":{"l":3,"r":5}},"bad":{"nums":[3,4,5]},"dim":{"nums":[0,1,2,6]},"vars":{"best":15},"note":"Only 2 distinct keys for 3 slots: a value repeats. Skip this window."},{"line":[5,11],"ptr":{"nums":{"l":4,"r":6}},"hi":{"nums":[6]},"dim":{"nums":[0,1,2]},"vars":{"k":3,"sum":27,"count":"{9:3}"},"bad":{"nums":[3]},"note":"Add nums[6] = 9. sum = 29. The window would have 4 items, so drop nums[3] = 2. sum = 27."},{"line":13,"ptr":{"nums":{"l":4,"r":6}},"bad":{"nums":[4,5,6]},"dim":{"nums":[0,1,2,3]},"vars":{"best":15},"note":"Only 1 distinct keys for 3 slots: a value repeats. Skip this window."},{"line":15,"ptr":{"nums":{}},"vars":{"best":15},"note":"Valid windows had sums 10, 11 and 15. Answer 15, from [4, 2, 9]."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n) average (hash map operations are O(1) on average). Space O(k) for the map.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Deleting keys at count 0 is essential: otherwise <code>size</code> counts values that already left.</li>
+    <li>Return type is <code>long long</code>: 10<sup>5</sup> values of 10<sup>5</sup> overflow a 32-bit int.</li>
+    <li>k = 1: every single element is a valid window, the answer is the maximum.</li>
+    <li><b>Follow-up:</b> instead of the map size, you can track the number of values with count ≥ 2 ("duplicates"). The window is valid when that number is 0.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="contains-duplicate-ii" data-level="easy" data-pattern="Fixed window: hash set of last k values"
+     data-sig="bool containsNearbyDuplicate(vector&lt;int&gt;&amp; nums, int k)">
+<h3>Contains Duplicate II <small class="dim">(LeetCode 219)</small></h3>
+<p>You get an integer array <code>nums</code> and an integer <code>k ≥ 0</code>. Return <code>true</code> if two different indices <code>i</code> and <code>j</code> hold the same value and are at most <code>k</code> apart (<code>|i - j| ≤ k</code>). Otherwise return <code>false</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,2,3,1],3],"out":true,"why":"nums[0] = nums[3] = 1 and 3 - 0 = 3 ≤ 3."},
+ {"in":[[1,2,3,1,2,3],2],"out":false},
+ {"in":[[1,0,1,1],1],"out":true},
+ {"in":[[1],1],"out":false},
+ {"in":[[1,2,1],0],"out":false},
+ {"in":[[99,99],2],"out":true},
+ {"in":[[1,2,3,4,5,1],4],"out":false},
+ {"in":[[-1,-1],1],"out":true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function containsNearbyDuplicate(nums, k) {
+  const win = new Set();            // the last k values seen
+  for (let r = 0; r < nums.length; r++) {
+    if (win.has(nums[r])) return true;      // same value within k steps
+    win.add(nums[r]);
+    if (win.size > k) win.delete(nums[r - k]);   // keep only k values
+  }
+  return false;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool containsNearbyDuplicate(vector<int>& nums, int k) {
+        unordered_set<int> win;                   // values of the last k indices
+        for (int r = 0; r < (int)nums.size(); r++) {
+            if (win.count(nums[r])) return true;
+            win.insert(nums[r]);
+            if ((int)win.size() > k) win.erase(nums[r - k]);
+        }
+        return false;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>For index r you only care about the values at indices r - k to r - 1.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep those k values in a hash set. Before adding nums[r], check the set. After adding, if the set holds more than k values, remove nums[r - k].</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>A duplicate within distance k means: when we reach index r, its value already appears among the previous k elements. A window of the last k values in a set answers "is it there?" in O(1). The set never holds a repeated value, because the moment a repeat would enter we return <code>true</code>.</p>
+  <h4>Brute force first</h4><p>For each i, compare with the next k elements: O(n·k). Or compare all pairs: O(n²).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>For each <code>r</code>: if <code>nums[r]</code> is in the set, return true.</li>
+    <li>Add <code>nums[r]</code>. If the set size is now more than k, remove <code>nums[r - k]</code>, which is too far from every later index.</li>
+    <li>After the loop, return false.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: nums = [1,2,3,1,2,3], k = 2" data-speed="1600">
+<script type="application/json">{"lang":"js","code":["function containsNearbyDuplicate(nums, k) {","  const win = new Set();            // the last k values seen","  for (let r = 0; r < nums.length; r++) {","    if (win.has(nums[r])) return true;      // same value within k steps","    win.add(nums[r]);","    if (win.size > k) win.delete(nums[r - k]);   // keep only k values","  }","  return false;","}"],"steps":[{"line":2,"arrays":{"nums":[1,2,3,1,2,3]},"ptr":{"nums":{"r":0}},"dim":{"nums":[0,1,2,3,4,5]},"vars":{"k":2,"win":"{}"},"note":"The set holds the values of the window of the last k indices before r."},{"line":4,"ptr":{"nums":{"l":0,"r":0}},"hi":{"nums":[0]},"dim":{"nums":[1,2,3,4,5]},"vars":{"win":"{}"},"note":"Is 1 in the window [0..-1]? No."},{"line":[5,6],"ptr":{"nums":{"l":0,"r":0}},"ok":{"nums":[0]},"dim":{"nums":[1,2,3,4,5]},"vars":{"win":"{1}"},"note":"Add 1."},{"line":4,"ptr":{"nums":{"l":0,"r":1}},"hi":{"nums":[1]},"dim":{"nums":[2,3,4,5]},"vars":{"win":"{1}"},"note":"Is 2 in the window [0..0]? No."},{"line":[5,6],"ptr":{"nums":{"l":0,"r":1}},"ok":{"nums":[0,1]},"dim":{"nums":[2,3,4,5]},"vars":{"win":"{1, 2}"},"note":"Add 2."},{"line":4,"ptr":{"nums":{"l":0,"r":2}},"hi":{"nums":[2]},"dim":{"nums":[3,4,5]},"vars":{"win":"{1, 2}"},"note":"Is 3 in the window [0..1]? No."},{"line":[5,6],"ptr":{"nums":{"l":1,"r":2}},"ok":{"nums":[1,2]},"dim":{"nums":[0,3,4,5]},"vars":{"win":"{2, 3}"},"note":"Add 3. Set size 3 &gt; k, so remove nums[0] = 1: it is now too far from the next index."},{"line":4,"ptr":{"nums":{"l":1,"r":3}},"hi":{"nums":[3]},"dim":{"nums":[0,4,5]},"vars":{"win":"{2, 3}"},"note":"Is 1 in the window [1..2]? No."},{"line":[5,6],"ptr":{"nums":{"l":2,"r":3}},"ok":{"nums":[2,3]},"dim":{"nums":[0,1,4,5]},"vars":{"win":"{3, 1}"},"note":"Add 1. Set size 3 &gt; k, so remove nums[1] = 2: it is now too far from the next index."},{"line":4,"ptr":{"nums":{"l":2,"r":4}},"hi":{"nums":[4]},"dim":{"nums":[0,1,5]},"vars":{"win":"{3, 1}"},"note":"Is 2 in the window [2..3]? No."},{"line":[5,6],"ptr":{"nums":{"l":3,"r":4}},"ok":{"nums":[3,4]},"dim":{"nums":[0,1,2,5]},"vars":{"win":"{1, 2}"},"note":"Add 2. Set size 3 &gt; k, so remove nums[2] = 3: it is now too far from the next index."},{"line":4,"ptr":{"nums":{"l":3,"r":5}},"hi":{"nums":[5]},"dim":{"nums":[0,1,2]},"vars":{"win":"{1, 2}"},"note":"Is 3 in the window [3..4]? No."},{"line":[5,6],"ptr":{"nums":{"l":4,"r":5}},"ok":{"nums":[4,5]},"dim":{"nums":[0,1,2,3]},"vars":{"win":"{2, 3}"},"note":"Add 3. Set size 3 &gt; k, so remove nums[3] = 1: it is now too far from the next index."},{"line":8,"ptr":{"nums":{}},"note":"Each repeat (1, 2, 3) is 3 apart, more than k = 2. Answer false."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n). Space O(min(n, k)).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>k = 0: indices must be different, so the answer is always false. The code adds and immediately removes, so the set stays empty.</li>
+    <li>k ≥ n: the set never shrinks; this becomes plain Contains Duplicate.</li>
+    <li>Alternative: a map value → last index, and check <code>r - last[v] ≤ k</code>. Same O(n), space O(n).</li>
+    <li><b>Follow-up:</b> Contains Duplicate III asks for values within <code>t</code> of each other. Use buckets of width t + 1 or an ordered set over the window.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="basic">
+  <summary>In a fixed window, why is the element to drop at index <code>r - k</code>?</summary>
+  <p>After adding index r, the window would be <code>[r - k .. r]</code>, which is k + 1 elements. Removing <code>r - k</code> leaves <code>[r - k + 1 .. r]</code>, exactly k elements.</p>
+  <details class="cross"><summary>Why does Contains Duplicate II check the set before adding?</summary><p>Because the set at that moment holds indices <code>r - k .. r - 1</code>, the ones within distance k of r. Checking after adding would always find <code>nums[r]</code> itself.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Fixed window: add <code>r</code>, drop <code>r - k</code>, use when <code>r &gt;= k - 1</code>.</li>
+  <li>Max average = max sum when k is fixed; divide once at the end.</li>
+  <li>"All distinct in window" = count map size equals k. Delete keys at count 0.</li>
+  <li>Duplicate within distance k: set of the last k values, check before insert.</li>
+  <li>Use <code>long long</code> sums in C++ when values and n are both large.</li>
+</ul></div>
+
+<h2>Window with a frequency map</h2>
+<p>Many string problems ask "does this window have the same letters as that word?". Two strings are <b>anagrams</b> (permutations of each other) exactly when every letter appears the same number of times in both. So keep a <b>frequency map</b>: letter → count. For lowercase letters an array of 26 integers is faster and simpler than a hash map: index <code>ch - 'a'</code>.</p>
+
+<figure class="fig">
+  <svg viewBox="0 0 640 170" width="640" role="img" aria-label="Two count arrays compared letter by letter">
+    <text class="svg-txt" x="20" y="45">need (from "abc")</text>
+    <rect class="svg-acc" x="200" y="25" width="50" height="34" rx="6"/><text class="svg-txt" x="225" y="47" text-anchor="middle">a:1</text>
+    <rect class="svg-acc" x="260" y="25" width="50" height="34" rx="6"/><text class="svg-txt" x="285" y="47" text-anchor="middle">b:1</text>
+    <rect class="svg-acc" x="320" y="25" width="50" height="34" rx="6"/><text class="svg-txt" x="345" y="47" text-anchor="middle">c:1</text>
+    <text class="svg-txt" x="20" y="115">have (window "bac")</text>
+    <rect class="svg-ok" x="200" y="95" width="50" height="34" rx="6"/><text class="svg-txt" x="225" y="117" text-anchor="middle">a:1</text>
+    <rect class="svg-ok" x="260" y="95" width="50" height="34" rx="6"/><text class="svg-txt" x="285" y="117" text-anchor="middle">b:1</text>
+    <rect class="svg-ok" x="320" y="95" width="50" height="34" rx="6"/><text class="svg-txt" x="345" y="117" text-anchor="middle">c:1</text>
+    <path class="svg-line" d="M225 59 V95 M285 59 V95 M345 59 V95"/>
+    <text class="svg-dim" x="400" y="80">26 comparisons per window</text>
+    <text class="svg-dim" x="400" y="100">= O(1) for a fixed alphabet</text>
+  </svg>
+  <figcaption>The window is an anagram when the two count arrays are equal.</figcaption>
+</figure>
+
+<div class="problem" data-id="permutation-in-string" data-level="medium" data-pattern="Fixed window + letter counts"
+     data-sig="bool checkInclusion(string s1, string s2)">
+<h3>Permutation in String <small class="dim">(LeetCode 567)</small></h3>
+<p>You get two lowercase strings <code>s1</code> and <code>s2</code>. Return <code>true</code> if some contiguous substring of <code>s2</code> is a rearrangement (permutation) of <code>s1</code>, meaning it uses exactly the same letters with the same counts. Otherwise return <code>false</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":["ab","eidbaooo"],"out":true,"why":"s2 contains \"ba\" at index 3, a permutation of \"ab\"."},
+ {"in":["ab","eidboaoo"],"out":false},
+ {"in":["a","a"],"out":true},
+ {"in":["abc","ab"],"out":false},
+ {"in":["adc","dcda"],"out":true},
+ {"in":["hello","ooolleoooleh"],"out":false},
+ {"in":["aab","baa"],"out":true},
+ {"in":["xyz","zzyx"],"out":true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function checkInclusion(s1, s2) {
+  const m = s1.length;
+  if (m > s2.length) return false;
+  const need = new Array(26).fill(0), have = new Array(26).fill(0);
+  const idx = ch => ch.charCodeAt(0) - 97;
+  for (const ch of s1) need[idx(ch)]++;
+  for (let r = 0; r < s2.length; r++) {
+    have[idx(s2[r])]++;                          // add right char
+    if (r >= m) have[idx(s2[r - m])]--;          // drop char that left
+    if (r >= m - 1 && same(need, have)) return true;
+  }
+  return false;
+}
+function same(a, b) {
+  for (let i = 0; i < 26; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool checkInclusion(string s1, string s2) {
+        int m = s1.size(), n = s2.size();
+        if (m > n) return false;
+        vector<int> need(26, 0), have(26, 0);
+        for (char ch : s1) need[ch - 'a']++;
+        for (int r = 0; r < n; r++) {
+            have[s2[r] - 'a']++;                      // add right char
+            if (r >= m) have[s2[r - m] - 'a']--;      // drop char that left
+            if (r >= m - 1 && have == need) return true;
+        }
+        return false;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>A permutation of s1 has length exactly s1.length. So the window size is fixed.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Two strings are permutations of each other when their letter counts match. Slide a window of length m over s2 and keep its counts in an array of 26.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Order does not matter for a permutation, only counts. So the question becomes: is there a window of length m in s2 whose letter counts equal those of s1? Sliding the window changes two counts per step.</p>
+  <h4>Brute force first</h4><p>Generate all m! permutations of s1 and search each one: hopeless beyond m ≈ 10. A better brute force sorts every window and compares: O(n · m log m).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>If m &gt; n return false. Count the letters of s1 into <code>need</code>.</li>
+    <li>For each <code>r</code>: increment <code>have[s2[r]]</code>; if <code>r &gt;= m</code>, decrement <code>have[s2[r - m]]</code>.</li>
+    <li>Once the window is full, compare the 26 counts. Equal means found.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: s1 = &quot;ab&quot;, s2 = &quot;eidbaooo&quot;" data-speed="1600">
+<script type="application/json">{"lang":"js","code":["function checkInclusion(s1, s2) {","  const m = s1.length;","  if (m > s2.length) return false;","  const need = new Array(26).fill(0), have = new Array(26).fill(0);","  const idx = ch => ch.charCodeAt(0) - 97;","  for (const ch of s1) need[idx(ch)]++;","  for (let r = 0; r < s2.length; r++) {","    have[idx(s2[r])]++;                          // add right char","    if (r >= m) have[idx(s2[r - m])]--;          // drop char that left","    if (r >= m - 1 && same(need, have)) return true;","  }","  return false;","}","function same(a, b) {","  for (let i = 0; i < 26; i++) if (a[i] !== b[i]) return false;","  return true;","}"],"steps":[{"line":6,"arrays":{"s2":"eidbaooo"},"ptr":{"s2":{}},"dim":{"s2":[0,1,2,3,4,5,6,7]},"vars":{"s1":"ab","need":"{a:1, b:1}"},"note":"Count the letters of s1. A permutation of s1 is any window of length 2 with exactly these counts."},{"line":8,"ptr":{"s2":{"l":0,"r":0}},"hi":{"s2":[0]},"dim":{"s2":[1,2,3,4,5,6,7]},"vars":{"have":"{e:1}"},"note":"Add 'e'."},{"line":8,"ptr":{"s2":{"l":0,"r":1}},"hi":{"s2":[1]},"dim":{"s2":[2,3,4,5,6,7]},"vars":{"have":"{e:1, i:1}"},"note":"Add 'i'. Counts differ from need."},{"line":[8,9],"ptr":{"s2":{"l":1,"r":2}},"hi":{"s2":[2]},"bad":{"s2":[0]},"dim":{"s2":[3,4,5,6,7]},"vars":{"have":"{d:1, i:1}"},"note":"Add 'd'. Drop 'e', it left the window. Counts differ from need."},{"line":[8,9],"ptr":{"s2":{"l":2,"r":3}},"hi":{"s2":[3]},"bad":{"s2":[1]},"dim":{"s2":[0,4,5,6,7]},"vars":{"have":"{b:1, d:1}"},"note":"Add 'b'. Drop 'i', it left the window. Counts differ from need."},{"line":10,"ptr":{"s2":{"l":3,"r":4}},"hi":{"s2":[4]},"bad":{"s2":[2]},"dim":{"s2":[0,1,5,6,7]},"vars":{"have":"{a:1, b:1}"},"ok":{"s2":[3,4]},"note":"Add 'a'. Drop 'd', it left the window. Counts equal need: found a permutation."},{"line":10,"ptr":{"s2":{"l":3,"r":4}},"ok":{"s2":[3,4]},"dim":{"s2":[0,1,2,5,6,7]},"note":"\"ba\" at [3..4] is a permutation of \"ab\". Return true."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(26 · n) = O(n). Space O(26) = O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>s1 longer than s2: return false before indexing.</li>
+    <li>Repeated letters in s1 ("aab") are handled because we compare counts, not sets.</li>
+    <li><b>Follow-up:</b> drop the 26-step compare by keeping a <code>matches</code> counter of letters whose counts are equal, updated when a count changes. Then each step is truly O(1).</li>
+    <li><b>Follow-up:</b> for Unicode text, use a hash map instead of a 26-array.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="find-all-anagrams-in-a-string" data-level="medium" data-pattern="Fixed window + letter counts, collect all"
+     data-sig="vector&lt;int&gt; findAnagrams(string s, string p)">
+<h3>Find All Anagrams in a String <small class="dim">(LeetCode 438)</small></h3>
+<p>You get two lowercase strings <code>s</code> and <code>p</code>. Return the start indices of every substring of <code>s</code> that is an anagram of <code>p</code> (same letters, same counts), in increasing order. Return an empty list if there are none.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":["cbaebabacd","abc"],"out":[0,6],"why":"\"cba\" at 0 and \"bac\" at 6 are anagrams of \"abc\"."},
+ {"in":["abab","ab"],"out":[0,1,2]},
+ {"in":["a","aa"],"out":[]},
+ {"in":["aaaa","a"],"out":[0,1,2,3]},
+ {"in":["baa","aa"],"out":[1]},
+ {"in":["xyz","abc"],"out":[]},
+ {"in":["abacbabc","abc"],"out":[1,2,3,5]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function findAnagrams(s, p) {
+  const m = p.length, res = [];
+  if (m > s.length) return res;
+  const need = new Array(26).fill(0), have = new Array(26).fill(0);
+  for (const ch of p) need[ch.charCodeAt(0) - 97]++;
+  for (let r = 0; r < s.length; r++) {
+    have[s.charCodeAt(r) - 97]++;                    // add right char
+    if (r >= m) have[s.charCodeAt(r - m) - 97]--;    // drop left char
+    if (r >= m - 1 && need.every((v, i) => v === have[i])) res.push(r - m + 1);
+  }
+  return res;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> findAnagrams(string s, string p) {
+        int m = p.size(), n = s.size();
+        vector<int> res;
+        if (m > n) return res;
+        vector<int> need(26, 0), have(26, 0);
+        for (char ch : p) need[ch - 'a']++;
+        for (int r = 0; r < n; r++) {
+            have[s[r] - 'a']++;
+            if (r >= m) have[s[r - m] - 'a']--;
+            if (r >= m - 1 && have == need) res.push_back(r - m + 1);
+        }
+        return res;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>This is Permutation in String, except you do not stop at the first match.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>When the window <code>[r - m + 1 .. r]</code> matches, record its start <code>r - m + 1</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Same fixed window of length m with a count array. Every full window is checked, and the start of each matching window goes into the result. Because <code>r</code> increases, the starts come out sorted.</p>
+  <h4>Brute force first</h4><p>Count letters of every window from scratch: O(n · m). Fine for small inputs, too slow for n = 3·10<sup>4</sup> and m close to n/2.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Count p into <code>need</code>.</li>
+    <li>Slide over s: add <code>s[r]</code>, drop <code>s[r - m]</code> once <code>r &gt;= m</code>.</li>
+    <li>For each full window, if <code>have</code> equals <code>need</code>, push <code>r - m + 1</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: s = &quot;cbaebabacd&quot;, p = &quot;abc&quot;" data-speed="1500">
+<script type="application/json">{"lang":"js","code":["function findAnagrams(s, p) {","  const m = p.length, res = [];","  if (m > s.length) return res;","  const need = new Array(26).fill(0), have = new Array(26).fill(0);","  for (const ch of p) need[ch.charCodeAt(0) - 97]++;","  for (let r = 0; r < s.length; r++) {","    have[s.charCodeAt(r) - 97]++;                    // add right char","    if (r >= m) have[s.charCodeAt(r - m) - 97]--;    // drop left char","    if (r >= m - 1 && need.every((v, i) => v === have[i])) res.push(r - m + 1);","  }","  return res;","}"],"steps":[{"line":5,"arrays":{"s":"cbaebabacd"},"ptr":{"s":{}},"dim":{"s":[0,1,2,3,4,5,6,7,8,9]},"vars":{"p":"abc","need":"{a:1, b:1, c:1}","res":"[]"},"note":"need = letter counts of p. Every window of length 3 is compared with it."},{"line":7,"ptr":{"s":{"l":0,"r":0}},"hi":{"s":[0]},"dim":{"s":[1,2,3,4,5,6,7,8,9]},"vars":{"have":"{c:1}"},"note":"Add 'c'. The window is not full yet."},{"line":7,"ptr":{"s":{"l":0,"r":1}},"hi":{"s":[1]},"dim":{"s":[2,3,4,5,6,7,8,9]},"vars":{"have":"{b:1, c:1}"},"note":"Add 'b'. The window is not full yet."},{"line":7,"ptr":{"s":{"l":0,"r":2}},"hi":{"s":[2]},"ok":{"s":[0,1,2]},"dim":{"s":[3,4,5,6,7,8,9]},"vars":{"have":"{a:1, b:1, c:1}","res":"[0]"},"note":"Add 'a'. Window \"cba\" matches: record start 0."},{"line":[7,8],"ptr":{"s":{"l":1,"r":3}},"hi":{"s":[3]},"bad":{"s":[0]},"dim":{"s":[4,5,6,7,8,9]},"vars":{"have":"{a:1, b:1, e:1}","res":"[0]"},"note":"Add 'e', drop 'c'. Window \"bae\" does not match."},{"line":[7,8],"ptr":{"s":{"l":2,"r":4}},"hi":{"s":[4]},"bad":{"s":[1]},"dim":{"s":[0,5,6,7,8,9]},"vars":{"have":"{a:1, b:1, e:1}","res":"[0]"},"note":"Add 'b', drop 'b'. Window \"aeb\" does not match."},{"line":[7,8],"ptr":{"s":{"l":3,"r":5}},"hi":{"s":[5]},"bad":{"s":[2]},"dim":{"s":[0,1,6,7,8,9]},"vars":{"have":"{a:1, b:1, e:1}","res":"[0]"},"note":"Add 'a', drop 'a'. Window \"eba\" does not match."},{"line":[7,8],"ptr":{"s":{"l":4,"r":6}},"hi":{"s":[6]},"bad":{"s":[3]},"dim":{"s":[0,1,2,7,8,9]},"vars":{"have":"{a:1, b:2}","res":"[0]"},"note":"Add 'b', drop 'e'. Window \"bab\" does not match."},{"line":[7,8],"ptr":{"s":{"l":5,"r":7}},"hi":{"s":[7]},"bad":{"s":[4]},"dim":{"s":[0,1,2,3,8,9]},"vars":{"have":"{a:2, b:1}","res":"[0]"},"note":"Add 'a', drop 'b'. Window \"aba\" does not match."},{"line":[7,8],"ptr":{"s":{"l":6,"r":8}},"hi":{"s":[8]},"bad":{"s":[5]},"ok":{"s":[6,7,8]},"dim":{"s":[0,1,2,3,4,9]},"vars":{"have":"{a:1, b:1, c:1}","res":"[0,6]"},"note":"Add 'c', drop 'a'. Window \"bac\" matches: record start 6."},{"line":[7,8],"ptr":{"s":{"l":7,"r":9}},"hi":{"s":[9]},"bad":{"s":[6]},"dim":{"s":[0,1,2,3,4,5]},"vars":{"have":"{a:1, c:1, d:1}","res":"[0,6]"},"note":"Add 'd', drop 'b'. Window \"acd\" does not match."},{"line":3,"ptr":{"s":{}},"vars":{"res":"[0,6]"},"note":"Anagrams start at 0 and 6."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(26 · n). Space O(1) besides the output.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Overlapping anagrams ("abab", "ab" gives 0, 1, 2) are all reported: the window moves by one, not by m.</li>
+    <li>p longer than s: return an empty list.</li>
+    <li><b>Follow-up:</b> Group Anagrams is a hashing problem (sorted key or count key), not a window problem. Know the difference.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>Why use an array of 26 instead of a hash map for letter counts?</summary>
+  <p>Indexing an array is a single memory access with no hashing, and comparing two arrays is a fixed 26-step loop (C++ <code>vector</code> even supports <code>==</code>). A hash map needs hashing, may hold keys with count 0 that you must delete, and equality checks are slower. Use a map only when the alphabet is large or unknown.</p>
+  <details class="cross"><summary>How would you make the comparison O(1) per step?</summary><p>Keep a counter <code>matches</code> = number of letters (out of 26) where <code>have[c] == need[c]</code>. When a count changes, check whether that letter became equal or stopped being equal and adjust <code>matches</code>. The window is an anagram when <code>matches == 26</code>.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Anagram / permutation = same letter counts.</li>
+  <li>Lowercase only: <code>int[26]</code>, index <code>ch - 'a'</code>.</li>
+  <li>Window length is fixed to the pattern length m.</li>
+  <li>567 stops at the first match; 438 records every start <code>r - m + 1</code>.</li>
+  <li>Compare 26 counts per step, or keep a <code>matches</code> counter for true O(1).</li>
+</ul></div>
+
+<h2>Variable window: longest valid (shrink while invalid)</h2>
+<p>Here the window size is not given. You want the <b>longest</b> window that obeys a rule such as "no repeated letter" or "at most k zeros". The rule must be one where removing elements can only help. Then: expand <code>r</code> every step, shrink <code>l</code> only while the window breaks the rule, and record <code>r - l + 1</code>.</p>
+
+<div class="flow" data-title="One step of the longest-window loop">
+  <div class="step">Expand<p>Add <code>nums[r]</code> to the summary. The window may now be invalid.</p></div>
+  <div class="step">Check<p>Is the rule broken? For example a letter count above 1, or zeros above k.</p></div>
+  <div class="step">Shrink<p>While broken: remove <code>nums[l]</code> from the summary and move <code>l</code> right.</p></div>
+  <div class="step">Record<p>The window is valid and is the longest valid one ending at <code>r</code>. Update the best length.</p></div>
+</div>
+
+<div class="problem" data-id="longest-substring-without-repeating-characters" data-level="medium" data-pattern="Longest window: no repeated char"
+     data-sig="int lengthOfLongestSubstring(string s)">
+<h3>Longest Substring Without Repeating Characters <small class="dim">(LeetCode 3)</small></h3>
+<p>You get a string <code>s</code> that may contain letters, digits, symbols and spaces (ASCII). Return the length of the longest substring in which no character appears more than once. An empty string gives 0.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":["abcabcbb"],"out":3,"why":"\"abc\" has length 3; any longer substring repeats a letter."},
+ {"in":["bbbbb"],"out":1},
+ {"in":["pwwkew"],"out":3},
+ {"in":[""],"out":0},
+ {"in":[" "],"out":1},
+ {"in":["dvdf"],"out":3},
+ {"in":["abba"],"out":2},
+ {"in":["tmmzuxt"],"out":5}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function lengthOfLongestSubstring(s) {
+  const count = new Map();
+  let l = 0, best = 0;
+  for (let r = 0; r < s.length; r++) {
+    count.set(s[r], (count.get(s[r]) || 0) + 1);
+    while (count.get(s[r]) > 1) {          // invalid: s[r] appears twice
+      count.set(s[l], count.get(s[l]) - 1);
+      l++;
+    }
+    best = Math.max(best, r - l + 1);
+  }
+  return best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int lengthOfLongestSubstring(string s) {
+        vector<int> count(128, 0);
+        int l = 0, best = 0;
+        for (int r = 0; r < (int)s.size(); r++) {
+            count[s[r]]++;
+            while (count[s[r]] > 1) {             // s[r] appears twice: shrink
+                count[s[l]]--;
+                l++;
+            }
+            best = max(best, r - l + 1);
+        }
+        return best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>If a substring has no repeats, every smaller substring inside it also has no repeats. So the "longest" template applies.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>When adding s[r] creates a repeat, the only repeated character is s[r] itself. Move l right until that character's count is back to 1.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The window always holds distinct characters. Adding a character can break that, and only that character can be duplicated. Shrinking from the left until its older copy leaves restores the rule.</p>
+  <h4>Brute force first</h4><p>Check every substring with a set: O(n²) substrings, O(n) each to check, O(n³) total (O(n²) if you extend each start and stop at the first repeat). Too slow for n = 5·10<sup>4</sup>.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Keep <code>count[ch]</code> for characters in the window, <code>l = 0</code>.</li>
+    <li>For each <code>r</code>: increment <code>count[s[r]]</code>.</li>
+    <li>While <code>count[s[r]] &gt; 1</code>: decrement <code>count[s[l]]</code>, move <code>l</code> right.</li>
+    <li>Update <code>best</code> with <code>r - l + 1</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: s = &quot;abcabcbb&quot;" data-speed="1400">
+<script type="application/json">{"lang":"js","code":["function lengthOfLongestSubstring(s) {","  const count = new Map();","  let l = 0, best = 0;","  for (let r = 0; r < s.length; r++) {","    count.set(s[r], (count.get(s[r]) || 0) + 1);","    while (count.get(s[r]) > 1) {          // invalid: s[r] appears twice","      count.set(s[l], count.get(s[l]) - 1);","      l++;","    }","    best = Math.max(best, r - l + 1);","  }","  return best;","}"],"steps":[{"line":5,"arrays":{"s":"abcabcbb"},"ptr":{"s":{"l":0,"r":0}},"hi":{"s":[0]},"dim":{"s":[1,2,3,4,5,6,7]},"vars":{"count":"{a:1}","best":0},"note":"Add 'a'. No repeat, the window is valid."},{"line":10,"ptr":{"s":{"l":0,"r":0}},"ok":{"s":[0]},"dim":{"s":[1,2,3,4,5,6,7]},"vars":{"best":1},"note":"Window \"a\" has length 1. New best."},{"line":5,"ptr":{"s":{"l":0,"r":1}},"hi":{"s":[1]},"dim":{"s":[2,3,4,5,6,7]},"vars":{"count":"{a:1, b:1}","best":1},"note":"Add 'b'. No repeat, the window is valid."},{"line":10,"ptr":{"s":{"l":0,"r":1}},"ok":{"s":[0,1]},"dim":{"s":[2,3,4,5,6,7]},"vars":{"best":2},"note":"Window \"ab\" has length 2. New best."},{"line":5,"ptr":{"s":{"l":0,"r":2}},"hi":{"s":[2]},"dim":{"s":[3,4,5,6,7]},"vars":{"count":"{a:1, b:1, c:1}","best":2},"note":"Add 'c'. No repeat, the window is valid."},{"line":10,"ptr":{"s":{"l":0,"r":2}},"ok":{"s":[0,1,2]},"dim":{"s":[3,4,5,6,7]},"vars":{"best":3},"note":"Window \"abc\" has length 3. New best."},{"line":5,"ptr":{"s":{"l":0,"r":3}},"hi":{"s":[3]},"bad":{"s":[3]},"dim":{"s":[4,5,6,7]},"vars":{"count":"{a:2, b:1, c:1}","best":3},"note":"Add 'a'. Now 'a' appears twice: the window is invalid."},{"line":[7,8],"ptr":{"s":{"l":1,"r":3}},"bad":{"s":[0]},"dim":{"s":[4,5,6,7]},"vars":{"count":"{a:1, b:1, c:1}"},"note":"Shrink: drop 'a'. Only one 'a' left: valid again."},{"line":5,"ptr":{"s":{"l":1,"r":4}},"hi":{"s":[4]},"bad":{"s":[4]},"dim":{"s":[0,5,6,7]},"vars":{"count":"{a:1, b:2, c:1}","best":3},"note":"Add 'b'. Now 'b' appears twice: the window is invalid."},{"line":[7,8],"ptr":{"s":{"l":2,"r":4}},"bad":{"s":[1]},"dim":{"s":[0,5,6,7]},"vars":{"count":"{a:1, b:1, c:1}"},"note":"Shrink: drop 'b'. Only one 'b' left: valid again."},{"line":5,"ptr":{"s":{"l":2,"r":5}},"hi":{"s":[5]},"bad":{"s":[5]},"dim":{"s":[0,1,6,7]},"vars":{"count":"{a:1, b:1, c:2}","best":3},"note":"Add 'c'. Now 'c' appears twice: the window is invalid."},{"line":[7,8],"ptr":{"s":{"l":3,"r":5}},"bad":{"s":[2]},"dim":{"s":[0,1,6,7]},"vars":{"count":"{a:1, b:1, c:1}"},"note":"Shrink: drop 'c'. Only one 'c' left: valid again."},{"line":5,"ptr":{"s":{"l":3,"r":6}},"hi":{"s":[6]},"bad":{"s":[6]},"dim":{"s":[0,1,2,7]},"vars":{"count":"{a:1, b:2, c:1}","best":3},"note":"Add 'b'. Now 'b' appears twice: the window is invalid."},{"line":[7,8],"ptr":{"s":{"l":4,"r":6}},"bad":{"s":[3]},"dim":{"s":[0,1,2,7]},"vars":{"count":"{b:2, c:1}"},"note":"Shrink: drop 'a'. Still a repeat."},{"line":[7,8],"ptr":{"s":{"l":5,"r":6}},"bad":{"s":[4]},"dim":{"s":[0,1,2,3,7]},"vars":{"count":"{b:1, c:1}"},"note":"Shrink: drop 'b'. Only one 'b' left: valid again."},{"line":5,"ptr":{"s":{"l":5,"r":7}},"hi":{"s":[7]},"bad":{"s":[7]},"dim":{"s":[0,1,2,3,4]},"vars":{"count":"{b:2, c:1}","best":3},"note":"Add 'b'. Now 'b' appears twice: the window is invalid."},{"line":[7,8],"ptr":{"s":{"l":6,"r":7}},"bad":{"s":[5]},"dim":{"s":[0,1,2,3,4]},"vars":{"count":"{b:2}"},"note":"Shrink: drop 'c'. Still a repeat."},{"line":[7,8],"ptr":{"s":{"l":7,"r":7}},"bad":{"s":[6]},"dim":{"s":[0,1,2,3,4,5]},"vars":{"count":"{b:1}"},"note":"Shrink: drop 'b'. Only one 'b' left: valid again."},{"line":10,"ptr":{"s":{"l":7,"r":7}},"ok":{"s":[7]},"dim":{"s":[0,1,2,3,4,5,6]},"vars":{"best":3},"note":"Window \"b\" has length 1."},{"line":12,"ptr":{"s":{}},"vars":{"best":3},"note":"Answer 3."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): each index enters and leaves once. Space O(128) for the ASCII counts (O(min(n, alphabet)) with a map).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Empty string: the loop never runs, answer 0. A single space: answer 1.</li>
+    <li>"abba": when the second a arrives, <code>l</code> is already past the first a. The count-based version handles this automatically.</li>
+    <li><b>Follow-up:</b> store the last index of each character and jump <code>l = max(l, last[ch] + 1)</code>. The <code>max</code> matters for "abba": without it, <code>l</code> would jump backwards.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="max-consecutive-ones-iii" data-level="medium" data-pattern="Longest window: at most k bad elements"
+     data-sig="int longestOnes(vector&lt;int&gt;&amp; nums, int k)">
+<h3>Max Consecutive Ones III <small class="dim">(LeetCode 1004)</small></h3>
+<p>You get a binary array <code>nums</code> (only 0s and 1s) and an integer <code>k ≥ 0</code>. You may flip at most <code>k</code> zeros into ones. Return the length of the longest run of consecutive ones you can get.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,1,1,0,0,0,1,1,1,1,0],2],"out":6,"why":"Flip the zeros at indices 5 and 10: [1,1,1,0,0,<b>1</b>,1,1,1,1,<b>1</b>] has six ones in a row (indices 5..10)."},
+ {"in":[[0,0,1,1,0,0,1,1,1,0,1,1,0,0,0,1,1,1,1],3],"out":10},
+ {"in":[[0,0,0],0],"out":0},
+ {"in":[[1,1,1],0],"out":3},
+ {"in":[[0,0,0],5],"out":3},
+ {"in":[[1],0],"out":1},
+ {"in":[[0,1,0,1],1],"out":3}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function longestOnes(nums, k) {
+  let l = 0, zeros = 0, best = 0;
+  for (let r = 0; r < nums.length; r++) {
+    if (nums[r] === 0) zeros++;
+    while (zeros > k) {              // too many flips needed
+      if (nums[l] === 0) zeros--;
+      l++;
+    }
+    best = Math.max(best, r - l + 1);
+  }
+  return best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int longestOnes(vector<int>& nums, int k) {
+        int l = 0, zeros = 0, best = 0;
+        for (int r = 0; r < (int)nums.size(); r++) {
+            if (nums[r] == 0) zeros++;
+            while (zeros > k) {                   // too many flips needed
+                if (nums[l] == 0) zeros--;
+                l++;
+            }
+            best = max(best, r - l + 1);
+        }
+        return best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Rephrase: find the longest subarray that contains at most k zeros. Flipping those zeros makes it all ones.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep a count of zeros in the window. Shrink while the count is above k.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Do not think about which zeros to flip. Any window with at most k zeros can be turned into all ones. So the answer is the longest window with at most k zeros, which is Template B with the summary "number of zeros".</p>
+  <h4>Brute force first</h4><p>For each start, extend right while zeros ≤ k: O(n²). With n = 10<sup>5</sup> that is 10<sup>10</sup> steps.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>For each <code>r</code>: if <code>nums[r]</code> is 0, increment <code>zeros</code>.</li>
+    <li>While <code>zeros &gt; k</code>: if <code>nums[l]</code> is 0 decrement <code>zeros</code>; move <code>l</code> right.</li>
+    <li>Update <code>best</code> with <code>r - l + 1</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: nums = [1,1,0,0,1,1,0,1], k = 2" data-speed="1400">
+<script type="application/json">{"lang":"js","code":["function longestOnes(nums, k) {","  let l = 0, zeros = 0, best = 0;","  for (let r = 0; r < nums.length; r++) {","    if (nums[r] === 0) zeros++;","    while (zeros > k) {              // too many flips needed","      if (nums[l] === 0) zeros--;","      l++;","    }","    best = Math.max(best, r - l + 1);","  }","  return best;","}"],"steps":[{"line":4,"arrays":{"nums":[1,1,0,0,1,1,0,1]},"ptr":{"nums":{"l":0,"r":0}},"hi":{"nums":[0]},"dim":{"nums":[1,2,3,4,5,6,7]},"vars":{"k":2,"zeros":0,"best":0},"note":"Take nums[0] = 1. zeros = 0."},{"line":9,"ptr":{"nums":{"l":0,"r":0}},"ok":{"nums":[0]},"dim":{"nums":[1,2,3,4,5,6,7]},"vars":{"best":1},"note":"Window [0..0] needs 0 flip(s), length 1. New best."},{"line":4,"ptr":{"nums":{"l":0,"r":1}},"hi":{"nums":[1]},"dim":{"nums":[2,3,4,5,6,7]},"vars":{"k":2,"zeros":0,"best":1},"note":"Take nums[1] = 1. zeros = 0."},{"line":9,"ptr":{"nums":{"l":0,"r":1}},"ok":{"nums":[0,1]},"dim":{"nums":[2,3,4,5,6,7]},"vars":{"best":2},"note":"Window [0..1] needs 0 flip(s), length 2. New best."},{"line":4,"ptr":{"nums":{"l":0,"r":2}},"hi":{"nums":[2]},"dim":{"nums":[3,4,5,6,7]},"vars":{"k":2,"zeros":1,"best":2},"note":"Take nums[2] = 0. zeros = 1."},{"line":9,"ptr":{"nums":{"l":0,"r":2}},"ok":{"nums":[0,1,2]},"dim":{"nums":[3,4,5,6,7]},"vars":{"best":3},"note":"Window [0..2] needs 1 flip(s), length 3. New best."},{"line":4,"ptr":{"nums":{"l":0,"r":3}},"hi":{"nums":[3]},"dim":{"nums":[4,5,6,7]},"vars":{"k":2,"zeros":2,"best":3},"note":"Take nums[3] = 0. zeros = 2."},{"line":9,"ptr":{"nums":{"l":0,"r":3}},"ok":{"nums":[0,1,2,3]},"dim":{"nums":[4,5,6,7]},"vars":{"best":4},"note":"Window [0..3] needs 2 flip(s), length 4. New best."},{"line":4,"ptr":{"nums":{"l":0,"r":4}},"hi":{"nums":[4]},"dim":{"nums":[5,6,7]},"vars":{"k":2,"zeros":2,"best":4},"note":"Take nums[4] = 1. zeros = 2."},{"line":9,"ptr":{"nums":{"l":0,"r":4}},"ok":{"nums":[0,1,2,3,4]},"dim":{"nums":[5,6,7]},"vars":{"best":5},"note":"Window [0..4] needs 2 flip(s), length 5. New best."},{"line":4,"ptr":{"nums":{"l":0,"r":5}},"hi":{"nums":[5]},"dim":{"nums":[6,7]},"vars":{"k":2,"zeros":2,"best":5},"note":"Take nums[5] = 1. zeros = 2."},{"line":9,"ptr":{"nums":{"l":0,"r":5}},"ok":{"nums":[0,1,2,3,4,5]},"dim":{"nums":[6,7]},"vars":{"best":6},"note":"Window [0..5] needs 2 flip(s), length 6. New best."},{"line":4,"ptr":{"nums":{"l":0,"r":6}},"hi":{"nums":[6]},"dim":{"nums":[7]},"vars":{"k":2,"zeros":3,"best":6},"note":"Take nums[6] = 0. zeros = 3. More than k = 2: invalid."},{"line":[6,7],"ptr":{"nums":{"l":1,"r":6}},"bad":{"nums":[0]},"dim":{"nums":[7]},"vars":{"zeros":3},"note":"Drop nums[0] = 1. zeros = 3. Still too many."},{"line":[6,7],"ptr":{"nums":{"l":2,"r":6}},"bad":{"nums":[1]},"dim":{"nums":[0,7]},"vars":{"zeros":3},"note":"Drop nums[1] = 1. zeros = 3. Still too many."},{"line":[6,7],"ptr":{"nums":{"l":3,"r":6}},"bad":{"nums":[2]},"dim":{"nums":[0,1,7]},"vars":{"zeros":2},"note":"Drop nums[2] = 0. zeros = 2. Valid again."},{"line":9,"ptr":{"nums":{"l":3,"r":6}},"ok":{"nums":[3,4,5,6]},"dim":{"nums":[0,1,2,7]},"vars":{"best":6},"note":"Window [3..6] needs 2 flip(s), length 4."},{"line":4,"ptr":{"nums":{"l":3,"r":7}},"hi":{"nums":[7]},"dim":{"nums":[0,1,2]},"vars":{"k":2,"zeros":2,"best":6},"note":"Take nums[7] = 1. zeros = 2."},{"line":9,"ptr":{"nums":{"l":3,"r":7}},"ok":{"nums":[3,4,5,6,7]},"dim":{"nums":[0,1,2]},"vars":{"best":6},"note":"Window [3..7] needs 2 flip(s), length 5."},{"line":11,"ptr":{"nums":{}},"vars":{"best":6},"note":"Answer 6."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>k = 0: the answer is the longest existing run of ones (may be 0).</li>
+    <li>k ≥ number of zeros: the answer is n.</li>
+    <li><b>Follow-up:</b> Max Consecutive Ones II is the same with k = 1. For a stream of bits where you cannot store the array, keep a queue of the last k + 1 zero positions instead of re-reading <code>nums[l]</code>.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="fruit-into-baskets" data-level="medium" data-pattern="Longest window: at most 2 distinct"
+     data-sig="int totalFruit(vector&lt;int&gt;&amp; fruits)">
+<h3>Fruit Into Baskets <small class="dim">(LeetCode 904)</small></h3>
+<p>A row of trees is given as an array <code>fruits</code>, where <code>fruits[i]</code> is the fruit type of tree i. You have two baskets, and each basket holds only one type (any amount). You pick a starting tree and move right, taking one fruit from every tree, and you must stop at the first tree whose type fits in neither basket. Return the most fruits you can collect. In other words: the longest subarray with at most 2 distinct values.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,2,1]],"out":3,"why":"All three trees hold only types 1 and 2."},
+ {"in":[[0,1,2,2]],"out":3},
+ {"in":[[1,2,3,2,2]],"out":4},
+ {"in":[[3,3,3,1,2,1,1,2,3,3,4]],"out":5},
+ {"in":[[1]],"out":1},
+ {"in":[[1,1,1,1]],"out":4},
+ {"in":[[1,2,3,4,5]],"out":2},
+ {"in":[[0,1,6,6,4,4,6]],"out":5}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function totalFruit(fruits) {
+  const count = new Map();          // fruit type -> how many in window
+  let l = 0, best = 0;
+  for (let r = 0; r < fruits.length; r++) {
+    count.set(fruits[r], (count.get(fruits[r]) || 0) + 1);
+    while (count.size > 2) {        // three types: shrink
+      const f = fruits[l];
+      count.set(f, count.get(f) - 1);
+      if (count.get(f) === 0) count.delete(f);
+      l++;
+    }
+    best = Math.max(best, r - l + 1);
+  }
+  return best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int totalFruit(vector<int>& fruits) {
+        unordered_map<int, int> count;            // type -> count in window
+        int l = 0, best = 0;
+        for (int r = 0; r < (int)fruits.size(); r++) {
+            count[fruits[r]]++;
+            while (count.size() > 2) {            // three types: shrink
+                int f = fruits[l];
+                if (--count[f] == 0) count.erase(f);
+                l++;
+            }
+            best = max(best, r - l + 1);
+        }
+        return best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Strip away the story: you need the longest contiguous subarray with at most two different values.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep a map type → count. When the map has three keys, shrink from the left until one type's count drops to 0 and its key is deleted.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The baskets are the "at most 2 distinct" rule. Removing trees from the left can only reduce the number of types, so the rule is monotonic and Template B applies.</p>
+  <h4>Brute force first</h4><p>From every start, walk right with a set and stop at the third type: O(n²).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Add <code>fruits[r]</code> to the count map.</li>
+    <li>While the map has more than 2 keys: decrement <code>fruits[l]</code>, delete its key at 0, move <code>l</code> right.</li>
+    <li>Update <code>best</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: fruits = [1,2,3,2,2]" data-speed="1500">
+<script type="application/json">{"lang":"js","code":["function totalFruit(fruits) {","  const count = new Map();          // fruit type -> how many in window","  let l = 0, best = 0;","  for (let r = 0; r < fruits.length; r++) {","    count.set(fruits[r], (count.get(fruits[r]) || 0) + 1);","    while (count.size > 2) {        // three types: shrink","      const f = fruits[l];","      count.set(f, count.get(f) - 1);","      if (count.get(f) === 0) count.delete(f);","      l++;","    }","    best = Math.max(best, r - l + 1);","  }","  return best;","}"],"steps":[{"line":5,"arrays":{"fruits":[1,2,3,2,2]},"ptr":{"fruits":{"l":0,"r":0}},"hi":{"fruits":[0]},"dim":{"fruits":[1,2,3,4]},"vars":{"count":"{1:1}","best":0},"note":"Pick fruit type 1. Types in window: 1."},{"line":12,"ptr":{"fruits":{"l":0,"r":0}},"ok":{"fruits":[0]},"dim":{"fruits":[1,2,3,4]},"vars":{"best":1},"note":"Window [0..0] holds 1 fruits. New best."},{"line":5,"ptr":{"fruits":{"l":0,"r":1}},"hi":{"fruits":[1]},"dim":{"fruits":[2,3,4]},"vars":{"count":"{1:1, 2:1}","best":1},"note":"Pick fruit type 2. Types in window: 2."},{"line":12,"ptr":{"fruits":{"l":0,"r":1}},"ok":{"fruits":[0,1]},"dim":{"fruits":[2,3,4]},"vars":{"best":2},"note":"Window [0..1] holds 2 fruits. New best."},{"line":5,"ptr":{"fruits":{"l":0,"r":2}},"hi":{"fruits":[2]},"dim":{"fruits":[3,4]},"vars":{"count":"{1:1, 2:1, 3:1}","best":2},"note":"Pick fruit type 3. Types in window: 3. Three types do not fit in two baskets."},{"line":[7,10],"ptr":{"fruits":{"l":1,"r":2}},"bad":{"fruits":[0]},"dim":{"fruits":[3,4]},"vars":{"count":"{2:1, 3:1}"},"note":"Drop fruit 1 at index 0. Type 1 is gone: two types again."},{"line":12,"ptr":{"fruits":{"l":1,"r":2}},"ok":{"fruits":[1,2]},"dim":{"fruits":[0,3,4]},"vars":{"best":2},"note":"Window [1..2] holds 2 fruits."},{"line":5,"ptr":{"fruits":{"l":1,"r":3}},"hi":{"fruits":[3]},"dim":{"fruits":[0,4]},"vars":{"count":"{2:2, 3:1}","best":2},"note":"Pick fruit type 2. Types in window: 2."},{"line":12,"ptr":{"fruits":{"l":1,"r":3}},"ok":{"fruits":[1,2,3]},"dim":{"fruits":[0,4]},"vars":{"best":3},"note":"Window [1..3] holds 3 fruits. New best."},{"line":5,"ptr":{"fruits":{"l":1,"r":4}},"hi":{"fruits":[4]},"dim":{"fruits":[0]},"vars":{"count":"{2:3, 3:1}","best":3},"note":"Pick fruit type 2. Types in window: 2."},{"line":12,"ptr":{"fruits":{"l":1,"r":4}},"ok":{"fruits":[1,2,3,4]},"dim":{"fruits":[0]},"vars":{"best":4},"note":"Window [1..4] holds 4 fruits. New best."},{"line":14,"ptr":{"fruits":{}},"vars":{"best":4},"note":"Answer 4: fruits [2, 3, 2, 2]."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n). Space O(1): the map never holds more than 3 keys.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>One tree: answer 1. All the same type: answer n.</li>
+    <li>Forgetting to delete keys with count 0 keeps the map size at 3 forever and shrinks too much.</li>
+    <li><b>Follow-up:</b> with k baskets this is exactly LeetCode 340, next.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="longest-substring-with-at-most-k-distinct-characters" data-level="medium" data-pattern="Longest window: at most k distinct"
+     data-sig="int lengthOfLongestSubstringKDistinct(string s, int k)">
+<h3>Longest Substring with At Most K Distinct Characters <small class="dim">(LeetCode 340)</small></h3>
+<p>You get a string <code>s</code> and an integer <code>k ≥ 0</code>. Return the length of the longest substring that contains at most <code>k</code> different characters. If k is 0 or s is empty, the answer is 0.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":["eceba",2],"out":3,"why":"\"ece\" uses two letters, e and c."},
+ {"in":["aa",1],"out":2},
+ {"in":["abc",0],"out":0},
+ {"in":["",2],"out":0},
+ {"in":["abaccc",2],"out":4},
+ {"in":["abcadcacacaca",3],"out":11},
+ {"in":["aabbcc",1],"out":2},
+ {"in":["abc",5],"out":3}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function lengthOfLongestSubstringKDistinct(s, k) {
+  const count = new Map();
+  let l = 0, best = 0;
+  for (let r = 0; r < s.length; r++) {
+    count.set(s[r], (count.get(s[r]) || 0) + 1);
+    while (count.size > k) {                 // too many distinct letters
+      count.set(s[l], count.get(s[l]) - 1);
+      if (count.get(s[l]) === 0) count.delete(s[l]);
+      l++;
+    }
+    best = Math.max(best, r - l + 1);
+  }
+  return best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int lengthOfLongestSubstringKDistinct(string s, int k) {
+        vector<int> count(128, 0);
+        int distinct = 0, l = 0, best = 0;
+        for (int r = 0; r < (int)s.size(); r++) {
+            if (count[s[r]]++ == 0) distinct++;   // a new character entered
+            while (distinct > k) {                // too many distinct: shrink
+                if (--count[s[l]] == 0) distinct--;
+                l++;
+            }
+            best = max(best, r - l + 1);
+        }
+        return best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>This is Fruit Into Baskets with k instead of 2.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>You need the number of distinct characters in the window. Either a map's size, or a count array plus a counter that changes when a count goes 0 → 1 or 1 → 0.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>"At most k distinct" is monotonic: a valid window stays valid when shrunk. So expand, shrink while there are more than k distinct characters, and record.</p>
+  <h4>Brute force first</h4><p>Check every substring with a set: O(n²) or worse.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Add <code>s[r]</code> to the counts. If its count went from 0 to 1, a new distinct character entered.</li>
+    <li>While distinct &gt; k: remove <code>s[l]</code>; if its count fell to 0, one fewer distinct; move <code>l</code>.</li>
+    <li>Update <code>best</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: s = &quot;eceba&quot;, k = 2" data-speed="1500">
+<script type="application/json">{"lang":"js","code":["function lengthOfLongestSubstringKDistinct(s, k) {","  const count = new Map();","  let l = 0, best = 0;","  for (let r = 0; r < s.length; r++) {","    count.set(s[r], (count.get(s[r]) || 0) + 1);","    while (count.size > k) {                 // too many distinct letters","      count.set(s[l], count.get(s[l]) - 1);","      if (count.get(s[l]) === 0) count.delete(s[l]);","      l++;","    }","    best = Math.max(best, r - l + 1);","  }","  return best;","}"],"steps":[{"line":5,"arrays":{"s":"eceba"},"ptr":{"s":{"l":0,"r":0}},"hi":{"s":[0]},"dim":{"s":[1,2,3,4]},"vars":{"k":2,"count":"{e:1}","best":0},"note":"Add 'e'. Distinct letters: 1."},{"line":11,"ptr":{"s":{"l":0,"r":0}},"ok":{"s":[0]},"dim":{"s":[1,2,3,4]},"vars":{"best":1},"note":"\"e\" is valid, length 1. New best."},{"line":5,"ptr":{"s":{"l":0,"r":1}},"hi":{"s":[1]},"dim":{"s":[2,3,4]},"vars":{"k":2,"count":"{e:1, c:1}","best":1},"note":"Add 'c'. Distinct letters: 2."},{"line":11,"ptr":{"s":{"l":0,"r":1}},"ok":{"s":[0,1]},"dim":{"s":[2,3,4]},"vars":{"best":2},"note":"\"ec\" is valid, length 2. New best."},{"line":5,"ptr":{"s":{"l":0,"r":2}},"hi":{"s":[2]},"dim":{"s":[3,4]},"vars":{"k":2,"count":"{e:2, c:1}","best":2},"note":"Add 'e'. Distinct letters: 2."},{"line":11,"ptr":{"s":{"l":0,"r":2}},"ok":{"s":[0,1,2]},"dim":{"s":[3,4]},"vars":{"best":3},"note":"\"ece\" is valid, length 3. New best."},{"line":5,"ptr":{"s":{"l":0,"r":3}},"hi":{"s":[3]},"dim":{"s":[4]},"vars":{"k":2,"count":"{e:2, c:1, b:1}","best":3},"note":"Add 'b'. Distinct letters: 3. More than k = 2."},{"line":[7,9],"ptr":{"s":{"l":1,"r":3}},"bad":{"s":[0]},"dim":{"s":[4]},"vars":{"count":"{e:1, c:1, b:1}"},"note":"Drop 'e'. Still 3 distinct."},{"line":[7,9],"ptr":{"s":{"l":2,"r":3}},"bad":{"s":[1]},"dim":{"s":[0,4]},"vars":{"count":"{e:1, b:1}"},"note":"Drop 'c'. Back to 2 distinct."},{"line":11,"ptr":{"s":{"l":2,"r":3}},"ok":{"s":[2,3]},"dim":{"s":[0,1,4]},"vars":{"best":3},"note":"\"eb\" is valid, length 2."},{"line":5,"ptr":{"s":{"l":2,"r":4}},"hi":{"s":[4]},"dim":{"s":[0,1]},"vars":{"k":2,"count":"{e:1, b:1, a:1}","best":3},"note":"Add 'a'. Distinct letters: 3. More than k = 2."},{"line":[7,9],"ptr":{"s":{"l":3,"r":4}},"bad":{"s":[2]},"dim":{"s":[0,1]},"vars":{"count":"{b:1, a:1}"},"note":"Drop 'e'. Back to 2 distinct."},{"line":11,"ptr":{"s":{"l":3,"r":4}},"ok":{"s":[3,4]},"dim":{"s":[0,1,2]},"vars":{"best":3},"note":"\"ba\" is valid, length 2."},{"line":13,"ptr":{"s":{}},"vars":{"best":3},"note":"Answer 3 (\"ece\")."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n). Space O(k) with a map, or O(128) with the ASCII array.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>k = 0: every character immediately makes the window invalid, so <code>l</code> passes <code>r</code> and the length is 0.</li>
+    <li>k larger than the number of distinct characters: the answer is n.</li>
+    <li><b>Follow-up:</b> for a stream (characters arrive one by one, too many to store), keep a map char → last index and evict the char with the smallest last index; a sorted structure makes that O(log k).</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="longest-repeating-character-replacement" data-level="medium" data-pattern="Longest window: length - maxFreq ≤ k"
+     data-sig="int characterReplacement(string s, int k)">
+<h3>Longest Repeating Character Replacement <small class="dim">(LeetCode 424)</small></h3>
+<p>You get a string <code>s</code> of uppercase English letters and an integer <code>k ≥ 0</code>. You may change at most <code>k</code> characters into any other uppercase letter. Return the length of the longest substring that can be made of one repeated letter.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":["ABAB",2],"out":4,"why":"Change both A's to B (or both B's to A): \"BBBB\"."},
+ {"in":["AABABBA",1],"out":4},
+ {"in":["A",0],"out":1},
+ {"in":["AAAA",0],"out":4},
+ {"in":["ABCDE",1],"out":2},
+ {"in":["ABBB",2],"out":4},
+ {"in":["BAAAB",2],"out":5},
+ {"in":["ABAA",0],"out":2}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function characterReplacement(s, k) {
+  const count = new Array(26).fill(0);
+  let l = 0, maxf = 0, best = 0;
+  for (let r = 0; r < s.length; r++) {
+    const c = s.charCodeAt(r) - 65;
+    count[c]++;
+    maxf = Math.max(maxf, count[c]);          // most frequent letter so far
+    while (r - l + 1 - maxf > k) {            // cells to repaint > k
+      count[s.charCodeAt(l) - 65]--;
+      l++;
+    }
+    best = Math.max(best, r - l + 1);
+  }
+  return best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int characterReplacement(string s, int k) {
+        vector<int> count(26, 0);
+        int l = 0, maxf = 0, best = 0;
+        for (int r = 0; r < (int)s.size(); r++) {
+            maxf = max(maxf, ++count[s[r] - 'A']);   // most frequent letter so far
+            while (r - l + 1 - maxf > k) {           // cells to repaint > k
+                count[s[l] - 'A']--;
+                l++;
+            }
+            best = max(best, r - l + 1);
+        }
+        return best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>In a window, the cheapest plan keeps the most frequent letter and repaints all others. The cost is <code>length - maxFrequency</code>.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>A window is valid when <code>length - maxFrequency ≤ k</code>. You do not even need to decrease <code>maxFrequency</code> when shrinking. Why?</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>For a fixed window, the number of changes needed is the window length minus the count of its most common letter. Keep 26 counts and the best frequency <code>maxf</code>. The window is valid when <code>len - maxf ≤ k</code>.</p>
+  <h4>Brute force first</h4><p>Try every substring and compute its counts: O(26 · n²). Too slow for n = 10<sup>5</sup>.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Add <code>s[r]</code>; set <code>maxf = max(maxf, count[s[r]])</code>.</li>
+    <li>While <code>r - l + 1 - maxf &gt; k</code>: decrement <code>count[s[l]]</code>, move <code>l</code>.</li>
+    <li>Update <code>best</code>.</li>
+  </ol>
+  <p>Why a stale (too large) <code>maxf</code> is safe: the answer can only grow when some window has a <b>higher</b> max frequency than any seen before. While <code>maxf</code> is stale, the check may keep a window that is not really valid, but its length is never more than <code>maxf + k</code>, a length we already achieved with a valid window. So <code>best</code> is never wrong.</p>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: s = &quot;AABABBA&quot;, k = 1" data-speed="1400">
+<script type="application/json">{"lang":"js","code":["function characterReplacement(s, k) {","  const count = new Array(26).fill(0);","  let l = 0, maxf = 0, best = 0;","  for (let r = 0; r < s.length; r++) {","    const c = s.charCodeAt(r) - 65;","    count[c]++;","    maxf = Math.max(maxf, count[c]);          // most frequent letter so far","    while (r - l + 1 - maxf > k) {            // cells to repaint > k","      count[s.charCodeAt(l) - 65]--;","      l++;","    }","    best = Math.max(best, r - l + 1);","  }","  return best;","}"],"steps":[{"line":7,"arrays":{"s":"AABABBA"},"ptr":{"s":{"l":0,"r":0}},"hi":{"s":[0]},"dim":{"s":[1,2,3,4,5,6]},"vars":{"k":1,"count":"{A:1}","maxf":1,"repaint":0,"best":0},"note":"Add 'A'. Length 1 minus maxf 1 = 0 letters to repaint."},{"line":12,"ptr":{"s":{"l":0,"r":0}},"ok":{"s":[0]},"dim":{"s":[1,2,3,4,5,6]},"vars":{"best":1},"note":"Window \"A\", length 1. New best."},{"line":7,"ptr":{"s":{"l":0,"r":1}},"hi":{"s":[1]},"dim":{"s":[2,3,4,5,6]},"vars":{"k":1,"count":"{A:2}","maxf":2,"repaint":0,"best":1},"note":"Add 'A'. Length 2 minus maxf 2 = 0 letters to repaint."},{"line":12,"ptr":{"s":{"l":0,"r":1}},"ok":{"s":[0,1]},"dim":{"s":[2,3,4,5,6]},"vars":{"best":2},"note":"Window \"AA\", length 2. New best."},{"line":7,"ptr":{"s":{"l":0,"r":2}},"hi":{"s":[2]},"dim":{"s":[3,4,5,6]},"vars":{"k":1,"count":"{A:2, B:1}","maxf":2,"repaint":1,"best":2},"note":"Add 'B'. Length 3 minus maxf 2 = 1 letters to repaint."},{"line":12,"ptr":{"s":{"l":0,"r":2}},"ok":{"s":[0,1,2]},"dim":{"s":[3,4,5,6]},"vars":{"best":3},"note":"Window \"AAB\", length 3. New best."},{"line":7,"ptr":{"s":{"l":0,"r":3}},"hi":{"s":[3]},"dim":{"s":[4,5,6]},"vars":{"k":1,"count":"{A:3, B:1}","maxf":3,"repaint":1,"best":3},"note":"Add 'A'. Length 4 minus maxf 3 = 1 letters to repaint."},{"line":12,"ptr":{"s":{"l":0,"r":3}},"ok":{"s":[0,1,2,3]},"dim":{"s":[4,5,6]},"vars":{"best":4},"note":"Window \"AABA\", length 4. New best."},{"line":7,"ptr":{"s":{"l":0,"r":4}},"hi":{"s":[4]},"dim":{"s":[5,6]},"vars":{"k":1,"count":"{A:3, B:2}","maxf":3,"repaint":2,"best":4},"note":"Add 'B'. Length 5 minus maxf 3 = 2 letters to repaint. More than k = 1: invalid."},{"line":[9,10],"ptr":{"s":{"l":1,"r":4}},"bad":{"s":[0]},"dim":{"s":[5,6]},"vars":{"count":"{A:2, B:2}","repaint":1},"note":"Drop 'A'. maxf is not lowered: a smaller maxf can never give a longer answer, so a stale value is harmless."},{"line":12,"ptr":{"s":{"l":1,"r":4}},"ok":{"s":[1,2,3,4]},"dim":{"s":[0,5,6]},"vars":{"best":4},"note":"Window \"ABAB\", length 4."},{"line":7,"ptr":{"s":{"l":1,"r":5}},"hi":{"s":[5]},"dim":{"s":[0,6]},"vars":{"k":1,"count":"{A:2, B:3}","maxf":3,"repaint":2,"best":4},"note":"Add 'B'. Length 5 minus maxf 3 = 2 letters to repaint. More than k = 1: invalid."},{"line":[9,10],"ptr":{"s":{"l":2,"r":5}},"bad":{"s":[1]},"dim":{"s":[0,6]},"vars":{"count":"{A:1, B:3}","repaint":1},"note":"Drop 'A'. maxf is not lowered: a smaller maxf can never give a longer answer, so a stale value is harmless."},{"line":12,"ptr":{"s":{"l":2,"r":5}},"ok":{"s":[2,3,4,5]},"dim":{"s":[0,1,6]},"vars":{"best":4},"note":"Window \"BABB\", length 4."},{"line":7,"ptr":{"s":{"l":2,"r":6}},"hi":{"s":[6]},"dim":{"s":[0,1]},"vars":{"k":1,"count":"{A:2, B:3}","maxf":3,"repaint":2,"best":4},"note":"Add 'A'. Length 5 minus maxf 3 = 2 letters to repaint. More than k = 1: invalid."},{"line":[9,10],"ptr":{"s":{"l":3,"r":6}},"bad":{"s":[2]},"dim":{"s":[0,1]},"vars":{"count":"{A:2, B:2}","repaint":1},"note":"Drop 'B'. maxf is not lowered: a smaller maxf can never give a longer answer, so a stale value is harmless."},{"line":12,"ptr":{"s":{"l":3,"r":6}},"ok":{"s":[3,4,5,6]},"dim":{"s":[0,1,2]},"vars":{"best":4},"note":"Window \"ABBA\", length 4."},{"line":14,"ptr":{"s":{}},"vars":{"best":4},"note":"Answer 4, for example \"AABA\" with one B repainted."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n). Space O(26).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>k = 0: the longest run of one letter.</li>
+    <li>k ≥ n: the answer is n.</li>
+    <li>If you prefer an exact <code>maxf</code>, recompute it as the max of 26 counts after shrinking: O(26 · n), still linear.</li>
+    <li><b>Follow-up:</b> Max Consecutive Ones III is the special case with two letters where only 0s may be changed.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="best-time-to-buy-and-sell-stock-window" data-level="easy" data-pattern="Window view: l = cheapest buy day"
+     data-sig="int maxProfit(vector&lt;int&gt;&amp; prices)">
+<h3>Best Time to Buy and Sell Stock <small class="dim">(LeetCode 121)</small></h3>
+<p>You get <code>prices</code>, where <code>prices[i]</code> is a stock price on day i. Choose one day to buy and a <b>later</b> day to sell. Return the largest profit possible, or 0 if no profit is possible.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[7,1,5,3,6,4]],"out":5,"why":"Buy on day 1 at 1, sell on day 4 at 6: profit 5."},
+ {"in":[[7,6,4,3,1]],"out":0},
+ {"in":[[1]],"out":0},
+ {"in":[[2,4,1]],"out":2},
+ {"in":[[3,3,3]],"out":0},
+ {"in":[[1,2]],"out":1},
+ {"in":[[2,1,2,1,0,1,2]],"out":2},
+ {"in":[[3,2,6,5,0,3]],"out":4}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function maxProfit(prices) {
+  let l = 0, best = 0;                 // l = buy day, r = sell day
+  for (let r = 1; r < prices.length; r++) {
+    if (prices[r] < prices[l]) l = r;  // cheaper buy day: restart window
+    else best = Math.max(best, prices[r] - prices[l]);
+  }
+  return best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        int l = 0, best = 0;                       // l = buy day, r = sell day
+        for (int r = 1; r < (int)prices.size(); r++) {
+            if (prices[r] < prices[l]) l = r;      // cheaper buy day: restart
+            else best = max(best, prices[r] - prices[l]);
+        }
+        return best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Fix the sell day r. The best buy day is the cheapest day before r.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Let l point at the cheapest day so far. When you find a cheaper day, move l there: no window starting before it can beat a window starting at it.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Think of the window <code>[l..r]</code> as "buy on l, sell on r". The window is worth extending while <code>prices[l]</code> is the minimum. When a price drops below <code>prices[l]</code>, every future sale earns more from the new low, so the left edge jumps to it. This is the same as tracking the running minimum.</p>
+  <h4>Brute force first</h4><p>Try every pair (buy, sell): O(n²). With n = 10<sup>5</sup> that is too slow.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>l = 0</code>, <code>best = 0</code>.</li>
+    <li>For each <code>r ≥ 1</code>: if <code>prices[r] &lt; prices[l]</code>, set <code>l = r</code>. Otherwise update <code>best</code> with <code>prices[r] - prices[l]</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: prices = [7,1,5,3,6,4]" data-speed="1600">
+<script type="application/json">{"lang":"js","code":["function maxProfit(prices) {","  let l = 0, best = 0;                 // l = buy day, r = sell day","  for (let r = 1; r < prices.length; r++) {","    if (prices[r] < prices[l]) l = r;  // cheaper buy day: restart window","    else best = Math.max(best, prices[r] - prices[l]);","  }","  return best;","}"],"steps":[{"line":2,"arrays":{"prices":[7,1,5,3,6,4]},"ptr":{"prices":{"l":0}},"dim":{"prices":[1,2,3,4,5]},"vars":{"best":0},"note":"Buy on day 0 for now. The window is [buy day .. sell day]."},{"line":4,"ptr":{"prices":{"l":1,"r":1}},"hi":{"prices":[1]},"bad":{"prices":[0]},"dim":{"prices":[2,3,4,5]},"vars":{"best":0},"note":"1 &lt; 7: day 1 is a cheaper buy. Every later sale is better from here, so the left edge jumps to 1."},{"line":5,"ptr":{"prices":{"l":1,"r":2}},"hi":{"prices":[2]},"ok":{"prices":[1,2]},"dim":{"prices":[0,3,4,5]},"vars":{"profit":4,"best":4},"note":"Sell on day 2: 5 - 1 = 4. New best."},{"line":5,"ptr":{"prices":{"l":1,"r":3}},"hi":{"prices":[3]},"dim":{"prices":[0,4,5]},"vars":{"profit":2,"best":4},"note":"Sell on day 3: 3 - 1 = 2. Best stays 4."},{"line":5,"ptr":{"prices":{"l":1,"r":4}},"hi":{"prices":[4]},"ok":{"prices":[1,4]},"dim":{"prices":[0,5]},"vars":{"profit":5,"best":5},"note":"Sell on day 4: 6 - 1 = 5. New best."},{"line":5,"ptr":{"prices":{"l":1,"r":5}},"hi":{"prices":[5]},"dim":{"prices":[0]},"vars":{"profit":3,"best":5},"note":"Sell on day 5: 4 - 1 = 3. Best stays 5."},{"line":7,"ptr":{"prices":{}},"vars":{"profit":null,"best":5},"note":"Buy at 1, sell at 6: answer 5."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Falling prices: <code>l</code> keeps jumping, <code>best</code> stays 0.</li>
+    <li>One day: no sale possible, answer 0.</li>
+    <li>This is the one window where <code>l</code> jumps instead of stepping. It is still O(n) because <code>l</code> only moves forward.</li>
+    <li><b>Follow-up:</b> unlimited transactions (122) is greedy: sum every positive day-to-day rise. With cooldown or fees it becomes state-machine DP.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>In Longest Substring Without Repeating Characters, why is shrinking only until <code>s[r]</code> is unique enough?</summary>
+  <p>Before adding <code>s[r]</code> the window had no repeats. Adding one character can create at most one repeated character, and it is <code>s[r]</code>. Once its count is back to 1, there are no repeats at all.</p>
+  <details class="cross"><summary>What if you used the last-index jump instead?</summary><p>Set <code>l = max(l, last[s[r]] + 1)</code>. It skips the one-by-one shrink. The <code>max</code> is needed because the last index may be left of <code>l</code> already (as in "abba"), and <code>l</code> must never move backwards.</p></details>
+</details>
+<details class="qa" data-level="senior">
+  <summary>Why is it safe not to decrease <code>maxf</code> in LeetCode 424?</summary>
+  <p>The answer only improves when a window satisfies <code>len ≤ maxf + k</code> with a larger <code>maxf</code> than ever before. A stale <code>maxf</code> can only let windows of length <code>old maxf + k</code> survive, which equals a length already recorded from a truly valid window. So it never reports a length that was not achievable.</p>
+  <details class="cross"><summary>Would an interviewer accept the exact version?</summary><p>Yes. Recomputing the max over 26 counts after each shrink is O(26n), still linear, and easier to defend. Mention the stale trick as an optimisation you understand.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Longest: expand, <code>while (invalid) shrink</code>, record after.</li>
+  <li>No repeats: count of <code>s[r]</code> &gt; 1 is the only possible break.</li>
+  <li>Flip at most k zeros = at most k zeros in window.</li>
+  <li>At most k distinct: map size, delete keys at 0 (or a distinct counter).</li>
+  <li>Replacement: valid when <code>len - maxf ≤ k</code>; stale <code>maxf</code> is safe.</li>
+  <li>Stock: <code>l</code> = cheapest day so far; jump <code>l</code> to a new low.</li>
+</ul></div>
+
+<h2>Variable window: shortest valid (shrink while valid)</h2>
+<p>Now the rule is the other way around: once a window is valid, <b>growing</b> it keeps it valid (a sum of positive numbers only gets bigger, a window that contains all needed letters still contains them when extended). You want the <b>shortest</b> valid window. So expand until valid, then shrink as long as it stays valid, recording each valid window on the way.</p>
+
+<div class="analogy"><p>You are packing a bag for a trip and must carry at least 7 kg of water bottles. You keep adding bottles from the right until you reach 7 kg. Then you try taking bottles out from the left, one at a time, as long as you still have 7 kg. The lightest valid bag you ever held is the answer.</p></div>
+
+<div class="problem" data-id="minimum-size-subarray-sum" data-level="medium" data-pattern="Shortest window: sum ≥ target"
+     data-sig="int minSubArrayLen(int target, vector&lt;int&gt;&amp; nums)">
+<h3>Minimum Size Subarray Sum <small class="dim">(LeetCode 209)</small></h3>
+<p>You get a positive integer <code>target</code> and an array of <b>positive</b> integers <code>nums</code>. Return the smallest length of a contiguous subarray whose sum is at least <code>target</code>. Return 0 if no such subarray exists.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[7,[2,3,1,2,4,3]],"out":2,"why":"[4,3] sums to 7 with length 2."},
+ {"in":[4,[1,4,4]],"out":1},
+ {"in":[11,[1,1,1,1,1,1,1,1]],"out":0},
+ {"in":[15,[1,2,3,4,5]],"out":5},
+ {"in":[3,[1,1]],"out":0},
+ {"in":[5,[5]],"out":1},
+ {"in":[100,[50,1,50,1,100]],"out":1},
+ {"in":[6,[1,2,3,3]],"out":2}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function minSubArrayLen(target, nums) {
+  let l = 0, sum = 0, best = Infinity;
+  for (let r = 0; r < nums.length; r++) {
+    sum += nums[r];
+    while (sum >= target) {            // valid: record, then try smaller
+      best = Math.min(best, r - l + 1);
+      sum -= nums[l];
+      l++;
+    }
+  }
+  return best === Infinity ? 0 : best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int minSubArrayLen(int target, vector<int>& nums) {
+        int l = 0, best = INT_MAX;
+        long long sum = 0;
+        for (int r = 0; r < (int)nums.size(); r++) {
+            sum += nums[r];
+            while (sum >= target) {               // valid: record, then try smaller
+                best = min(best, r - l + 1);
+                sum -= nums[l];
+                l++;
+            }
+        }
+        return best == INT_MAX ? 0 : best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>All numbers are positive. If a window reaches the target, any bigger window containing it does too.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Expand r until sum ≥ target. Then, while it still holds, record the length and remove nums[l].</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>For each right edge, we want the largest <code>l</code> that still keeps the sum at least the target. Because numbers are positive, removing from the left only lowers the sum, so we can shrink greedily and never need to move <code>l</code> back.</p>
+  <h4>Brute force first</h4><p>Every start, extend until the sum reaches the target: O(n²). A middle option is prefix sums plus binary search: O(n log n).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Add <code>nums[r]</code> to <code>sum</code>.</li>
+    <li>While <code>sum ≥ target</code>: record <code>r - l + 1</code>, subtract <code>nums[l]</code>, move <code>l</code>.</li>
+    <li>Return the best length, or 0 if none was recorded.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: target = 7, nums = [2,3,1,2,4,3]" data-speed="1600">
+<script type="application/json">{"lang":"js","code":["function minSubArrayLen(target, nums) {","  let l = 0, sum = 0, best = Infinity;","  for (let r = 0; r < nums.length; r++) {","    sum += nums[r];","    while (sum >= target) {            // valid: record, then try smaller","      best = Math.min(best, r - l + 1);","      sum -= nums[l];","      l++;","    }","  }","  return best === Infinity ? 0 : best;","}"],"steps":[{"line":4,"arrays":{"nums":[2,3,1,2,4,3]},"ptr":{"nums":{"l":0,"r":0}},"hi":{"nums":[0]},"dim":{"nums":[1,2,3,4,5]},"vars":{"target":7,"sum":2,"best":"∞"},"note":"Add nums[0] = 2. sum = 2. Below 7: keep expanding."},{"line":4,"ptr":{"nums":{"l":0,"r":1}},"hi":{"nums":[1]},"dim":{"nums":[2,3,4,5]},"vars":{"target":7,"sum":5,"best":"∞"},"note":"Add nums[1] = 3. sum = 5. Below 7: keep expanding."},{"line":4,"ptr":{"nums":{"l":0,"r":2}},"hi":{"nums":[2]},"dim":{"nums":[3,4,5]},"vars":{"target":7,"sum":6,"best":"∞"},"note":"Add nums[2] = 1. sum = 6. Below 7: keep expanding."},{"line":4,"ptr":{"nums":{"l":0,"r":3}},"hi":{"nums":[3]},"dim":{"nums":[4,5]},"vars":{"target":7,"sum":8,"best":"∞"},"note":"Add nums[3] = 2. sum = 8. Reached 7: valid."},{"line":[6,7,8],"ptr":{"nums":{"l":0,"r":3}},"ok":{"nums":[0,1,2,3]},"dim":{"nums":[4,5]},"vars":{"sum":6,"best":4},"note":"Valid window [0..3], length 4: record it. Then drop nums[0] = 2 to look for a shorter one. sum = 6. Now invalid, stop."},{"line":4,"ptr":{"nums":{"l":1,"r":4}},"hi":{"nums":[4]},"dim":{"nums":[0,5]},"vars":{"target":7,"sum":10,"best":4},"note":"Add nums[4] = 4. sum = 10. Reached 7: valid."},{"line":[6,7,8],"ptr":{"nums":{"l":1,"r":4}},"ok":{"nums":[1,2,3,4]},"dim":{"nums":[0,5]},"vars":{"sum":7,"best":4},"note":"Valid window [1..4], length 4: record it. Then drop nums[1] = 3 to look for a shorter one. sum = 7. Still valid."},{"line":[6,7,8],"ptr":{"nums":{"l":2,"r":4}},"ok":{"nums":[2,3,4]},"dim":{"nums":[0,1,5]},"vars":{"sum":6,"best":3},"note":"Valid window [2..4], length 3: record it. Then drop nums[2] = 1 to look for a shorter one. sum = 6. Now invalid, stop."},{"line":4,"ptr":{"nums":{"l":3,"r":5}},"hi":{"nums":[5]},"dim":{"nums":[0,1,2]},"vars":{"target":7,"sum":9,"best":3},"note":"Add nums[5] = 3. sum = 9. Reached 7: valid."},{"line":[6,7,8],"ptr":{"nums":{"l":3,"r":5}},"ok":{"nums":[3,4,5]},"dim":{"nums":[0,1,2]},"vars":{"sum":7,"best":3},"note":"Valid window [3..5], length 3: record it. Then drop nums[3] = 2 to look for a shorter one. sum = 7. Still valid."},{"line":[6,7,8],"ptr":{"nums":{"l":4,"r":5}},"ok":{"nums":[4,5]},"dim":{"nums":[0,1,2,3]},"vars":{"sum":3,"best":2},"note":"Valid window [4..5], length 2: record it. Then drop nums[4] = 4 to look for a shorter one. sum = 3. Now invalid, stop."},{"line":11,"ptr":{"nums":{}},"vars":{"best":2},"note":"Shortest is [4, 3]: answer 2."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Total sum below target: never valid, return 0 (do not return Infinity or INT_MAX).</li>
+    <li>A single element already ≥ target: answer 1.</li>
+    <li><b>Follow-up:</b> with negative numbers this breaks. LeetCode 862 (shortest subarray with sum at least K, negatives allowed) uses prefix sums and a monotonic deque.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="minimum-window-substring" data-level="hard" data-pattern="Shortest window: cover all chars of t"
+     data-sig="string minWindow(string s, string t)">
+<h3>Minimum Window Substring <small class="dim">(LeetCode 76)</small></h3>
+<p>You get two strings <code>s</code> and <code>t</code> of upper and lower case English letters. Return the shortest substring of <code>s</code> that contains every character of <code>t</code>, including repeats (if t has two a's, the window needs at least two a's). If there is no such substring, return the empty string. If several shortest windows exist, return the leftmost one.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":["ADOBECODEBANC","ABC"],"out":"BANC","why":"\"BANC\" contains A, B and C and nothing shorter does."},
+ {"in":["a","a"],"out":"a"},
+ {"in":["a","aa"],"out":""},
+ {"in":["ab","b"],"out":"b"},
+ {"in":["aa","aa"],"out":"aa"},
+ {"in":["bba","ab"],"out":"ba"},
+ {"in":["cabwefgewcwaefgcf","cae"],"out":"cwae"},
+ {"in":["abc","d"],"out":""}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function minWindow(s, t) {
+  const need = new Array(128).fill(0);   // how many of each char we still owe
+  for (const ch of t) need[ch.charCodeAt(0)]++;
+  let missing = t.length, l = 0, bestL = 0, bestLen = Infinity;
+  for (let r = 0; r < s.length; r++) {
+    const c = s.charCodeAt(r);
+    if (need[c] > 0) missing--;          // this char was still owed
+    need[c]--;
+    while (missing === 0) {              // valid: record, then shrink
+      if (r - l + 1 < bestLen) { bestLen = r - l + 1; bestL = l; }
+      const d = s.charCodeAt(l);
+      need[d]++;
+      if (need[d] > 0) missing++;        // we just gave up a needed char
+      l++;
+    }
+  }
+  return bestLen === Infinity ? "" : s.slice(bestL, bestL + bestLen);
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    string minWindow(string s, string t) {
+        vector<int> need(128, 0);                 // how many of each char we still owe
+        for (char ch : t) need[ch]++;
+        int missing = t.size(), l = 0, bestL = 0, bestLen = INT_MAX;
+        for (int r = 0; r < (int)s.size(); r++) {
+            if (need[s[r]] > 0) missing--;        // this char was still owed
+            need[s[r]]--;
+            while (missing == 0) {                // valid: record, then shrink
+                if (r - l + 1 < bestLen) { bestLen = r - l + 1; bestL = l; }
+                need[s[l]]++;
+                if (need[s[l]] > 0) missing++;    // gave up a needed char
+                l++;
+            }
+        }
+        return bestLen == INT_MAX ? "" : s.substr(bestL, bestLen);
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Containing all of t is monotonic: if a window contains t, every bigger window does too. So use the shortest-window template.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep <code>need[ch]</code> = how many more of ch the window still needs (it can go negative for extras), and one number <code>missing</code> = total characters still owed. The window is valid when <code>missing == 0</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Checking "does the window cover t?" by comparing maps each step is slow. Instead keep a debt counter. <code>need[ch]</code> starts as the count of ch in t. Taking a char into the window lowers its debt; if the debt was positive, one fewer char is <code>missing</code>. Removing a char raises its debt; if the debt becomes positive, the window is missing a char again. Extra chars just push the debt below zero and never touch <code>missing</code>.</p>
+  <h4>Brute force first</h4><p>Check every substring against t's counts: O(n² · alphabet) or O(n³). Way too slow for n = 10<sup>5</sup>.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Fill <code>need</code> from t; <code>missing = t.length</code>.</li>
+    <li>For each <code>r</code>: if <code>need[s[r]] &gt; 0</code> then <code>missing--</code>; then <code>need[s[r]]--</code>.</li>
+    <li>While <code>missing == 0</code>: record the window if it is shorter; give back <code>s[l]</code> (<code>need[s[l]]++</code>, and if that made it positive, <code>missing++</code>); move <code>l</code>.</li>
+    <li>Return the best window or "".</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: s = &quot;ADOBECODEBANC&quot;, t = &quot;ABC&quot;" data-speed="1500">
+<script type="application/json">{"lang":"js","code":["function minWindow(s, t) {","  const need = new Array(128).fill(0);   // how many of each char we still owe","  for (const ch of t) need[ch.charCodeAt(0)]++;","  let missing = t.length, l = 0, bestL = 0, bestLen = Infinity;","  for (let r = 0; r < s.length; r++) {","    const c = s.charCodeAt(r);","    if (need[c] > 0) missing--;          // this char was still owed","    need[c]--;","    while (missing === 0) {              // valid: record, then shrink","      if (r - l + 1 < bestLen) { bestLen = r - l + 1; bestL = l; }","      const d = s.charCodeAt(l);","      need[d]++;","      if (need[d] > 0) missing++;        // we just gave up a needed char","      l++;","    }","  }","  return bestLen === Infinity ? \"\" : s.slice(bestL, bestL + bestLen);","}"],"steps":[{"line":4,"arrays":{"s":"ADOBECODEBANC"},"ptr":{"s":{"l":0}},"dim":{"s":[0,1,2,3,4,5,6,7,8,9,10,11,12]},"vars":{"t":"ABC","need":"{A:1, B:1, C:1}","missing":3,"best":"\"\""},"note":"We owe one A, one B, one C. missing counts how many chars of t are not yet covered."},{"line":7,"ptr":{"s":{"l":0,"r":0}},"hi":{"s":[0]},"dim":{"s":[1,2,3,4,5,6,7,8,9,10,11,12]},"vars":{"need":"{A:0, B:1, C:1}","missing":2},"note":"'A' was owed: missing = 2."},{"line":7,"ptr":{"s":{"l":0,"r":3}},"hi":{"s":[3]},"dim":{"s":[4,5,6,7,8,9,10,11,12]},"vars":{"need":"{A:0, B:0, C:1}","missing":1},"note":"'B' was owed: missing = 1."},{"line":7,"ptr":{"s":{"l":0,"r":5}},"hi":{"s":[5]},"dim":{"s":[6,7,8,9,10,11,12]},"vars":{"need":"{A:0, B:0, C:0}","missing":0},"note":"'C' was owed: missing = 0. Every char of t is covered: valid."},{"line":[10,12,14],"ptr":{"s":{"l":0,"r":5}},"ok":{"s":[0,1,2,3,4,5]},"dim":{"s":[6,7,8,9,10,11,12]},"vars":{"need":"{A:1, B:0, C:0}","missing":1,"best":"\"ADOBEC\""},"note":"Window \"ADOBEC\" (length 6) is valid, new best. Drop 'A': it was needed, so missing = 1. Stop shrinking."},{"line":7,"ptr":{"s":{"l":1,"r":10}},"hi":{"s":[10]},"dim":{"s":[0,11,12]},"vars":{"need":"{A:0, B:-1, C:0}","missing":0},"note":"'A' was owed: missing = 0. Every char of t is covered: valid."},{"line":[10,12,14],"ptr":{"s":{"l":1,"r":10}},"ok":{"s":[1,2,3,4,5,6,7,8,9,10]},"dim":{"s":[0,11,12]},"vars":{"need":"{A:0, B:-1, C:0}","missing":0,"best":"\"ADOBEC\""},"note":"Window \"DOBECODEBA\" (length 10) is valid. Drop 'D': it was extra, still valid."},{"line":[10,12,14],"ptr":{"s":{"l":2,"r":10}},"ok":{"s":[2,3,4,5,6,7,8,9,10]},"dim":{"s":[0,1,11,12]},"vars":{"need":"{A:0, B:-1, C:0}","missing":0,"best":"\"ADOBEC\""},"note":"Window \"OBECODEBA\" (length 9) is valid. Drop 'O': it was extra, still valid."},{"line":[10,12,14],"ptr":{"s":{"l":3,"r":10}},"ok":{"s":[3,4,5,6,7,8,9,10]},"dim":{"s":[0,1,2,11,12]},"vars":{"need":"{A:0, B:0, C:0}","missing":0,"best":"\"ADOBEC\""},"note":"Window \"BECODEBA\" (length 8) is valid. Drop 'B': it was extra, still valid."},{"line":[10,12,14],"ptr":{"s":{"l":4,"r":10}},"ok":{"s":[4,5,6,7,8,9,10]},"dim":{"s":[0,1,2,3,11,12]},"vars":{"need":"{A:0, B:0, C:0}","missing":0,"best":"\"ADOBEC\""},"note":"Window \"ECODEBA\" (length 7) is valid. Drop 'E': it was extra, still valid."},{"line":[10,12,14],"ptr":{"s":{"l":5,"r":10}},"ok":{"s":[5,6,7,8,9,10]},"dim":{"s":[0,1,2,3,4,11,12]},"vars":{"need":"{A:0, B:0, C:1}","missing":1,"best":"\"ADOBEC\""},"note":"Window \"CODEBA\" (length 6) is valid. Drop 'C': it was needed, so missing = 1. Stop shrinking."},{"line":7,"ptr":{"s":{"l":6,"r":12}},"hi":{"s":[12]},"dim":{"s":[0,1,2,3,4,5]},"vars":{"need":"{A:0, B:0, C:0}","missing":0},"note":"'C' was owed: missing = 0. Every char of t is covered: valid."},{"line":[10,12,14],"ptr":{"s":{"l":6,"r":12}},"ok":{"s":[6,7,8,9,10,11,12]},"dim":{"s":[0,1,2,3,4,5]},"vars":{"need":"{A:0, B:0, C:0}","missing":0,"best":"\"ADOBEC\""},"note":"Window \"ODEBANC\" (length 7) is valid. Drop 'O': it was extra, still valid."},{"line":[10,12,14],"ptr":{"s":{"l":7,"r":12}},"ok":{"s":[7,8,9,10,11,12]},"dim":{"s":[0,1,2,3,4,5,6]},"vars":{"need":"{A:0, B:0, C:0}","missing":0,"best":"\"ADOBEC\""},"note":"Window \"DEBANC\" (length 6) is valid. Drop 'D': it was extra, still valid."},{"line":[10,12,14],"ptr":{"s":{"l":8,"r":12}},"ok":{"s":[8,9,10,11,12]},"dim":{"s":[0,1,2,3,4,5,6,7]},"vars":{"need":"{A:0, B:0, C:0}","missing":0,"best":"\"EBANC\""},"note":"Window \"EBANC\" (length 5) is valid, new best. Drop 'E': it was extra, still valid."},{"line":[10,12,14],"ptr":{"s":{"l":9,"r":12}},"ok":{"s":[9,10,11,12]},"dim":{"s":[0,1,2,3,4,5,6,7,8]},"vars":{"need":"{A:0, B:1, C:0}","missing":1,"best":"\"BANC\""},"note":"Window \"BANC\" (length 4) is valid, new best. Drop 'B': it was needed, so missing = 1. Stop shrinking."},{"line":17,"ptr":{"s":{"l":9,"r":12}},"ok":{"s":[9,10,11,12]},"dim":{"s":[0,1,2,3,4,5,6,7,8]},"vars":{"best":"\"BANC\""},"note":"Answer \"BANC\". Steps where r added a char that was not owed are skipped here."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(|s| + |t|): each index of s enters and leaves once. Space O(128) for the debt array.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>t longer than s, or t has a char missing from s: <code>missing</code> never reaches 0, return "".</li>
+    <li>Repeats in t ("aa"): the debt for a starts at 2, so one a is not enough.</li>
+    <li>Strict <code>&lt;</code> when recording keeps the leftmost of equal-length windows.</li>
+    <li><b>Follow-up:</b> when s is huge and t is small, first filter s to the positions whose char is in t, then slide over that shorter list. Same big O, much less work in practice.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="number-of-substrings-containing-all-three-characters" data-level="medium" data-pattern="Shrink while valid, count with l"
+     data-sig="int numberOfSubstrings(string s)">
+<h3>Number of Substrings Containing All Three Characters <small class="dim">(LeetCode 1358)</small></h3>
+<p>You get a string <code>s</code> made only of the letters a, b and c (length at least 3). Return how many substrings contain at least one a, at least one b and at least one c.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":["abcabc"],"out":10,"why":"Substrings with a, b and c: abc, abca, abcab, abcabc, bca, bcab, bcabc, cab, cabc, abc."},
+ {"in":["aaacb"],"out":3},
+ {"in":["abc"],"out":1},
+ {"in":["aaa"],"out":0},
+ {"in":["cba"],"out":1},
+ {"in":["acbbcac"],"out":11},
+ {"in":["ababbbc"],"out":3}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function numberOfSubstrings(s) {
+  const count = [0, 0, 0];
+  let l = 0, total = 0;
+  for (let r = 0; r < s.length; r++) {
+    count[s.charCodeAt(r) - 97]++;
+    while (count[0] > 0 && count[1] > 0 && count[2] > 0) {
+      count[s.charCodeAt(l) - 97]--;   // [l..r] is valid: drop s[l]
+      l++;
+    }
+    total += l;    // starts 0..l-1 all give a valid substring ending at r
+  }
+  return total;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int numberOfSubstrings(string s) {
+        int count[3] = {0, 0, 0};
+        int l = 0, total = 0;
+        for (int r = 0; r < (int)s.size(); r++) {
+            count[s[r] - 'a']++;
+            while (count[0] > 0 && count[1] > 0 && count[2] > 0) {
+                count[s[l] - 'a']--;              // [l..r] is valid: drop s[l]
+                l++;
+            }
+            total += l;                           // starts 0..l-1 are valid for end r
+        }
+        return total;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>If <code>[i..r]</code> contains a, b and c, then so does <code>[i-1..r]</code>. For a fixed end r, the valid starts form a prefix 0..something.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Shrink while the window is valid. When it stops, <code>l</code> is one past the last valid start, so there are exactly <code>l</code> valid starts for this r.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>"Contains all three" is a grow-keeps-valid rule, like Minimum Window Substring. For each end r we push <code>l</code> as far right as possible while still valid, one step beyond. Then every start from 0 to <code>l - 1</code> gives a valid substring ending at r, so we add <code>l</code>.</p>
+  <h4>Brute force first</h4><p>Check every substring: O(n²) with a running count per start. n is up to 5·10<sup>4</sup>, so about 10<sup>9</sup> steps.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Add <code>s[r]</code> to the three counts.</li>
+    <li>While all three counts are positive: remove <code>s[l]</code>, move <code>l</code>.</li>
+    <li>Add <code>l</code> to the total.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: s = &quot;abcabc&quot;" data-speed="1400">
+<script type="application/json">{"lang":"js","code":["function numberOfSubstrings(s) {","  const count = [0, 0, 0];","  let l = 0, total = 0;","  for (let r = 0; r < s.length; r++) {","    count[s.charCodeAt(r) - 97]++;","    while (count[0] > 0 && count[1] > 0 && count[2] > 0) {","      count[s.charCodeAt(l) - 97]--;   // [l..r] is valid: drop s[l]","      l++;","    }","    total += l;    // starts 0..l-1 all give a valid substring ending at r","  }","  return total;","}"],"steps":[{"line":5,"arrays":{"s":"abcabc"},"ptr":{"s":{"l":0,"r":0}},"hi":{"s":[0]},"dim":{"s":[1,2,3,4,5]},"vars":{"count":"{a:1, b:0, c:0}","total":0},"note":"Add 'a'. Not all three letters yet."},{"line":10,"ptr":{"s":{"l":0,"r":0}},"dim":{"s":[1,2,3,4,5]},"vars":{"total":0},"note":"No valid start yet: add 0."},{"line":5,"ptr":{"s":{"l":0,"r":1}},"hi":{"s":[1]},"dim":{"s":[2,3,4,5]},"vars":{"count":"{a:1, b:1, c:0}","total":0},"note":"Add 'b'. Not all three letters yet."},{"line":10,"ptr":{"s":{"l":0,"r":1}},"dim":{"s":[2,3,4,5]},"vars":{"total":0},"note":"No valid start yet: add 0."},{"line":5,"ptr":{"s":{"l":0,"r":2}},"hi":{"s":[2]},"dim":{"s":[3,4,5]},"vars":{"count":"{a:1, b:1, c:1}","total":0},"note":"Add 'c'. The window has all three letters."},{"line":[7,8],"ptr":{"s":{"l":1,"r":2}},"bad":{"s":[0]},"dim":{"s":[3,4,5]},"vars":{"count":"{a:0, b:1, c:1}"},"note":"[0..2] was valid. Drop 'a'. Now a letter is missing."},{"line":10,"ptr":{"s":{"l":1,"r":2}},"ok":{"s":[0]},"dim":{"s":[3,4,5]},"vars":{"total":1},"note":"Any start in [0..0] with end 2 contains a, b and c: add 1."},{"line":5,"ptr":{"s":{"l":1,"r":3}},"hi":{"s":[3]},"dim":{"s":[0,4,5]},"vars":{"count":"{a:1, b:1, c:1}","total":1},"note":"Add 'a'. The window has all three letters."},{"line":[7,8],"ptr":{"s":{"l":2,"r":3}},"bad":{"s":[1]},"dim":{"s":[0,4,5]},"vars":{"count":"{a:1, b:0, c:1}"},"note":"[1..3] was valid. Drop 'b'. Now a letter is missing."},{"line":10,"ptr":{"s":{"l":2,"r":3}},"ok":{"s":[0,1]},"dim":{"s":[4,5]},"vars":{"total":3},"note":"Any start in [0..1] with end 3 contains a, b and c: add 2."},{"line":5,"ptr":{"s":{"l":2,"r":4}},"hi":{"s":[4]},"dim":{"s":[0,1,5]},"vars":{"count":"{a:1, b:1, c:1}","total":3},"note":"Add 'b'. The window has all three letters."},{"line":[7,8],"ptr":{"s":{"l":3,"r":4}},"bad":{"s":[2]},"dim":{"s":[0,1,5]},"vars":{"count":"{a:1, b:1, c:0}"},"note":"[2..4] was valid. Drop 'c'. Now a letter is missing."},{"line":10,"ptr":{"s":{"l":3,"r":4}},"ok":{"s":[0,1,2]},"dim":{"s":[5]},"vars":{"total":6},"note":"Any start in [0..2] with end 4 contains a, b and c: add 3."},{"line":5,"ptr":{"s":{"l":3,"r":5}},"hi":{"s":[5]},"dim":{"s":[0,1,2]},"vars":{"count":"{a:1, b:1, c:1}","total":6},"note":"Add 'c'. The window has all three letters."},{"line":[7,8],"ptr":{"s":{"l":4,"r":5}},"bad":{"s":[3]},"dim":{"s":[0,1,2]},"vars":{"count":"{a:0, b:1, c:1}"},"note":"[3..5] was valid. Drop 'a'. Now a letter is missing."},{"line":10,"ptr":{"s":{"l":4,"r":5}},"ok":{"s":[0,1,2,3]},"dim":{"s":[]},"vars":{"total":10},"note":"Any start in [0..3] with end 5 contains a, b and c: add 4."},{"line":12,"ptr":{"s":{}},"vars":{"total":10},"note":"Answer 10."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>A string without one of the letters: <code>l</code> stays 0, answer 0.</li>
+    <li>The answer is at most n(n+1)/2 ≈ 1.25·10<sup>9</sup> for n = 5·10<sup>4</sup>, which still fits in a 32-bit int.</li>
+    <li><b>Follow-up:</b> another view is "total substrings minus substrings that miss at least one letter", which is an at-most counting problem. Or track the last index of each letter: add <code>1 + min(last[a], last[b], last[c])</code> per r.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>How does the <code>missing</code> counter in Minimum Window Substring avoid comparing maps?</summary>
+  <p>It counts how many characters of t are still uncovered. Only changes that cross zero for a needed char move it: taking a char whose debt is positive lowers it, giving back a char that makes the debt positive raises it. So validity is a single integer check, O(1) per step.</p>
+  <details class="cross"><summary>Why can <code>need[ch]</code> go negative and why is that fine?</summary><p>Negative means the window holds more copies than t needs (or ch is not in t at all). Those extras can be dropped without making the window invalid, which is exactly what the shrink loop exploits: removing them raises the debt to at most 0, so <code>missing</code> stays 0.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Shortest: <code>while (valid) { record; shrink }</code>.</li>
+  <li>Needs "growing keeps it valid": positive numbers, coverage of letters.</li>
+  <li>209: sum ≥ target, return 0 when never valid.</li>
+  <li>76: debt array <code>need</code> plus one <code>missing</code> counter; record with strict <code>&lt;</code>.</li>
+  <li>1358: after shrinking, <code>l</code> = number of valid starts for end r: <code>total += l</code>.</li>
+</ul></div>
+
+<h2>The "at most K" trick: counting exactly K</h2>
+<p>Counting windows with <b>exactly</b> K of something (K distinct values, K odd numbers) is awkward: when the window has exactly K, both extending and shrinking can keep it at K, so there is no single "smallest l". But "at most K" is easy: for each <code>r</code>, the windows ending at <code>r</code> with at most K are exactly those starting in <code>[l..r]</code>, so there are <code>r - l + 1</code> of them. Then:</p>
+<p><b>exactly(K) = atMost(K) - atMost(K - 1)</b>, because the windows with at most K are the ones with exactly K plus the ones with at most K - 1.</p>
+
+<figure class="fig">
+  <svg viewBox="0 0 640 170" width="640" role="img" aria-label="Nested sets: at most K contains at most K minus 1; the ring between them is exactly K">
+    <rect class="svg-box" x="40" y="20" width="360" height="130" rx="14"/>
+    <text class="svg-txt" x="60" y="45">atMost(K)</text>
+    <rect class="svg-acc" x="200" y="60" width="180" height="76" rx="12"/>
+    <text class="svg-txt" x="290" y="102" text-anchor="middle">atMost(K-1)</text>
+    <text class="svg-txt" x="120" y="102" text-anchor="middle">exactly K</text>
+    <text class="svg-dim" x="430" y="80">exactly(K) =</text>
+    <text class="svg-dim" x="430" y="100">atMost(K) - atMost(K-1)</text>
+  </svg>
+  <figcaption>Subtracting the inner set leaves exactly the windows with K.</figcaption>
+</figure>
+
+<div class="problem" data-id="subarrays-with-k-different-integers" data-level="hard" data-pattern="Exactly K = atMost(K) - atMost(K-1)"
+     data-sig="int subarraysWithKDistinct(vector&lt;int&gt;&amp; nums, int k)">
+<h3>Subarrays with K Different Integers <small class="dim">(LeetCode 992)</small></h3>
+<p>You get an array of positive integers <code>nums</code> and an integer <code>k ≥ 1</code>. Return the number of contiguous subarrays that contain exactly <code>k</code> different values.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,2,1,2,3],2],"out":7,"why":"[1,2], [2,1], [1,2], [2,3], [1,2,1], [2,1,2], [1,2,1,2]."},
+ {"in":[[1,2,1,3,4],3],"out":3},
+ {"in":[[1],1],"out":1},
+ {"in":[[1,1,1],1],"out":6},
+ {"in":[[1,2],3],"out":0},
+ {"in":[[2,1,1,1,2],1],"out":8},
+ {"in":[[1,2,3,4],2],"out":3}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function subarraysWithKDistinct(nums, k) {
+  return atMost(nums, k) - atMost(nums, k - 1);   // exactly k
+}
+function atMost(nums, k) {
+  const count = new Map();
+  let l = 0, total = 0;
+  for (let r = 0; r < nums.length; r++) {
+    count.set(nums[r], (count.get(nums[r]) || 0) + 1);
+    while (count.size > k) {
+      const x = nums[l];
+      count.set(x, count.get(x) - 1);
+      if (count.get(x) === 0) count.delete(x);
+      l++;
+    }
+    total += r - l + 1;     // subarrays ending at r, starting in [l..r]
+  }
+  return total;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+    int atMost(vector<int>& nums, int k) {
+        unordered_map<int, int> count;
+        int l = 0, total = 0;
+        for (int r = 0; r < (int)nums.size(); r++) {
+            count[nums[r]]++;
+            while ((int)count.size() > k) {
+                int x = nums[l];
+                if (--count[x] == 0) count.erase(x);
+                l++;
+            }
+            total += r - l + 1;                   // subarrays ending at r
+        }
+        return total;
+    }
+public:
+    int subarraysWithKDistinct(vector<int>& nums, int k) {
+        return atMost(nums, k) - atMost(nums, k - 1);
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Counting "at most k distinct" subarrays is easy with a window: for each r add r - l + 1.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Exactly k = at most k minus at most k - 1.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>For a fixed end r, the subarrays with at most k distinct values are those starting at <code>l..r</code>, where <code>l</code> is the smallest valid start found by the longest-window template. That gives a count in one pass. Two passes and a subtraction give exactly k.</p>
+  <h4>Brute force first</h4><p>For each start, extend right with a set and count windows whose set size is k: O(n²). n is up to 2·10<sup>4</sup>, so 4·10<sup>8</sup>: too slow.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>atMost(k)</code>: longest-window loop with a count map; after shrinking, add <code>r - l + 1</code>.</li>
+    <li>Return <code>atMost(k) - atMost(k - 1)</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: nums = [1,2,1,2,3], k = 2" data-speed="1500">
+<script type="application/json">{"lang":"js","code":["function subarraysWithKDistinct(nums, k) {","  return atMost(nums, k) - atMost(nums, k - 1);   // exactly k","}","function atMost(nums, k) {","  const count = new Map();","  let l = 0, total = 0;","  for (let r = 0; r < nums.length; r++) {","    count.set(nums[r], (count.get(nums[r]) || 0) + 1);","    while (count.size > k) {","      const x = nums[l];","      count.set(x, count.get(x) - 1);","      if (count.get(x) === 0) count.delete(x);","      l++;","    }","    total += r - l + 1;     // subarrays ending at r, starting in [l..r]","  }","  return total;","}"],"steps":[{"line":4,"arrays":{"nums":[1,2,1,2,3]},"ptr":{"nums":{"l":0}},"dim":{"nums":[0,1,2,3,4]},"vars":{"K":2,"count":"{}","total":0},"note":"Run atMost(nums, 2): count subarrays with at most 2 distinct values."},{"line":[8,15],"ptr":{"nums":{"l":0,"r":0}},"hi":{"nums":[0]},"ok":{"nums":[]},"dim":{"nums":[1,2,3,4]},"vars":{"count":"{1:1}","total":1},"note":"Window [0..0] is valid: add 1 (one per start 0..0). total = 1."},{"line":[8,15],"ptr":{"nums":{"l":0,"r":1}},"hi":{"nums":[1]},"ok":{"nums":[0]},"dim":{"nums":[2,3,4]},"vars":{"count":"{1:1, 2:1}","total":3},"note":"Window [0..1] is valid: add 2 (one per start 0..1). total = 3."},{"line":[8,15],"ptr":{"nums":{"l":0,"r":2}},"hi":{"nums":[2]},"ok":{"nums":[0,1]},"dim":{"nums":[3,4]},"vars":{"count":"{1:2, 2:1}","total":6},"note":"Window [0..2] is valid: add 3 (one per start 0..2). total = 6."},{"line":[8,15],"ptr":{"nums":{"l":0,"r":3}},"hi":{"nums":[3]},"ok":{"nums":[0,1,2]},"dim":{"nums":[4]},"vars":{"count":"{1:2, 2:2}","total":10},"note":"Window [0..3] is valid: add 4 (one per start 0..3). total = 10."},{"line":[8,13,15],"ptr":{"nums":{"l":3,"r":4}},"hi":{"nums":[4]},"bad":{"nums":[0,1,2]},"ok":{"nums":[3]},"dim":{"nums":[]},"vars":{"count":"{2:1, 3:1}","total":12},"note":"Adding 3 made 3 distinct values, so drop index 0, 1, 2. Window [3..4] is valid: add 2 (one per start 3..4). total = 12."},{"line":4,"ptr":{"nums":{"l":0}},"dim":{"nums":[0,1,2,3,4]},"vars":{"K":1,"count":"{}","total":0},"note":"Run atMost(nums, 1): count subarrays with at most 1 distinct values."},{"line":[8,15],"ptr":{"nums":{"l":0,"r":0}},"hi":{"nums":[0]},"ok":{"nums":[]},"dim":{"nums":[1,2,3,4]},"vars":{"count":"{1:1}","total":1},"note":"Window [0..0] is valid: add 1 (one per start 0..0). total = 1."},{"line":[8,13,15],"ptr":{"nums":{"l":1,"r":1}},"hi":{"nums":[1]},"bad":{"nums":[0]},"ok":{"nums":[]},"dim":{"nums":[2,3,4]},"vars":{"count":"{2:1}","total":2},"note":"Adding 2 made 2 distinct values, so drop index 0. Window [1..1] is valid: add 1 (one per start 1..1). total = 2."},{"line":[8,13,15],"ptr":{"nums":{"l":2,"r":2}},"hi":{"nums":[2]},"bad":{"nums":[1]},"ok":{"nums":[]},"dim":{"nums":[0,3,4]},"vars":{"count":"{1:1}","total":3},"note":"Adding 1 made 2 distinct values, so drop index 1. Window [2..2] is valid: add 1 (one per start 2..2). total = 3."},{"line":[8,13,15],"ptr":{"nums":{"l":3,"r":3}},"hi":{"nums":[3]},"bad":{"nums":[2]},"ok":{"nums":[]},"dim":{"nums":[0,1,4]},"vars":{"count":"{2:1}","total":4},"note":"Adding 2 made 2 distinct values, so drop index 2. Window [3..3] is valid: add 1 (one per start 3..3). total = 4."},{"line":[8,13,15],"ptr":{"nums":{"l":4,"r":4}},"hi":{"nums":[4]},"bad":{"nums":[3]},"ok":{"nums":[]},"dim":{"nums":[0,1,2]},"vars":{"count":"{3:1}","total":5},"note":"Adding 3 made 2 distinct values, so drop index 3. Window [4..4] is valid: add 1 (one per start 4..4). total = 5."},{"line":2,"ptr":{"nums":{}},"vars":{"atMost(2)":12,"atMost(1)":5,"answer":7},"note":"Exactly 2 = at most 2 minus at most 1 = 12 - 5 = 7."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): two linear passes. Space O(n) for the map in the worst case.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li><code>atMost(0)</code> returns 0: every element is shrunk away immediately.</li>
+    <li>k larger than the number of distinct values: both calls return n(n+1)/2, the answer is 0.</li>
+    <li><b>Follow-up:</b> a one-pass version keeps two left pointers (one for "at most k", one for "at most k - 1") and adds their difference per r.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="count-number-of-nice-subarrays" data-level="medium" data-pattern="Exactly K odd = atMost(K) - atMost(K-1)"
+     data-sig="int numberOfSubarrays(vector&lt;int&gt;&amp; nums, int k)">
+<h3>Count Number of Nice Subarrays <small class="dim">(LeetCode 1248)</small></h3>
+<p>You get an array of positive integers <code>nums</code> and an integer <code>k ≥ 1</code>. A subarray is "nice" if it contains exactly <code>k</code> odd numbers. Return the number of nice subarrays.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,1,2,1,1],3],"out":2,"why":"[1,1,2,1] and [1,2,1,1] have exactly three odd numbers."},
+ {"in":[[2,4,6],1],"out":0},
+ {"in":[[2,2,2,1,2,2,1,2,2,2],2],"out":16},
+ {"in":[[1],1],"out":1},
+ {"in":[[1,1,1],1],"out":3},
+ {"in":[[2,1,2],1],"out":4},
+ {"in":[[1,3,5],2],"out":2}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function numberOfSubarrays(nums, k) {
+  return atMostOdd(nums, k) - atMostOdd(nums, k - 1);
+}
+function atMostOdd(nums, k) {
+  if (k < 0) return 0;
+  let l = 0, odd = 0, total = 0;
+  for (let r = 0; r < nums.length; r++) {
+    if (nums[r] % 2 !== 0) odd++;
+    while (odd > k) {
+      if (nums[l] % 2 !== 0) odd--;
+      l++;
+    }
+    total += r - l + 1;     // every start in [l..r] is fine
+  }
+  return total;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+    int atMostOdd(vector<int>& nums, int k) {
+        if (k < 0) return 0;
+        int l = 0, odd = 0, total = 0;
+        for (int r = 0; r < (int)nums.size(); r++) {
+            if (nums[r] % 2 != 0) odd++;
+            while (odd > k) {
+                if (nums[l] % 2 != 0) odd--;
+                l++;
+            }
+            total += r - l + 1;                   // every start in [l..r]
+        }
+        return total;
+    }
+public:
+    int numberOfSubarrays(vector<int>& nums, int k) {
+        return atMostOdd(nums, k) - atMostOdd(nums, k - 1);
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Replace each number by 1 if odd and 0 if even. Now you count subarrays with sum exactly k.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Count subarrays with at most k odds using a window, then subtract the count with at most k - 1.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>"Number of odds in the window" behaves like "number of distinct values" in 992: shrinking can only lower it. So at-most counting works, and exactly k is the difference of two at-most counts.</p>
+  <h4>Brute force first</h4><p>All subarrays with a running odd count: O(n²). n is up to 5·10<sup>4</sup>.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>atMostOdd(k)</code>: expand r, count odds, shrink while odd &gt; k, add <code>r - l + 1</code>.</li>
+    <li>Return <code>atMostOdd(k) - atMostOdd(k - 1)</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: nums = [1,1,2,1,1], k = 3" data-speed="1500">
+<script type="application/json">{"lang":"js","code":["function numberOfSubarrays(nums, k) {","  return atMostOdd(nums, k) - atMostOdd(nums, k - 1);","}","function atMostOdd(nums, k) {","  if (k < 0) return 0;","  let l = 0, odd = 0, total = 0;","  for (let r = 0; r < nums.length; r++) {","    if (nums[r] % 2 !== 0) odd++;","    while (odd > k) {","      if (nums[l] % 2 !== 0) odd--;","      l++;","    }","    total += r - l + 1;     // every start in [l..r] is fine","  }","  return total;","}"],"steps":[{"line":4,"arrays":{"nums":[1,1,2,1,1]},"ptr":{"nums":{"l":0}},"dim":{"nums":[0,1,2,3,4]},"vars":{"K":3,"odd":0,"total":0},"note":"Run atMostOdd(nums, 3)."},{"line":[8,13],"ptr":{"nums":{"l":0,"r":0}},"hi":{"nums":[0]},"ok":{"nums":[]},"dim":{"nums":[1,2,3,4]},"vars":{"odd":1,"total":1},"note":"Window [0..0] has 1 odd number(s): add 1. total = 1."},{"line":[8,13],"ptr":{"nums":{"l":0,"r":1}},"hi":{"nums":[1]},"ok":{"nums":[0]},"dim":{"nums":[2,3,4]},"vars":{"odd":2,"total":3},"note":"Window [0..1] has 2 odd number(s): add 2. total = 3."},{"line":[8,13],"ptr":{"nums":{"l":0,"r":2}},"hi":{"nums":[2]},"ok":{"nums":[0,1]},"dim":{"nums":[3,4]},"vars":{"odd":2,"total":6},"note":"Window [0..2] has 2 odd number(s): add 3. total = 6."},{"line":[8,13],"ptr":{"nums":{"l":0,"r":3}},"hi":{"nums":[3]},"ok":{"nums":[0,1,2]},"dim":{"nums":[4]},"vars":{"odd":3,"total":10},"note":"Window [0..3] has 3 odd number(s): add 4. total = 10."},{"line":[8,11,13],"ptr":{"nums":{"l":1,"r":4}},"hi":{"nums":[4]},"bad":{"nums":[0]},"ok":{"nums":[1,2,3]},"dim":{"nums":[]},"vars":{"odd":3,"total":14},"note":"Too many odds, drop index 0. Window [1..4] has 3 odd number(s): add 4. total = 14."},{"line":4,"ptr":{"nums":{"l":0}},"dim":{"nums":[0,1,2,3,4]},"vars":{"K":2,"odd":0,"total":0},"note":"Run atMostOdd(nums, 2)."},{"line":[8,13],"ptr":{"nums":{"l":0,"r":0}},"hi":{"nums":[0]},"ok":{"nums":[]},"dim":{"nums":[1,2,3,4]},"vars":{"odd":1,"total":1},"note":"Window [0..0] has 1 odd number(s): add 1. total = 1."},{"line":[8,13],"ptr":{"nums":{"l":0,"r":1}},"hi":{"nums":[1]},"ok":{"nums":[0]},"dim":{"nums":[2,3,4]},"vars":{"odd":2,"total":3},"note":"Window [0..1] has 2 odd number(s): add 2. total = 3."},{"line":[8,13],"ptr":{"nums":{"l":0,"r":2}},"hi":{"nums":[2]},"ok":{"nums":[0,1]},"dim":{"nums":[3,4]},"vars":{"odd":2,"total":6},"note":"Window [0..2] has 2 odd number(s): add 3. total = 6."},{"line":[8,11,13],"ptr":{"nums":{"l":1,"r":3}},"hi":{"nums":[3]},"bad":{"nums":[0]},"ok":{"nums":[1,2]},"dim":{"nums":[4]},"vars":{"odd":2,"total":9},"note":"Too many odds, drop index 0. Window [1..3] has 2 odd number(s): add 3. total = 9."},{"line":[8,11,13],"ptr":{"nums":{"l":2,"r":4}},"hi":{"nums":[4]},"bad":{"nums":[1]},"ok":{"nums":[2,3]},"dim":{"nums":[0]},"vars":{"odd":2,"total":12},"note":"Too many odds, drop index 1. Window [2..4] has 2 odd number(s): add 3. total = 12."},{"line":2,"ptr":{"nums":{}},"vars":{"atMost(3)":14,"atMost(2)":12,"answer":2},"note":"Exactly 3 = 14 - 12 = 2."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>No odd numbers: both counts are equal, answer 0.</li>
+    <li>Use <code>% 2 != 0</code>, not <code>% 2 == 1</code>, if negatives could appear: in C++ and JS, <code>-3 % 2</code> is -1.</li>
+    <li><b>Follow-up:</b> the prefix-sum view works too: count of prefixes with (odd count so far - k), stored in a map or array. Same O(n), and it also works for LeetCode 560 (subarray sum equals k with negatives), where windows do not.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="senior">
+  <summary>Why can you not count "exactly K" windows directly with one window?</summary>
+  <p>For a fixed r, the starts that give exactly K form a range <code>[l1..l2]</code>, not a prefix or suffix. One left pointer can track only one boundary. The atMost trick computes both boundaries with two passes (or two left pointers) and subtracts.</p>
+  <details class="cross"><summary>Does atMost(K) - atMost(K-1) work for any condition?</summary><p>It needs the "at most" condition to be monotonic (shrinking never breaks it) and the measured quantity to change by small steps, like a count. It works for distinct values, odd counts, zeros, and sums of non-negative numbers (LeetCode 930, binary subarrays with sum).</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Count with at most K: after shrinking, <code>total += r - l + 1</code>.</li>
+  <li>Exactly K = atMost(K) - atMost(K - 1).</li>
+  <li>atMost(0) or atMost(-1) must return 0 safely.</li>
+  <li>Nice subarrays: odd = 1, even = 0, then it is "sum exactly k".</li>
+  <li>Same trick: 930 binary subarrays with sum, 2062 vowel substrings.</li>
+</ul></div>
+
+<h2>Monotonic deque window</h2>
+<p>A sum can be updated when an element leaves: just subtract it. A <b>maximum</b> cannot: if the largest element leaves, what is the new max? Re-scanning the window costs O(k). The fix is a <b>deque</b> (double-ended queue: add and remove at both ends) of indices whose values are <b>decreasing</b> from front to back. This is called a monotonic deque.</p>
+<ul>
+  <li>When a new value arrives, pop from the back every index whose value is ≤ the new value. Those elements are older and not bigger, so they can never be the maximum of any later window.</li>
+  <li>When the front index is left of the window (<code>front &lt; l</code>), pop it from the front.</li>
+  <li>The front is always the index of the current maximum.</li>
+</ul>
+<div class="analogy"><p>Think of a queue of job candidates ranked by age and skill. When a younger and better candidate arrives, every older, weaker candidate behind in line is hopeless: the newcomer will outlast and beat them. Only the front candidate retires, when they get too old (leave the window).</p></div>
+
+<div class="problem" data-id="sliding-window-maximum" data-level="hard" data-pattern="Monotonic deque of indices"
+     data-sig="vector&lt;int&gt; maxSlidingWindow(vector&lt;int&gt;&amp; nums, int k)">
+<h3>Sliding Window Maximum <small class="dim">(LeetCode 239)</small></h3>
+<p>You get an integer array <code>nums</code> and a window size <code>k</code> (<code>1 ≤ k ≤ n</code>). The window starts at the left end and moves right by one position at a time. Return an array with the maximum of each window, from left to right (n - k + 1 values).</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,3,-1,-3,5,3,6,7],3],"out":[3,3,5,5,6,7],"why":"Windows: [1,3,-1] → 3, [3,-1,-3] → 3, [-1,-3,5] → 5, [-3,5,3] → 5, [5,3,6] → 6, [3,6,7] → 7."},
+ {"in":[[1],1],"out":[1]},
+ {"in":[[1,-1],1],"out":[1,-1]},
+ {"in":[[9,8,7,6],2],"out":[9,8,7]},
+ {"in":[[1,2,3,4],4],"out":[4]},
+ {"in":[[4,4,4],2],"out":[4,4]},
+ {"in":[[-7,-8,7,5,7,1,6,0],4],"out":[7,7,7,7,7]},
+ {"in":[[1,3,1,2,0,5],3],"out":[3,3,2,5]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function maxSlidingWindow(nums, k) {
+  const dq = [];      // indices; values decrease from front to back
+  const res = [];
+  let head = 0;       // dq[head] is the front (avoids slow shift())
+  for (let r = 0; r < nums.length; r++) {
+    while (dq.length > head && nums[dq[dq.length - 1]] <= nums[r]) dq.pop();
+    dq.push(r);
+    const l = r - k + 1;
+    if (dq[head] < l) head++;           // front fell out of the window
+    if (l >= 0) res.push(nums[dq[head]]);
+  }
+  return res;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> maxSlidingWindow(vector<int>& nums, int k) {
+        deque<int> dq;                            // indices, values decreasing
+        vector<int> res;
+        for (int r = 0; r < (int)nums.size(); r++) {
+            while (!dq.empty() && nums[dq.back()] <= nums[r]) dq.pop_back();
+            dq.push_back(r);
+            int l = r - k + 1;
+            if (dq.front() < l) dq.pop_front();   // front fell out of the window
+            if (l >= 0) res.push_back(nums[dq.front()]);
+        }
+        return res;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>If <code>i &lt; j</code> and <code>nums[i] ≤ nums[j]</code>, then index i can never be the maximum of a window that contains j. You can forget i.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep indices in a deque with decreasing values. The front is the max. Pop the front when it leaves the window, pop the back when a bigger value arrives.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>We only need to remember elements that could still become a window maximum. An element is useless once a newer element at least as big appears. After removing useless elements, the remaining values decrease from oldest to newest, so the oldest one still inside the window is the max.</p>
+  <h4>Brute force first</h4><p>Scan each window for its max: O(n·k), up to 10<sup>10</sup> for n = 10<sup>5</sup>. A heap with lazy deletion gives O(n log n), acceptable but not optimal.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>For each <code>r</code>: pop the back while its value ≤ <code>nums[r]</code>; push <code>r</code>.</li>
+    <li>With <code>l = r - k + 1</code>, pop the front if it is less than <code>l</code>.</li>
+    <li>If <code>l ≥ 0</code>, the window is full: append <code>nums[front]</code>.</li>
+  </ol>
+  <p>In JavaScript, <code>Array.prototype.shift()</code> is O(n), so the solution keeps a <code>head</code> index as the front instead of shifting.</p>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: nums = [1,3,-1,-3,5,3,6,7], k = 3" data-speed="1800">
+<script type="application/json">{"lang":"js","code":["function maxSlidingWindow(nums, k) {","  const dq = [];      // indices; values decrease from front to back","  const res = [];","  let head = 0;       // dq[head] is the front (avoids slow shift())","  for (let r = 0; r < nums.length; r++) {","    while (dq.length > head && nums[dq[dq.length - 1]] <= nums[r]) dq.pop();","    dq.push(r);","    const l = r - k + 1;","    if (dq[head] < l) head++;           // front fell out of the window","    if (l >= 0) res.push(nums[dq[head]]);","  }","  return res;","}"],"steps":[{"line":[6,7],"arrays":{"nums":[1,3,-1,-3,5,3,6,7],"deque (indices)":[0],"res":[]},"ptr":{"nums":{"l":0,"r":0}},"hi":{"nums":[0]},"dim":{"nums":[1,2,3,4,5,6,7]},"note":"Push index 0. Window not full yet."},{"line":[6,7],"arrays":{"deque (indices)":[1],"res":[]},"ptr":{"nums":{"l":0,"r":1}},"hi":{"nums":[1]},"bad":{"nums":[0]},"dim":{"nums":[2,3,4,5,6,7]},"note":"Pop index 0 (value 1): never a max again while 3 is in the window. Push index 1. Window not full yet."},{"line":[6,7,10],"arrays":{"deque (indices)":[1,2],"res":[3]},"ptr":{"nums":{"l":0,"r":2}},"hi":{"nums":[2]},"ok":{"nums":[1]},"dim":{"nums":[3,4,5,6,7]},"note":"Push index 2. Window [0..2] max = nums[1] = 3."},{"line":[6,7,10],"arrays":{"deque (indices)":[1,2,3],"res":[3,3]},"ptr":{"nums":{"l":1,"r":3}},"hi":{"nums":[3]},"ok":{"nums":[1]},"dim":{"nums":[0,4,5,6,7]},"note":"Push index 3. Window [1..3] max = nums[1] = 3."},{"line":[6,7,10],"arrays":{"deque (indices)":[4],"res":[3,3,5]},"ptr":{"nums":{"l":2,"r":4}},"hi":{"nums":[4]},"ok":{"nums":[4]},"bad":{"nums":[3,2,1]},"dim":{"nums":[0,1,5,6,7]},"note":"Pop index 3, 2, 1 (value -3, -1, 3): never a max again while 5 is in the window. Push index 4. Window [2..4] max = nums[4] = 5."},{"line":[6,7,10],"arrays":{"deque (indices)":[4,5],"res":[3,3,5,5]},"ptr":{"nums":{"l":3,"r":5}},"hi":{"nums":[5]},"ok":{"nums":[4]},"dim":{"nums":[0,1,2,6,7]},"note":"Push index 5. Window [3..5] max = nums[4] = 5."},{"line":[6,7,10],"arrays":{"deque (indices)":[6],"res":[3,3,5,5,6]},"ptr":{"nums":{"l":4,"r":6}},"hi":{"nums":[6]},"ok":{"nums":[6]},"bad":{"nums":[5,4]},"dim":{"nums":[0,1,2,3,7]},"note":"Pop index 5, 4 (value 3, 5): never a max again while 6 is in the window. Push index 6. Window [4..6] max = nums[6] = 6."},{"line":[6,7,10],"arrays":{"deque (indices)":[7],"res":[3,3,5,5,6,7]},"ptr":{"nums":{"l":5,"r":7}},"hi":{"nums":[7]},"ok":{"nums":[7]},"bad":{"nums":[6]},"dim":{"nums":[0,1,2,3,4]},"note":"Pop index 6 (value 6): never a max again while 7 is in the window. Push index 7. Window [5..7] max = nums[7] = 7."},{"line":12,"ptr":{"nums":{}},"note":"Answer [3, 3, 5, 5, 6, 7]."}]}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): each index is pushed once and popped at most once. Space O(k) for the deque (plus the output).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>k = 1: the output is the input.</li>
+    <li>Equal values: popping on <code>&lt;=</code> keeps the newest copy, which stays in the window longest.</li>
+    <li>Only one front pop per step is needed, because the window moves by one.</li>
+    <li><b>Follow-up:</b> sliding window minimum uses an increasing deque. LeetCode 1438 (longest subarray where max - min ≤ limit) keeps both deques inside a variable window.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="senior">
+  <summary>Why does the deque store indices and not values?</summary>
+  <p>To know when the front has left the window you need its position. With values only, you could not tell whether a front value 5 is the one at index 1 (gone) or the one at index 6 (still inside). Indices give both: position directly, value via <code>nums[i]</code>.</p>
+  <details class="cross"><summary>Why is it O(n) when there is a while loop of pops?</summary><p>Every index is pushed exactly once, so it can be popped at most once, from either end. Total pops ≤ n across the whole run.</p></details>
+  <details class="cross"><summary>When would you choose a heap instead?</summary><p>When the window is not a simple sliding range (for example elements leave in arbitrary order), or you need the k-th largest rather than the max. A heap with lazy deletion handles that in O(log n) per step.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Max of a window cannot be "subtracted"; use a monotonic deque.</li>
+  <li>Deque holds indices, values decreasing front to back.</li>
+  <li>Pop back while <code>nums[back] ≤ nums[r]</code>; push r.</li>
+  <li>Pop front when <code>front &lt; r - k + 1</code>; front is the max.</li>
+  <li>O(n): each index pushed once, popped at most once.</li>
+  <li>JS: avoid <code>shift()</code>, use a head index.</li>
+</ul></div>
+
+<h2>Pattern recognition drill</h2>
+<p>Read each short problem and pick the window shape before you think about code.</p>
+
+<div class="quiz">
+  <p>Given a string, find the length of the longest substring that contains at most two vowels.</p>
+  <ul><li>Fixed-size window</li><li data-correct>Variable window, shrink while invalid (longest)</li><li>Variable window, shrink while valid (shortest)</li><li>Monotonic deque</li></ul>
+  <p class="why">"Longest" plus a rule that stays true when you remove characters (at most two vowels) is Template B.</p>
+</div>
+<div class="quiz">
+  <p>Given daily temperatures and k, return the highest temperature in every k-day period.</p>
+  <ul><li>Fixed window with a running sum</li><li>Shortest window</li><li data-correct>Monotonic deque</li><li>Prefix sums</li></ul>
+  <p class="why">The max of each fixed window is the Sliding Window Maximum problem: a decreasing deque of indices.</p>
+</div>
+<div class="quiz">
+  <p>Given positive integers and a budget B, find the fewest consecutive items whose total price is at least B.</p>
+  <ul><li>Longest window</li><li data-correct>Shortest window: shrink while valid</li><li>atMost(K) - atMost(K-1)</li><li>Sorting and two pointers</li></ul>
+  <p class="why">Positive prices make "sum ≥ B" stay true when growing, and "fewest" means shortest. This is LeetCode 209.</p>
+</div>
+<div class="quiz">
+  <p>Count subarrays that contain exactly 3 distinct colours.</p>
+  <ul><li>Fixed window of size 3</li><li>Longest window</li><li data-correct>atMost(3) - atMost(2)</li><li>Monotonic deque</li></ul>
+  <p class="why">Counting "exactly K" is the at-most trick, as in LeetCode 992.</p>
+</div>
+<div class="quiz">
+  <p>An array may contain negative numbers. Find the length of the longest subarray whose sum equals k.</p>
+  <ul><li>Longest window, shrink while sum &gt; k</li><li data-correct>Prefix sums with a hash map of first positions</li><li>Shortest window</li><li>Monotonic deque</li></ul>
+  <p class="why">Negatives break monotonicity: a too-big sum can become valid again by adding a negative. Use prefix sums (LeetCode 325).</p>
+</div>
+<div class="quiz">
+  <p>Check whether any 4 consecutive readings in a log have an average above 100.</p>
+  <ul><li data-correct>Fixed-size window with a running sum</li><li>Shortest window</li><li>atMost trick</li><li>Binary search</li></ul>
+  <p class="why">The size is given (4), so slide a fixed window and compare the sum with 400.</p>
+</div>
+<div class="quiz">
+  <p>Find the shortest substring of a DNA string that contains every letter of a given motif with multiplicity.</p>
+  <ul><li>Fixed window of motif length</li><li data-correct>Shortest window with a debt counter (Minimum Window Substring)</li><li>Longest window</li><li>Monotonic deque</li></ul>
+  <p class="why">Covering all letters is monotonic under growth; the window length is unknown, so it is LeetCode 76. A fixed window would only work if extra letters were not allowed.</p>
+</div>
+<div class="quiz">
+  <p>Find the longest subsequence (not necessarily contiguous) with no repeated characters.</p>
+  <ul><li>Longest sliding window</li><li>Monotonic deque</li><li data-correct>Not a window problem: it is just the number of distinct characters</li><li>atMost trick</li></ul>
+  <p class="why">Subsequences can skip characters, so take one copy of each distinct character. Windows apply only to contiguous parts.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Size given: fixed window.</li>
+  <li>Longest + rule survives shrinking: shrink while invalid.</li>
+  <li>Shortest + rule survives growing: shrink while valid.</li>
+  <li>Count exactly K: atMost(K) - atMost(K-1).</li>
+  <li>Max or min per window: monotonic deque.</li>
+  <li>Negatives with sum target or subsequences: not a window.</li>
+</ul></div>
+
+<h2>Common mistakes and edge cases</h2>
+<div class="trap"><p><b>Using a window when numbers can be negative.</b> "Shrink while sum &gt; k" assumes removing elements lowers the sum. With negatives this is false and you get wrong answers that pass small tests. Ask about the value range first; if negatives are allowed and the target is a sum, use prefix sums.</p></div>
+<div class="trap"><p><b>Recording at the wrong time.</b> For longest, record after the shrink loop (the window is valid). For shortest, record inside the loop (before shrinking). Mixing them up is the most common bug in interviews.</p></div>
+<div class="trap"><p><b>Not deleting zero-count keys.</b> If you test "distinct count" with a map size, a key with count 0 still counts. Delete it, or track a separate <code>distinct</code> counter that changes on 0 → 1 and 1 → 0.</p></div>
+<div class="trap"><p><b>Off-by-one on the fixed window.</b> The element that leaves when <code>r</code> enters is at <code>r - k</code>, and the window is full from <code>r = k - 1</code>. Draw indices 0..3 with k = 2 once and you will never mix them again.</p></div>
+<div class="trap"><p><b>Returning the sentinel.</b> Shortest-window problems start <code>best</code> at Infinity or INT_MAX. Return 0 or "" when nothing was valid.</p></div>
+<div class="trap"><p><b>Moving <code>l</code> backwards.</b> In the last-index jump for LeetCode 3, write <code>l = max(l, last[c] + 1)</code>. Without <code>max</code>, "abba" gives 3 instead of 2.</p></div>
+<div class="trap"><p><b>Integer overflow and integer division.</b> Sums of 10<sup>5</sup> values up to 10<sup>5</sup> need <code>long long</code> in C++. Averages need a cast to <code>double</code> before dividing.</p></div>
+<div class="trap"><p><b><code>shift()</code> in JavaScript.</b> It is O(n) per call. In a deque loop it turns O(n) into O(n²) on big inputs. Keep a head index or a ring buffer.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What edge cases do you test first for any window problem?</summary>
+  <p>Empty input, a single element, k = 0 or k = 1, k equal to n (or larger), all elements equal, no valid window at all, and the whole array being valid. These hit every boundary in the template: loop start, full-window condition, and sentinel return.</p>
+  <details class="cross"><summary>Which of these broke a solution on this page?</summary><p>k = 0 in Contains Duplicate II (the set must stay empty), k = 0 in 340 (the window becomes empty, <code>l = r + 1</code>), and "never valid" in 209 and 76 (sentinel return).</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Check value signs before choosing a window.</li>
+  <li>Longest: record after shrink. Shortest: record inside shrink.</li>
+  <li>Delete zero-count keys or keep a distinct counter.</li>
+  <li>Drop <code>r - k</code>; full from <code>r = k - 1</code>.</li>
+  <li>Replace sentinels with 0 or "" on return.</li>
+  <li><code>long long</code> sums; no <code>shift()</code> in hot loops.</li>
+</ul></div>
+
+<h2>One-page revision sheet</h2>
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Window = contiguous <code>[l..r]</code>; both edges move right only: O(n).</li>
+  <li>Fixed: add r, drop r - k. Longest: shrink while invalid. Shortest: shrink while valid.</li>
+  <li>Frequency map: <code>int[26]</code> for lowercase, compare counts for anagrams.</li>
+  <li>Count at most K: <code>+= r - l + 1</code>. Exactly K: atMost(K) - atMost(K-1).</li>
+  <li>Max per window: decreasing deque of indices.</li>
+  <li>Not a window: negatives with sum targets, subsequences.</li>
+</ul></div>
+
+<table>
+  <tr><th>Problem</th><th>Key idea in one line</th><th>Time</th><th>Space</th></tr>
+  <tr><td>643 Maximum Average Subarray I</td><td>Fixed window sum, divide once at the end</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>2461 Max Sum of Distinct Subarrays K</td><td>Fixed window, sum plus count map; valid when map size = k</td><td>O(n)</td><td>O(k)</td></tr>
+  <tr><td>219 Contains Duplicate II</td><td>Set of the last k values; check before insert</td><td>O(n)</td><td>O(k)</td></tr>
+  <tr><td>567 Permutation in String</td><td>Fixed window of |s1| with 26 counts</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>438 Find All Anagrams</td><td>Same as 567, record every matching start</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>3 Longest Substring Without Repeating</td><td>Shrink while count[s[r]] &gt; 1</td><td>O(n)</td><td>O(alphabet)</td></tr>
+  <tr><td>1004 Max Consecutive Ones III</td><td>Longest window with at most k zeros</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>904 Fruit Into Baskets</td><td>Longest window with at most 2 distinct</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>340 At Most K Distinct Characters</td><td>Longest window, distinct counter ≤ k</td><td>O(n)</td><td>O(k)</td></tr>
+  <tr><td>424 Character Replacement</td><td>Valid when len - maxf ≤ k; stale maxf is safe</td><td>O(n)</td><td>O(26)</td></tr>
+  <tr><td>121 Best Time to Buy and Sell Stock</td><td>l = cheapest day so far; jump to new lows</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>209 Minimum Size Subarray Sum</td><td>While sum ≥ target: record, shrink</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>76 Minimum Window Substring</td><td>Debt array + missing counter; shrink while missing = 0</td><td>O(|s| + |t|)</td><td>O(128)</td></tr>
+  <tr><td>1358 Substrings With All Three</td><td>Shrink while valid, then add l</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>992 Subarrays with K Different</td><td>atMost(k) - atMost(k-1) with a count map</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>1248 Nice Subarrays</td><td>Odd = 1, even = 0; atMost(k) - atMost(k-1)</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>239 Sliding Window Maximum</td><td>Decreasing deque of indices; front is the max</td><td>O(n)</td><td>O(k)</td></tr>
+</table>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

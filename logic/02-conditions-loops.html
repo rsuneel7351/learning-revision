@@ -1,0 +1,2747 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conditions, Loops and Number Logic · Logic Building from Zero · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">Logic Building · Conditions and loops</span>
+  <h1>Conditions, Loops and Number Logic</h1>
+  <p class="lead">Rebuild the core moves every program is made of: decisions, loops that repeat one small step, accumulators, flags, digit peeling and early exit. Each idea is shown first as what your hand does on paper, then as pseudocode, then as code, then as an animated dry run. Then you solve 20 classic number problems yourself.</p>
+  <div class="meta"><span>⏱ 4 to 6 sessions</span><span>Level: zero → confident easy problems</span><span>Prereq: you can write and run a function in JS or C++</span></div>
+</header>
+
+<p>This page is for you if you can read code but freeze when you have to write it from a blank editor. Maybe you leaned on AI for a while and the "thinking muscle" got weak. That is normal and it comes back fast with the right drills. The trick is simple: <b>never start with code</b>. Start with what your hand would do on paper, then translate.</p>
+
+<p>What you will be able to do after this page:</p>
+<ul>
+  <li>Turn a sentence like "if it is divisible by 3 and 5" into a correct <code>if / else if / else</code> ladder, in the right order.</li>
+  <li>Write any loop by naming its three parts: where it starts, when it stops, how it moves.</li>
+  <li>Use the five accumulators (sum, count, product, max, min) and the found/not-found flag without thinking.</li>
+  <li>Take a number apart digit by digit with <code>% 10</code> and <code>/ 10</code>, and build one back up with <code>* 10 +</code>.</li>
+  <li>Spot off-by-one errors, infinite loops and overflow before you run the code.</li>
+  <li>Trace a loop by hand and predict exactly what it prints.</li>
+  <li>Solve 20 classic number problems: FizzBuzz, primes, GCD, palindromes, Armstrong numbers, base conversion and more.</li>
+</ul>
+
+<div class="flow" data-title="Map of this page">
+  <div class="step">The habit<p>Hand, pseudocode, code, dry run: the four steps you use on every problem.</p></div>
+  <div class="step">Decisions<p>if / else as a ladder of questions.</p></div>
+  <div class="step">Loops<p>Repeat one small step. Start, stop, move.</p></div>
+  <div class="step">Accumulators and flags<p>Remember a total, a count, a best, or a yes/no while you walk.</p></div>
+  <div class="step">Digits<p>Peel a number with % 10 and / 10.</p></div>
+  <div class="step">Bounds, nesting, while vs for, early exit<p>Getting the loop shape exactly right.</p></div>
+  <div class="step">Bugs and tracing<p>The mistakes everyone makes, and 14 "what does this print?" drills.</p></div>
+  <div class="step">20 problems<p>Easy to medium-easy, with editor, tests, hints and dry runs.</p></div>
+</div>
+
+<h2>The four-step habit: hand, pseudocode, code, dry run</h2>
+
+<div class="analogy"><p>A cook does not start by switching on the stove. They first picture the dish, then read the recipe steps, then cook, then taste. Code is the same. "Picture the dish" is solving one example by hand. "Recipe" is pseudocode. "Taste" is the dry run.</p></div>
+
+<p>Most beginners (and most people coming back from AI-assisted coding) jump straight from reading the problem to typing. The code then grows by trial and error. Instead, use these four steps on every problem on this page. They feel slow for one week. After that they are faster than guessing.</p>
+
+<div class="flow" data-dir="v" data-title="The four steps for every problem">
+  <div class="step">1. Hand<p>Take the first example and solve it on paper, slowly. Watch your own hand. What do you look at first? What do you write down? What do you keep in your head? Those things become variables.</p></div>
+  <div class="step">2. Name the moves<p>Write the moves in plain words: "look at each number from 1 to n", "keep a running total", "stop when I find one". Each sentence maps to a known move: loop, accumulator, flag, early exit.</p></div>
+  <div class="step">3. Pseudocode<p>Write 4 to 10 lines of plain-English code. No syntax worries. Decide where the loop starts and stops, and what the variables start as.</p></div>
+  <div class="step">4. Code<p>Translate line by line. Each pseudocode line becomes one or two real lines.</p></div>
+  <div class="step">5. Dry run<p>Run the code in your head (or on paper) with a tiny input, writing each variable's value after each line. Compare with step 1. Then test edge cases: 0, 1, negative, the largest value.</p></div>
+</div>
+
+<h3>A worked example: "add the numbers from 1 to n"</h3>
+<p><b>Hand:</b> for n = 4, I write 1, then add 2 (I have 3), then add 3 (I have 6), then add 4 (I have 10). I stop because I reached 4.</p>
+<p><b>Name the moves:</b> "a number that goes 1, 2, 3, 4" is a loop counter. "What I have so far" is an accumulator that starts at 0. "Stop at 4" is the loop condition.</p>
+<pre><code class="lang-text">total = 0
+for i from 1 to n (including n):
+    total = total + i
+return total</code></pre>
+<pre><code class="lang-js">function sumTo(n) {
+  let total = 0;
+  for (let i = 1; i &lt;= n; i++) {
+    total += i;
+  }
+  return total;
+}</code></pre>
+<pre><code class="lang-cpp">int sumTo(int n) {
+    int total = 0;
+    for (int i = 1; i &lt;= n; i++) {
+        total += i;
+    }
+    return total;
+}</code></pre>
+<p><b>Dry run</b> for n = 4: after each pass, total is 1, 3, 6, 10. Matches the hand. Edge case n = 0: the loop never runs and 0 comes back, which is correct.</p>
+
+<div class="key"><p>Every variable in your code should be something you were holding in your head or writing on paper during step 1. If you cannot say what a variable means in plain words, you do not need it yet.</p></div>
+
+<div class="tip"><p>Keep a paper notebook next to the keyboard for this track. Writing a trace table (one column per variable, one row per loop pass) by hand is the single fastest way to rebuild logic.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>Why write pseudocode at all, when the real code is only a few lines longer?</summary>
+  <p>Pseudocode lets you think about <b>one thing at a time</b>. When you write real code, half your attention goes to syntax: semicolons, types, brackets. With pseudocode, all of it goes to the logic: where to start, when to stop, what to remember. Once the logic is right, translating is mechanical. The trade-off: for a two-line problem you can skip it, but for anything with a loop inside a loop or more than one variable changing, it pays back immediately.</p>
+  <details class="cross">
+    <summary>What should pseudocode look like? Is there a standard?</summary>
+    <p>No standard. Use indentation for "inside this loop or if", plain words for actions, and real names for variables. If a friend who knows no programming language can follow it, it is good pseudocode.</p>
+  </details>
+  <details class="cross">
+    <summary>How do I know my dry run is thorough enough?</summary>
+    <p>Run at least three inputs: the first example, the smallest legal input (0, 1, empty), and one that takes a different branch (for example, a prime and a non-prime). If any variable surprises you, the code or your understanding is wrong.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Never start with code. Start with one example solved by hand.</li>
+  <li>What you hold in your head while solving by hand becomes your variables.</li>
+  <li>Name the moves: loop, accumulator, flag, digit peel, early exit.</li>
+  <li>Pseudocode first, then translate line by line.</li>
+  <li>Dry run with a tiny input and the edge cases 0, 1, negative, max.</li>
+</ul></div>
+
+<h2>Decisions: if, else if, else</h2>
+
+<div class="analogy"><p>A decision ladder is like a doctor's triage desk. "Not breathing? Go to room 1. Otherwise, bleeding? Room 2. Otherwise, fever? Room 3. Otherwise, waiting area." Each patient goes to <b>exactly one</b> room: the first question that says yes wins, and the rest are never asked.</p></div>
+
+<p>An <code>if</code> statement asks one yes/no question (a <b>condition</b>, also called a boolean expression: something that is either true or false). If the answer is yes, the block runs. An <code>else</code> block runs when the answer is no. An <code>else if</code> chain is a ladder: the computer asks the questions from top to bottom and takes the first one that is true. Exactly one branch of the ladder runs.</p>
+
+<h3>The questions you can ask</h3>
+<table>
+  <tr><th>Meaning</th><th>JavaScript</th><th>C++</th><th>Example</th></tr>
+  <tr><td>equal</td><td><code>===</code></td><td><code>==</code></td><td><code>n % 2 === 0</code> (n is even)</td></tr>
+  <tr><td>not equal</td><td><code>!==</code></td><td><code>!=</code></td><td><code>y !== 0</code></td></tr>
+  <tr><td>less, less or equal</td><td><code>&lt;</code>, <code>&lt;=</code></td><td><code>&lt;</code>, <code>&lt;=</code></td><td><code>i &lt;= n</code></td></tr>
+  <tr><td>both must be true</td><td><code>&amp;&amp;</code></td><td><code>&amp;&amp;</code></td><td><code>n % 3 === 0 &amp;&amp; n % 5 === 0</code></td></tr>
+  <tr><td>at least one true</td><td><code>||</code></td><td><code>||</code></td><td><code>c === 'a' || c === 'e'</code></td></tr>
+  <tr><td>flip it</td><td><code>!</code></td><td><code>!</code></td><td><code>!found</code></td></tr>
+  <tr><td>divisible by k</td><td><code>n % k === 0</code></td><td><code>n % k == 0</code></td><td>the remainder is zero</td></tr>
+</table>
+
+<p>The <code>%</code> operator (modulo, read "mod") gives the <b>remainder</b> after division. <code>17 % 5</code> is 2 because 17 = 3 × 5 + 2. It is the most used operator on this page: "divisible by k" means <code>n % k</code> is 0, "even" means <code>n % 2</code> is 0, and "last digit" means <code>n % 10</code>.</p>
+
+<h3>Order matters: most specific question first</h3>
+<pre><code class="lang-js">function classify(n) {
+  if (n &lt; 0) return "negative";
+  else if (n === 0) return "zero";
+  else if (n % 2 === 0) return "positive even";
+  else return "positive odd";
+}</code></pre>
+<p>By the time we reach the third question we already <b>know</b> n is positive, because the first two said no. That is the power of a ladder: each rung can rely on every rung above it having failed. Step through it with four inputs:</p>
+
+<div class="trace" data-title="Decision ladder: classify(-4), classify(0), classify(7), classify(10)" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function classify(n) {","  if (n < 0) return \"negative\";","  else if (n === 0) return \"zero\";","  else if (n % 2 === 0) return \"positive even\";","  else return \"positive odd\";","}"],"steps":[
+{"arrays":{"inputs":[-4,0,7,10]},"ptr":{"inputs":{"n":0}},"hi":{"inputs":[0]},"line":2,"ok":{"inputs":[0]},"vars":{"n":-4,"answer":"negative"},"note":"Is -4 &lt; 0? <b>Yes</b>. Return \"negative\". The function stops here, so the lines below are never read for n = -4."},{"arrays":{"inputs":[-4,0,7,10]},"ptr":{"inputs":{"n":1}},"hi":{"inputs":[1]},"line":2,"vars":{"n":0,"answer":null},"note":"Is 0 &lt; 0? <b>No</b>, so we skip this branch and fall to the next <code>else if</code>."},{"arrays":{"inputs":[-4,0,7,10]},"ptr":{"inputs":{"n":1}},"hi":{"inputs":[1]},"line":3,"ok":{"inputs":[1]},"vars":{"n":0,"answer":"zero"},"note":"Is 0 === 0? <b>Yes</b>. Return \"zero\". The function stops here, so the lines below are never read for n = 0."},{"arrays":{"inputs":[-4,0,7,10]},"ptr":{"inputs":{"n":2}},"hi":{"inputs":[2]},"line":2,"vars":{"n":7,"answer":null},"note":"Is 7 &lt; 0? <b>No</b>, so we skip this branch and fall to the next <code>else if</code>."},{"arrays":{"inputs":[-4,0,7,10]},"ptr":{"inputs":{"n":2}},"hi":{"inputs":[2]},"line":3,"vars":{"n":7,"answer":null},"note":"Is 7 === 0? <b>No</b>, so we skip this branch and fall to the next <code>else if</code>."},{"arrays":{"inputs":[-4,0,7,10]},"ptr":{"inputs":{"n":2}},"hi":{"inputs":[2]},"line":4,"vars":{"n":7,"answer":null},"note":"Is 7 % 2 === 0? (7 % 2 = 1) <b>No</b>, so we skip this branch and fall to the next <code>else if</code>."},{"arrays":{"inputs":[-4,0,7,10]},"ptr":{"inputs":{"n":2}},"hi":{"inputs":[2]},"line":5,"ok":{"inputs":[2]},"vars":{"n":7,"answer":"positive odd"},"note":"Every earlier question said no, so the else branch runs with no question asked. Return \"positive odd\". The function stops here, so the lines below are never read for n = 7."},{"arrays":{"inputs":[-4,0,7,10]},"ptr":{"inputs":{"n":3}},"hi":{"inputs":[3]},"line":2,"vars":{"n":10,"answer":null},"note":"Is 10 &lt; 0? <b>No</b>, so we skip this branch and fall to the next <code>else if</code>."},{"arrays":{"inputs":[-4,0,7,10]},"ptr":{"inputs":{"n":3}},"hi":{"inputs":[3]},"line":3,"vars":{"n":10,"answer":null},"note":"Is 10 === 0? <b>No</b>, so we skip this branch and fall to the next <code>else if</code>."},{"arrays":{"inputs":[-4,0,7,10]},"ptr":{"inputs":{"n":3}},"hi":{"inputs":[3]},"line":4,"ok":{"inputs":[3]},"vars":{"n":10,"answer":"positive even"},"note":"Is 10 % 2 === 0? (10 % 2 = 0) <b>Yes</b>. Return \"positive even\". The function stops here, so the lines below are never read for n = 10."}]}
+</script>
+</div>
+
+<div class="flow" data-title="How the computer reads an if / else if / else ladder">
+  <div class="step">Ask question 1<p>True? Run block 1 and jump past the whole ladder.</p></div>
+  <div class="step">Ask question 2<p>Only asked if question 1 was false.</p></div>
+  <div class="step">Ask question 3<p>Only asked if 1 and 2 were false.</p></div>
+  <div class="step">else<p>No question. Runs only when every question above was false.</p></div>
+  <div class="step">Continue<p>Exactly one block ran. The code after the ladder runs next.</p></div>
+</div>
+
+<h3>A ladder versus separate ifs</h3>
+<pre><code class="lang-js">// Ladder: exactly one line prints.
+if (score &gt;= 90) console.log("A");
+else if (score &gt;= 75) console.log("B");
+else console.log("C");
+
+// Separate ifs: for score = 95, BOTH "A" and "B" print.
+if (score &gt;= 90) console.log("A");
+if (score &gt;= 75) console.log("B");</code></pre>
+<p>Use a ladder when the cases are <b>exclusive</b> (only one can apply). Use separate <code>if</code>s when several things can be true at once and each should do its own work (for example counting evens and counting multiples of 3 in the same loop).</p>
+
+<div class="trap"><p><b>Wrong order bug:</b> checking <code>n % 3 === 0</code> before <code>n % 15 === 0</code> in FizzBuzz. 15 is divisible by 3, so the first rung catches it and prints "Fizz". The "both" case is never reached. Rule: put the most specific (narrowest) condition first.</p></div>
+
+<div class="warn"><p><b>Assignment in a condition:</b> <code>if (a = 0)</code> does not compare. It <b>sets</b> a to 0, and 0 counts as false, so the branch never runs. In JavaScript always use <code>===</code>. In C++ turn on warnings (<code>-Wall</code>) to catch this.</p></div>
+
+<div class="say"><p>"When I write conditions I ask myself whether the cases are exclusive. If they are, I write an if / else-if ladder with the most specific check first, so for FizzBuzz I test divisibility by 15 before 3 or 5. Every rung can assume the rungs above it failed, which usually makes the later conditions shorter."</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>What is the difference between <code>==</code> and <code>===</code> in JavaScript?</summary>
+  <p><code>===</code> is strict equality: same type and same value. <code>==</code> converts types first, so <code>"5" == 5</code> and <code>0 == ""</code> are both true. Underneath, <code>==</code> follows a long list of conversion rules that are easy to forget. Always use <code>===</code> and <code>!==</code> in logic code. C++ has only <code>==</code>, and it compares values of the same (or converted numeric) type.</p>
+  <details class="cross">
+    <summary>Is there ever a reason to use <code>==</code>?</summary>
+    <p>Some people write <code>x == null</code> to check for both <code>null</code> and <code>undefined</code> at once. That is the one common deliberate use. On this page you will not need it.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How do you test "n is divisible by both 3 and 5"?</summary>
+  <p>Either <code>n % 3 === 0 &amp;&amp; n % 5 === 0</code> or <code>n % 15 === 0</code>. They are the same because 3 and 5 share no common factor, so a number divisible by both is divisible by 3 × 5. Careful: this shortcut only works for numbers with no common factor. Divisible by 4 and 6 means divisible by 12 (their LCM, least common multiple), not by 24.</p>
+  <details class="cross">
+    <summary>What does <code>&amp;&amp;</code> do if the left side is false?</summary>
+    <p>It stops and does not evaluate the right side. This is called short-circuit evaluation. It lets you write <code>i &lt; nums.length &amp;&amp; nums[i] &gt; 0</code> safely: when i is out of range, <code>nums[i]</code> is never read.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why is <code>-7 % 2</code> a problem when checking odd numbers?</summary>
+  <p>In both JavaScript and C++, the remainder takes the sign of the left number, so <code>-7 % 2</code> is <code>-1</code>, not <code>1</code>. The check <code>n % 2 === 1</code> wrongly says -7 is not odd. Safe versions: <code>n % 2 !== 0</code> for odd, <code>n % 2 === 0</code> for even.</p>
+  <details class="cross">
+    <summary>How do you get a remainder that is always positive?</summary>
+    <p><code>((n % k) + k) % k</code>. For n = -7, k = 3: <code>-7 % 3</code> is -1, plus 3 is 2, mod 3 is 2. You need this for things like "day of the week, going backwards".</p>
+  </details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">let a = 5;
+if (a = 0) console.log("zero");
+else console.log("not zero", a);</code></pre>
+  <details><summary>Show output and why</summary><p><code>not zero 0</code>. The single <code>=</code> assigns 0 to a. The value of the assignment is 0, which is false, so the else branch runs, and it prints the new value of a, which is 0. This is a classic typo bug.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>An else-if ladder runs exactly one branch: the first true condition wins.</li>
+  <li>Most specific condition first (15 before 3 and 5).</li>
+  <li>Each rung can assume all rungs above it were false.</li>
+  <li><code>n % k === 0</code> means "divisible by k". <code>n % 2 !== 0</code> is the safe odd test.</li>
+  <li>Use <code>===</code> in JS. <code>=</code> inside a condition is an assignment bug.</li>
+  <li><code>&amp;&amp;</code> and <code>||</code> short-circuit: the right side may never run.</li>
+</ul></div>
+
+<h2>Loops: repeat one small step</h2>
+
+<div class="analogy"><p>Climbing stairs: you do not plan 20 different moves. You learn one move, "lift foot, step up", and repeat it until you reach the top. A loop is exactly that: <b>one small step</b>, plus a rule for when to stop.</p></div>
+
+<p>The hardest part of writing a loop is not syntax. It is finding the small step. Ask: "If I am in the middle of solving this by hand, what do I do to move forward by one?" For "sum 1 to n" the small step is "add the next number". For "count the digits" it is "chop off one digit and count it". Once you can say the small step in one sentence, the loop writes itself.</p>
+
+<h3>Every loop has three parts</h3>
+<ol class="steps">
+  <li><b>Start (init):</b> where the counter begins. <code>let i = 1</code></li>
+  <li><b>Stop (check):</b> the condition that must be true to run the body again. <code>i &lt;= n</code>. When it is false, the loop ends.</li>
+  <li><b>Move (update):</b> how the counter changes after each pass. <code>i++</code>. If nothing moves the loop toward its stop condition, it runs forever.</li>
+</ol>
+<pre><code class="lang-js">for (let i = 1; i &lt;= 5; i++) {   // start; stop; move
+  console.log(i);                  // the small step
+}</code></pre>
+<pre><code class="lang-cpp">for (int i = 1; i &lt;= 5; i++) {   // start; stop; move
+    cout &lt;&lt; i &lt;&lt; "\n";             // the small step
+}</code></pre>
+
+<p>Watch the exact order the computer follows: the init runs once, then check, body, update, check, body, update, and so on. The loop leaves only through the check (or a <code>break</code> / <code>return</code>, covered later).</p>
+
+<div class="trace" data-title="Loop anatomy: init, check, body, update (sum of 1 to 5)" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["let total = 0;","for (let i = 1; i <= 5; i++) {","  total += i;","}","console.log(total);"],"steps":[
+{"line":1,"vars":{"total":0},"note":"Set up the accumulator before the loop. It must start at 0, the \"empty sum\"."},
+{"line":2,"vars":{"i":1},"note":"Init part of the <code>for</code>: <code>i = 1</code>. This runs only once."},
+{"line":2,"vars":{"i":1,"total":0},"ok":{},"note":"Check part: is 1 &lt;= 5? <b>Yes</b>. Enter the body."},
+{"line":3,"vars":{"i":1,"total":1},"note":"Body: total = 0 + 1 = 1. This is the one small step that repeats."},
+{"line":2,"vars":{"i":2,"total":1},"note":"Update part: <code>i++</code> makes i = 2. Then the check runs again."},
+{"line":2,"vars":{"i":2,"total":1},"ok":{},"note":"Check part: is 2 &lt;= 5? <b>Yes</b>. Enter the body."},
+{"line":3,"vars":{"i":2,"total":3},"note":"Body: total = 1 + 2 = 3. This is the one small step that repeats."},
+{"line":2,"vars":{"i":3,"total":3},"note":"Update part: <code>i++</code> makes i = 3. Then the check runs again."},
+{"line":2,"vars":{"i":3,"total":3},"ok":{},"note":"Check part: is 3 &lt;= 5? <b>Yes</b>. Enter the body."},
+{"line":3,"vars":{"i":3,"total":6},"note":"Body: total = 3 + 3 = 6. This is the one small step that repeats."},
+{"line":2,"vars":{"i":4,"total":6},"note":"Update part: <code>i++</code> makes i = 4. Then the check runs again."},
+{"line":2,"vars":{"i":4,"total":6},"ok":{},"note":"Check part: is 4 &lt;= 5? <b>Yes</b>. Enter the body."},
+{"line":3,"vars":{"i":4,"total":10},"note":"Body: total = 6 + 4 = 10. This is the one small step that repeats."},
+{"line":2,"vars":{"i":5,"total":10},"note":"Update part: <code>i++</code> makes i = 5. Then the check runs again."},
+{"line":2,"vars":{"i":5,"total":10},"ok":{},"note":"Check part: is 5 &lt;= 5? <b>Yes</b>. Enter the body."},
+{"line":3,"vars":{"i":5,"total":15},"note":"Body: total = 10 + 5 = 15. This is the one small step that repeats."},
+{"line":2,"vars":{"i":6,"total":15},"note":"Update part: <code>i++</code> makes i = 6. Then the check runs again."},
+{"line":2,"vars":{"i":6,"total":15},"bad":{},"note":"Check part: is 6 &lt;= 5? <b>No</b>. The loop ends. The check is the only exit door."},
+{"line":5,"vars":{"i":6,"total":15},"note":"Prints 15. Notice i ended at 6, one past the last value used. The body ran 5 times."}]}
+</script>
+</div>
+
+<div class="key"><p>After a loop like <code>for (i = 1; i &lt;= 5; i++)</code> finishes, i is 6, not 5. The check is what failed. Remember this when you use the counter after the loop.</p></div>
+
+<h3>Counting the passes</h3>
+<table>
+  <tr><th>Loop header</th><th>Values of i</th><th>Number of passes</th></tr>
+  <tr><td><code>i = 0; i &lt; n; i++</code></td><td>0, 1, …, n − 1</td><td>n</td></tr>
+  <tr><td><code>i = 1; i &lt;= n; i++</code></td><td>1, 2, …, n</td><td>n</td></tr>
+  <tr><td><code>i = 1; i &lt; n; i++</code></td><td>1, …, n − 1</td><td>n − 1</td></tr>
+  <tr><td><code>i = 0; i &lt;= n; i++</code></td><td>0, …, n</td><td>n + 1</td></tr>
+  <tr><td><code>i = n; i &gt;= 1; i--</code></td><td>n, …, 1</td><td>n</td></tr>
+  <tr><td><code>i = 2; i &lt;= n; i += 2</code></td><td>2, 4, 6, …</td><td>⌊n / 2⌋</td></tr>
+  <tr><td><code>i = 1; i * i &lt;= n; i++</code></td><td>1, 2, …, ⌊√n⌋</td><td>about √n</td></tr>
+  <tr><td><code>i = 1; i &lt;= n; i *= 2</code></td><td>1, 2, 4, 8, …</td><td>about log₂ n</td></tr>
+</table>
+<p>The formula for "from a to b inclusive" is <b>b − a + 1</b> passes. From 3 to 7 is 5 numbers, not 4. Forgetting the +1 is the most common counting mistake in programming (the "fencepost error": a 10 metre fence with a post every metre needs 11 posts).</p>
+
+<details class="qa" data-level="basic">
+  <summary>How do I find the "small step" for a problem I have never seen?</summary>
+  <p>Solve it by hand for a tiny input and write down every action. Then look for the action you did again and again with only the numbers changing. That repeated action is the loop body. What changed between repeats is the loop variable or the accumulator. What made you stop is the loop condition. Example: reversing 123 by hand, you repeatedly "take the last digit and write it at the end of the answer".</p>
+  <details class="cross">
+    <summary>What if each repeat looks different?</summary>
+    <p>Then either there are two nested repeats (a loop inside a loop: rows and columns, numbers and their divisors), or there is a decision inside the loop (an <code>if</code> chooses what the step does, like Collatz: halve or triple-plus-one). Look for the pattern one level up.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>What causes an infinite loop, and how do you avoid it?</summary>
+  <p>An infinite loop happens when the stop condition never becomes false. Usual causes: forgetting the update (<code>i++</code>), updating the wrong variable (<code>i++</code> in a loop on j), or moving in the wrong direction (<code>i++</code> in a loop that counts down with <code>i &gt;= 0</code>). Before running, ask: "Does every pass make progress toward the stop condition?" For a while loop on n, does n strictly shrink each pass?</p>
+  <details class="cross">
+    <summary>Can a loop be correct and still never end?</summary>
+    <p>Yes, by design: a server that waits for requests runs <code>while (true)</code> and exits with <code>break</code> or never. In problems, if you write <code>while (true)</code>, make sure there is a <code>break</code> or <code>return</code> that is guaranteed to be reached.</p>
+  </details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">for (let i = 0; i &lt; 5; i += 2) console.log(i);</code></pre>
+  <details><summary>Show output and why</summary><p><code>0 2 4</code> (one per line). i starts at 0, moves by 2. After 4, i becomes 6 and <code>6 &lt; 5</code> is false. 5 itself is never a value of i.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>A loop = one small step + start + stop + move.</li>
+  <li>Order: init once, then check → body → update, repeated.</li>
+  <li>After the loop, the counter holds the first value that failed the check.</li>
+  <li>From a to b inclusive is b − a + 1 passes.</li>
+  <li>i * i ≤ n runs about √n times; i *= 2 runs about log₂ n times.</li>
+  <li>Every pass must move toward the stop condition, or the loop never ends.</li>
+</ul></div>
+
+<h2>The accumulator: sum, count, product, max, min</h2>
+
+<div class="analogy"><p>A shopkeeper counting the day's cash goes through the notes one by one, keeping only the running total in their head. They do not remember every note, only the total so far. That running total is an <b>accumulator</b>.</p></div>
+
+<p>An accumulator is a variable that lives <b>outside</b> the loop, starts at a neutral value, and is updated <b>inside</b> the loop with one small step. After the loop it holds the answer. Almost every "go through all of them and tell me something" problem uses one.</p>
+
+<table>
+  <tr><th>Accumulator</th><th>Start value</th><th>Update inside the loop</th><th>Why that start value</th></tr>
+  <tr><td>sum</td><td><code>0</code></td><td><code>sum += x</code></td><td>Adding 0 changes nothing.</td></tr>
+  <tr><td>count</td><td><code>0</code></td><td><code>if (condition) count++</code></td><td>Nothing counted yet.</td></tr>
+  <tr><td>product</td><td><code>1</code></td><td><code>prod *= x</code></td><td>Multiplying by 1 changes nothing. Starting at 0 makes everything 0.</td></tr>
+  <tr><td>max</td><td>first element (or <code>-Infinity</code> / <code>INT_MIN</code>)</td><td><code>if (x &gt; max) max = x</code></td><td>Starting at 0 is wrong when all values are negative.</td></tr>
+  <tr><td>min</td><td>first element (or <code>Infinity</code> / <code>INT_MAX</code>)</td><td><code>if (x &lt; min) min = x</code></td><td>Starting at 0 is wrong when all values are positive.</td></tr>
+  <tr><td>build a number</td><td><code>0</code></td><td><code>num = num * 10 + digit</code></td><td>Shift left, then add the new digit on the right.</td></tr>
+  <tr><td>build a list or string</td><td><code>[]</code> or <code>""</code></td><td><code>out.push(x)</code></td><td>Empty, then grows.</td></tr>
+</table>
+
+<p>Several accumulators can share one loop. Here one pass gives the sum, the count of positive numbers and the maximum:</p>
+
+<div class="trace" data-title="Accumulators: sum, count and max in one pass" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["const nums = [4, -2, 9, 3];","let sum = 0, countPos = 0, max = nums[0];","for (let i = 0; i < nums.length; i++) {","  sum += nums[i];","  if (nums[i] > 0) countPos++;","  if (nums[i] > max) max = nums[i];","}","console.log(sum, countPos, max);"],"steps":[
+{"line":2,"arrays":{"nums":[4,-2,9,3]},"vars":{"sum":0,"countPos":0,"max":4},"note":"Three accumulators, three starting values: sum starts at 0, count at 0, and max at the first element (not 0, because every number could be negative)."},
+{"line":4,"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"i":0,"sum":4,"countPos":0,"max":4},"note":"Add 4 to the running sum: sum = 4."},
+{"line":5,"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"countPos":1},"note":"4 &gt; 0, so countPos goes up to 1."},
+{"line":6,"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"max":4},"note":"4 is not bigger than 4; max stays."},
+{"line":4,"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"i":1,"sum":2,"countPos":1,"max":4},"note":"Add -2 to the running sum: sum = 2."},
+{"line":5,"ptr":{"nums":{"i":1}},"bad":{"nums":[1]},"vars":{"countPos":1},"note":"-2 is not positive, so countPos stays 1."},
+{"line":6,"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"max":4},"note":"-2 is not bigger than 4; max stays."},
+{"line":4,"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"i":2,"sum":11,"countPos":1,"max":4},"note":"Add 9 to the running sum: sum = 11."},
+{"line":5,"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"countPos":2},"note":"9 &gt; 0, so countPos goes up to 2."},
+{"line":6,"ptr":{"nums":{"i":2}},"ok":{"nums":[2]},"vars":{"max":9},"note":"9 beats the best so far, so max becomes 9."},
+{"line":4,"ptr":{"nums":{"i":3}},"hi":{"nums":[3]},"vars":{"i":3,"sum":14,"countPos":2,"max":9},"note":"Add 3 to the running sum: sum = 14."},
+{"line":5,"ptr":{"nums":{"i":3}},"hi":{"nums":[3]},"vars":{"countPos":3},"note":"3 &gt; 0, so countPos goes up to 3."},
+{"line":6,"ptr":{"nums":{"i":3}},"hi":{"nums":[3]},"vars":{"max":9},"note":"3 is not bigger than 9; max stays."},
+{"line":8,"vars":{"i":null},"note":"Prints <code>14 3 9</code>. One pass, three answers: each accumulator only remembers what it needs."}]}
+</script>
+</div>
+
+<pre><code class="lang-cpp">vector&lt;int&gt; nums = {4, -2, 9, 3};
+int sum = 0, countPos = 0, mx = nums[0];
+for (int i = 0; i &lt; (int)nums.size(); i++) {
+    sum += nums[i];
+    if (nums[i] &gt; 0) countPos++;
+    if (nums[i] &gt; mx) mx = nums[i];
+}
+cout &lt;&lt; sum &lt;&lt; " " &lt;&lt; countPos &lt;&lt; " " &lt;&lt; mx;   // 14 3 9</code></pre>
+
+<div class="trap"><p><b>Accumulator inside the loop:</b> writing <code>let sum = 0;</code> inside the loop body resets it on every pass, so you only ever see the last value. The accumulator is declared <b>before</b> the loop. The one exception is when you need a fresh accumulator per outer item (for example a fresh digit sum for each round in Digital Root): then it goes inside the <b>outer</b> loop, before the inner loop.</p></div>
+
+<div class="warn"><p><b>Overflow:</b> a C++ <code>int</code> holds up to 2,147,483,647 (about 2 × 10<sup>9</sup>). Sums of many large numbers, products like factorials (13! already overflows) and powers need <code>long long</code> (up to about 9.2 × 10<sup>18</sup>). JavaScript numbers are exact only up to 2<sup>53</sup> − 1 (about 9 × 10<sup>15</sup>); past that, use <code>BigInt</code>.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>Why must max start at the first element and not at 0?</summary>
+  <p>Because 0 might be bigger than every real value. For <code>[-5, -2, -9]</code>, a max that starts at 0 is never beaten and the function returns 0, a number that is not even in the array. Starting at the first element guarantees the answer is a real element. The trade-off: you must handle the empty array first, because there is no first element.</p>
+  <details class="cross">
+    <summary>When is <code>-Infinity</code> (or <code>INT_MIN</code>) a better start?</summary>
+    <p>When it makes the code shorter and the empty case is handled separately, or when you search for a max among only the items that pass a filter (the first item may not qualify). Then check at the end: if max is still <code>-Infinity</code>, nothing qualified.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Can you find the largest and the second largest in one pass?</summary>
+  <p>Yes, with two accumulators. For each x: if x is bigger than first, move first down into second and set first = x; else if x is bigger than second and not equal to first, set second = x. Start both at <code>-Infinity</code>. This is the accumulator idea with a small decision ladder inside.</p>
+  <details class="cross">
+    <summary>Why the "not equal to first" part?</summary>
+    <p>For <code>[5, 5, 3]</code> the second largest distinct value is 3. Without the check, the second 5 would become second. Whether duplicates count is a question you should ask the interviewer.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Accumulator: declared before the loop, updated inside, read after.</li>
+  <li>sum and count start at 0, product at 1, max/min at the first element.</li>
+  <li>Building a number: <code>num = num * 10 + digit</code>.</li>
+  <li>One loop can feed several accumulators.</li>
+  <li>Declaring the accumulator inside the loop resets it every pass.</li>
+  <li>Big products and sums: <code>long long</code> in C++; JS is exact only up to 2<sup>53</sup> − 1.</li>
+</ul></div>
+
+<h2>The flag: found or not found</h2>
+
+<div class="analogy"><p>You are searching your bag for keys. The moment you touch them you say "found" and stop. But you can only say "not in the bag" after checking every pocket. That asymmetry is the whole lesson of this section.</p></div>
+
+<p>A <b>flag</b> is a boolean (true/false) accumulator. It starts at the "nothing proven yet" answer and flips once when the loop finds evidence. Questions shaped like "does any…", "is there a…", "are all…" use a flag.</p>
+
+<table>
+  <tr><th>Question</th><th>Flag starts at</th><th>Flip when</th><th>Can exit early?</th></tr>
+  <tr><td>Does <b>any</b> element satisfy P?</td><td><code>false</code></td><td>an element satisfies P → true</td><td>Yes, at the first match.</td></tr>
+  <tr><td>Do <b>all</b> elements satisfy P?</td><td><code>true</code></td><td>an element fails P → false</td><td>Yes, at the first failure.</td></tr>
+  <tr><td>Is n prime?</td><td><code>true</code> (for n ≥ 2)</td><td>a divisor is found → false</td><td>Yes, at the first divisor.</td></tr>
+</table>
+
+<div class="trace" data-title="Flag with early exit: does the array contain a negative?" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["const nums = [3, 8, -1, 5];","let found = false;","for (let i = 0; i < nums.length; i++) {","  if (nums[i] < 0) {","    found = true;","    break;","  }","}","console.log(found ? \"found\" : \"not found\");"],"steps":[
+{"line":2,"arrays":{"nums":[3,8,-1,5]},"vars":{"found":false},"note":"Raise no flag yet. \"Not found\" is the default answer until some element proves otherwise."},
+{"line":4,"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"i":0},"note":"Is 3 &lt; 0? No. Do <b>not</b> set found = false here: one \"no\" proves nothing, keep looking."},
+{"line":4,"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"i":1},"note":"Is 8 &lt; 0? No. Do <b>not</b> set found = false here: one \"no\" proves nothing, keep looking."},
+{"line":4,"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"i":2},"note":"Is -1 &lt; 0? Yes."},
+{"line":5,"ptr":{"nums":{"i":2}},"ok":{"nums":[2]},"vars":{"found":true},"note":"Raise the flag. One example is enough to prove \"found\"."},
+{"line":6,"ptr":{"nums":{"i":2}},"ok":{"nums":[2]},"dim":{"nums":[3]},"note":"<code>break</code>: the answer cannot change now, so stop. Index 3 is never looked at."},
+{"line":9,"vars":{"i":null},"note":"Prints \"found\". The decision \"not found\" can only be made after the loop ends, never inside it."}]}
+</script>
+</div>
+
+<pre><code class="lang-text">found = false
+for each element x:
+    if x is what I want:
+        found = true
+        stop the loop
+after the loop: answer is found</code></pre>
+
+<div class="trap"><p><b>The "else flag = false" bug:</b> writing <code>if (match) found = true; else found = false;</code> inside the loop. Then the flag only reports the <b>last</b> element. For <code>[2, 4, 5, 6]</code> asking "any odd?", it ends false because 6 is even. A flag flips at most once; never reset it inside the loop.</p></div>
+
+<div class="trap"><p><b>Deciding "not found" too early:</b> returning false in the else branch of the first check. You may only conclude "not found" after the loop has looked at everything.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>Do I need a flag variable if I am inside a function?</summary>
+  <p>Often not. Inside a function, <code>return true</code> at the first match and <code>return false</code> after the loop does the same job with no variable. A flag is needed when you are not in a function you can leave (for example inside an outer loop, as in Count Primes, where you test each x and then keep going).</p>
+  <details class="cross">
+    <summary>So which style is better?</summary>
+    <p>Early return is shorter and harder to get wrong. Use a flag when the loop is nested inside another loop or when you need to do more work after the search.</p>
+  </details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">let found = false;
+for (const x of [2, 4, 5, 6]) {
+  if (x % 2 === 1) found = true;
+  else found = false;
+}
+console.log(found);</code></pre>
+  <details><summary>Show output and why</summary><p><code>false</code>. The flag flips to true at 5, then the else branch at 6 resets it. It reports only the last element. Delete the else line and it prints <code>true</code>.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>"Any" questions: start false, flip to true on a match.</li>
+  <li>"All" questions: start true, flip to false on a failure.</li>
+  <li>A flag flips at most once. Never <code>else flag = false</code>.</li>
+  <li>"Found" can be decided early; "not found" only after the loop.</li>
+  <li>Inside a function, early <code>return</code> often replaces the flag.</li>
+</ul></div>
+
+<h2>Digit extraction: % 10 and / 10</h2>
+
+<div class="analogy"><p>Think of a number as a stack of cards with one digit each, and you can only take the card on the right. <code>% 10</code> lets you <b>read</b> the right card. <code>/ 10</code> (whole number division) <b>throws it away</b>. Repeat until no cards are left.</p></div>
+
+<p>Our numbers are base 10: 4721 means 4 × 1000 + 7 × 100 + 2 × 10 + 1. Dividing by 10 gives 472 with remainder 1. So:</p>
+<ul>
+  <li><code>n % 10</code> is the last digit (4721 % 10 = 1).</li>
+  <li><code>n / 10</code> with the fraction dropped removes the last digit (4721 → 472). In C++ with <code>int</code>, <code>/</code> already drops the fraction. In JavaScript, <code>/</code> gives 472.1, so you write <code>Math.floor(n / 10)</code> (or <code>Math.trunc</code>, which also works for negatives).</li>
+  <li><code>num * 10 + d</code> does the opposite: it appends digit d on the right (47 → 472 for d = 2).</li>
+</ul>
+
+<div class="trace" data-title="Digit extraction: peel 907 with % 10 and / 10" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["let n = 907;","while (n > 0) {","  const digit = n % 10;","  console.log(digit);","  n = Math.floor(n / 10);","}"],"steps":[
+{"line":1,"arrays":{"n":"907"},"vars":{"n":907},"note":"We want each digit of 907. Division by 10 is a machine that splits off the last digit."},
+{"line":2,"arrays":{"n":"907"},"vars":{"n":907},"note":"Is n = 907 &gt; 0? Yes, there are digits left."},
+{"line":3,"arrays":{"n":"907"},"hi":{"n":[2]},"vars":{"digit":7},"note":"907 % 10 = 7: the remainder after dividing by 10 is always the last digit."},
+{"line":4,"arrays":{"printed":[7]},"vars":{},"note":"Print 7. Digits come out right to left."},
+{"line":5,"arrays":{"n":"90"},"vars":{"n":90},"note":"Math.floor(907 / 10) = 90: dividing by 10 deletes the last digit."},
+{"line":2,"arrays":{"n":"90"},"vars":{"n":90},"note":"Is n = 90 &gt; 0? Yes, there are digits left."},
+{"line":3,"arrays":{"n":"90"},"hi":{"n":[1]},"vars":{"digit":0},"note":"90 % 10 = 0: the remainder after dividing by 10 is always the last digit."},
+{"line":4,"arrays":{"printed":[7,0]},"vars":{},"note":"Print 0. Digits come out right to left."},
+{"line":5,"arrays":{"n":"9"},"vars":{"n":9},"note":"Math.floor(90 / 10) = 9: dividing by 10 deletes the last digit."},
+{"line":2,"arrays":{"n":"9"},"vars":{"n":9},"note":"Is n = 9 &gt; 0? Yes, there are digits left."},
+{"line":3,"arrays":{"n":"9"},"hi":{"n":[0]},"vars":{"digit":9},"note":"9 % 10 = 9: the remainder after dividing by 10 is always the last digit."},
+{"line":4,"arrays":{"printed":[7,0,9]},"vars":{},"note":"Print 9. Digits come out right to left."},
+{"line":5,"arrays":{"n":""},"vars":{"n":0},"note":"Math.floor(9 / 10) = 0: dividing by 10 deletes the last digit."},
+{"line":2,"arrays":{"n":"0"},"vars":{"n":0},"note":"Is n = 0 &gt; 0? No. Nothing is left to peel, so stop."},
+{"line":6,"vars":{"n":0,"digit":null},"note":"Printed 7, 0, 9. The middle 0 was handled correctly because the loop tests n &gt; 0, not \"digit &gt; 0\"."}]}
+</script>
+</div>
+
+<pre><code class="lang-text">while n &gt; 0:
+    digit = n mod 10      # read the last digit
+    use digit             # add it, count it, compare it, append it
+    n = n div 10          # throw the last digit away</code></pre>
+
+<pre><code class="lang-cpp">int n = 907;
+while (n &gt; 0) {
+    int digit = n % 10;
+    cout &lt;&lt; digit &lt;&lt; "\n";
+    n /= 10;              // int division drops the fraction
+}</code></pre>
+
+<p>With this one loop you can solve a whole family: sum of digits, count of digits, reverse, palindrome, Armstrong, digital root, "contains the digit 7", "largest digit", "count even digits". Only the "use digit" line changes.</p>
+
+<div class="trap"><p><b>The zero trap:</b> for n = 0, <code>while (n &gt; 0)</code> never runs. Count Digits would say 0 has 0 digits. Handle n = 0 before the loop when the answer for 0 is not what the empty loop gives.</p></div>
+
+<div class="warn"><p><b>Destroying the input:</b> the loop changes n to 0. If you need the original later (palindrome: "is the reverse equal to the original?"), copy it first: <code>const original = n</code>.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>Why does <code>n % 10</code> give the last digit?</summary>
+  <p>Any whole number can be written as 10 × (the number without its last digit) + (the last digit). Division by 10 splits exactly those two pieces: the quotient is the front part and the remainder is the last digit, which is always between 0 and 9. The same works for any base: <code>n % 2</code> is the last binary digit (bit), <code>n % 8</code> the last octal digit.</p>
+  <details class="cross">
+    <summary>How do you get the first digit instead?</summary>
+    <p>Keep dividing by 10 while n ≥ 10; what remains is the first digit. For 4721: 472, 47, 4. Or use the digit count k: first digit = n / 10<sup>k−1</sup>.</p>
+  </details>
+  <details class="cross">
+    <summary>What about negative numbers?</summary>
+    <p><code>-47 % 10</code> is -7 in both languages. Work on the absolute value (<code>Math.abs(n)</code>, or <code>abs</code> in C++ with care for <code>INT_MIN</code>) and remember the sign separately.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>Why not just convert the number to a string?</summary>
+  <p>You can, and in real code it is often fine: <code>String(n).length</code> counts digits. But interviewers ask these problems precisely to see the arithmetic version, and the arithmetic version uses O(1) extra space, works the same in every language, and generalises to other bases. Know both; write the arithmetic one when asked "without converting to a string".</p>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">let n = 1200, z = 0;
+while (n % 10 === 0) { z++; n /= 10; }
+console.log(z, n);</code></pre>
+  <details><summary>Show output and why</summary><p><code>2 12</code>. It counts trailing zeros: 1200 → 120 → 12, and 12 % 10 is 2, so it stops. Here plain <code>/</code> is safe in JS because n is divisible by 10 whenever we divide. Careful: for n = 0 this loop never ends, since 0 % 10 is 0 and 0 / 10 is 0.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>n % 10</code> reads the last digit; <code>n / 10</code> (whole) drops it.</li>
+  <li>JS needs <code>Math.floor(n / 10)</code>; C++ <code>int</code> division already truncates.</li>
+  <li><code>num * 10 + d</code> appends a digit on the right.</li>
+  <li>Loop shape: <code>while (n &gt; 0) { d = n % 10; use d; n /= 10; }</code></li>
+  <li>n = 0 skips the loop: handle it separately when needed.</li>
+  <li>Copy n first if you need the original later.</li>
+</ul></div>
+
+<h2>Loop bounds and off-by-one</h2>
+
+<div class="analogy"><p>How many fence posts for a 10 metre fence with a post every metre? Most people say 10. The answer is 11. Off-by-one errors are the same mistake in code: being exactly one pass short or one pass too many.</p></div>
+
+<p>Before writing any loop, answer three questions out loud: <b>What is the first value? What is the last value? Is the last value included?</b> Then choose <code>&lt;</code> or <code>&lt;=</code> to match.</p>
+
+<table>
+  <tr><th>Situation</th><th>Correct header</th><th>Why</th></tr>
+  <tr><td>Every index of an array of length n</td><td><code>i = 0; i &lt; n</code></td><td>Indexes are 0 to n − 1. Index n does not exist.</td></tr>
+  <tr><td>The numbers 1 to n</td><td><code>i = 1; i &lt;= n</code></td><td>n itself must be included.</td></tr>
+  <tr><td>Possible divisors up to √n</td><td><code>i = 2; i * i &lt;= n</code></td><td>For n = 49, i = 7 must be tested (7 × 7 = 49).</td></tr>
+  <tr><td>Compare each element with the next</td><td><code>i = 0; i &lt; n - 1</code></td><td><code>a[i + 1]</code> must exist, so i stops at n − 2.</td></tr>
+  <tr><td>Exactly k repetitions</td><td><code>i = 0; i &lt; k</code></td><td>0, 1, …, k − 1 is k passes.</td></tr>
+  <tr><td>Walk backwards over an array</td><td><code>i = n - 1; i &gt;= 0</code></td><td>Last index is n − 1, and index 0 is included.</td></tr>
+</table>
+
+<div class="trace" data-title="Off-by-one: the loop that runs one time too many" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["const nums = [5, 6, 7];","let sum = 0;","for (let i = 0; i <= nums.length; i++) {   // bug: <= should be <","  sum += nums[i];","}","console.log(sum);"],"steps":[
+{"line":2,"arrays":{"nums":[5,6,7]},"vars":{"sum":0,"nums.length":3},"note":"Valid indexes are 0, 1, 2. The length is 3, which is one past the last index."},
+{"line":3,"ptr":{"nums":{"i":0}},"vars":{"i":0},"note":"Check: 0 &lt;= 3 is true, so the body runs."},
+{"line":4,"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"sum":5},"note":"sum += nums[0] (5), sum = 5."},
+{"line":3,"ptr":{"nums":{"i":1}},"vars":{"i":1},"note":"Check: 1 &lt;= 3 is true, so the body runs."},
+{"line":4,"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"sum":11},"note":"sum += nums[1] (6), sum = 11."},
+{"line":3,"ptr":{"nums":{"i":2}},"vars":{"i":2},"note":"Check: 2 &lt;= 3 is true, so the body runs."},
+{"line":4,"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"sum":18},"note":"sum += nums[2] (7), sum = 18."},
+{"line":3,"ptr":{"nums":{"i":3}},"vars":{"i":3},"note":"Check: 3 &lt;= 3 is true, so the body runs. This is the extra run the bug causes."},
+{"line":4,"ptr":{"nums":{"i":3}},"bad":{"nums":[]},"vars":{"sum":"NaN"},"note":"nums[3] does not exist. JavaScript gives <code>undefined</code>, and 18 + undefined is NaN. In C++ this reads random memory (undefined behaviour)."},
+{"line":3,"ptr":{"nums":{"i":4}},"vars":{"i":4},"note":"Check: 4 &lt;= 3 is false. The loop ran 4 times for 3 elements."},
+{"line":6,"vars":{},"note":"Prints NaN. Fix: <code>i &lt; nums.length</code>. Rule: start at 0 with &lt; length, or start at 1 with &lt;= n."}]}
+</script>
+</div>
+
+<h3>The check-the-ends method</h3>
+<p>When unsure, test the loop on the <b>smallest</b> input and the <b>boundary</b> value. For <code>i * i &lt; n</code> versus <code>i * i &lt;= n</code> in a prime test: try n = 4 and n = 49. With <code>&lt;</code>, n = 49 never tests 7, so 49 is reported prime. That one test decides it.</p>
+
+<div class="trap"><p><b>C++ unsigned trap:</b> <code>v.size()</code> is unsigned. For an empty vector, <code>v.size() - 1</code> is not -1 but about 1.8 × 10<sup>19</sup>, so <code>for (int i = 0; i &lt; v.size() - 1; i++)</code> runs wild. Cast first: <code>(int)v.size() - 1</code>.</p></div>
+
+<details class="qa" data-level="mid">
+  <summary>How do you decide between <code>i * i &lt;= n</code> and <code>i &lt;= Math.sqrt(n)</code>?</summary>
+  <p>Both mean "i up to the square root". <code>i * i &lt;= n</code> uses only whole numbers, so there is no floating-point rounding risk (for large n, <code>sqrt</code> can return a value a tiny bit below the true root). The cost: in C++, <code>i * i</code> can overflow an <code>int</code> when n is near 2<sup>31</sup>, so make i a <code>long long</code>. Computing <code>sqrt</code> once before the loop is also fine if you round carefully.</p>
+  <details class="cross">
+    <summary>Why is √n enough when looking for divisors?</summary>
+    <p>Divisors come in pairs a × b = n. If both a and b were bigger than √n, their product would be bigger than n. So in every pair, the smaller one is at most √n. If no divisor up to √n exists, none exists at all (except 1 and n).</p>
+  </details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">let i = 10;
+while (i &gt; 0) { i -= 3; }
+console.log(i);</code></pre>
+  <details><summary>Show output and why</summary><p><code>-2</code>. i goes 10, 7, 4, 1, then -2. At 1 the check <code>1 &gt; 0</code> is still true, so it subtracts once more. The loop stops one step past zero, not at zero. Always ask what value the variable has when the loop exits.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Ask: first value, last value, is the last included?</li>
+  <li>Array indexes: <code>i = 0; i &lt; n</code>. Counting 1 to n: <code>i = 1; i &lt;= n</code>.</li>
+  <li>Divisor search: <code>i * i &lt;= n</code> (note the =), with long long i in C++.</li>
+  <li>Comparing neighbours: stop at <code>n - 1</code>.</li>
+  <li>Test the smallest input and the exact boundary (n = 49 for √n loops).</li>
+  <li>C++: cast <code>size()</code> to int before subtracting.</li>
+</ul></div>
+
+<h2>Nested loops: a loop inside a loop</h2>
+
+<div class="analogy"><p>A clock: the minute hand goes all the way around (inner loop) for every single step of the hour hand (outer loop). The inner loop restarts from zero every time the outer loop moves.</p></div>
+
+<p>Use a nested loop when, for <b>each</b> item, you need to go through <b>another</b> group of items: each row and each column of a grid, each number and each of its possible divisors, each digit and each multiplication in its power. The inner loop runs completely for every single pass of the outer loop, so the total work is (outer passes) × (inner passes).</p>
+
+<div class="trace" data-title="Nested loops: build a 3 × 3 multiplication grid" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["const grid = [[0,0,0],[0,0,0],[0,0,0]];","for (let r = 1; r <= 3; r++) {","  for (let c = 1; c <= 3; c++) {","    grid[r - 1][c - 1] = r * c;","  }","}"],"steps":[
+{"line":1,"grids":{"grid":[[0,0,0],[0,0,0],[0,0,0]]},"rowLabels":{"grid":["r=1","r=2","r=3"]},"colLabels":{"grid":["c=1","c=2","c=3"]},"note":"Outer loop picks a row. Inner loop walks every column of that row. Like reading a page: line by line, word by word."},
+{"line":2,"vars":{"r":1,"c":null},"note":"Outer loop: row r = 1. The inner loop now starts again from c = 1."},
+{"line":4,"grids":{"grid":[[1,0,0],[0,0,0],[0,0,0]]},"hi":{"grid":[[0,0]]},"vars":{"r":1,"c":1,"r * c":1},"note":"1 × 1 = 1."},
+{"line":4,"grids":{"grid":[[1,2,0],[0,0,0],[0,0,0]]},"hi":{"grid":[[0,1]]},"vars":{"r":1,"c":2,"r * c":2},"note":"1 × 2 = 2."},
+{"line":4,"grids":{"grid":[[1,2,3],[0,0,0],[0,0,0]]},"hi":{"grid":[[0,2]]},"vars":{"r":1,"c":3,"r * c":3},"note":"1 × 3 = 3. Inner loop finished this row; control returns to the outer loop."},
+{"line":2,"vars":{"r":2,"c":null},"note":"Outer loop: row r = 2. The inner loop now starts again from c = 1."},
+{"line":4,"grids":{"grid":[[1,2,3],[2,0,0],[0,0,0]]},"hi":{"grid":[[1,0]]},"vars":{"r":2,"c":1,"r * c":2},"note":"2 × 1 = 2."},
+{"line":4,"grids":{"grid":[[1,2,3],[2,4,0],[0,0,0]]},"hi":{"grid":[[1,1]]},"vars":{"r":2,"c":2,"r * c":4},"note":"2 × 2 = 4."},
+{"line":4,"grids":{"grid":[[1,2,3],[2,4,6],[0,0,0]]},"hi":{"grid":[[1,2]]},"vars":{"r":2,"c":3,"r * c":6},"note":"2 × 3 = 6. Inner loop finished this row; control returns to the outer loop."},
+{"line":2,"vars":{"r":3,"c":null},"note":"Outer loop: row r = 3. The inner loop now starts again from c = 1."},
+{"line":4,"grids":{"grid":[[1,2,3],[2,4,6],[3,0,0]]},"hi":{"grid":[[2,0]]},"vars":{"r":3,"c":1,"r * c":3},"note":"3 × 1 = 3."},
+{"line":4,"grids":{"grid":[[1,2,3],[2,4,6],[3,6,0]]},"hi":{"grid":[[2,1]]},"vars":{"r":3,"c":2,"r * c":6},"note":"3 × 2 = 6."},
+{"line":4,"grids":{"grid":[[1,2,3],[2,4,6],[3,6,9]]},"hi":{"grid":[[2,2]]},"vars":{"r":3,"c":3,"r * c":9},"note":"3 × 3 = 9. Inner loop finished this row; control returns to the outer loop."},
+{"line":6,"vars":{"r":null,"c":null,"r * c":null},"note":"The body ran 3 × 3 = 9 times. Nested loops multiply: n rows × m columns = n·m steps."}]}
+</script>
+</div>
+
+<pre><code class="lang-cpp">for (int r = 1; r &lt;= 3; r++) {
+    for (int c = 1; c &lt;= 3; c++) {
+        cout &lt;&lt; r * c &lt;&lt; " ";
+    }
+    cout &lt;&lt; "\n";          // after the inner loop: end of the row
+}
+// 1 2 3
+// 2 4 6
+// 3 6 9</code></pre>
+
+<h3>When the inner loop depends on the outer one</h3>
+<pre><code class="lang-js">for (let i = 1; i &lt;= 4; i++) {
+  let row = "";
+  for (let j = 1; j &lt;= i; j++) row += "*";   // inner runs i times
+  console.log(row);
+}
+// *
+// **
+// ***
+// ****</code></pre>
+<p>Total passes here are 1 + 2 + 3 + 4 = 10, which is n(n + 1) / 2. Still O(n<sup>2</sup>) for large n.</p>
+
+<div class="trap"><p><b>Reusing the same counter name:</b> <code>for (i…) for (i…)</code> makes the inner loop change the outer counter. Use different names (i and j, r and c). In JavaScript always declare counters with <code>let</code> so each loop has its own.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>Where do you put code that should run once per row?</summary>
+  <p>Inside the outer loop but outside the inner loop: before the inner loop for setup (reset a row accumulator), after it for finishing (print the newline, add the row total). A useful habit: say out loud "once per row" or "once per cell" for each line, and place it at that level of indentation.</p>
+  <details class="cross">
+    <summary>What does <code>break</code> inside the inner loop do?</summary>
+    <p>It leaves only the inner loop. The outer loop continues with its next pass. To leave both, return from a function, use a flag that the outer loop checks, or in JavaScript a labelled break.</p>
+  </details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">let count = 0;
+for (let i = 1; i &lt;= 4; i++)
+  for (let j = 1; j &lt;= i; j++)
+    count++;
+console.log(count);</code></pre>
+  <details><summary>Show output and why</summary><p><code>10</code>. The inner loop runs i times for i = 1, 2, 3, 4: 1 + 2 + 3 + 4 = 10.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>The inner loop runs fully for every pass of the outer loop.</li>
+  <li>Total work = outer passes × inner passes (n × m, or n(n+1)/2 for triangles).</li>
+  <li>Once-per-row code goes between the two loops.</li>
+  <li>Different counter names; <code>let</code> in JS.</li>
+  <li><code>break</code> leaves only the innermost loop.</li>
+</ul></div>
+
+<h2>while vs for (and do-while)</h2>
+
+<div class="analogy"><p>"Do 10 push-ups" is a <code>for</code> loop: you know the count before you start. "Run until you are tired" is a <code>while</code> loop: you only know when to stop by checking as you go.</p></div>
+
+<p>Every <code>for</code> loop can be written as a <code>while</code> loop and the other way round. The choice is about <b>clarity</b>: pick the one that makes the start, stop and move easiest to see.</p>
+
+<table>
+  <tr><th></th><th><code>for</code></th><th><code>while</code></th><th><code>do { } while</code></th></tr>
+  <tr><td>Best when</td><td>You know the range: 1 to n, each index, k times.</td><td>You stop on a condition: until n is 0, until n is 1, until found.</td><td>The body must run at least once (read input, then check).</td></tr>
+  <tr><td>Where are start, stop, move?</td><td>All in the header.</td><td>Start before, stop in the header, move inside the body.</td><td>Check after the body.</td></tr>
+  <tr><td>Examples on this page</td><td>FizzBuzz, factorial, power, table</td><td>digits, GCD, Collatz, digital root</td><td>rare in problems</td></tr>
+  <tr><td>Common bug</td><td>Wrong bound (&lt; vs &lt;=)</td><td>Forgetting the move line: infinite loop</td><td>Runs once even when the condition is false at the start</td></tr>
+</table>
+
+<div class="trace" data-title="while loop: repeat until a condition fails (halving 37)" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["let n = 37, halvings = 0;","while (n > 1) {","  n = Math.floor(n / 2);","  halvings++;","}","console.log(halvings);"],"steps":[
+{"line":1,"vars":{"n":37,"halvings":0},"note":"How many times can we halve 37 before it reaches 1? We do not know the count in advance, so a <code>while</code> loop fits."},
+{"line":2,"vars":{"n":37},"note":"Is 37 &gt; 1? Yes, keep going."},
+{"line":[3,4],"vars":{"n":18,"halvings":1},"note":"Halve (drop the remainder): n = 18. Count it: halvings = 1."},
+{"line":2,"vars":{"n":18},"note":"Is 18 &gt; 1? Yes, keep going."},
+{"line":[3,4],"vars":{"n":9,"halvings":2},"note":"Halve (drop the remainder): n = 9. Count it: halvings = 2."},
+{"line":2,"vars":{"n":9},"note":"Is 9 &gt; 1? Yes, keep going."},
+{"line":[3,4],"vars":{"n":4,"halvings":3},"note":"Halve (drop the remainder): n = 4. Count it: halvings = 3."},
+{"line":2,"vars":{"n":4},"note":"Is 4 &gt; 1? Yes, keep going."},
+{"line":[3,4],"vars":{"n":2,"halvings":4},"note":"Halve (drop the remainder): n = 2. Count it: halvings = 4."},
+{"line":2,"vars":{"n":2},"note":"Is 2 &gt; 1? Yes, keep going."},
+{"line":[3,4],"vars":{"n":1,"halvings":5},"note":"Halve (drop the remainder): n = 1. Count it: halvings = 5."},
+{"line":2,"vars":{"n":1},"note":"Is 1 &gt; 1? No. Stop."},
+{"line":6,"vars":{},"note":"Prints 5. Halving loops run about log₂(n) times, which is why they are fast."}]}
+</script>
+</div>
+
+<pre><code class="lang-js">// The same loop written both ways
+for (let i = 1; i &lt;= 3; i++) console.log(i);
+
+let i = 1;              // start
+while (i &lt;= 3) {        // stop
+  console.log(i);
+  i++;                  // move (easy to forget!)
+}</code></pre>
+
+<details class="qa" data-level="basic">
+  <summary>When would you choose a while loop over a for loop?</summary>
+  <p>When the number of passes is not known before the loop starts and depends on the data: peeling digits (depends on how many digits), the Euclidean GCD (depends on the numbers), Collatz (nobody can predict it). The trade-off: the move line is inside the body, so it is easier to forget. Check it every time.</p>
+  <details class="cross">
+    <summary>Can a for loop have no counter at all?</summary>
+    <p>Yes: <code>for (let x = n; x &gt; 0; x = Math.floor(x / 10))</code> is a digit loop written as a for. All three parts can be any expressions. Some people like it because start, stop and move sit on one line.</p>
+  </details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">let k = 10;
+do {
+  console.log(k);
+  k++;
+} while (k &lt; 5);</code></pre>
+  <details><summary>Show output and why</summary><p><code>10</code>. A do-while runs the body first and checks afterwards. 11 &lt; 5 is false, so it stops after one pass. A normal while loop with the same condition would print nothing.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>for</code>: known range. <code>while</code>: stop on a condition.</li>
+  <li><code>do-while</code>: body runs at least once.</li>
+  <li>In a while loop, the move line lives in the body. Check it.</li>
+  <li>Halving loops run about log₂ n times.</li>
+  <li>Any for can be a while and the other way round: choose for clarity.</li>
+</ul></div>
+
+<h2>Early exit: break, continue, return</h2>
+
+<div class="analogy"><p>Looking for a friend in a cinema row by row: when you spot them you stop looking (<code>break</code>). If a row is empty you skip it without checking seats (<code>continue</code>). If you are doing this as a favour and find them, you go home (<code>return</code>).</p></div>
+
+<table>
+  <tr><th>Keyword</th><th>What it does</th><th>Typical use</th></tr>
+  <tr><td><code>break</code></td><td>Leaves the innermost loop at once. Code after the loop runs.</td><td>Found what I was looking for; the answer cannot change.</td></tr>
+  <tr><td><code>continue</code></td><td>Skips the rest of this pass and goes to the update and check.</td><td>This item does not apply; move on.</td></tr>
+  <tr><td><code>return</code></td><td>Leaves the whole function, with a value.</td><td>The answer is known: return it.</td></tr>
+</table>
+
+<p>Early exit is not only about speed. It also states your logic clearly: "the first divisor proves it is not prime" is exactly <code>if (n % d === 0) return false</code>.</p>
+
+<div class="trace" data-title="Early exit with return: smallestDivisor(91)" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function smallestDivisor(n) {","  for (let d = 2; d * d <= n; d++) {","    if (n % d === 0) return d;","  }","  return n;","}"],"steps":[
+{"line":1,"vars":{"n":91},"note":"Find the smallest divisor of 91 that is bigger than 1. 91 looks prime, but is it?"},
+{"line":[2,3],"vars":{"d":2,"d * d":4,"n % d":1},"note":"2 × 2 = 4 ≤ 91, so test 2: 91 % 2 = 1, not a divisor. Next d."},
+{"line":[2,3],"vars":{"d":3,"d * d":9,"n % d":1},"note":"3 × 3 = 9 ≤ 91, so test 3: 91 % 3 = 1, not a divisor. Next d."},
+{"line":[2,3],"vars":{"d":4,"d * d":16,"n % d":3},"note":"4 × 4 = 16 ≤ 91, so test 4: 91 % 4 = 3, not a divisor. Next d."},
+{"line":[2,3],"vars":{"d":5,"d * d":25,"n % d":1},"note":"5 × 5 = 25 ≤ 91, so test 5: 91 % 5 = 1, not a divisor. Next d."},
+{"line":[2,3],"vars":{"d":6,"d * d":36,"n % d":1},"note":"6 × 6 = 36 ≤ 91, so test 6: 91 % 6 = 1, not a divisor. Next d."},
+{"line":3,"ok":{},"vars":{"d":7,"d * d":49,"n % d":0},"note":"91 % 7 = 0. Found it: <code>return 7</code> leaves the loop and the function at once. 91 = 7 × 13."}]}
+</script>
+</div>
+
+<div class="key"><p>Exit early on the answer that one example can prove ("found", "not prime", "not sorted"). The opposite answer ("not found", "prime", "sorted") goes after the loop, because it needs every check to pass.</p></div>
+
+<details class="qa" data-level="mid">
+  <summary>Does early exit change the Big-O time complexity?</summary>
+  <p>Not in the worst case. If the item is last or missing, the loop still runs fully: an early-exit search is O(n) in the worst case. It changes the best case and usually the average case. For prime testing, most composite numbers are caught by tiny divisors (2, 3, 5), so in practice the loop is much shorter than √n for them, but a prime still needs the full √n.</p>
+  <details class="cross">
+    <summary>Is <code>continue</code> ever necessary?</summary>
+    <p>Never strictly: you can always wrap the rest of the body in an <code>if</code>. It is a readability tool that keeps the main path un-indented ("guard clauses"). Use it when the skip condition is simple.</p>
+  </details>
+</details>
+
+<div class="predict">
+  <pre><code class="lang-js">let s = 0;
+for (let i = 1; i &lt;= 10; i++) {
+  if (i % 2 === 0) continue;
+  if (i &gt; 7) break;
+  s += i;
+}
+console.log(s);</code></pre>
+  <details><summary>Show output and why</summary><p><code>16</code>. Even numbers are skipped by <code>continue</code>. Odd numbers 1, 3, 5, 7 are added (16). At i = 9 the <code>break</code> fires. The order of the two ifs matters: 8 is skipped by continue before the break test sees it.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>break</code> leaves the innermost loop; <code>continue</code> skips to the next pass; <code>return</code> leaves the function.</li>
+  <li>Exit early on the answer one example can prove.</li>
+  <li>The opposite answer goes after the loop.</li>
+  <li>Early exit improves best and average case, not the worst case.</li>
+</ul></div>
+
+<h2>Common loop bugs</h2>
+
+<p>Almost every wrong answer on easy problems comes from the same short list. Learn to see them in other people's code first; then you will see them in your own before you press Run.</p>
+
+<table>
+  <tr><th>Bug</th><th>What it looks like</th><th>Symptom</th><th>Fix</th></tr>
+  <tr><td>Off by one (too many)</td><td><code>i &lt;= arr.length</code></td><td><code>undefined</code> / NaN in JS, garbage or crash in C++</td><td><code>i &lt; arr.length</code></td></tr>
+  <tr><td>Off by one (too few)</td><td><code>i * i &lt; n</code> in a prime test</td><td>49, 25, 9 reported prime</td><td><code>i * i &lt;= n</code></td></tr>
+  <tr><td>Forgot to move</td><td><code>while (n &gt; 0) { sum += n % 10; }</code></td><td>Infinite loop, page or judge times out</td><td>Add <code>n = Math.floor(n / 10)</code></td></tr>
+  <tr><td>Moving the wrong way</td><td><code>for (i = n; i &gt;= 0; i++)</code></td><td>Infinite loop</td><td><code>i--</code></td></tr>
+  <tr><td>Accumulator reset inside loop</td><td><code>for (…) { let sum = 0; sum += x; }</code></td><td>Answer equals only the last item</td><td>Declare before the loop</td></tr>
+  <tr><td>Wrong start value</td><td><code>let prod = 0</code>, <code>let max = 0</code></td><td>Product always 0; max wrong for all-negative input</td><td>Product 1; max = first element</td></tr>
+  <tr><td>Flag reset in else</td><td><code>else found = false</code></td><td>Reports only the last element</td><td>Never reset inside the loop</td></tr>
+  <tr><td>Wrong ladder order</td><td><code>% 3</code> tested before <code>% 15</code></td><td>"Fizz" where "FizzBuzz" was expected</td><td>Most specific condition first</td></tr>
+  <tr><td>JS division keeps the fraction</td><td><code>n = n / 10</code></td><td>Loop runs hundreds of times; n becomes tiny decimals</td><td><code>Math.floor(n / 10)</code></td></tr>
+  <tr><td>C++ integer division surprise</td><td><code>double avg = sum / count;</code> with ints</td><td>3 instead of 3.5</td><td><code>(double)sum / count</code></td></tr>
+  <tr><td>Overflow</td><td><code>int fact</code> for 13!, <code>int i; i * i</code> near 2<sup>31</sup></td><td>Negative or wrong numbers</td><td><code>long long</code></td></tr>
+  <tr><td>Destroyed input</td><td>Loop shrinks n, then compares with n</td><td>Palindrome always false</td><td>Copy: <code>original = n</code></td></tr>
+  <tr><td>Stray semicolon</td><td><code>for (…);</code> or <code>if (…);</code></td><td>Body runs once, or always</td><td>Delete the <code>;</code></td></tr>
+  <tr><td>Same counter in nested loops</td><td><code>for (i…) for (i…)</code></td><td>Outer loop skips or never ends</td><td>i and j; <code>let</code></td></tr>
+  <tr><td>Missing special case</td><td>Digit loop with n = 0</td><td>Count of digits of 0 is 0</td><td>Handle 0 (and 1, negatives) first</td></tr>
+</table>
+
+<h3>A debugging routine that always works</h3>
+<ol class="steps">
+  <li><b>Shrink the input:</b> find the smallest input that fails (often 0, 1 or a boundary like 49).</li>
+  <li><b>Predict first:</b> write the trace table by hand for that input: what you expect each variable to be after each pass.</li>
+  <li><b>Print each pass:</b> <code>console.log(i, sum, n)</code> inside the loop. Compare with your table.</li>
+  <li><b>Find the first difference:</b> the first row where your table and the printout disagree points at the exact line that is wrong.</li>
+  <li><b>Fix and rerun every test,</b> not only the one that failed.</li>
+</ol>
+
+<div class="scenario">
+  <h4>"My sum-of-digits works for 123 but times out for 1000000"</h4>
+  <p><b>Situation:</b> the code is <code>while (n &gt; 0) { sum += n % 10; n = n / 10; }</code> in JavaScript. <b>How to investigate:</b> print n each pass for n = 12: 12, 1.2, 0.12, 0.012… It never becomes exactly 0 quickly; it shrinks through hundreds of tiny decimals until it underflows. Meanwhile <code>n % 10</code> adds fractions, so even the small cases may be subtly wrong. <b>Fix:</b> <code>n = Math.floor(n / 10)</code>. <b>What to say:</b> "In JavaScript all numbers are floating point, so division does not truncate; I floor explicitly in digit loops."</p>
+</div>
+
+<div class="scenario">
+  <h4>"isPrime(2147483647) hangs or returns the wrong answer in C++"</h4>
+  <p><b>Situation:</b> <code>for (int i = 2; i * i &lt;= n; i++)</code>. <b>How to investigate:</b> near the end, i is about 46,341 and i × i is about 2.147 × 10<sup>9</sup>, which overflows <code>int</code>. Signed overflow is undefined behaviour: the product may wrap to a negative number that is always ≤ n, so the loop may never stop. <b>Fix:</b> <code>long long i</code>, or the condition <code>i &lt;= n / i</code>. <b>What to say:</b> "I check whether intermediate expressions, not only the final answer, fit in the type."</p>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>How do you prove a loop is correct without running it?</summary>
+  <p>Use a <b>loop invariant</b>: a sentence that is true before the loop, stays true after every pass, and gives the answer when the loop ends. For sum of digits: "sum + (digit sum of the current n) = digit sum of the original n". At the start sum is 0, so it is true. Each pass moves one digit from n into sum, so it stays true. At the end n is 0, so sum is the answer. You also need to show the loop ends: n shrinks every pass.</p>
+  <details class="cross">
+    <summary>Do interviewers really ask about invariants?</summary>
+    <p>Rarely by name at this level, but "why does your loop stop?" and "why is the answer correct when it stops?" are common follow-ups. The invariant is the clean way to answer both.</p>
+  </details>
+  <details class="cross">
+    <summary>What is the invariant for the Euclidean GCD loop?</summary>
+    <p>"gcd(x, y) equals gcd(a, b)". Replacing (x, y) by (y, x % y) keeps it true, and y strictly shrinks, so the loop ends with y = 0, when gcd(x, 0) = x.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Check bounds (&lt; vs &lt;=), the move line, and start values first.</li>
+  <li>JS: floor your divisions. C++: watch int division and overflow.</li>
+  <li>Flags flip once; accumulators live outside the loop.</li>
+  <li>Handle 0, 1 and negatives before the loop.</li>
+  <li>Debug: smallest failing input, predicted trace, printed trace, first difference.</li>
+  <li>Invariant + "it always shrinks" proves a loop correct.</li>
+</ul></div>
+
+<h2>Trace by hand: what does this print?</h2>
+
+<p>Do these on paper. For each one, draw a table with one column per variable and write a new row after every pass. Commit to an answer before opening the solution. These train the exact skill you need to dry run your own code.</p>
+
+<div class="predict">
+  <pre><code class="lang-js">for (let i = 5; i &gt; 0; i--) {
+  if (i === 3) continue;
+  console.log(i);
+}</code></pre>
+  <details><summary>Show output and why</summary><p><code>5 4 2 1</code>. The loop counts down. At i = 3, <code>continue</code> skips the print but the update <code>i--</code> still runs, so the loop goes on to 2.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-cpp">int x = 7 / 2;
+double y = 7 / 2;
+double z = 7 / 2.0;
+cout &lt;&lt; x &lt;&lt; " " &lt;&lt; y &lt;&lt; " " &lt;&lt; z;</code></pre>
+  <details><summary>Show output and why</summary><p><code>3 3 3.5</code>. <code>7 / 2</code> divides two ints, so the result is the int 3 (fraction dropped) <b>before</b> it is stored. Storing 3 into a double does not bring the .5 back. Only when one side is a double (<code>2.0</code>) is the division done in floating point.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">console.log(7 / 2, Math.floor(7 / 2), -7 % 3, Math.floor(-7 / 2), Math.trunc(-7 / 2));</code></pre>
+  <details><summary>Show output and why</summary><p><code>3.5 3 -1 -4 -3</code>. JS division keeps the fraction. <code>-7 % 3</code> is -1 because the remainder takes the sign of the left number. <code>Math.floor</code> rounds down (toward minus infinity), so -3.5 becomes -4, while <code>Math.trunc</code> chops toward zero, giving -3, which matches C++ <code>-7 / 2</code>.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">let x = 0;
+for (let i = 0; i &lt; 3; i++);
+{
+  x++;
+}
+console.log(x);</code></pre>
+  <details><summary>Show output and why</summary><p><code>1</code>. The semicolon right after the for header is an empty loop body. The loop runs 3 times doing nothing. The block <code>{ x++; }</code> is just a normal block after the loop and runs once.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">for (let i = 13; i &lt;= 15; i++) {
+  if (i % 3 === 0) console.log("Fizz");
+  else if (i % 15 === 0) console.log("FizzBuzz");
+  else console.log(i);
+}</code></pre>
+  <details><summary>Show output and why</summary><p><code>13 14 Fizz</code>. 15 is divisible by 3, so the first rung catches it. The FizzBuzz rung can never be reached: any multiple of 15 is a multiple of 3. Put the most specific test first.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">let r = 0, n = 345;
+while (n &gt; 0) {
+  r = r * 10 + n % 10;
+  n = Math.floor(n / 10);
+}
+console.log(r + 1);</code></pre>
+  <details><summary>Show output and why</summary><p><code>544</code>. The loop reverses 345: r goes 5, 54, 543. Then 543 + 1 = 544. Note that <code>r * 10 + n % 10</code> works without brackets because <code>*</code> and <code>%</code> bind tighter than <code>+</code>.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">let total = 0;
+for (let i = 1; i &lt;= 3; i++) {
+  for (let j = 1; j &lt;= 3; j++) {
+    if (j === 2) break;
+    total += i * j;
+  }
+}
+console.log(total);</code></pre>
+  <details><summary>Show output and why</summary><p><code>6</code>. The <code>break</code> leaves only the inner loop, and it fires at j = 2 every time. So only j = 1 is ever added: 1 + 2 + 3 = 6. The outer loop still runs all 3 passes.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">let n = 5, f = 0;
+for (let i = 1; i &lt;= n; i++) f *= i;
+console.log(f);</code></pre>
+  <details><summary>Show output and why</summary><p><code>0</code>. The product accumulator started at 0, and 0 times anything is 0. A product must start at 1. With <code>f = 1</code> this prints 120.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Trace with a table: one column per variable, one row per pass.</li>
+  <li><code>continue</code> still runs the update part of a for loop.</li>
+  <li>C++ int / int is an int, even when stored in a double.</li>
+  <li>JS: <code>Math.floor</code> rounds down, <code>Math.trunc</code> chops toward zero like C++.</li>
+  <li>A <code>;</code> after <code>for (…)</code> is an empty body.</li>
+  <li><code>break</code> in the inner loop does not stop the outer loop.</li>
+</ul></div>
+
+<h2>Problems 1: decisions and accumulators</h2>
+
+<p>Twenty problems follow, in four groups. Each one has an editor (JavaScript or C++) with real tests. Work in this order: read, solve the first example on paper, write pseudocode, code, run. Open Hint 1 after about 10 minutes stuck. Open the solution only after a real attempt; then read "How to think about it" even if you solved it, because that is the part that transfers to new problems.</p>
+
+<div class="tip"><p>For each problem, before typing, fill in this sentence: "I loop over ____ from ____ to ____, I keep ____, and at each step I ____." If you can fill it in, you can code it.</p></div>
+
+<div class="problem" data-id="logic-fizzbuzz" data-level="easy" data-pattern="Decision ladder inside a loop"
+     data-sig="vector&lt;string&gt; fizzBuzz(int n)">
+<h3>FizzBuzz <small class="dim">(LeetCode 412)</small></h3>
+<p>Given a whole number <code>n</code> (0 ≤ n ≤ 10,000), return a list of <code>n</code> strings, one for each number from 1 to n in order. For a number divisible by both 3 and 5 the string is <code>"FizzBuzz"</code>; divisible by 3 only, <code>"Fizz"</code>; divisible by 5 only, <code>"Buzz"</code>; otherwise the number itself written as text, like <code>"7"</code>. For n = 0 return an empty list.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[5],"out":["1","2","Fizz","4","Buzz"],"why":"1 and 2 are plain numbers, 3 is a multiple of 3, 4 is plain, 5 is a multiple of 5."},
+ {"in":[15],"out":["1","2","Fizz","4","Buzz","Fizz","7","8","Fizz","Buzz","11","Fizz","13","14","FizzBuzz"]},
+ {"in":[1],"out":["1"]},
+ {"in":[3],"out":["1","2","Fizz"]},
+ {"in":[0],"out":[]},
+ {"in":[10],"out":["1","2","Fizz","4","Buzz","Fizz","7","8","Fizz","Buzz"]},
+ {"in":[16],"out":["1","2","Fizz","4","Buzz","Fizz","7","8","Fizz","Buzz","11","Fizz","13","14","FizzBuzz","16"]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function fizzBuzz(n) {
+  const out = [];
+  for (let i = 1; i <= n; i++) {
+    if (i % 15 === 0) out.push("FizzBuzz");
+    else if (i % 3 === 0) out.push("Fizz");
+    else if (i % 5 === 0) out.push("Buzz");
+    else out.push(String(i));
+  }
+  return out;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<string> fizzBuzz(int n) {
+        vector<string> out;
+        for (int i = 1; i <= n; i++) {
+            if (i % 15 == 0) out.push_back("FizzBuzz");
+            else if (i % 3 == 0) out.push_back("Fizz");
+            else if (i % 5 == 0) out.push_back("Buzz");
+            else out.push_back(to_string(i));
+        }
+        return out;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>One loop from 1 to n. Inside, one decision per number. Exactly one string is added per number, so this is an if / else if / else ladder.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Which question must be asked first? Try 15 with the order "3, then 5, then 15" and see what goes wrong.</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>Write the numbers 1 to 15 in a column. For each one your eye does the same thing: "Is it in the 3 times table? Is it in the 5 times table?" and you write one word next to it. That is a loop (the column) with a decision (the word). The only subtle part is 15: it is in both tables. If you ask "3?" first and stop at yes, you write "Fizz" and never get to "both". So ask the "both" question first: the most specific question goes at the top of the ladder.</p>
+  <h4>Brute force first</h4>
+  <p>There is no slower brute force here; the direct loop is already optimal. The common "first attempt" is the wrong ladder order (3, 5, 15), which fails on every multiple of 15. Another correct style builds the string: start with "", add "Fizz" if divisible by 3, add "Buzz" if divisible by 5, use the number if still empty. That version extends nicely if a third rule (7 → "Bazz") is added.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">out = empty list
+for i from 1 to n:
+    if i divisible by 15: add "FizzBuzz"
+    else if i divisible by 3: add "Fizz"
+    else if i divisible by 5: add "Buzz"
+    else: add i as text
+return out</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 15" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function fizzBuzz(n) {","  const out = [];","  for (let i = 1; i <= n; i++) {","    if (i % 15 === 0) out.push(\"FizzBuzz\");","    else if (i % 3 === 0) out.push(\"Fizz\");","    else if (i % 5 === 0) out.push(\"Buzz\");","    else out.push(String(i));","  }","  return out;","}"],"steps":[
+{"line":2,"arrays":{"out":[]},"vars":{"n":15},"note":"Empty result list. We will push exactly one string per number from 1 to 15."},
+{"line":7,"arrays":{"out":["1"]},"hi":{"out":[0]},"ok":{},"vars":{"i":1},"note":"1 fails all three tests, so the else pushes the number as text."},
+{"line":7,"arrays":{"out":["1","2"]},"hi":{"out":[1]},"ok":{},"vars":{"i":2},"note":"2 fails all three tests, so the else pushes the number as text."},
+{"line":5,"arrays":{"out":["1","2","Fizz"]},"hi":{"out":[2]},"ok":{"out":[2]},"vars":{"i":3},"note":"3 % 15 = 3 (no), 3 % 3 = 0 (yes): Fizz."},
+{"line":7,"arrays":{"out":["1","2","Fizz","4"]},"hi":{"out":[3]},"ok":{},"vars":{"i":4},"note":"4 fails all three tests, so the else pushes the number as text."},
+{"line":6,"arrays":{"out":["1","2","Fizz","4","Buzz"]},"hi":{"out":[4]},"ok":{"out":[4]},"vars":{"i":5},"note":"Not by 15, not by 3, but 5 % 5 = 0: Buzz."},
+{"line":5,"arrays":{"out":["1","2","Fizz","4","Buzz","Fizz"]},"hi":{"out":[5]},"ok":{"out":[5]},"vars":{"i":6},"note":"6 % 15 = 6 (no), 6 % 3 = 0 (yes): Fizz."},
+{"line":7,"arrays":{"out":["1","2","Fizz","4","Buzz","Fizz","7"]},"hi":{"out":[6]},"ok":{},"vars":{"i":7},"note":"7 fails all three tests, so the else pushes the number as text."},
+{"line":7,"arrays":{"out":["1","2","Fizz","4","Buzz","Fizz","7","8"]},"hi":{"out":[7]},"ok":{},"vars":{"i":8},"note":"8 fails all three tests, so the else pushes the number as text."},
+{"line":5,"arrays":{"out":["1","2","Fizz","4","Buzz","Fizz","7","8","Fizz"]},"hi":{"out":[8]},"ok":{"out":[8]},"vars":{"i":9},"note":"9 % 15 = 9 (no), 9 % 3 = 0 (yes): Fizz."},
+{"line":6,"arrays":{"out":["1","2","Fizz","4","Buzz","Fizz","7","8","Fizz","Buzz"]},"hi":{"out":[9]},"ok":{"out":[9]},"vars":{"i":10},"note":"Not by 15, not by 3, but 10 % 5 = 0: Buzz."},
+{"line":7,"arrays":{"out":["1","2","Fizz","4","Buzz","Fizz","7","8","Fizz","Buzz","11"]},"hi":{"out":[10]},"ok":{},"vars":{"i":11},"note":"11 fails all three tests, so the else pushes the number as text."},
+{"line":5,"arrays":{"out":["1","2","Fizz","4","Buzz","Fizz","7","8","Fizz","Buzz","11","Fizz"]},"hi":{"out":[11]},"ok":{"out":[11]},"vars":{"i":12},"note":"12 % 15 = 12 (no), 12 % 3 = 0 (yes): Fizz."},
+{"line":7,"arrays":{"out":["1","2","Fizz","4","Buzz","Fizz","7","8","Fizz","Buzz","11","Fizz","13"]},"hi":{"out":[12]},"ok":{},"vars":{"i":13},"note":"13 fails all three tests, so the else pushes the number as text."},
+{"line":7,"arrays":{"out":["1","2","Fizz","4","Buzz","Fizz","7","8","Fizz","Buzz","11","Fizz","13","14"]},"hi":{"out":[13]},"ok":{},"vars":{"i":14},"note":"14 fails all three tests, so the else pushes the number as text."},
+{"line":4,"arrays":{"out":["1","2","Fizz","4","Buzz","Fizz","7","8","Fizz","Buzz","11","Fizz","13","14","FizzBuzz"]},"hi":{"out":[14]},"ok":{"out":[14]},"vars":{"i":15},"note":"15 % 15 = 0: divisible by both 3 and 5. This check must come first, or \"Fizz\" would win."},
+{"line":9,"vars":{"i":null},"note":"Return the 15 strings. Only the order of the if/else ladder made 15 come out right."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(n): one pass, constant work per number. Space O(n) for the output list (no extra space beyond it).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n = 0: the loop never runs; return the empty list.</li>
+    <li>n = 1 or 2: no Fizz or Buzz at all.</li>
+    <li>Follow-up: "Add a rule for 7." With the ladder you need all combinations (3·5·7 = 105, 3·7, 5·7…). The string-building version just adds one more <code>if</code>. That is why it is preferred when rules can grow.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-sum-of-evens" data-level="easy" data-pattern="Accumulator with a step of 2"
+     data-sig="int sumOfEvens(int n)">
+<h3>Sum of Even Numbers up to N</h3>
+<p>Given <code>n</code> (0 ≤ n ≤ 10,000), return the sum of all even numbers from 2 up to n, including n if it is even. If there are none (n &lt; 2), return 0.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[10],"out":30,"why":"2 + 4 + 6 + 8 + 10 = 30."},
+ {"in":[7],"out":12},
+ {"in":[0],"out":0},
+ {"in":[1],"out":0},
+ {"in":[2],"out":2},
+ {"in":[100],"out":2550},
+ {"in":[10000],"out":25005000}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function sumOfEvens(n) {
+  let sum = 0;
+  for (let i = 2; i <= n; i += 2) {
+    sum += i;
+  }
+  return sum;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int sumOfEvens(int n) {
+        int sum = 0;
+        for (int i = 2; i <= n; i += 2) {
+            sum += i;
+        }
+        return sum;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>This is a sum accumulator. What does it start at?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Instead of visiting every number and asking "is it even?", start at 2 and move by 2.</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>On paper you would not write 1, 2, 3, 4… and cross out the odd ones. You would write 2, 4, 6, 8, 10 directly and add them up as you go. So the loop counter starts at 2 and jumps by 2, and a running total collects the values. The stop rule: keep going while the counter is still ≤ n.</p>
+  <h4>Brute force first</h4>
+  <p>Loop i from 1 to n and <code>if (i % 2 === 0) sum += i</code>. Also O(n), just twice as many passes. Fine, and a good first version, but the step-of-2 loop shows you control the loop's movement.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">sum = 0
+i = 2
+while i &lt;= n:
+    sum = sum + i
+    i = i + 2
+return sum</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 10" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function sumOfEvens(n) {","  let sum = 0;","  for (let i = 2; i <= n; i += 2) {","    sum += i;","  }","  return sum;","}"],"steps":[
+{"line":2,"vars":{"n":10,"sum":0},"note":"Start at 0. Instead of testing every number for evenness, jump straight from even to even."},
+{"line":[3,4],"vars":{"i":2,"sum":2},"note":"i = 2 ≤ 10: sum = 0 + 2 = 2."},
+{"line":[3,4],"vars":{"i":4,"sum":6},"note":"i = 4 ≤ 10: sum = 2 + 4 = 6."},
+{"line":[3,4],"vars":{"i":6,"sum":12},"note":"i = 6 ≤ 10: sum = 6 + 6 = 12."},
+{"line":[3,4],"vars":{"i":8,"sum":20},"note":"i = 8 ≤ 10: sum = 12 + 8 = 20."},
+{"line":[3,4],"vars":{"i":10,"sum":30},"note":"i = 10 ≤ 10: sum = 20 + 10 = 30."},
+{"line":3,"vars":{"i":12},"note":"i = 12 &gt; 10, stop. Using &lt;= includes 10 itself."},
+{"line":6,"vars":{},"note":"Return 30. Half the loop runs of the \"test every number\" version."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(n) (n / 2 passes). Space O(1): one accumulator and one counter.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n = 0 or 1: the loop never runs, return 0.</li>
+    <li>n odd (like 7): the last value added is 6; i becomes 8 and fails <code>8 &lt;= 7</code>.</li>
+    <li>Follow-up: "Do it in O(1)." With m = ⌊n / 2⌋ even numbers, 2 + 4 + … + 2m = 2(1 + … + m) = m(m + 1). For n = 10: m = 5, 5 × 6 = 30. In C++ watch overflow for large n.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-multiplication-table" data-level="easy" data-pattern="Build a list in a loop"
+     data-sig="vector&lt;int&gt; multiplicationTable(int n, int rows)">
+<h3>Multiplication Table</h3>
+<p>Given a number <code>n</code> (−1,000 ≤ n ≤ 1,000) and a row count <code>rows</code> (0 ≤ rows ≤ 100), return the list <code>[n × 1, n × 2, …, n × rows]</code>. For rows = 0, return an empty list.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[7,5],"out":[7,14,21,28,35],"why":"7 × 1 through 7 × 5."},
+ {"in":[3,10],"out":[3,6,9,12,15,18,21,24,27,30]},
+ {"in":[5,0],"out":[]},
+ {"in":[0,4],"out":[0,0,0,0]},
+ {"in":[-2,3],"out":[-2,-4,-6]},
+ {"in":[12,1],"out":[12]},
+ {"in":[1000,3],"out":[1000,2000,3000]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function multiplicationTable(n, rows) {
+  const table = [];
+  for (let i = 1; i <= rows; i++) {
+    table.push(n * i);
+  }
+  return table;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> multiplicationTable(int n, int rows) {
+        vector<int> table;
+        for (int i = 1; i <= rows; i++) {
+            table.push_back(n * i);
+        }
+        return table;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The multiplier goes 1, 2, …, rows. That is your loop counter.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Push <code>n * i</code> into a list each pass. Check: how many items does your list have at the end?</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>When you write the 7 times table, your hand writes "7 × 1 = 7", then "7 × 2 = 14", and so on. The only thing that changes from line to line is the multiplier, which counts up from 1. So the multiplier is the loop counter, and each line is one item pushed to the output list. Stop after the line for <code>rows</code>.</p>
+  <h4>Brute force first</h4>
+  <p>Another way is to keep a running value and add n each time (7, 14, 21…), which is an accumulator instead of a multiplication. Same O(rows). The multiplication version is clearer because each value does not depend on the previous one, so a bug cannot spread.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">table = empty list
+for i from 1 to rows (including rows):
+    add n * i to table
+return table</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 7, rows = 5" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function multiplicationTable(n, rows) {","  const table = [];","  for (let i = 1; i <= rows; i++) {","    table.push(n * i);","  }","  return table;","}"],"steps":[
+{"line":2,"arrays":{"table":[]},"vars":{"n":7,"rows":5},"note":"Empty list. Row i of the table is n × i, for i from 1 to rows."},
+{"line":[3,4],"arrays":{"table":[7]},"hi":{"table":[0]},"vars":{"i":1},"note":"7 × 1 = 7. It lands at index 0: the loop counts from 1, the array from 0."},
+{"line":[3,4],"arrays":{"table":[7,14]},"hi":{"table":[1]},"vars":{"i":2},"note":"7 × 2 = 14. It lands at index 1: the loop counts from 1, the array from 0."},
+{"line":[3,4],"arrays":{"table":[7,14,21]},"hi":{"table":[2]},"vars":{"i":3},"note":"7 × 3 = 21. It lands at index 2: the loop counts from 1, the array from 0."},
+{"line":[3,4],"arrays":{"table":[7,14,21,28]},"hi":{"table":[3]},"vars":{"i":4},"note":"7 × 4 = 28. It lands at index 3: the loop counts from 1, the array from 0."},
+{"line":[3,4],"arrays":{"table":[7,14,21,28,35]},"hi":{"table":[4]},"vars":{"i":5},"note":"7 × 5 = 35. It lands at index 4: the loop counts from 1, the array from 0."},
+{"line":6,"vars":{"i":null},"note":"Return 5 values."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(rows). Space O(rows) for the output.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>rows = 0: empty list.</li>
+    <li>n = 0 or negative: the same loop works; the values are 0 or negative.</li>
+    <li>Off-by-one check: the loop counts from 1, the list index from 0. Item i lands at index i − 1.</li>
+    <li>Follow-up: "Return the full table for 1..n as a 2D grid." That is a nested loop: row r, column c, value r × c (see the nested-loops section).</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-factorial" data-level="easy" data-pattern="Product accumulator"
+     data-sig="long long factorial(int n)">
+<h3>Factorial</h3>
+<p>Return n! (read "n factorial") = 1 × 2 × 3 × … × n, for 0 ≤ n ≤ 18. By definition 0! = 1. The bound 18 keeps the answer exact in JavaScript numbers (18! ≈ 6.4 × 10<sup>15</sup> &lt; 2<sup>53</sup>); in C++ it needs <code>long long</code>, because 13! is already larger than an <code>int</code> can hold.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[5],"out":120,"why":"5! = 1 × 2 × 3 × 4 × 5 = 120."},
+ {"in":[0],"out":1},
+ {"in":[1],"out":1},
+ {"in":[2],"out":2},
+ {"in":[10],"out":3628800},
+ {"in":[13],"out":6227020800},
+ {"in":[18],"out":6402373705728000}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function factorial(n) {
+  let result = 1;
+  for (let i = 2; i <= n; i++) {
+    result *= i;
+  }
+  return result;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    long long factorial(int n) {
+        long long result = 1;
+        for (int i = 2; i <= n; i++) {
+            result *= i;
+        }
+        return result;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>A product accumulator. What is the neutral starting value for multiplication?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Start at 1, multiply by every i from 2 to n. What happens for n = 0 and n = 1?</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>For 5! you write 1 × 2 = 2, × 3 = 6, × 4 = 24, × 5 = 120. Your hand keeps one number (the product so far) and multiplies it by the next counter value. That is exactly a sum accumulator with <code>*</code> instead of <code>+</code>, and the starting value is 1 instead of 0, because 1 is the number that does not change a product.</p>
+  <h4>Brute force first</h4>
+  <p>The recursive definition n! = n × (n − 1)! also works and is a nice way to meet recursion, but it uses O(n) call stack space. The loop is O(1) space and cannot overflow the stack.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">result = 1
+for i from 2 to n:
+    result = result * i
+return result</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 5" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function factorial(n) {","  let result = 1;","  for (let i = 2; i <= n; i++) {","    result *= i;","  }","  return result;","}"],"steps":[
+{"line":2,"vars":{"n":5,"result":1},"note":"A product accumulator starts at 1, not 0. Starting at 0 would make every product 0."},
+{"line":[3,4],"vars":{"i":2,"result":2},"note":"i = 2 ≤ 5: result = 1 × 2 = 2."},
+{"line":[3,4],"vars":{"i":3,"result":6},"note":"i = 3 ≤ 5: result = 2 × 3 = 6."},
+{"line":[3,4],"vars":{"i":4,"result":24},"note":"i = 4 ≤ 5: result = 6 × 4 = 24."},
+{"line":[3,4],"vars":{"i":5,"result":120},"note":"i = 5 ≤ 5: result = 24 × 5 = 120."},
+{"line":3,"vars":{"i":6},"note":"i = 6 &gt; 5: the loop ends."},
+{"line":6,"vars":{},"note":"Return 120. The loop starts at 2 because multiplying by 1 changes nothing; for n = 0 and 1 it never runs and 1 is returned."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(n), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n = 0 and n = 1: the loop never runs, so 1 is returned. Both are correct by definition.</li>
+    <li>Overflow: with <code>int</code> in C++, 13! silently becomes a wrong number. Always ask "how big can the answer get?" before choosing a type.</li>
+    <li>Follow-up: "n up to 10<sup>5</sup>, return n! mod 1,000,000,007." Apply <code>% MOD</code> after each multiplication, with a 64-bit product so <code>result * i</code> does not overflow before the mod.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-power" data-level="easy" data-pattern="Repeat k times (product accumulator)"
+     data-sig="long long power(int base, int exp)">
+<h3>Power without pow</h3>
+<p>Return base<sup>exp</sup> using only multiplication: no <code>pow</code>, <code>Math.pow</code> or <code>**</code>. The base may be negative or zero; exp ≥ 0. By definition anything to the power 0 is 1 (including 0<sup>0</sup> here). The tests keep the answer within ±2<sup>53</sup>, so it fits exactly in a JavaScript number and in a C++ <code>long long</code>. For base 0, 1 or −1, exp can be up to 1,000.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[2,10],"out":1024,"why":"2 multiplied by itself 10 times is 1024."},
+ {"in":[5,0],"out":1},
+ {"in":[0,0],"out":1},
+ {"in":[-3,3],"out":-27},
+ {"in":[-2,4],"out":16},
+ {"in":[7,1],"out":7},
+ {"in":[2,52],"out":4503599627370496},
+ {"in":[1,1000],"out":1},
+ {"in":[10,15],"out":1000000000000000}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function power(base, exp) {
+  let result = 1;
+  for (let i = 0; i < exp; i++) {
+    result *= base;
+  }
+  return result;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    long long power(int base, int exp) {
+        long long result = 1;
+        for (int i = 0; i < exp; i++) {
+            result *= base;
+        }
+        return result;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>base<sup>exp</sup> is base multiplied by itself exp times. "Exactly exp times" is a loop shape you know.</p></details>
+<details class="hint"><summary>Hint 2</summary><p><code>for (i = 0; i &lt; exp; i++)</code> runs exactly exp times. Start the product at 1.</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>For 2<sup>10</sup> you write 2, 4, 8, 16, … and count on your fingers until you have multiplied 10 times. The fingers are the loop counter, and the number you keep is the product accumulator. The question to get right: how many multiplications? Exactly exp, so use the "k times" loop <code>i = 0; i &lt; exp</code>. Starting the product at 1 makes exp = 0 give 1 with no special case.</p>
+  <h4>Brute force first</h4>
+  <p>This loop <b>is</b> the brute force: O(exp) multiplications. It is fine for small exponents. For exp up to 10<sup>9</sup> it is far too slow, which leads to the follow-up below.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">result = 1
+repeat exp times:
+    result = result * base
+return result</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: base = 2, exp = 10" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function power(base, exp) {","  let result = 1;","  for (let i = 0; i < exp; i++) {","    result *= base;","  }","  return result;","}"],"steps":[
+{"line":2,"vars":{"base":2,"exp":10,"result":1},"note":"Product accumulator starts at 1. Also the right answer when exp = 0."},
+{"line":[3,4],"vars":{"i":0,"result":2},"note":"i = 0 &lt; 10: result = 1 × 2 = 2. (Run number 1 of 10.)"},
+{"line":[3,4],"vars":{"i":1,"result":4},"note":"i = 1 &lt; 10: result = 2 × 2 = 4. (Run number 2 of 10.)"},
+{"line":[3,4],"vars":{"i":2,"result":8},"note":"i = 2 &lt; 10: result = 4 × 2 = 8. (Run number 3 of 10.)"},
+{"line":[3,4],"vars":{"i":3,"result":16},"note":"i = 3 &lt; 10: result = 8 × 2 = 16. (Run number 4 of 10.)"},
+{"line":[3,4],"vars":{"i":4,"result":32},"note":"i = 4 &lt; 10: result = 16 × 2 = 32. (Run number 5 of 10.)"},
+{"line":[3,4],"vars":{"i":5,"result":64},"note":"i = 5 &lt; 10: result = 32 × 2 = 64. (Run number 6 of 10.)"},
+{"line":[3,4],"vars":{"i":6,"result":128},"note":"i = 6 &lt; 10: result = 64 × 2 = 128. (Run number 7 of 10.)"},
+{"line":[3,4],"vars":{"i":7,"result":256},"note":"i = 7 &lt; 10: result = 128 × 2 = 256. (Run number 8 of 10.)"},
+{"line":[3,4],"vars":{"i":8,"result":512},"note":"i = 8 &lt; 10: result = 256 × 2 = 512. (Run number 9 of 10.)"},
+{"line":[3,4],"vars":{"i":9,"result":1024},"note":"i = 9 &lt; 10: result = 512 × 2 = 1024. (Run number 10 of 10.)"},
+{"line":3,"vars":{"i":10},"note":"i = 10 is not &lt; 10. Starting at 0 with &lt; exp gives exactly exp runs."},
+{"line":6,"vars":{},"note":"Return 1024."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(exp), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>exp = 0: the loop never runs, return 1 (also for base 0, by the convention in the statement).</li>
+    <li>Negative base: the sign flips each multiplication, so odd exponents give negative results (−3)<sup>3</sup> = −27.</li>
+    <li>In C++, <code>result</code> must be <code>long long</code>; an <code>int</code> overflows at 2<sup>31</sup>.</li>
+    <li>Follow-up: "exp up to 10<sup>9</sup>." Use fast power (exponentiation by squaring): while exp &gt; 0, if exp is odd multiply result by base; square base; halve exp. That is O(log exp), a while-loop with halving like the one in the while-vs-for section. LeetCode 50 (Pow(x, n)) asks exactly this, with negative exponents too.</li>
+  </ul>
+</details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>FizzBuzz: most specific check (15) first, or build the string from separate ifs.</li>
+  <li>Sum of evens: start at 2, step by 2, sum starts at 0. O(1) formula m(m + 1).</li>
+  <li>Table: counter 1..rows, push n × i; index = i − 1.</li>
+  <li>Factorial and power: product starts at 1; long long in C++.</li>
+  <li>"Exactly k times": <code>for (i = 0; i &lt; k; i++)</code>.</li>
+  <li>Power follow-up: fast power in O(log exp).</li>
+</ul></div>
+
+<h2>Problems 2: digit logic</h2>
+
+<p>All six problems here use the same loop: read the last digit with <code>% 10</code>, use it, drop it with <code>/ 10</code>. Only the "use it" line changes. Notice how quickly they get easier once the first one clicks.</p>
+
+<div class="problem" data-id="logic-count-digits" data-level="easy" data-pattern="Digit peel: counter"
+     data-sig="int countDigits(int n)">
+<h3>Count Digits</h3>
+<p>Given a whole number <code>n</code> (0 ≤ n ≤ 2<sup>31</sup> − 1), return how many digits it has when written in base 10 without leading zeros. The number 0 has 1 digit. Do it with arithmetic, not by converting to a string.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[4721],"out":4,"why":"4721 has the digits 4, 7, 2, 1."},
+ {"in":[0],"out":1},
+ {"in":[7],"out":1},
+ {"in":[10],"out":2},
+ {"in":[99],"out":2},
+ {"in":[100000],"out":6},
+ {"in":[2147483647],"out":10}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function countDigits(n) {
+  if (n === 0) return 1;
+  let count = 0;
+  while (n > 0) {
+    count++;
+    n = Math.floor(n / 10);
+  }
+  return count;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int countDigits(int n) {
+        if (n == 0) return 1;
+        int count = 0;
+        while (n > 0) {
+            count++;
+            n /= 10;
+        }
+        return count;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>How many times can you remove the last digit before nothing is left?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Loop while n &gt; 0: count++, n = n / 10 (whole). Then think about what happens when n starts as 0.</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>Cover the digits of 4721 with your finger one at a time from the right, counting "one, two, three, four" until nothing is left. You never look at what the digits are; you only count how many times you can cover one. "Cover the last digit" is <code>/ 10</code>, and "count" is a counter accumulator. The loop stops when nothing is left, which means n has become 0.</p>
+  <p>Then check the edge: for 0 your hand still sees one digit "0", but the loop <code>while (n &gt; 0)</code> never runs and would return 0. So 0 is a special case.</p>
+  <h4>Brute force first</h4>
+  <p><code>String(n).length</code> in JS or <code>to_string(n).size()</code> in C++. Correct and O(number of digits), but the point of the exercise is the arithmetic. Another approach is <code>floor(log10(n)) + 1</code>, but floating-point rounding can be off by one near powers of 10, so the loop is safer.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">if n == 0: return 1
+count = 0
+while n &gt; 0:
+    count = count + 1
+    n = n div 10
+return count</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 4721" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function countDigits(n) {","  if (n === 0) return 1;","  let count = 0;","  while (n > 0) {","    count++;","    n = Math.floor(n / 10);","  }","  return count;","}"],"steps":[
+{"line":2,"vars":{"n":4721},"note":"n is not 0, so skip the special case. (For n = 0 the while loop would run zero times and wrongly return 0.)"},
+{"line":3,"arrays":{"n":"4721"},"vars":{"count":0},"note":"count is a counter accumulator, starting at 0."},
+{"line":5,"arrays":{"n":"4721"},"hi":{"n":[3]},"vars":{"n":4721,"count":1},"note":"n = 4721 still has a digit, so count it: count = 1."},
+{"line":6,"arrays":{"n":"472"},"vars":{"n":472},"note":"Remove the last digit: n = 472."},
+{"line":5,"arrays":{"n":"472"},"hi":{"n":[2]},"vars":{"n":472,"count":2},"note":"n = 472 still has a digit, so count it: count = 2."},
+{"line":6,"arrays":{"n":"47"},"vars":{"n":47},"note":"Remove the last digit: n = 47."},
+{"line":5,"arrays":{"n":"47"},"hi":{"n":[1]},"vars":{"n":47,"count":3},"note":"n = 47 still has a digit, so count it: count = 3."},
+{"line":6,"arrays":{"n":"4"},"vars":{"n":4},"note":"Remove the last digit: n = 4."},
+{"line":5,"arrays":{"n":"4"},"hi":{"n":[0]},"vars":{"n":4,"count":4},"note":"n = 4 still has a digit, so count it: count = 4."},
+{"line":6,"arrays":{"n":""},"vars":{"n":0},"note":"n = 0. No digits left."},
+{"line":8,"vars":{},"note":"Return 4. We never needed the digit values, only how many times we could chop."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(d) where d is the number of digits, which is O(log<sub>10</sub> n). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n = 0: handled before the loop, returns 1.</li>
+    <li>Powers of 10 (10, 100000): the trailing zeros are counted because the loop checks n &gt; 0, not "digit &gt; 0".</li>
+    <li>Follow-up: "Count only the even digits." Add <code>d = n % 10</code> and count when <code>d % 2 === 0</code>. Careful: 0 is an even digit, and for n = 0 the answer would be 1.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-sum-of-digits" data-level="easy" data-pattern="Digit peel: sum accumulator"
+     data-sig="int sumOfDigits(int n)">
+<h3>Sum of Digits</h3>
+<p>Given <code>n</code> (0 ≤ n ≤ 2<sup>31</sup> − 1), return the sum of its decimal digits. For example 4721 → 4 + 7 + 2 + 1 = 14. The sum of the digits of 0 is 0.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[4721],"out":14,"why":"4 + 7 + 2 + 1 = 14."},
+ {"in":[9],"out":9},
+ {"in":[0],"out":0},
+ {"in":[1000],"out":1},
+ {"in":[99999],"out":45},
+ {"in":[2147483647],"out":46},
+ {"in":[505],"out":10}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function sumOfDigits(n) {
+  let sum = 0;
+  while (n > 0) {
+    const digit = n % 10;
+    sum += digit;
+    n = Math.floor(n / 10);
+  }
+  return sum;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int sumOfDigits(int n) {
+        int sum = 0;
+        while (n > 0) {
+            int digit = n % 10;
+            sum += digit;
+            n /= 10;
+        }
+        return sum;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Count Digits counted each peeled digit. Here you add it instead.</p></details>
+<details class="hint"><summary>Hint 2</summary><p><code>sum += n % 10</code>, then remove the last digit. Does n = 0 need a special case this time?</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>Your eye starts at the right end of 4721: "1, plus 2 is 3, plus 7 is 10, plus 4 is 14." You hold one running total, and you move one digit to the left each time. In code, "read the rightmost digit" is <code>n % 10</code>, "move left" is dropping the last digit with <code>/ 10</code>, and the running total is a sum accumulator starting at 0. For n = 0 the loop does not run and 0 is returned, which is already right, so no special case.</p>
+  <h4>Brute force first</h4>
+  <p>Convert to a string and add each character's value. O(d) too, but uses O(d) extra memory for the string. The arithmetic loop uses O(1).</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">sum = 0
+while n &gt; 0:
+    digit = n mod 10
+    sum = sum + digit
+    n = n div 10
+return sum</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 4721" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function sumOfDigits(n) {","  let sum = 0;","  while (n > 0) {","    const digit = n % 10;","    sum += digit;","    n = Math.floor(n / 10);","  }","  return sum;","}"],"steps":[
+{"line":2,"arrays":{"n":"4721"},"vars":{"n":4721,"sum":0},"note":"sum is the accumulator. n is the pile of digits we will peel from the right."},
+{"line":4,"arrays":{"n":"4721"},"hi":{"n":[3]},"vars":{"n":4721,"digit":1},"note":"4721 % 10 = 1: the last digit."},
+{"line":5,"arrays":{"n":"4721"},"ok":{"n":[3]},"vars":{"sum":1},"note":"Add it: sum = 1."},
+{"line":6,"arrays":{"n":"472"},"vars":{"n":472},"note":"Drop the last digit: n = 472. The loop checks n &gt; 0 again."},
+{"line":4,"arrays":{"n":"472"},"hi":{"n":[2]},"vars":{"n":472,"digit":2},"note":"472 % 10 = 2: the last digit."},
+{"line":5,"arrays":{"n":"472"},"ok":{"n":[2]},"vars":{"sum":3},"note":"Add it: sum = 3."},
+{"line":6,"arrays":{"n":"47"},"vars":{"n":47},"note":"Drop the last digit: n = 47. The loop checks n &gt; 0 again."},
+{"line":4,"arrays":{"n":"47"},"hi":{"n":[1]},"vars":{"n":47,"digit":7},"note":"47 % 10 = 7: the last digit."},
+{"line":5,"arrays":{"n":"47"},"ok":{"n":[1]},"vars":{"sum":10},"note":"Add it: sum = 10."},
+{"line":6,"arrays":{"n":"4"},"vars":{"n":4},"note":"Drop the last digit: n = 4. The loop checks n &gt; 0 again."},
+{"line":4,"arrays":{"n":"4"},"hi":{"n":[0]},"vars":{"n":4,"digit":4},"note":"4 % 10 = 4: the last digit."},
+{"line":5,"arrays":{"n":"4"},"ok":{"n":[0]},"vars":{"sum":14},"note":"Add it: sum = 14."},
+{"line":6,"arrays":{"n":""},"vars":{"n":0},"note":"n is now 0: every digit has been used, so the while check fails."},
+{"line":8,"vars":{"digit":null},"note":"Return 14. The loop ran once per digit: 4 times."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(d) = O(log n). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n = 0 returns 0 with no special case.</li>
+    <li>Zeros inside the number (505) are added as 0, which is harmless.</li>
+    <li>The largest sum for an int is small (at most 9 × 10 = 90), so no overflow.</li>
+    <li>Follow-up: "Negative input?" Take the absolute value first. In C++, <code>abs(INT_MIN)</code> overflows, so convert to <code>long long</code> before <code>abs</code>.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-reverse-number" data-level="easy" data-pattern="Digit peel + build a number"
+     data-sig="int reverseNumber(int n)">
+<h3>Reverse a Number</h3>
+<p>Given <code>n</code> (0 ≤ n &lt; 10<sup>9</sup>), return the number formed by its digits in reverse order. Leading zeros of the result disappear: 120 reverses to 21, and 1000 to 1. The bound guarantees the reversed number also fits in an <code>int</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[1234],"out":4321,"why":"Read the digits from the right: 4, 3, 2, 1."},
+ {"in":[120],"out":21},
+ {"in":[0],"out":0},
+ {"in":[7],"out":7},
+ {"in":[1000],"out":1},
+ {"in":[900000001],"out":100000009},
+ {"in":[121],"out":121}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function reverseNumber(n) {
+  let rev = 0;
+  while (n > 0) {
+    const digit = n % 10;
+    rev = rev * 10 + digit;
+    n = Math.floor(n / 10);
+  }
+  return rev;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int reverseNumber(int n) {
+        int rev = 0;
+        while (n > 0) {
+            int digit = n % 10;
+            rev = rev * 10 + digit;
+            n /= 10;
+        }
+        return rev;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Peel digits from the right of n. The first digit you peel must become the leftmost digit of the answer.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>To append a digit d on the right of a number r: <code>r = r * 10 + d</code>.</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>Picture two rows. The top row is 1234. Your hand takes the last card from the top row (4) and puts it at the end of the bottom row. Then 3 goes to the end of the bottom row (43), then 2 (432), then 1 (4321). The top row shrinks from the right; the bottom row grows on the right. "Take from the right" is <code>% 10</code> and <code>/ 10</code>. "Put on the right" is <code>rev * 10 + digit</code>: multiplying by 10 shifts every digit one place left and opens an empty slot on the right.</p>
+  <h4>Brute force first</h4>
+  <p>String reverse: <code>Number(String(n).split("").reverse().join(""))</code>. It works, and turning the string back into a number drops the leading zeros for you. The arithmetic version does the same with O(1) space and is what interviewers ask for.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">rev = 0
+while n &gt; 0:
+    digit = n mod 10
+    rev = rev * 10 + digit
+    n = n div 10
+return rev</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 1234" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function reverseNumber(n) {","  let rev = 0;","  while (n > 0) {","    const digit = n % 10;","    rev = rev * 10 + digit;","    n = Math.floor(n / 10);","  }","  return rev;","}"],"steps":[
+{"line":2,"arrays":{"n":"1234","rev":""},"vars":{"n":1234,"rev":0},"note":"Two piles: n gives away its last digit, rev receives it on its right side."},
+{"line":4,"arrays":{"n":"1234"},"hi":{"n":[3]},"vars":{"digit":4},"note":"Take the last digit of 1234: 4."},
+{"line":5,"arrays":{"rev":"4"},"ok":{"rev":[0]},"vars":{"rev":4},"note":"rev × 10 shifts 0 left to make room (0), then + 4 = 4."},
+{"line":6,"arrays":{"n":"123"},"vars":{"n":123},"note":"n = 123: one digit fewer."},
+{"line":4,"arrays":{"n":"123"},"hi":{"n":[2]},"vars":{"digit":3},"note":"Take the last digit of 123: 3."},
+{"line":5,"arrays":{"rev":"43"},"ok":{"rev":[1]},"vars":{"rev":43},"note":"rev × 10 shifts 4 left to make room (40), then + 3 = 43."},
+{"line":6,"arrays":{"n":"12"},"vars":{"n":12},"note":"n = 12: one digit fewer."},
+{"line":4,"arrays":{"n":"12"},"hi":{"n":[1]},"vars":{"digit":2},"note":"Take the last digit of 12: 2."},
+{"line":5,"arrays":{"rev":"432"},"ok":{"rev":[2]},"vars":{"rev":432},"note":"rev × 10 shifts 43 left to make room (430), then + 2 = 432."},
+{"line":6,"arrays":{"n":"1"},"vars":{"n":1},"note":"n = 1: one digit fewer."},
+{"line":4,"arrays":{"n":"1"},"hi":{"n":[0]},"vars":{"digit":1},"note":"Take the last digit of 1: 1."},
+{"line":5,"arrays":{"rev":"4321"},"ok":{"rev":[3]},"vars":{"rev":4321},"note":"rev × 10 shifts 432 left to make room (4320), then + 1 = 4321."},
+{"line":6,"arrays":{"n":""},"vars":{"n":0},"note":"n = 0: all digits moved."},
+{"line":8,"vars":{"digit":null},"note":"Return 4321."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(d) = O(log n). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Trailing zeros (120): the first step gives rev = 0 × 10 + 0 = 0, so they vanish automatically.</li>
+    <li>n = 0: loop skipped, return 0.</li>
+    <li>Follow-up (LeetCode 7, Reverse Integer): any 32-bit int including negatives, and return 0 if the reverse overflows. Use the sign separately, build rev in a <code>long long</code> (or check <code>rev &gt; (INT_MAX - digit) / 10</code> before multiplying), and return 0 when it exceeds the int range.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-palindrome-number" data-level="easy" data-pattern="Reverse and compare"
+     data-sig="bool isPalindrome(int x)">
+<h3>Palindrome Number <small class="dim">(LeetCode 9)</small></h3>
+<p>Given a 32-bit integer <code>x</code>, return <code>true</code> if it reads the same from left to right as from right to left, otherwise <code>false</code>. Negative numbers are never palindromes (the minus sign is only on the left). Do not convert to a string.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[121],"out":true,"why":"Reversed, 121 is still 121."},
+ {"in":[-121],"out":false},
+ {"in":[10],"out":false},
+ {"in":[0],"out":true},
+ {"in":[7],"out":true},
+ {"in":[12321],"out":true},
+ {"in":[123],"out":false},
+ {"in":[2147483647],"out":false},
+ {"in":[1000000001],"out":true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function isPalindrome(x) {
+  if (x < 0) return false;
+  const original = x;
+  let rev = 0;
+  while (x > 0) {
+    rev = rev * 10 + (x % 10);
+    x = Math.floor(x / 10);
+  }
+  return rev === original;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool isPalindrome(int x) {
+        if (x < 0) return false;
+        int original = x;
+        long long rev = 0;   // the reverse of a big int may not fit in int
+        while (x > 0) {
+            rev = rev * 10 + (x % 10);
+            x /= 10;
+        }
+        return rev == original;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>You already know how to reverse a number. What do you compare the reverse with?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>The loop destroys x. Save a copy first. In C++, can the reverse of a big int overflow?</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>On paper you would write 121 backwards (121) and compare with the original. That is two known moves: reverse a number (previous problem) and compare. One trap that only appears in code: the reversing loop eats x until it is 0, so by the time you compare, the original is gone. On paper you still see it on the page; in code you must copy it first. Another check before any loop: a negative number has "-" on the left and nothing on the right, so return false straight away.</p>
+  <h4>Brute force first</h4>
+  <p>Convert to a string and compare it with its reverse, or use two indexes moving inward. O(d) time, O(d) space. The statement forbids strings, so reverse arithmetically.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">if x &lt; 0: return false
+original = x
+rev = 0
+while x &gt; 0:
+    rev = rev * 10 + (x mod 10)
+    x = x div 10
+return rev == original</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: x = 121" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function isPalindrome(x) {","  if (x < 0) return false;","  const original = x;","  let rev = 0;","  while (x > 0) {","    rev = rev * 10 + (x % 10);","    x = Math.floor(x / 10);","  }","  return rev === original;","}"],"steps":[
+{"line":2,"vars":{"x":121},"note":"121 is not negative. (A minus sign can never read the same from the right, so negatives are false at once.)"},
+{"line":[3,4],"arrays":{"x":"121"},"vars":{"original":121,"rev":0},"note":"Keep a copy: the loop destroys x, but we need the original value at the end."},
+{"line":6,"arrays":{"x":"121","rev":"1"},"hi":{"x":[2]},"vars":{"rev":1},"note":"rev = 0 × 10 + 1 = 1."},
+{"line":7,"arrays":{"x":"12"},"vars":{"x":12},"note":"x = 12."},
+{"line":6,"arrays":{"x":"12","rev":"12"},"hi":{"x":[1]},"vars":{"rev":12},"note":"rev = 1 × 10 + 2 = 12."},
+{"line":7,"arrays":{"x":"1"},"vars":{"x":1},"note":"x = 1."},
+{"line":6,"arrays":{"x":"1","rev":"121"},"hi":{"x":[0]},"vars":{"rev":121},"note":"rev = 12 × 10 + 1 = 121."},
+{"line":7,"arrays":{"x":""},"vars":{"x":0},"note":"x = 0."},
+{"line":9,"vars":{},"note":"rev (121) === original (121): return true."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(d) = O(log x). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Negative: false at once. 0 and single digits: true.</li>
+    <li>Trailing zero (10): reverse is 1, not equal, false. Correct, because "01" is not how 10 is written.</li>
+    <li>Overflow: the reverse of 2,147,483,647 is 7,463,847,412, which does not fit in an <code>int</code>, so C++ uses <code>long long rev</code>. (It is not a palindrome anyway, but the comparison must not be garbage.)</li>
+    <li>Follow-up: reverse only half of the number. Stop when the reversed half is ≥ the remaining x; then compare <code>x === rev</code> or <code>x === Math.floor(rev / 10)</code> (odd length). This avoids overflow entirely and does half the work. Special case: numbers ending in 0 (except 0) are false.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-armstrong-number" data-level="easy" data-pattern="Two digit passes + nested power loop"
+     data-sig="bool isArmstrong(int n)">
+<h3>Armstrong Number</h3>
+<p>A number with k digits is an Armstrong number if the sum of each of its digits raised to the power k equals the number itself. For example 153 has 3 digits and 1<sup>3</sup> + 5<sup>3</sup> + 3<sup>3</sup> = 153. Given <code>n</code> (0 ≤ n &lt; 10<sup>9</sup>), return whether it is an Armstrong number. Every single-digit number (including 0) is one.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[153],"out":true,"why":"153 has 3 digits: 1³ + 5³ + 3³ = 1 + 125 + 27 = 153."},
+ {"in":[123],"out":false},
+ {"in":[0],"out":true},
+ {"in":[9],"out":true},
+ {"in":[10],"out":false},
+ {"in":[370],"out":true},
+ {"in":[9474],"out":true},
+ {"in":[9475],"out":false},
+ {"in":[999999999],"out":false}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function isArmstrong(n) {
+  let k = 0;
+  for (let x = n; x > 0; x = Math.floor(x / 10)) k++;
+  let sum = 0;
+  for (let x = n; x > 0; x = Math.floor(x / 10)) {
+    const d = x % 10;
+    let p = 1;
+    for (let j = 0; j < k; j++) p *= d;
+    sum += p;
+  }
+  return sum === n;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool isArmstrong(int n) {
+        int k = 0;
+        for (int x = n; x > 0; x /= 10) k++;
+        long long sum = 0;   // 10 digits of 9^10 would overflow int
+        for (int x = n; x > 0; x /= 10) {
+            int d = x % 10;
+            long long p = 1;
+            for (int j = 0; j < k; j++) p *= d;
+            sum += p;
+        }
+        return sum == n;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>You need k (the digit count) before you can raise anything to the power k. That is one full pass over the digits first.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Second pass: for each digit d, compute d<sup>k</sup> with a small inner loop (product accumulator), and add it to a sum. In C++, how large can that sum get?</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>On paper for 153 you first glance at it and see "3 digits". That glance is a whole pass in code: you must count the digits first (Count Digits). Then you go digit by digit: 3 cubed is 27, 5 cubed is 125, 1 cubed is 1, adding as you go. "Cube the digit" is itself a tiny repeated multiplication (Power), so it is a loop inside the digit loop. Finally compare the sum with the original number, which means you must not destroy n: walk a copy <code>x</code> instead.</p>
+  <h4>Brute force first</h4>
+  <p>Using <code>String(n)</code> for the digits and <code>**</code> for powers is the quick version. It is correct here; the loop version shows you can compose the three moves you already have: count digits, peel digits, power.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">k = number of digits of n
+sum = 0
+x = n
+while x &gt; 0:
+    d = x mod 10
+    p = d multiplied by itself k times
+    sum = sum + p
+    x = x div 10
+return sum == n</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 153" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function isArmstrong(n) {","  let k = 0;","  for (let x = n; x > 0; x = Math.floor(x / 10)) k++;","  let sum = 0;","  for (let x = n; x > 0; x = Math.floor(x / 10)) {","    const d = x % 10;","    let p = 1;","    for (let j = 0; j < k; j++) p *= d;","    sum += p;","  }","  return sum === n;","}"],"steps":[
+{"line":3,"arrays":{"n":"153"},"vars":{"n":153,"k":3},"note":"First loop only counts digits: k = 3. Each digit will be raised to the power 3."},
+{"line":4,"vars":{"sum":0},"note":"sum is the accumulator for the powered digits."},
+{"line":6,"arrays":{"n":"153"},"hi":{"n":[2]},"vars":{"x":153,"d":3,"p":null},"note":"Last digit of 153 is 3."},
+{"line":8,"vars":{"p":27},"note":"Inner loop multiplies 3 by itself 3 times: 3³ = 27."},
+{"line":9,"vars":{"sum":27},"note":"sum = 27."},
+{"line":6,"arrays":{"n":"15"},"hi":{"n":[1]},"vars":{"x":15,"d":5,"p":null},"note":"Last digit of 15 is 5."},
+{"line":8,"vars":{"p":125},"note":"Inner loop multiplies 5 by itself 3 times: 5³ = 125."},
+{"line":9,"vars":{"sum":152},"note":"sum = 152."},
+{"line":6,"arrays":{"n":"1"},"hi":{"n":[0]},"vars":{"x":1,"d":1,"p":null},"note":"Last digit of 1 is 1."},
+{"line":8,"vars":{"p":1},"note":"Inner loop multiplies 1 by itself 3 times: 1³ = 1."},
+{"line":9,"vars":{"sum":153},"note":"sum = 153."},
+{"line":11,"vars":{"x":null,"d":null,"p":null},"note":"sum (153) === n (153), so return true."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(d<sup>2</sup>) where d is the digit count (each of d digits is raised to the power d by a loop), which is tiny: at most 10 × 10. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n = 0: both loops are skipped, sum = 0 = n, so true.</li>
+    <li>10: 1<sup>2</sup> + 0<sup>2</sup> = 1 ≠ 10, false.</li>
+    <li>C++ overflow: 999,999,999 gives 9 × 9<sup>9</sup> ≈ 3.5 × 10<sup>9</sup>, larger than an int, so <code>sum</code> and <code>p</code> are <code>long long</code>.</li>
+    <li>Follow-up: "Print all Armstrong numbers below 1000." Wrap this in an outer loop: 0–9, 153, 370, 371, 407.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-digital-root" data-level="easy" data-pattern="Nested while: repeat digit sum"
+     data-sig="int digitalRoot(int n)">
+<h3>Digital Root <small class="dim">(LeetCode 258, Add Digits)</small></h3>
+<p>Given <code>n</code> (0 ≤ n ≤ 2<sup>31</sup> − 1), repeatedly replace it with the sum of its digits until only one digit is left, and return that digit. For 38: 3 + 8 = 11, then 1 + 1 = 2, so the answer is 2.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[38],"out":2,"why":"3 + 8 = 11, then 1 + 1 = 2, which is one digit."},
+ {"in":[0],"out":0},
+ {"in":[9],"out":9},
+ {"in":[10],"out":1},
+ {"in":[99999],"out":9},
+ {"in":[2147483647],"out":1},
+ {"in":[18],"out":9}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function digitalRoot(n) {
+  while (n >= 10) {
+    let sum = 0;
+    while (n > 0) {
+      sum += n % 10;
+      n = Math.floor(n / 10);
+    }
+    n = sum;
+  }
+  return n;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int digitalRoot(int n) {
+        while (n >= 10) {
+            int sum = 0;
+            while (n > 0) {
+                sum += n % 10;
+                n /= 10;
+            }
+            n = sum;
+        }
+        return n;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The inner job is Sum of Digits. The outer job is "repeat while there are two or more digits".</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Outer loop: <code>while (n &gt;= 10)</code>. Inside it, a fresh sum = 0, then the digit loop, then <code>n = sum</code>.</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>On paper: write 38, add its digits, write 11 below it, add again, write 2, stop because 2 is a single digit. There are two repeats: the big one ("write a new line while the number has 2+ digits") and the small one inside it ("add up the digits of this line"). Two repeats, one inside the other, means a nested loop. Each new line starts its digit sum from zero, so the sum is reset inside the outer loop.</p>
+  <h4>Brute force first</h4>
+  <p>This loop is the direct simulation. The sum of digits shrinks a number very fast (a 10-digit number becomes at most 90), so only 2 or 3 outer rounds ever happen. Total time is tiny.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">while n &gt;= 10:
+    sum = 0
+    while n &gt; 0:
+        sum = sum + (n mod 10)
+        n = n div 10
+    n = sum
+return n</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 38" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function digitalRoot(n) {","  while (n >= 10) {","    let sum = 0;","    while (n > 0) {","      sum += n % 10;","      n = Math.floor(n / 10);","    }","    n = sum;","  }","  return n;","}"],"steps":[
+{"line":2,"vars":{"n":38},"note":"38 has two digits (≥ 10), so one round of digit summing is needed."},
+{"line":3,"vars":{"sum":0,"round":"start with 38"},"note":"Fresh sum for this round. It must be reset inside the outer loop."},
+{"line":[5,6],"vars":{"n":3,"sum":8},"note":"Add digit 8: sum = 8. n = 3."},
+{"line":[5,6],"vars":{"n":0,"sum":11},"note":"Add digit 3: sum = 11. n = 0."},
+{"line":8,"vars":{"n":11},"note":"n = 11. Still two digits, so the outer loop goes again."},
+{"line":3,"vars":{"sum":0,"round":"start with 11"},"note":"Fresh sum for this round. It must be reset inside the outer loop."},
+{"line":[5,6],"vars":{"n":1,"sum":1},"note":"Add digit 1: sum = 1. n = 1."},
+{"line":[5,6],"vars":{"n":0,"sum":2},"note":"Add digit 1: sum = 2. n = 0."},
+{"line":8,"vars":{"n":2},"note":"n = 2. One digit now: the outer check fails."},
+{"line":10,"vars":{"sum":null,"round":null},"note":"Return 2."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(log n): the first round costs O(digits), and later rounds work on numbers of at most 2 digits. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Single digits (0 to 9): the outer loop never runs.</li>
+    <li>Resetting <code>sum</code> outside the outer loop is a classic bug: the second round would start from the old total.</li>
+    <li>Follow-up: "Do it in O(1)." A number and its digit sum leave the same remainder when divided by 9 (because 10 leaves remainder 1). So the answer is 0 for n = 0, otherwise <code>1 + (n - 1) % 9</code>. For 38: 1 + 37 % 9 = 1 + 1 = 2.</li>
+  </ul>
+</details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Count digits: counter + special case n = 0.</li>
+  <li>Sum of digits: <code>sum += n % 10</code>; no special case.</li>
+  <li>Reverse: <code>rev = rev * 10 + n % 10</code>.</li>
+  <li>Palindrome: copy the original first; negatives are false; long long rev in C++.</li>
+  <li>Armstrong: count digits, then peel with a power loop inside; long long sum.</li>
+  <li>Digital root: nested while with the sum reset inside; O(1) formula 1 + (n − 1) % 9.</li>
+</ul></div>
+
+<h2>Problems 3: divisors and primes</h2>
+
+<p>A <b>divisor</b> of n is a whole number d with <code>n % d === 0</code>. A <b>prime</b> is a whole number greater than 1 whose only divisors are 1 and itself (2, 3, 5, 7, 11…). The big idea of this group: divisors come in <b>pairs</b> d × (n / d), so you only need to search up to √n.</p>
+
+<figure class="fig">
+  <svg viewBox="0 0 640 170" width="640" role="img" aria-label="Divisor pairs of 36 meet at the square root 6">
+    <text class="svg-txt" x="320" y="22" text-anchor="middle">Divisors of 36 come in pairs that meet at √36 = 6</text>
+    <rect class="svg-box" x="20" y="50" width="56" height="40" rx="8"/><text class="svg-txt" x="48" y="75" text-anchor="middle">1</text>
+    <rect class="svg-box" x="90" y="50" width="56" height="40" rx="8"/><text class="svg-txt" x="118" y="75" text-anchor="middle">2</text>
+    <rect class="svg-box" x="160" y="50" width="56" height="40" rx="8"/><text class="svg-txt" x="188" y="75" text-anchor="middle">3</text>
+    <rect class="svg-box" x="230" y="50" width="56" height="40" rx="8"/><text class="svg-txt" x="258" y="75" text-anchor="middle">4</text>
+    <rect class="svg-acc" x="292" y="50" width="56" height="40" rx="8"/><text class="svg-txt" x="320" y="75" text-anchor="middle">6</text>
+    <rect class="svg-ok" x="354" y="50" width="56" height="40" rx="8"/><text class="svg-txt" x="382" y="75" text-anchor="middle">9</text>
+    <rect class="svg-ok" x="424" y="50" width="56" height="40" rx="8"/><text class="svg-txt" x="452" y="75" text-anchor="middle">12</text>
+    <rect class="svg-ok" x="494" y="50" width="56" height="40" rx="8"/><text class="svg-txt" x="522" y="75" text-anchor="middle">18</text>
+    <rect class="svg-ok" x="564" y="50" width="56" height="40" rx="8"/><text class="svg-txt" x="592" y="75" text-anchor="middle">36</text>
+    <path class="svg-line" d="M48 92 Q320 170 592 92"/>
+    <path class="svg-line" d="M118 92 Q320 150 522 92"/>
+    <path class="svg-line" d="M188 92 Q320 132 452 92"/>
+    <path class="svg-line" d="M258 92 Q320 114 382 92"/>
+    <text class="svg-dim" x="150" y="160" text-anchor="middle">search only these (≤ 6)</text>
+    <text class="svg-dim" x="490" y="160" text-anchor="middle">partners come for free (36 / d)</text>
+  </svg>
+  <figcaption>Each small divisor d has a partner 36 / d. Testing d up to 6 finds all nine divisors.</figcaption>
+</figure>
+
+<div class="problem" data-id="logic-is-prime" data-level="easy" data-pattern="Flag / early exit, loop to √n"
+     data-sig="bool isPrime(int n)">
+<h3>Is Prime</h3>
+<p>Given a 32-bit integer <code>n</code>, return <code>true</code> if it is prime. Numbers below 2 (including 0, 1 and negatives) are not prime. n can be as large as 2<sup>31</sup> − 1, so testing every number below n is too slow.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[29],"out":true,"why":"29 has no divisor between 2 and 5 (5 × 5 = 25 ≤ 29 &lt; 36 = 6 × 6)."},
+ {"in":[91],"out":false},
+ {"in":[1],"out":false},
+ {"in":[0],"out":false},
+ {"in":[2],"out":true},
+ {"in":[4],"out":false},
+ {"in":[97],"out":true},
+ {"in":[2147483647],"out":true},
+ {"in":[-7],"out":false},
+ {"in":[49],"out":false}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function isPrime(n) {
+  if (n < 2) return false;
+  for (let i = 2; i * i <= n; i++) {
+    if (n % i === 0) return false;
+  }
+  return true;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool isPrime(int n) {
+        if (n < 2) return false;
+        for (long long i = 2; i * i <= n; i++) {   // long long: i * i must not overflow
+            if (n % i == 0) return false;
+        }
+        return true;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>One divisor between 2 and n − 1 proves "not prime". So this is a search with an early exit.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>If n = a × b with a ≤ b, then a ≤ √n. Loop while <code>i * i &lt;= n</code>. Does 49 work with your bound?</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>To check 29 by hand you try dividing: by 2? no. By 3? no. By 5? no. And then you stop, because 6 × 6 = 36 is already more than 29: if 29 had a divisor bigger than 5, its partner would be smaller than 6 and you would already have found it. So the hand moves are: try each candidate i from 2 upward, stop with "not prime" the moment one divides, and if you pass √n with no divisor, say "prime". That is a search with early exit, and the "prime" answer goes after the loop.</p>
+  <h4>Brute force first</h4>
+  <p>Try every i from 2 to n − 1: O(n). For n = 2,147,483,647 (which is prime) that is two billion divisions, seconds of work. The √n bound cuts it to about 46,000.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">if n &lt; 2: return false
+i = 2
+while i * i &lt;= n:
+    if n mod i == 0: return false     # found a divisor
+    i = i + 1
+return true                            # no divisor up to √n</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 29" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function isPrime(n) {","  if (n < 2) return false;","  for (let i = 2; i * i <= n; i++) {","    if (n % i === 0) return false;","  }","  return true;","}"],"steps":[
+{"line":2,"vars":{"n":29},"note":"29 ≥ 2, so it might be prime. Now hunt for a divisor."},
+{"line":[3,4],"vars":{"i":2,"i * i":4,"n % i":1},"note":"2 × 2 = 4 ≤ 29, so test 2: 29 % 2 = 1. Not a divisor, keep going."},
+{"line":[3,4],"vars":{"i":3,"i * i":9,"n % i":2},"note":"3 × 3 = 9 ≤ 29, so test 3: 29 % 3 = 2. Not a divisor, keep going."},
+{"line":[3,4],"vars":{"i":4,"i * i":16,"n % i":1},"note":"4 × 4 = 16 ≤ 29, so test 4: 29 % 4 = 1. Not a divisor, keep going."},
+{"line":[3,4],"vars":{"i":5,"i * i":25,"n % i":4},"note":"5 × 5 = 25 ≤ 29, so test 5: 29 % 5 = 4. Not a divisor, keep going."},
+{"line":3,"bad":{},"vars":{"i":6,"i * i":36,"n % i":null},"note":"6 × 6 = 36 &gt; 29. Stop: if 29 had a divisor bigger than 5, its partner would be smaller than 6 and we would already have found it."},
+{"line":6,"vars":{},"note":"No divisor found, return true. Only 4 tests instead of 27."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(√n), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>0, 1, negatives: false before the loop.</li>
+    <li>2 and 3: the loop does not run (2 × 2 &gt; 3), return true.</li>
+    <li>Perfect squares (49): the <code>=</code> in <code>i * i &lt;= n</code> is what catches 7.</li>
+    <li>C++: <code>i * i</code> overflows an int near 2<sup>31</sup>, so i is <code>long long</code>.</li>
+    <li>Follow-up: test 2 separately, then only odd i (3, 5, 7…). Half the work, same Big-O.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-all-divisors" data-level="easy" data-pattern="Divisor pairs up to √n"
+     data-sig="vector&lt;int&gt; allDivisors(int n)">
+<h3>All Divisors</h3>
+<p>Given <code>n</code> (1 ≤ n ≤ 10<sup>9</sup>), return every positive divisor of n in increasing order. For 12: <code>[1, 2, 3, 4, 6, 12]</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[36],"out":[1,2,3,4,6,9,12,18,36],"why":"36 = 1 × 36 = 2 × 18 = 3 × 12 = 4 × 9 = 6 × 6."},
+ {"in":[13],"out":[1,13]},
+ {"in":[1],"out":[1]},
+ {"in":[12],"out":[1,2,3,4,6,12]},
+ {"in":[2],"out":[1,2]},
+ {"in":[100],"out":[1,2,4,5,10,20,25,50,100]},
+ {"in":[97],"out":[1,97]},
+ {"in":[1000000],"out":[1,2,4,5,8,10,16,20,25,32,40,50,64,80,100,125,160,200,250,320,400,500,625,800,1000,1250,1600,2000,2500,3125,4000,5000,6250,8000,10000,12500,15625,20000,25000,31250,40000,50000,62500,100000,125000,200000,250000,500000,1000000]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function allDivisors(n) {
+  const small = [], large = [];
+  for (let i = 1; i * i <= n; i++) {
+    if (n % i === 0) {
+      small.push(i);
+      if (i !== n / i) large.push(n / i);
+    }
+  }
+  return small.concat(large.reverse());
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> allDivisors(int n) {
+        vector<int> small, large;
+        for (long long i = 1; i * i <= n; i++) {
+            if (n % i == 0) {
+                small.push_back(i);
+                if (i != n / i) large.push_back(n / i);
+            }
+        }
+        reverse(large.begin(), large.end());
+        for (int d : large) small.push_back(d);
+        return small;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The easy version loops 1 to n. For n = 10<sup>9</sup> that is too slow. Use the pairs picture above.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>For each i ≤ √n that divides n, both i and n / i are divisors. Keep them in two lists so the final order is sorted. What if i = n / i?</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>Finding the divisors of 36 by hand, people write pairs: 1 × 36, 2 × 18, 3 × 12, 4 × 9, 6 × 6, and then stop, because the next pair would just repeat in the other order. The left column is already increasing (1, 2, 3, 4, 6) and the right column is decreasing (36, 18, 12, 9). Read the left column top-down, then the right column bottom-up, and you have them sorted. One care point: 6 × 6 is a pair with itself, so write 6 only once.</p>
+  <h4>Brute force first</h4>
+  <p>Loop d from 1 to n and keep those with <code>n % d === 0</code>. Already sorted, very simple, O(n): fine up to about 10<sup>7</sup>, too slow for 10<sup>9</sup>.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">small = [], large = []
+i = 1
+while i * i &lt;= n:
+    if n mod i == 0:
+        add i to small
+        if i != n / i: add n / i to large
+    i = i + 1
+return small followed by large reversed</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 36" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function allDivisors(n) {","  const small = [], large = [];","  for (let i = 1; i * i <= n; i++) {","    if (n % i === 0) {","      small.push(i);","      if (i !== n / i) large.push(n / i);","    }","  }","  return small.concat(large.reverse());","}"],"steps":[
+{"line":2,"arrays":{"small":[],"large":[]},"vars":{"n":36},"note":"Divisors come in pairs i × (n / i). Collect the small one and its big partner in separate lists."},
+{"line":[4,5,6],"arrays":{"small":[1],"large":[36]},"ok":{"small":[0]},"vars":{"i":1,"n / i":36},"note":"36 % 1 = 0: add 1 to small and its partner 36 to large."},
+{"line":[4,5,6],"arrays":{"small":[1,2],"large":[36,18]},"ok":{"small":[1]},"vars":{"i":2,"n / i":18},"note":"36 % 2 = 0: add 2 to small and its partner 18 to large."},
+{"line":[4,5,6],"arrays":{"small":[1,2,3],"large":[36,18,12]},"ok":{"small":[2]},"vars":{"i":3,"n / i":12},"note":"36 % 3 = 0: add 3 to small and its partner 12 to large."},
+{"line":[4,5,6],"arrays":{"small":[1,2,3,4],"large":[36,18,12,9]},"ok":{"small":[3]},"vars":{"i":4,"n / i":9},"note":"36 % 4 = 0: add 4 to small and its partner 9 to large."},
+{"line":4,"vars":{"i":5,"n / i":null},"note":"36 % 5 = 1: not a divisor."},
+{"line":[4,5,6],"arrays":{"small":[1,2,3,4,6],"large":[36,18,12,9]},"ok":{"small":[4]},"vars":{"i":6,"n / i":6},"note":"36 % 6 = 0, and 6 × 6 = 36: the partner is itself. Add it once only."},
+{"line":3,"vars":{"i":7},"note":"7 × 7 = 49 &gt; 36: done after only 6 tests."},
+{"line":9,"arrays":{"result":[1,2,3,4,6,9,12,18,36]},"vars":{},"note":"large is in descending order, so reverse it and glue it after small. The result is sorted."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(√n) for the loop plus O(number of divisors) to build the result. Space O(number of divisors), which is small (at most 1,344 for n ≤ 10<sup>9</sup>).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n = 1: i = 1 is its own partner; return [1].</li>
+    <li>Primes: only [1, n].</li>
+    <li>Perfect squares: the <code>i !== n / i</code> check prevents a duplicate.</li>
+    <li>Follow-up: "Return the number of divisors only." Count 2 per pair and 1 for the square root; no lists needed.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-perfect-number" data-level="easy" data-pattern="Divisor pairs + sum accumulator"
+     data-sig="bool isPerfect(int n)">
+<h3>Perfect Number <small class="dim">(LeetCode 507)</small></h3>
+<p>A perfect number equals the sum of its <b>proper</b> divisors (all positive divisors except the number itself). 28 = 1 + 2 + 4 + 7 + 14. Given <code>n</code> (1 ≤ n ≤ 10<sup>8</sup>), return whether it is perfect. 1 is not perfect (its only proper divisor sum is 0).</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[28],"out":true,"why":"Proper divisors of 28 are 1, 2, 4, 7, 14, and they add up to 28."},
+ {"in":[12],"out":false},
+ {"in":[1],"out":false},
+ {"in":[6],"out":true},
+ {"in":[496],"out":true},
+ {"in":[8128],"out":true},
+ {"in":[2],"out":false},
+ {"in":[16],"out":false},
+ {"in":[33550336],"out":true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function isPerfect(n) {
+  if (n < 2) return false;
+  let sum = 1;
+  for (let i = 2; i * i <= n; i++) {
+    if (n % i === 0) {
+      sum += i;
+      const pair = n / i;
+      if (pair !== i) sum += pair;
+    }
+  }
+  return sum === n;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool isPerfect(int n) {
+        if (n < 2) return false;
+        long long sum = 1;
+        for (long long i = 2; i * i <= n; i++) {
+            if (n % i == 0) {
+                sum += i;
+                long long pair = n / i;
+                if (pair != i) sum += pair;
+            }
+        }
+        return sum == n;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>You need the sum of divisors, not the list. Combine the divisor-pair loop with a sum accumulator.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Start sum at 1 (for n ≥ 2), loop i from 2 while i × i ≤ n, add i and n / i (once if they are equal). Never add n itself.</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>By hand you list the divisor pairs of 28 (1 × 28, 2 × 14, 4 × 7), cross out 28 itself because it is not "proper", and add the rest: 1 + 2 + 14 + 4 + 7 = 28. So: the pair search from the previous problem, but instead of storing divisors you add them to a running sum. Starting at i = 2 skips the pair (1, n), and starting the sum at 1 puts back the 1 while leaving n out.</p>
+  <h4>Brute force first</h4>
+  <p>Loop d from 1 to n − 1 and add every divisor: O(n), which is 10<sup>8</sup> operations at the upper bound. Too slow for a timed judge; √n is 10<sup>4</sup>.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">if n &lt; 2: return false
+sum = 1
+for i from 2 while i * i &lt;= n:
+    if n mod i == 0:
+        sum = sum + i
+        if n / i != i: sum = sum + n / i
+return sum == n</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 28" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function isPerfect(n) {","  if (n < 2) return false;","  let sum = 1;","  for (let i = 2; i * i <= n; i++) {","    if (n % i === 0) {","      sum += i;","      const pair = n / i;","      if (pair !== i) sum += pair;","    }","  }","  return sum === n;","}"],"steps":[
+{"line":3,"vars":{"n":28,"sum":1},"note":"1 divides every n ≥ 2, so start sum at 1. Do not add n itself: only proper divisors count."},
+{"line":[5,6,7,8],"ok":{},"vars":{"i":2,"pair":14,"sum":17},"note":"28 % 2 = 0: 2 is a divisor, and so is its partner 28 / 2 = 14. Add both: sum = 17."},
+{"line":5,"vars":{"i":3,"pair":null},"note":"28 % 3 = 1: not a divisor."},
+{"line":[5,6,7,8],"ok":{},"vars":{"i":4,"pair":7,"sum":28},"note":"28 % 4 = 0: 4 is a divisor, and so is its partner 28 / 4 = 7. Add both: sum = 28."},
+{"line":5,"vars":{"i":5,"pair":null},"note":"28 % 5 = 3: not a divisor."},
+{"line":4,"vars":{"i":6},"note":"6 × 6 = 36 &gt; 28: every divisor above √28 was already added as a partner."},
+{"line":11,"vars":{},"note":"sum = 28 === 28: return true."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(√n), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n = 1: handled first (false). Without it, sum would start at 1 and wrongly equal n.</li>
+    <li>Perfect squares like 16: add 4 only once (1 + 2 + 8 + 4 = 15, not perfect).</li>
+    <li>The known perfect numbers up to 10<sup>8</sup> are 6, 28, 496, 8128 and 33,550,336.</li>
+    <li>Follow-up: "Classify as deficient, perfect or abundant" (sum &lt;, =, &gt; n). Same loop, a three-way ladder at the end.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-count-primes" data-level="medium" data-pattern="Nested loop with a flag"
+     data-sig="int countPrimesUpTo(int n)">
+<h3>Count Primes up to N</h3>
+<p>Given <code>n</code> (0 ≤ n ≤ 10,000), return how many primes are less than or equal to n. Use a simple loop with a prime test for each number. (LeetCode 204 is a harder variant: it counts primes strictly less than n, for n up to 5 × 10<sup>6</sup>, which needs the sieve in the follow-up.)</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[10],"out":4,"why":"The primes up to 10 are 2, 3, 5, 7."},
+ {"in":[1],"out":0},
+ {"in":[0],"out":0},
+ {"in":[2],"out":1},
+ {"in":[3],"out":2},
+ {"in":[30],"out":10},
+ {"in":[100],"out":25},
+ {"in":[10000],"out":1229}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function countPrimesUpTo(n) {
+  let count = 0;
+  for (let x = 2; x <= n; x++) {
+    let prime = true;
+    for (let i = 2; i * i <= x; i++) {
+      if (x % i === 0) { prime = false; break; }
+    }
+    if (prime) count++;
+  }
+  return count;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int countPrimesUpTo(int n) {
+        int count = 0;
+        for (int x = 2; x <= n; x++) {
+            bool prime = true;
+            for (int i = 2; i * i <= x; i++) {
+                if (x % i == 0) { prime = false; break; }
+            }
+            if (prime) count++;
+        }
+        return count;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Outer loop: every candidate x from 2 to n. Inner job: is x prime? Outer accumulator: a count.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Inside the outer loop you cannot <code>return</code> from the prime test, so use a flag <code>prime = true</code> that the inner loop may set to false and <code>break</code>. Where must the flag be reset?</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>By hand you would write 2 to 10 and check each: "2 prime, tick. 3 prime, tick. 4: divisible by 2, no tick…", counting the ticks. So two repeats: the outer one walks the candidates, and for each candidate the inner one is the Is Prime check from before. The inner check needs a yes/no answer that the outer loop reads: a flag. Each candidate starts innocent ("prime until proven otherwise"), so the flag is set to true at the start of every outer pass, not once before the loops.</p>
+  <h4>Brute force first</h4>
+  <p>Testing every divisor from 2 to x − 1 gives O(n<sup>2</sup>): 10<sup>8</sup> for n = 10<sup>4</sup>, slow. Using the √x bound gives O(n√n) ≈ 10<sup>6</sup>, comfortable for this limit.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">count = 0
+for x from 2 to n:
+    prime = true
+    for i from 2 while i * i &lt;= x:
+        if x mod i == 0:
+            prime = false
+            stop the inner loop
+    if prime: count = count + 1
+return count</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 10" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function countPrimesUpTo(n) {","  let count = 0;","  for (let x = 2; x <= n; x++) {","    let prime = true;","    for (let i = 2; i * i <= x; i++) {","      if (x % i === 0) { prime = false; break; }","    }","    if (prime) count++;","  }","  return count;","}"],"steps":[
+{"line":2,"arrays":{"primes":[]},"vars":{"n":10,"count":0},"note":"Outer loop: each candidate x. Inner loop: the isPrime check with a flag."},
+{"line":[4,8],"arrays":{"primes":[2]},"ok":{"primes":[0]},"vars":{"x":2,"prime":true,"count":1},"note":"x = 2: the inner loop does not even run (2 × 2 &gt; 2), the flag stays true, count = 1."},
+{"line":[4,8],"arrays":{"primes":[2,3]},"ok":{"primes":[1]},"vars":{"x":3,"prime":true,"count":2},"note":"x = 3: the inner loop does not even run (2 × 2 &gt; 3), the flag stays true, count = 2."},
+{"line":[6],"arrays":{"primes":[2,3]},"ok":{},"vars":{"x":4,"prime":false,"count":2},"note":"x = 4: 4 % 2 = 0, flag = false and break. No need to test more."},
+{"line":[4,8],"arrays":{"primes":[2,3,5]},"ok":{"primes":[2]},"vars":{"x":5,"prime":true,"count":3},"note":"x = 5: no i with i × i ≤ 5 divides it, flag stays true, count = 3."},
+{"line":[6],"arrays":{"primes":[2,3,5]},"ok":{},"vars":{"x":6,"prime":false,"count":3},"note":"x = 6: 6 % 2 = 0, flag = false and break. No need to test more."},
+{"line":[4,8],"arrays":{"primes":[2,3,5,7]},"ok":{"primes":[3]},"vars":{"x":7,"prime":true,"count":4},"note":"x = 7: no i with i × i ≤ 7 divides it, flag stays true, count = 4."},
+{"line":[6],"arrays":{"primes":[2,3,5,7]},"ok":{},"vars":{"x":8,"prime":false,"count":4},"note":"x = 8: 8 % 2 = 0, flag = false and break. No need to test more."},
+{"line":[6],"arrays":{"primes":[2,3,5,7]},"ok":{},"vars":{"x":9,"prime":false,"count":4},"note":"x = 9: 9 % 3 = 0, flag = false and break. No need to test more."},
+{"line":[6],"arrays":{"primes":[2,3,5,7]},"ok":{},"vars":{"x":10,"prime":false,"count":4},"note":"x = 10: 10 % 2 = 0, flag = false and break. No need to test more."},
+{"line":10,"vars":{"x":null,"prime":null},"note":"Return 4. The flag is reset to true at the start of every x, inside the outer loop."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(n√n) in the worst case (primes need the full inner loop; most composites exit early). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n &lt; 2: the outer loop never runs, return 0.</li>
+    <li>Flag declared outside the outer loop: once a composite sets it to false, every later number looks composite. The count would stop at 2 or so.</li>
+    <li>Follow-up: "n up to 10<sup>7</sup>." Use the Sieve of Eratosthenes: an array <code>isComposite</code>; for each prime p from 2 while p × p ≤ n, mark p × p, p × p + p, … as composite. Time O(n log log n), space O(n).</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-gcd-lcm" data-level="easy" data-pattern="Euclid: while loop with remainder"
+     data-sig="vector&lt;int&gt; gcdLcm(int a, int b)">
+<h3>GCD and LCM</h3>
+<p>Given two positive integers <code>a</code> and <code>b</code> (1 ≤ a, b ≤ 10<sup>5</sup>), return <code>[gcd, lcm]</code>: the greatest common divisor (largest number dividing both) and the least common multiple (smallest positive number both divide). The tests keep the LCM within the <code>int</code> range.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[12,18],"out":[6,36],"why":"The biggest number dividing both is 6. The smallest number both divide is 36."},
+ {"in":[7,13],"out":[1,91]},
+ {"in":[5,5],"out":[5,5]},
+ {"in":[1,9],"out":[1,9]},
+ {"in":[100,75],"out":[25,300]},
+ {"in":[17,51],"out":[17,51]},
+ {"in":[48,180],"out":[12,720]},
+ {"in":[30000,45000],"out":[15000,90000]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function gcdLcm(a, b) {
+  let x = a, y = b;
+  while (y !== 0) {
+    const r = x % y;
+    x = y;
+    y = r;
+  }
+  const gcd = x;
+  const lcm = (a / gcd) * b;
+  return [gcd, lcm];
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> gcdLcm(int a, int b) {
+        int x = a, y = b;
+        while (y != 0) {
+            int r = x % y;
+            x = y;
+            y = r;
+        }
+        int gcd = x;
+        int lcm = (a / gcd) * b;   // divide first so the product stays small
+        return {gcd, lcm};
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Euclid's rule: gcd(x, y) = gcd(y, x % y), and gcd(x, 0) = x.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Once you have the gcd: gcd × lcm = a × b. Divide before multiplying to keep the numbers small.</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>The school method lists the divisors of 12 and of 18 and picks the largest shared one (6). That works but is slow for big numbers. Euclid's idea is a different "small step": any number that divides both 18 and 12 also divides their difference, and so it divides 18 % 12 = 6. So the pair (12, 18) can be replaced by the smaller pair (18, 12), then (12, 6), then (6, 0), and the GCD never changes. When the second number reaches 0, the first one is the answer. On paper it is a little table with two columns, shifting left each row; that is a while loop with a stop condition "second number is 0".</p>
+  <p>For the LCM, picture 12 = 6 × 2 and 18 = 6 × 3. The LCM needs the shared 6 once, plus the 2 and the 3: 6 × 2 × 3 = 36, which is (a / gcd) × b.</p>
+  <h4>Brute force first</h4>
+  <p>Try every d from min(a, b) down to 1 and return the first that divides both: O(min(a, b)). For the LCM, try multiples of a until one is divisible by b: up to O(b). Euclid is O(log min(a, b)).</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">x = a, y = b
+while y != 0:
+    r = x mod y
+    x = y
+    y = r
+gcd = x
+lcm = (a / gcd) * b
+return [gcd, lcm]</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: a = 12, b = 18" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function gcdLcm(a, b) {","  let x = a, y = b;","  while (y !== 0) {","    const r = x % y;","    x = y;","    y = r;","  }","  const gcd = x;","  const lcm = (a / gcd) * b;","  return [gcd, lcm];","}"],"steps":[
+{"line":2,"vars":{"a":12,"b":18,"x":12,"y":18},"note":"Copy a and b into x and y. We still need the original a and b for the LCM."},
+{"line":4,"vars":{"r":12},"note":"r = 12 % 18 = 12. Any number dividing both 12 and 18 also divides 12."},
+{"line":[5,6],"vars":{"x":18,"y":12},"note":"Shift: x = 18, y = 12. Same GCD, smaller numbers."},
+{"line":4,"vars":{"r":6},"note":"r = 18 % 12 = 6. Any number dividing both 18 and 12 also divides 6."},
+{"line":[5,6],"vars":{"x":12,"y":6},"note":"Shift: x = 12, y = 6. Same GCD, smaller numbers."},
+{"line":4,"vars":{"r":0},"note":"r = 12 % 6 = 0. Any number dividing both 12 and 6 also divides 0."},
+{"line":[5,6],"vars":{"x":6,"y":0},"note":"Shift: x = 6, y = 0. y is 0, so the loop ends."},
+{"line":8,"vars":{"gcd":6},"note":"gcd = x = 6."},
+{"line":9,"vars":{"lcm":36},"note":"lcm = (12 / 6) × 18 = 2 × 18 = 36. Dividing first keeps the numbers small."},
+{"line":10,"vars":{},"note":"Return [6, 36]."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(log min(a, b)): the remainder at least halves every two steps. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>a = b: gcd = a, lcm = a.</li>
+    <li>a &lt; b: the first pass swaps them automatically (12 % 18 = 12, so x, y become 18, 12).</li>
+    <li>One divides the other (17, 51): gcd is the smaller, lcm the larger.</li>
+    <li>Overflow: <code>a * b / gcd</code> can overflow even when the LCM fits. <code>(a / gcd) * b</code> is safe because a / gcd is exact.</li>
+    <li>Follow-up: "GCD of a whole array." Fold it: g = gcd(g, x) for each x, starting from the first element.</li>
+  </ul>
+</details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Divisors pair up as d × (n / d); search d up to √n with <code>i * i &lt;= n</code>.</li>
+  <li>Is Prime: n &lt; 2 false; first divisor returns false; true after the loop.</li>
+  <li>All Divisors: small list + reversed large list; skip the duplicate square root.</li>
+  <li>Perfect: sum starts at 1, loop from 2, never add n.</li>
+  <li>Count Primes: flag reset inside the outer loop; sieve for big n.</li>
+  <li>GCD: <code>while (y) { r = x % y; x = y; y = r; }</code>. LCM = (a / gcd) × b.</li>
+</ul></div>
+
+<h2>Problems 4: sequences and number bases</h2>
+
+<p>The last group uses loops whose state is more than one number: the last two Fibonacci values, a number that jumps up and down, a value being built bit by bit. The skill is to decide exactly which values you must carry from one pass to the next.</p>
+
+<div class="problem" data-id="logic-nth-fibonacci" data-level="easy" data-pattern="Rolling two variables"
+     data-sig="long long nthFibonacci(int n)">
+<h3>Nth Fibonacci <small class="dim">(LeetCode 509, larger n)</small></h3>
+<p>The Fibonacci sequence is F(0) = 0, F(1) = 1, and every later value is the sum of the two before it: 0, 1, 1, 2, 3, 5, 8, 13… Given <code>n</code> (0 ≤ n ≤ 70), return F(n). F(70) ≈ 1.9 × 10<sup>14</sup>, so C++ needs <code>long long</code>; it is still exact in JavaScript numbers.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[6],"out":8,"why":"0, 1, 1, 2, 3, 5, 8: the value at position 6 is 8."},
+ {"in":[0],"out":0},
+ {"in":[1],"out":1},
+ {"in":[2],"out":1},
+ {"in":[10],"out":55},
+ {"in":[47],"out":2971215073},
+ {"in":[70],"out":190392490709135}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function nthFibonacci(n) {
+  if (n < 2) return n;
+  let prev = 0, curr = 1;
+  for (let i = 2; i <= n; i++) {
+    const next = prev + curr;
+    prev = curr;
+    curr = next;
+  }
+  return curr;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    long long nthFibonacci(int n) {
+        if (n < 2) return n;
+        long long prev = 0, curr = 1;
+        for (int i = 2; i <= n; i++) {
+            long long next = prev + curr;
+            prev = curr;
+            curr = next;
+        }
+        return curr;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>To make the next value you only need the last two. You do not need the whole list.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep <code>prev</code> and <code>curr</code>. Each pass: next = prev + curr, then shift both one step forward. Careful with the order of the two assignments.</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>Writing the sequence by hand, you look at the last two numbers, add them, write the result, and then your eyes slide one place to the right. You never look further back. So you only need two variables, the "last two", and a counter that says which position you have reached. The slide is the delicate part: the old <code>curr</code> becomes the new <code>prev</code>, and the sum becomes the new <code>curr</code>. If you overwrite <code>curr</code> first, the old value is lost, which is why a temporary <code>next</code> is used.</p>
+  <h4>Brute force first</h4>
+  <p>The textbook recursion <code>fib(n) = fib(n - 1) + fib(n - 2)</code> recomputes the same values again and again: about 1.6<sup>n</sup> calls. For n = 70 that is around 10<sup>14</sup> calls, which would never finish. Storing all values in an array is O(n) time and O(n) space; the two-variable loop is O(n) time and O(1) space.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">if n &lt; 2: return n
+prev = 0, curr = 1
+for i from 2 to n:
+    next = prev + curr
+    prev = curr
+    curr = next
+return curr</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 6" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function nthFibonacci(n) {","  if (n < 2) return n;","  let prev = 0, curr = 1;","  for (let i = 2; i <= n; i++) {","    const next = prev + curr;","    prev = curr;","    curr = next;","  }","  return curr;","}"],"steps":[
+{"line":2,"vars":{"n":6},"note":"n = 6 is not 0 or 1, so we must build up to it."},
+{"line":3,"arrays":{"seen":[0,1]},"ok":{"seen":[0,1]},"vars":{"prev":0,"curr":1},"note":"Keep only the last two values. They are all we need to make the next one."},
+{"line":5,"arrays":{"seen":[0,1,1]},"hi":{"seen":[0,1]},"ok":{"seen":[2]},"vars":{"i":2,"next":1},"note":"F(2) = 0 + 1 = 1."},
+{"line":[6,7],"arrays":{"seen":[0,1,1]},"hi":{"seen":[1,2]},"vars":{"prev":1,"curr":1},"note":"Slide the window: prev = 1, curr = 1. Order matters: copy curr into prev before overwriting curr."},
+{"line":5,"arrays":{"seen":[0,1,1,2]},"hi":{"seen":[1,2]},"ok":{"seen":[3]},"vars":{"i":3,"next":2},"note":"F(3) = 1 + 1 = 2."},
+{"line":[6,7],"arrays":{"seen":[0,1,1,2]},"hi":{"seen":[2,3]},"vars":{"prev":1,"curr":2},"note":"Slide the window: prev = 1, curr = 2. Order matters: copy curr into prev before overwriting curr."},
+{"line":5,"arrays":{"seen":[0,1,1,2,3]},"hi":{"seen":[2,3]},"ok":{"seen":[4]},"vars":{"i":4,"next":3},"note":"F(4) = 1 + 2 = 3."},
+{"line":[6,7],"arrays":{"seen":[0,1,1,2,3]},"hi":{"seen":[3,4]},"vars":{"prev":2,"curr":3},"note":"Slide the window: prev = 2, curr = 3. Order matters: copy curr into prev before overwriting curr."},
+{"line":5,"arrays":{"seen":[0,1,1,2,3,5]},"hi":{"seen":[3,4]},"ok":{"seen":[5]},"vars":{"i":5,"next":5},"note":"F(5) = 2 + 3 = 5."},
+{"line":[6,7],"arrays":{"seen":[0,1,1,2,3,5]},"hi":{"seen":[4,5]},"vars":{"prev":3,"curr":5},"note":"Slide the window: prev = 3, curr = 5. Order matters: copy curr into prev before overwriting curr."},
+{"line":5,"arrays":{"seen":[0,1,1,2,3,5,8]},"hi":{"seen":[4,5]},"ok":{"seen":[6]},"vars":{"i":6,"next":8},"note":"F(6) = 3 + 5 = 8."},
+{"line":[6,7],"arrays":{"seen":[0,1,1,2,3,5,8]},"hi":{"seen":[5,6]},"vars":{"prev":5,"curr":8},"note":"Slide the window: prev = 5, curr = 8. Order matters: copy curr into prev before overwriting curr."},
+{"line":9,"vars":{"i":null,"next":null},"note":"Return curr = 8. The \"seen\" row is only for the picture; the code keeps 2 numbers, so space is O(1)."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(n), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n = 0 and n = 1 return n directly (the loop would otherwise return 1 for n = 0).</li>
+    <li>Overflow: F(47) is the first value above the int limit, so C++ uses <code>long long</code>. JS is exact up to F(78).</li>
+    <li>Follow-up: "F(n) mod 10<sup>9</sup> + 7 for n up to 10<sup>18</sup>." That needs matrix fast power in O(log n), the same halving idea as fast power.</li>
+    <li>This "only keep the last few values" trick is the core of many dynamic programming problems (Climbing Stairs, House Robber).</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-collatz-steps" data-level="easy" data-pattern="while loop with a decision inside"
+     data-sig="int collatzSteps(int n)">
+<h3>Collatz Steps</h3>
+<p>Start from a positive integer <code>n</code> (1 ≤ n ≤ 10<sup>6</sup>). If it is even, halve it; if it is odd, replace it with 3n + 1. Return how many moves it takes to reach 1 (0 if n is already 1). Nobody has proved that every start reaches 1, but it has been checked far beyond this range. Careful: values in between can grow far above n.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[6],"out":8,"why":"6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1: eight moves."},
+ {"in":[1],"out":0},
+ {"in":[2],"out":1},
+ {"in":[7],"out":16},
+ {"in":[27],"out":111},
+ {"in":[16],"out":4},
+ {"in":[837799],"out":524}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function collatzSteps(n) {
+  let steps = 0;
+  while (n !== 1) {
+    if (n % 2 === 0) n = n / 2;
+    else n = 3 * n + 1;
+    steps++;
+  }
+  return steps;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int collatzSteps(int n) {
+        long long x = n;   // 3x + 1 can climb past the int limit
+        int steps = 0;
+        while (x != 1) {
+            if (x % 2 == 0) x = x / 2;
+            else x = 3 * x + 1;
+            steps++;
+        }
+        return steps;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>You cannot know the number of moves in advance. Which loop fits "repeat until n is 1"?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Inside the loop, an if / else chooses the move; after it, count the move. In C++, how big can 3n + 1 get for n near 10<sup>6</sup>?</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>By hand: write 6, it is even so write 3, odd so write 10, even so 5, odd so 16, then 8, 4, 2, 1, and count the arrows: 8. Each arrow is one pass of the loop, and the choice of arrow is an if / else on even or odd. You stop when you write 1, and you have no idea beforehand how many arrows there will be, so this is a <code>while (n !== 1)</code> loop with a counter.</p>
+  <h4>Brute force first</h4>
+  <p>Direct simulation is the only sensible way; there is no known formula. Per start value it is fast (837,799 takes 524 moves).</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">steps = 0
+while n != 1:
+    if n is even: n = n / 2
+    else: n = 3 * n + 1
+    steps = steps + 1
+return steps</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 6" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function collatzSteps(n) {","  let steps = 0;","  while (n !== 1) {","    if (n % 2 === 0) n = n / 2;","    else n = 3 * n + 1;","    steps++;","  }","  return steps;","}"],"steps":[
+{"line":2,"arrays":{"path":[6]},"vars":{"n":6,"steps":0},"note":"We cannot know in advance how many moves it takes. That is the sign of a while loop."},
+{"line":[4,6],"arrays":{"path":[6,3]},"hi":{"path":[1]},"vars":{"n":3,"steps":1},"note":"6 is even: halve it to 3. steps = 1."},
+{"line":[5,6],"arrays":{"path":[6,3,10]},"hi":{"path":[2]},"vars":{"n":10,"steps":2},"note":"3 is odd: 3 × 3 + 1 = 10. steps = 2."},
+{"line":[4,6],"arrays":{"path":[6,3,10,5]},"hi":{"path":[3]},"vars":{"n":5,"steps":3},"note":"10 is even: halve it to 5. steps = 3."},
+{"line":[5,6],"arrays":{"path":[6,3,10,5,16]},"hi":{"path":[4]},"vars":{"n":16,"steps":4},"note":"5 is odd: 3 × 5 + 1 = 16. steps = 4."},
+{"line":[4,6],"arrays":{"path":[6,3,10,5,16,8]},"hi":{"path":[5]},"vars":{"n":8,"steps":5},"note":"16 is even: halve it to 8. steps = 5."},
+{"line":[4,6],"arrays":{"path":[6,3,10,5,16,8,4]},"hi":{"path":[6]},"vars":{"n":4,"steps":6},"note":"8 is even: halve it to 4. steps = 6."},
+{"line":[4,6],"arrays":{"path":[6,3,10,5,16,8,4,2]},"hi":{"path":[7]},"vars":{"n":2,"steps":7},"note":"4 is even: halve it to 2. steps = 7."},
+{"line":[4,6],"arrays":{"path":[6,3,10,5,16,8,4,2,1]},"hi":{"path":[8]},"vars":{"n":1,"steps":8},"note":"2 is even: halve it to 1. steps = 8."},
+{"line":[3,8],"ok":{"path":[8]},"vars":{},"note":"n is 1, the while check fails. Return 8."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(number of moves), which has no known formula; for n ≤ 10<sup>6</sup> it is at most 524. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n = 1: the loop never runs, return 0.</li>
+    <li>Overflow: starting from 837,799 the path climbs to about 2.97 × 10<sup>9</sup>, beyond the int limit. The C++ version copies n into a <code>long long</code>. With <code>int</code> it would overflow and could loop forever.</li>
+    <li>Follow-up: "Which start below 10<sup>6</sup> has the longest chain?" Loop over all starts and keep a max accumulator. Speed it up by caching the step counts of numbers you have already finished (memoisation).</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-binary-to-decimal" data-level="easy" data-pattern="Build a number left to right"
+     data-sig="int binaryToDecimal(string s)">
+<h3>Binary to Decimal</h3>
+<p>Given a string <code>s</code> of <code>'0'</code> and <code>'1'</code> characters (length 1 to 31; leading zeros allowed), return the value it represents in base 2. The result fits in an <code>int</code>. Do not use <code>parseInt(s, 2)</code> or <code>stoi(s, nullptr, 2)</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":["1011"],"out":11,"why":"1×8 + 0×4 + 1×2 + 1×1 = 11."},
+ {"in":["0"],"out":0},
+ {"in":["1"],"out":1},
+ {"in":["10"],"out":2},
+ {"in":["11111111"],"out":255},
+ {"in":["0001"],"out":1},
+ {"in":["1000000000000000000000000000000"],"out":1073741824},
+ {"in":["101010"],"out":42}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function binaryToDecimal(s) {
+  let value = 0;
+  for (let i = 0; i < s.length; i++) {
+    const bit = s[i] === "1" ? 1 : 0;
+    value = value * 2 + bit;
+  }
+  return value;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int binaryToDecimal(string s) {
+        int value = 0;
+        for (int i = 0; i < (int)s.size(); i++) {
+            int bit = s[i] - '0';
+            value = value * 2 + bit;
+        }
+        return value;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>How do you turn the digit characters "4", "7", "2" into the number 472 reading left to right? Do the same with 2 instead of 10.</p></details>
+<details class="hint"><summary>Hint 2</summary><p><code>value = value * 2 + bit</code> for each character from left to right.</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>The school method writes place values above the bits (8 4 2 1) and adds the ones under a 1: 8 + 2 + 1 = 11. That needs the length first. A smoother hand method reads left to right with one running value: start at 0; each new bit doubles what you have and adds itself. "1" → 1, "10" → 2, "101" → 5, "1011" → 11. Why it works: appending a bit on the right shifts all earlier bits one place left, which doubles their value, exactly like appending a decimal digit multiplies by 10.</p>
+  <h4>Brute force first</h4>
+  <p>Place values: walk from the right with a power that doubles each step (1, 2, 4, 8…) and add power when the bit is 1. Also O(L). Both are fine; the left-to-right version needs no extra power variable.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">value = 0
+for each character c in s, left to right:
+    bit = 1 if c is '1' else 0
+    value = value * 2 + bit
+return value</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: s = &quot;1011&quot;" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function binaryToDecimal(s) {","  let value = 0;","  for (let i = 0; i < s.length; i++) {","    const bit = s[i] === \"1\" ? 1 : 0;","    value = value * 2 + bit;","  }","  return value;","}"],"steps":[
+{"line":2,"arrays":{"s":"1011"},"vars":{"value":0},"note":"Read bits left to right. Each new bit doubles everything read so far, then adds itself."},
+{"line":[4,5],"ptr":{"s":{"i":0}},"hi":{"s":[0]},"vars":{"i":0,"bit":1,"value":1},"note":"bit = 1: value = 0 × 2 + 1 = 1."},
+{"line":[4,5],"ptr":{"s":{"i":1}},"hi":{"s":[1]},"vars":{"i":1,"bit":0,"value":2},"note":"bit = 0: value = 1 × 2 + 0 = 2."},
+{"line":[4,5],"ptr":{"s":{"i":2}},"hi":{"s":[2]},"vars":{"i":2,"bit":1,"value":5},"note":"bit = 1: value = 2 × 2 + 1 = 5."},
+{"line":[4,5],"ptr":{"s":{"i":3}},"hi":{"s":[3]},"vars":{"i":3,"bit":1,"value":11},"note":"bit = 1: value = 5 × 2 + 1 = 11."},
+{"line":7,"vars":{"i":null,"bit":null},"note":"Return 11. Same idea as building 1234 from digits: value × 10 + digit, but with base 2."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(L) where L is the string length, space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Leading zeros ("0001"): 0 × 2 + 0 stays 0, so they change nothing.</li>
+    <li>In C++, <code>s[i] - '0'</code> turns the character '0' or '1' into 0 or 1 (character codes are consecutive).</li>
+    <li>Follow-up: "Any base from 2 to 16." Replace 2 by the base and map 'A'–'F' to 10–15. This same loop is how <code>parseInt</code> works.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-decimal-to-binary" data-level="easy" data-pattern="Peel bits with % 2 and / 2"
+     data-sig="string decimalToBinary(int n)">
+<h3>Decimal to Binary</h3>
+<p>Given <code>n</code> (0 ≤ n ≤ 2<sup>31</sup> − 1), return its base 2 representation as a string with no leading zeros. 0 becomes <code>"0"</code>. Do not use <code>toString(2)</code> or <code>bitset</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[11],"out":"1011","why":"11 = 8 + 2 + 1, so the bits are 1011."},
+ {"in":[0],"out":"0"},
+ {"in":[1],"out":"1"},
+ {"in":[2],"out":"10"},
+ {"in":[255],"out":"11111111"},
+ {"in":[256],"out":"100000000"},
+ {"in":[1000],"out":"1111101000"},
+ {"in":[2147483647],"out":"1111111111111111111111111111111"}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function decimalToBinary(n) {
+  if (n === 0) return "0";
+  let bits = "";
+  while (n > 0) {
+    bits = String(n % 2) + bits;
+    n = Math.floor(n / 2);
+  }
+  return bits;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    string decimalToBinary(int n) {
+        if (n == 0) return "0";
+        string bits = "";
+        while (n > 0) {
+            bits.push_back('0' + n % 2);   // append is O(1); prepend would copy
+            n /= 2;
+        }
+        reverse(bits.begin(), bits.end());
+        return bits;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Digit extraction works in any base. In base 2, the last "digit" (bit) is <code>n % 2</code>, and <code>n / 2</code> drops it.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Bits come out right to left. Either put each one at the front of the string, or append and reverse at the end. What does the loop return for n = 0?</p></details>
+<details class="sol"><summary>Solution: how to think, pseudocode, code and dry run</summary>
+  <h4>How to think about it (on paper)</h4>
+  <p>The school method: divide by 2 repeatedly and write the remainders in a column. 11 → remainder 1, 5 → 1, 2 → 0, 1 → 1, then read the column from bottom to top: 1011. That is the digit-peeling loop with 2 instead of 10. "Read from the bottom" means the first remainder is the <b>last</b> character of the answer, so each new bit goes on the left (or append and reverse once at the end). And as with Count Digits, n = 0 never enters the loop, so it is a special case.</p>
+  <h4>Brute force first</h4>
+  <p>Find the largest power of 2 ≤ n, then walk powers downward writing 1 if the power fits (and subtract it) or 0 if not. It works but needs two loops. The repeated-division loop is simpler.</p>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">if n == 0: return "0"
+bits = ""
+while n &gt; 0:
+    put (n mod 2) at the front of bits
+    n = n div 2
+return bits</code></pre>
+  <h4>Code</h4>
+  <div class="sol-code-here"></div>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 11" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function decimalToBinary(n) {","  if (n === 0) return \"0\";","  let bits = \"\";","  while (n > 0) {","    bits = String(n % 2) + bits;","    n = Math.floor(n / 2);","  }","  return bits;","}"],"steps":[
+{"line":3,"arrays":{"bits":""},"vars":{"n":11},"note":"Same peeling idea as digits, but with 2 instead of 10: n % 2 is the last bit."},
+{"line":5,"arrays":{"bits":"1"},"hi":{"bits":[0]},"vars":{"n":11,"n % 2":1},"note":"11 % 2 = 1. Put it on the <b>left</b>, because bits come out right to left."},
+{"line":6,"vars":{"n":5},"note":"n = 5."},
+{"line":5,"arrays":{"bits":"11"},"hi":{"bits":[0]},"vars":{"n":5,"n % 2":1},"note":"5 % 2 = 1. Put it on the <b>left</b>, because bits come out right to left."},
+{"line":6,"vars":{"n":2},"note":"n = 2."},
+{"line":5,"arrays":{"bits":"011"},"hi":{"bits":[0]},"vars":{"n":2,"n % 2":0},"note":"2 % 2 = 0. Put it on the <b>left</b>, because bits come out right to left."},
+{"line":6,"vars":{"n":1},"note":"n = 1."},
+{"line":5,"arrays":{"bits":"1011"},"hi":{"bits":[0]},"vars":{"n":1,"n % 2":1},"note":"1 % 2 = 1. Put it on the <b>left</b>, because bits come out right to left."},
+{"line":6,"vars":{"n":0},"note":"n = 0."},
+{"line":8,"vars":{"n % 2":null},"note":"Return \"1011\"."}]}
+</script>
+</div>
+  <h4>Complexity</h4><p>Time O(log n): one pass per bit, at most 31. (Prepending to a string copies it, which makes the JS version O(log² n) in theory; for 31 bits that does not matter. The C++ version appends and reverses once, which is O(log n).) Space O(log n) for the result.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n = 0: returns "0" before the loop.</li>
+    <li>Powers of two (256 → "100000000"): the trailing zeros come out first and are kept, because the loop checks n &gt; 0.</li>
+    <li>Follow-up: "Count the 1 bits" (LeetCode 191). Same loop, add <code>n % 2</code> instead of building a string. Bit operators (<code>n &amp; 1</code>, <code>n &gt;&gt; 1</code>) do the same as <code>% 2</code> and <code>/ 2</code> for non-negative numbers.</li>
+  </ul>
+</details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Fibonacci: keep only prev and curr; use a temporary next; long long in C++.</li>
+  <li>Collatz: <code>while (n !== 1)</code> with an even/odd ladder; long long, values climb high.</li>
+  <li>Binary to decimal: <code>value = value * 2 + bit</code>, left to right.</li>
+  <li>Decimal to binary: peel with <code>% 2</code> and <code>/ 2</code>; bits come out reversed; 0 is a special case.</li>
+  <li>The base-10 digit loop works for any base b: <code>% b</code>, <code>/ b</code>, <code>* b +</code>.</li>
+</ul></div>
+
+<h2>Pattern recognition drill</h2>
+
+<p>Read the problem, then pick the move you would reach for first. These train the step "name the moves" from the four-step habit.</p>
+
+<div class="quiz">
+  <p>"Return true if any digit of n is 7."</p>
+  <ul><li>Product accumulator</li><li data-correct>Digit peel with a found flag (or early return)</li><li>Nested loop over all pairs</li><li>Rolling two variables</li></ul>
+  <p class="why">"Any" is a flag that starts false. "Digit" means peel with <code>% 10</code> and <code>/ 10</code>. Return true as soon as a 7 appears; return false after the loop.</p>
+</div>
+
+<div class="quiz">
+  <p>"Repeat until the number becomes 1; count the steps."</p>
+  <ul><li>for loop from 1 to n</li><li data-correct>while loop with a counter</li><li>do-while that must run zero times</li><li>Nested for loops</li></ul>
+  <p class="why">The number of passes is not known in advance and depends on the data, so a while loop with a stop condition and a counter accumulator fits (Collatz, halving, digital root).</p>
+</div>
+
+<div class="quiz">
+  <p>"Print all pairs (i, j) with 1 ≤ i &lt; j ≤ n."</p>
+  <ul><li>One loop with a flag</li><li>Digit extraction</li><li data-correct>Nested loop where j starts at i + 1</li><li>while loop with early exit</li></ul>
+  <p class="why">For each i, go through another group of values: a nested loop. Starting the inner loop at i + 1 skips pairs with i = j and avoids printing (2, 1) after (1, 2).</p>
+</div>
+
+<div class="quiz">
+  <p>"Find the smallest number in a list that may contain only negative values."</p>
+  <ul><li>min starts at 0</li><li data-correct>min starts at the first element (or Infinity)</li><li>min starts at -Infinity</li><li>Use a flag that starts true</li></ul>
+  <p class="why">A min accumulator must start at a value that any real element can beat or equal. 0 could be smaller than every element of an all-positive list; -Infinity can never be beaten.</p>
+</div>
+
+<div class="quiz">
+  <p>"Check whether every number in a list is even."</p>
+  <ul><li>Flag starts false, set true on an even number</li><li data-correct>Flag starts true, set false (and stop) on the first odd number</li><li>Count evens, compare with 0</li><li>Sum the numbers and check the sum is even</li></ul>
+  <p class="why">"All" questions start true and one counterexample flips the flag. (Counting evens and comparing with the length also works, but cannot exit early.) The sum test is wrong: 1 + 3 = 4 is even.</p>
+</div>
+
+<div class="quiz">
+  <p>"Given n up to 10<sup>12</sup>, list its divisors."</p>
+  <ul><li>Loop d from 1 to n</li><li data-correct>Loop d while d × d ≤ n, add d and n / d</li><li>Loop d from 1 to n / 2</li><li>Sieve of Eratosthenes up to n</li></ul>
+  <p class="why">10<sup>12</sup> passes is far too many. Divisors pair up, so √n = 10<sup>6</sup> passes suffice. (Use 64-bit integers for n.)</p>
+</div>
+
+<div class="quiz">
+  <p>"Build the number from the digits [4, 0, 7] in this order."</p>
+  <ul><li>num = num + digit × 10</li><li data-correct>num = num × 10 + digit, starting at 0</li><li>num = num × digit</li><li>num = digit × 10 + num</li></ul>
+  <p class="why">Each new digit shifts the existing ones left (× 10) and sits on the right (+ digit): 4, 40, 407.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>"any / all" → flag. "how many / total / largest" → accumulator.</li>
+  <li>"digit" → % 10 and / 10. "binary" → % 2 and / 2.</li>
+  <li>"until" → while. "from a to b" or "k times" → for.</li>
+  <li>"each pair" or "each row and column" → nested loop.</li>
+  <li>"divisor" or "prime" with big n → loop to √n.</li>
+</ul></div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Four steps: solve by hand, name the moves, pseudocode, code, then dry run with tiny and edge inputs.</li>
+  <li>if / else-if ladder: first true wins; most specific condition first.</li>
+  <li>Loop = start, stop, move + one small step. a..b inclusive is b − a + 1 passes.</li>
+  <li>Accumulators: sum/count 0, product 1, max/min first element. Declared before the loop.</li>
+  <li>Flag flips once. "Found" can exit early; "not found" only after the loop.</li>
+  <li>Digits: <code>n % 10</code>, <code>n / 10</code> (floor in JS), <code>num * 10 + d</code>. n = 0 is special.</li>
+  <li>Divisor loops: <code>i * i &lt;= n</code>, long long i in C++.</li>
+  <li>Overflow: 13!, F(47), 3n + 1 near 10<sup>9</sup>, reversed ints. JS exact to 2<sup>53</sup> − 1.</li>
+</ul></div>
+
+<table>
+  <tr><th>Problem</th><th>Key idea in one line</th><th>Time</th><th>Space</th></tr>
+  <tr><td>FizzBuzz</td><td>Loop 1..n, ladder with % 15 first</td><td>O(n)</td><td>O(1) extra</td></tr>
+  <tr><td>Sum of Even Numbers</td><td>i = 2; i ≤ n; i += 2; sum += i (or m(m + 1))</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Multiplication Table</td><td>Push n × i for i = 1..rows</td><td>O(rows)</td><td>O(rows)</td></tr>
+  <tr><td>Factorial</td><td>Product from 1, multiply 2..n; long long</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Power without pow</td><td>Multiply exp times from 1; fast power for big exp</td><td>O(exp)</td><td>O(1)</td></tr>
+  <tr><td>Count Digits</td><td>Counter while n &gt; 0, n /= 10; 0 → 1</td><td>O(log n)</td><td>O(1)</td></tr>
+  <tr><td>Sum of Digits</td><td>sum += n % 10; n /= 10</td><td>O(log n)</td><td>O(1)</td></tr>
+  <tr><td>Reverse a Number</td><td>rev = rev × 10 + n % 10</td><td>O(log n)</td><td>O(1)</td></tr>
+  <tr><td>Palindrome Number</td><td>Negative false; copy, reverse, compare</td><td>O(log n)</td><td>O(1)</td></tr>
+  <tr><td>Armstrong Number</td><td>Count digits k, then sum d<sup>k</sup> over digits</td><td>O(d²)</td><td>O(1)</td></tr>
+  <tr><td>Digital Root</td><td>Repeat digit sum while n ≥ 10; or 1 + (n − 1) % 9</td><td>O(log n)</td><td>O(1)</td></tr>
+  <tr><td>Is Prime</td><td>n &lt; 2 false; any i with i × i ≤ n dividing → false</td><td>O(√n)</td><td>O(1)</td></tr>
+  <tr><td>All Divisors</td><td>Pairs up to √n; small + reversed large</td><td>O(√n)</td><td>O(#div)</td></tr>
+  <tr><td>Perfect Number</td><td>sum = 1 + pairs from 2 to √n; compare with n</td><td>O(√n)</td><td>O(1)</td></tr>
+  <tr><td>Count Primes up to N</td><td>Outer x, inner prime test with flag reset per x</td><td>O(n√n)</td><td>O(1)</td></tr>
+  <tr><td>GCD and LCM</td><td>Euclid (x, y) → (y, x % y); lcm = a / g × b</td><td>O(log min)</td><td>O(1)</td></tr>
+  <tr><td>Nth Fibonacci</td><td>Roll prev, curr with a temp next</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Collatz Steps</td><td>while n ≠ 1: halve or 3n + 1, count; long long</td><td>O(moves)</td><td>O(1)</td></tr>
+  <tr><td>Binary to Decimal</td><td>value = value × 2 + bit, left to right</td><td>O(L)</td><td>O(1)</td></tr>
+  <tr><td>Decimal to Binary</td><td>Peel n % 2, n / 2; reverse; 0 → "0"</td><td>O(log n)</td><td>O(log n)</td></tr>
+</table>
+
+<div class="tip"><p>Re-solve plan: tomorrow, redo the 5 problems you found hardest without looking. In 3 days, redo all 20 in one sitting, writing pseudocode first. When you can do the whole set in under 90 minutes with no hints, move on to pattern printing and array logic.</p></div>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

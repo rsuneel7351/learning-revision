@@ -1,0 +1,2169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two Pointers · DSA Practice Lab · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">DSA Practice · Two Pointers</span>
+  <h1>Two Pointers</h1>
+  <p class="lead">Learn to replace a nested loop with two indexes that each move in one direction only. After this page you can spot the six two-pointer shapes in a problem statement and code each one in JavaScript and C++ without bugs.</p>
+  <div class="meta"><span>⏱ 4 sessions</span><span>Level: easy → medium, 1 hard</span><span>Prereq: Arrays, Hashing &amp; Prefix Sums</span></div>
+</header>
+
+<p>What you will be able to do:</p>
+<ul>
+  <li>Read a problem and say within a minute whether two pointers fit, and which of the six shapes.</li>
+  <li>Prove why moving a pointer never skips the answer (the "discard" argument). Interviewers ask for this.</li>
+  <li>Solve 18 classic problems, from Valid Palindrome to Trapping Rain Water, in O(n) or O(n²) instead of O(n²) or O(n³).</li>
+  <li>Avoid the classic bugs: off-by-one in <code>l &lt; r</code> vs <code>l &lt;= r</code>, duplicate triplets, overflow in 4Sum, moving the wrong pointer in Sort Colors.</li>
+</ul>
+
+<div class="flow" data-dir="v" data-title="Map of this page">
+  <div class="step">Recognise<p>Signals in the problem text and a decision flow.</p></div>
+  <div class="step">Templates<p>The six reusable shapes in JavaScript and C++.</p></div>
+  <div class="step">Opposite ends<p>Palindromes, pair sums, container, boats, rain water.</p></div>
+  <div class="step">Read / write<p>In-place removal, dedupe, move zeroes, subsequence, reverse words.</p></div>
+  <div class="step">Fast and slow<p>Cycle detection inside an array: Find the Duplicate Number.</p></div>
+  <div class="step">K-sum<p>Sort, fix k − 2 numbers, run two pointers on the rest.</p></div>
+  <div class="step">Merge<p>Two sorted sequences, filled from the back.</p></div>
+  <div class="step">Dutch flag<p>Three pointers split an array into three groups in one pass.</p></div>
+  <div class="step">Drill and revise<p>Recognition quiz, common mistakes, one-page sheet.</p></div>
+</div>
+
+<h2>How to recognise this pattern</h2>
+
+<p>A <b>pointer</b> here is just an integer index into an array or string (not a C++ memory pointer). The <b>two pointers</b> technique keeps two such indexes and moves them by a rule, so that together they visit the data in one pass instead of checking every pair. A nested loop over pairs costs O(n²). Two pointers usually cost O(n), because each pointer moves at most n times and never moves back.</p>
+
+<div class="analogy"><p>Two people search a sorted bookshelf for two books whose prices add up to 50. One starts at the cheap end, one at the expensive end. If the two books together cost too much, the person at the expensive end steps in, because that expensive book is too pricey even with the cheapest partner. If they cost too little, the person at the cheap end steps in. They never walk back, and they meet in the middle after at most one shelf length of steps.</p></div>
+
+<h3>Signals in the problem text</h3>
+<table>
+  <tr><th>You read</th><th>Think</th></tr>
+  <tr><td>"sorted array", "find a pair / triplet with sum X"</td><td>Opposite ends converging (or k-sum: sort + two pointers)</td></tr>
+  <tr><td>"palindrome", "reverse", "compare from both ends"</td><td>Opposite ends converging</td></tr>
+  <tr><td>"in place", "O(1) extra space", "remove", "deduplicate", "move to the end"</td><td>Same direction: read pointer + write pointer</td></tr>
+  <tr><td>"is a subsequence", "merge two sorted"</td><td>One pointer per sequence, both moving forward (or backward)</td></tr>
+  <tr><td>"values in range 1..n", "find the duplicate without modifying the array, O(1) space"</td><td>Fast and slow pointers on the index graph</td></tr>
+  <tr><td>"only values 0, 1, 2", "partition into three groups"</td><td>Dutch national flag (three pointers)</td></tr>
+  <tr><td>"maximise area / water between two lines"</td><td>Opposite ends, always move the shorter side</td></tr>
+</table>
+
+<div class="flow" data-title="Which two-pointer shape?">
+  <div class="step">Pair or triple?<p>Looking for 2, 3 or 4 values with a target sum? If the array is sorted (or you may sort it, because indexes are not needed), use opposite ends; for 3 or 4 values fix the extra ones with loops (k-sum).</p></div>
+  <div class="step">Symmetric check?<p>Palindrome, reverse, or "compare position i with position n − 1 − i"? Opposite ends.</p></div>
+  <div class="step">Rewrite in place?<p>Keep some elements, drop or move others, O(1) extra space? Read pointer + write pointer moving the same way.</p></div>
+  <div class="step">Two sequences?<p>Merge, subsequence, intersection of sorted lists? One pointer per sequence.</p></div>
+  <div class="step">Cycle hidden?<p>Values that are valid indexes and a repeated value? Treat i → nums[i] as a linked list and use fast/slow.</p></div>
+  <div class="step">Three groups?<p>Few distinct keys, group them in one pass: low / mid / high pointers.</p></div>
+  <div class="step">None fit<p>Need indexes of an unsorted array? Hash map. Need a contiguous range? Sliding window (next page).</p></div>
+</div>
+
+<div class="key"><p>Two pointers work when, at every step, you can prove that one of the two current elements can <b>never</b> be part of the answer. You throw that element away by moving its pointer. Because something is thrown away every step, the loop ends after at most n steps.</p></div>
+
+<div class="trace" data-title="Template dry run: does a sorted array have a pair with sum 18?" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function hasPair(a, target) {","  let l = 0, r = a.length - 1;","  while (l < r) {","    const sum = a[l] + a[r];","    if (sum === target) return true;","    if (sum < target) l++;   // a[l] is too small for everyone","    else r--;                // a[r] is too big for everyone","  }","  return false;","}"],
+"steps": [
+ {"line":2,"arrays":{"a":[1,2,4,7,11,15]},"ptr":{"a":{"l":0,"r":5}},"vars":{"target":18},"note":"A nested loop would test all 15 pairs. Two pointers throw away one value per step, so they test at most n − 1 = 5 pairs."},
+ {"line":6,"ptr":{"a":{"l":0,"r":5}},"hi":{"a":[0,5]},"dim":{"a":[]},"vars":{"sum":16},"note":"16 &lt; 18: a[l] = 1 plus the biggest value is still too small. No pair can use 1: throw it away."},
+ {"line":6,"ptr":{"a":{"l":1,"r":5}},"hi":{"a":[1,5]},"dim":{"a":[0]},"vars":{"sum":17},"note":"17 &lt; 18: a[l] = 2 plus the biggest value is still too small. No pair can use 2: throw it away."},
+ {"line":7,"ptr":{"a":{"l":2,"r":5}},"hi":{"a":[2,5]},"dim":{"a":[0,1]},"vars":{"sum":19},"note":"19 &gt; 18: a[r] = 15 plus the smallest value is still too big. No pair can use 15: throw it away."},
+ {"line":6,"ptr":{"a":{"l":2,"r":4}},"hi":{"a":[2,4]},"dim":{"a":[0,1,5]},"vars":{"sum":15},"note":"15 &lt; 18: a[l] = 4 plus the biggest value is still too small. No pair can use 4: throw it away."},
+ {"line":5,"ptr":{"a":{"l":3,"r":4}},"ok":{"a":[3,4]},"dim":{"a":[0,1,2,5]},"vars":{"sum":18},"note":"7 + 11 = 18. Found."}
+]}</script>
+</div>
+
+<details class="qa" data-level="basic">
+  <summary>Why is two pointers on a sorted array O(n) and not O(n²)?</summary>
+  <p>Each loop iteration moves <code>l</code> right or <code>r</code> left by one. The gap <code>r − l</code> starts at n − 1 and drops by one every step, so there are at most n − 1 iterations. Each iteration does O(1) work. The nested-loop version looks at all n(n − 1)/2 pairs. Two pointers look at only the pairs that could still matter.</p>
+  <details class="cross"><summary>So how do you know you did not skip the correct pair?</summary><p>Use the discard argument. If <code>a[l] + a[r] &lt; target</code>, then <code>a[l]</code> plus any value at index ≤ r is also &lt; target, because <code>a[r]</code> is the largest value still in range. So <code>a[l]</code> is in no valid pair and can be dropped. The same argument mirrored covers <code>a[r]</code> when the sum is too big. We only drop elements that are proven useless, so the answer, if it exists, is never dropped.</p>
+    <details class="cross"><summary>What if the array is not sorted?</summary><p>The argument breaks, because <code>a[r]</code> is no longer the largest value. Either sort first (O(n log n), fine when you return values, not original indexes) or use a hash map (O(n) time, O(n) space). That is why LeetCode 1 (Two Sum) uses a hash map and LeetCode 167 uses two pointers.</p></details>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When is a sliding window the right tool rather than two pointers?</summary>
+  <p>A sliding window is a special case of same-direction pointers where you care about the <b>contiguous block between</b> the two pointers (longest substring without repeats, smallest subarray with sum ≥ k). Classic two pointers care about the <b>two elements at</b> the pointers (pair sums, palindromes) or use one pointer to rewrite what the other reads. If the answer is "a subarray / substring", think window. If the answer is "two positions" or "rewrite in place", think two pointers.</p>
+  <details class="cross"><summary>Can a problem be both?</summary><p>Yes. Container With Most Water uses two pointers but measures the block between them (width). The tool name matters less than the invariant you can prove about which element to discard.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Pointer = index. Two indexes that only move forward (or only inward) give O(n).</li>
+  <li>Sorted + pair/triple sum, palindrome, container: opposite ends.</li>
+  <li>In place, O(1) space, remove/dedupe/move: read + write pointer.</li>
+  <li>Values in 1..n with a repeat, O(1) space: fast/slow on i → nums[i].</li>
+  <li>Three keys (0/1/2): Dutch flag, low/mid/high.</li>
+  <li>Always be ready to say which element you discard and why it cannot be in the answer.</li>
+</ul></div>
+
+<h2>The template</h2>
+
+<p>There are six shapes. Learn each as a short template, then every problem on this page is the template plus one problem-specific rule.</p>
+
+<h3>1. Opposite ends converging</h3>
+<pre><code class="lang-js">function oppositeEnds(a, target) {
+  let l = 0, r = a.length - 1;          // both ends
+  while (l &lt; r) {                       // stop when they meet
+    const sum = a[l] + a[r];            // look at the pair (l, r)
+    if (sum === target) return [l, r];  // found
+    if (sum &lt; target) l++;              // a[l] too small for every partner
+    else r--;                           // a[r] too big for every partner
+  }
+  return [-1, -1];
+}</code></pre>
+<pre><code class="lang-cpp">vector&lt;int&gt; oppositeEnds(const vector&lt;int&gt;&amp; a, int target) {
+    int l = 0, r = (int)a.size() - 1;
+    while (l &lt; r) {
+        int sum = a[l] + a[r];
+        if (sum == target) return {l, r};
+        if (sum &lt; target) l++;
+        else r--;
+    }
+    return {-1, -1};
+}</code></pre>
+<ol class="steps">
+  <li><b>Line 2:</b> <code>l</code> starts at the smallest value, <code>r</code> at the largest. In C++ cast <code>size()</code> to <code>int</code> first, otherwise <code>size() - 1</code> on an empty vector wraps to a huge unsigned number.</li>
+  <li><b>Line 3:</b> <code>l &lt; r</code> because a pair needs two different positions. Use <code>l &lt;= r</code> only when a single middle element still needs processing (Boats to Save People, Squares of a Sorted Array).</li>
+  <li><b>Lines 6 and 7:</b> the discard rule. This is the only line that changes between problems: palindromes compare characters, Container compares heights, Trapping Rain Water compares heights and keeps running maxima.</li>
+  <li><b>Complexity:</b> O(n) time, O(1) space. Add O(n log n) if you must sort first.</li>
+</ol>
+
+<div class="trace" data-title="Template dry run: reverse an array in place" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function reverse(a) {","  let l = 0, r = a.length - 1;","  while (l < r) {","    [a[l], a[r]] = [a[r], a[l]];","    l++; r--;","  }","  return a;","}"],
+"steps": [
+ {"line":2,"arrays":{"a":[1,2,3,4,5,6,7]},"ptr":{"a":{"l":0,"r":6}},"note":"l and r start at the two ends."},
+ {"line":4,"arrays":{"a":[7,2,3,4,5,6,1]},"ptr":{"a":{"l":0,"r":6}},"ok":{"a":[0,6]},"note":"Swap a[0] and a[6]. Both cells now hold their final values, so neither pointer ever looks at them again."},
+ {"line":4,"arrays":{"a":[7,6,3,4,5,2,1]},"ptr":{"a":{"l":1,"r":5}},"ok":{"a":[0,6,1,5]},"note":"Swap a[1] and a[5]. Both cells now hold their final values, so neither pointer ever looks at them again."},
+ {"line":4,"arrays":{"a":[7,6,5,4,3,2,1]},"ptr":{"a":{"l":2,"r":4}},"ok":{"a":[0,6,1,5,2,4]},"note":"Swap a[2] and a[4]. Both cells now hold their final values, so neither pointer ever looks at them again."},
+ {"line":7,"ptr":{"a":{"l":3,"r":3}},"ok":{"a":[0,1,2,3,4,5,6]},"note":"l = r on the middle cell, which stays put. n/2 swaps, O(1) extra space."}
+]}</script>
+</div>
+
+<h3>2. Same direction: read pointer and write pointer</h3>
+<pre><code class="lang-js">function compact(a, keep) {
+  let w = 0;                            // next slot to write
+  for (let r = 0; r &lt; a.length; r++) { // r reads every element once
+    if (keep(a[r], a, w)) {
+      a[w] = a[r];                      // copy forward (or swap)
+      w++;
+    }
+  }
+  return w;                             // a[0..w) is the result
+}</code></pre>
+<pre><code class="lang-cpp">template &lt;class Keep&gt;
+int compact(vector&lt;int&gt;&amp; a, Keep keep) {
+    int w = 0;
+    for (int r = 0; r &lt; (int)a.size(); r++) {
+        if (keep(a[r], a, w)) {
+            a[w] = a[r];
+            w++;
+        }
+    }
+    return w;
+}</code></pre>
+<ol class="steps">
+  <li><b>Invariant:</b> <code>a[0..w)</code> is the finished answer for everything read so far. <code>w ≤ r</code> always, so writing at <code>w</code> never destroys an element that <code>r</code> has not read yet.</li>
+  <li><b>The rule <code>keep</code></b> is the only problem-specific part: "not equal to val" (Remove Element), "different from <code>a[w-1]</code>" (Remove Duplicates), "non-zero" (Move Zeroes, with a swap instead of a copy).</li>
+  <li><b>Complexity:</b> O(n) time, O(1) space. Each element is read once and written at most once.</li>
+</ol>
+
+<div class="trace" data-title="Template dry run: keep only the non-negative values (read/write pointers)" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function keepNonNegative(a) {","  let w = 0;","  for (let r = 0; r < a.length; r++) {","    if (a[r] >= 0) {","      a[w] = a[r];","      w++;","    }","  }","  return w; // a[0..w) is the answer","}"],
+"steps": [
+ {"line":2,"arrays":{"a":[3,-1,4,-2,-5,6]},"ptr":{"a":{"w r":0}},"note":"r reads, w writes. w ≤ r always, so a write never destroys a value that has not been read yet."},
+ {"line":[5,6],"arrays":{"a":[3,-1,4,-2,-5,6]},"ptr":{"a":{"w":1,"r":0}},"hi":{"a":[0]},"ok":{"a":[0]},"note":"a[0] = 3 is kept: write it at 0."},
+ {"line":4,"ptr":{"a":{"w":1,"r":1}},"bad":{"a":[1]},"ok":{"a":[0]},"note":"a[1] = -1 is dropped: only r moves."},
+ {"line":[5,6],"arrays":{"a":[3,4,4,-2,-5,6]},"ptr":{"a":{"w":2,"r":2}},"hi":{"a":[1]},"ok":{"a":[0,1]},"note":"a[2] = 4 is kept: write it at 1."},
+ {"line":4,"ptr":{"a":{"w":2,"r":3}},"bad":{"a":[3]},"ok":{"a":[0,1]},"note":"a[3] = -2 is dropped: only r moves."},
+ {"line":4,"ptr":{"a":{"w":2,"r":4}},"bad":{"a":[4]},"ok":{"a":[0,1]},"note":"a[4] = -5 is dropped: only r moves."},
+ {"line":[5,6],"arrays":{"a":[3,4,6,-2,-5,6]},"ptr":{"a":{"w":3,"r":5}},"hi":{"a":[2]},"ok":{"a":[0,1,2]},"note":"a[5] = 6 is kept: write it at 2."},
+ {"line":9,"ptr":{"a":{"w":3}},"ok":{"a":[0,1,2]},"dim":{"a":[3,4,5]},"note":"w = 3. The answer is the prefix [3, 4, 6]. One pass, O(1) extra space."}
+]}</script>
+</div>
+
+<h3>3. Fast and slow on an array</h3>
+<pre><code class="lang-js">// Values are indexes: treat i -&gt; next(i) as a linked list with a cycle.
+function cycleEntrance(next, start) {
+  let slow = start, fast = start;
+  do { slow = next(slow); fast = next(next(fast)); } while (slow !== fast);
+  slow = start;
+  while (slow !== fast) { slow = next(slow); fast = next(fast); }
+  return slow;                          // first node of the cycle
+}</code></pre>
+<pre><code class="lang-cpp">int cycleEntrance(function&lt;int(int)&gt; next, int start) {
+    int slow = start, fast = start;
+    do { slow = next(slow); fast = next(next(fast)); } while (slow != fast);
+    slow = start;
+    while (slow != fast) { slow = next(slow); fast = next(fast); }
+    return slow;
+}</code></pre>
+<p>This is Floyd's cycle detection (tortoise and hare). Phase 1 finds a meeting point inside the cycle. Phase 2 finds the entrance. O(n) time, O(1) space. The same code with <code>next(n) = sum of squares of digits</code> solves Happy Number (LeetCode 202).</p>
+
+<h3>4. K-sum: sort, fix k − 2 values, two pointers on the rest</h3>
+<pre><code class="lang-js">function threeSumTemplate(nums, target) {
+  nums.sort((a, b) =&gt; a - b);           // numeric sort, never the default
+  const res = [];
+  for (let i = 0; i &lt; nums.length - 2; i++) {
+    if (i &gt; 0 &amp;&amp; nums[i] === nums[i - 1]) continue;     // skip duplicate anchors
+    let l = i + 1, r = nums.length - 1;
+    while (l &lt; r) {
+      const s = nums[i] + nums[l] + nums[r];
+      if (s &lt; target) l++;
+      else if (s &gt; target) r--;
+      else {
+        res.push([nums[i], nums[l], nums[r]]);
+        l++; r--;
+        while (l &lt; r &amp;&amp; nums[l] === nums[l - 1]) l++;    // skip duplicate l
+      }
+    }
+  }
+  return res;
+}</code></pre>
+<pre><code class="lang-cpp">vector&lt;vector&lt;int&gt;&gt; threeSumTemplate(vector&lt;int&gt;&amp; nums, int target) {
+    sort(nums.begin(), nums.end());
+    vector&lt;vector&lt;int&gt;&gt; res;
+    int n = nums.size();
+    for (int i = 0; i + 2 &lt; n; i++) {
+        if (i &gt; 0 &amp;&amp; nums[i] == nums[i - 1]) continue;
+        int l = i + 1, r = n - 1;
+        while (l &lt; r) {
+            long long s = (long long)nums[i] + nums[l] + nums[r];
+            if (s &lt; target) l++;
+            else if (s &gt; target) r--;
+            else {
+                res.push_back({nums[i], nums[l], nums[r]});
+                l++; r--;
+                while (l &lt; r &amp;&amp; nums[l] == nums[l - 1]) l++;
+            }
+        }
+    }
+    return res;
+}</code></pre>
+<p>k-sum costs O(n<sup>k−1</sup>): k − 2 nested loops, each with an O(n) two-pointer scan inside. Sorting (O(n log n)) is smaller, so it does not change the total. Duplicates are skipped at every level by comparing with the previous value at the same level.</p>
+
+<h3>5. Merge two sorted sequences</h3>
+<pre><code class="lang-js">function mergeSorted(a, b) {
+  const out = [];
+  let i = 0, j = 0;
+  while (i &lt; a.length &amp;&amp; j &lt; b.length) {
+    if (a[i] &lt;= b[j]) out.push(a[i++]);  // &lt;= keeps the merge stable
+    else out.push(b[j++]);
+  }
+  while (i &lt; a.length) out.push(a[i++]); // copy the leftovers
+  while (j &lt; b.length) out.push(b[j++]);
+  return out;
+}</code></pre>
+<pre><code class="lang-cpp">vector&lt;int&gt; mergeSorted(const vector&lt;int&gt;&amp; a, const vector&lt;int&gt;&amp; b) {
+    vector&lt;int&gt; out;
+    size_t i = 0, j = 0;
+    while (i &lt; a.size() &amp;&amp; j &lt; b.size()) out.push_back(a[i] &lt;= b[j] ? a[i++] : b[j++]);
+    while (i &lt; a.size()) out.push_back(a[i++]);
+    while (j &lt; b.size()) out.push_back(b[j++]);
+    return out;
+}</code></pre>
+<p>O(n + m) time. When the output must go <b>into one of the inputs</b> (Merge Sorted Array), fill from the back so you never overwrite unread data.</p>
+
+<h3>6. Three-way partition (Dutch national flag)</h3>
+<pre><code class="lang-js">function threeWay(a, pivot) {
+  let low = 0, mid = 0, high = a.length - 1;
+  while (mid &lt;= high) {
+    if (a[mid] &lt; pivot) { [a[low], a[mid]] = [a[mid], a[low]]; low++; mid++; }
+    else if (a[mid] === pivot) mid++;
+    else { [a[mid], a[high]] = [a[high], a[mid]]; high--; }  // mid stays
+  }
+}</code></pre>
+<pre><code class="lang-cpp">void threeWay(vector&lt;int&gt;&amp; a, int pivot) {
+    int low = 0, mid = 0, high = (int)a.size() - 1;
+    while (mid &lt;= high) {
+        if (a[mid] &lt; pivot) swap(a[low++], a[mid++]);
+        else if (a[mid] == pivot) mid++;
+        else swap(a[mid], a[high--]);
+    }
+}</code></pre>
+<p>Edsger Dijkstra named it after the three-colour Dutch flag. One pass, O(n) time, O(1) space. It is also the partition step of 3-way quicksort, which handles many equal keys well.</p>
+
+<details class="qa" data-level="mid">
+  <summary>In the read/write template, why is it safe to overwrite <code>a[w]</code>?</summary>
+  <p>Because <code>w ≤ r</code> at all times. Every index below <code>r</code> has already been read and either copied to the prefix or rejected. So <code>a[w]</code> is either a value we already processed or the same cell we are reading now. Nothing unread is lost.</p>
+  <details class="cross"><summary>When would this break?</summary><p>If the output could be longer than the input read so far, for example "duplicate every zero in place" (LeetCode 1089). Then the write pointer would overtake the read pointer. The fix is to count the final length first and fill from the back, the same trick as Merge Sorted Array.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Why does the k-sum approach need the array sorted, and what does that cost you?</summary>
+  <p>Sorting gives the two properties the inner two-pointer scan needs: moving <code>l</code> right can only raise the sum and moving <code>r</code> left can only lower it, and equal values sit next to each other so duplicates are skipped by comparing neighbours. The cost is that original indexes are lost (fine for 3Sum and 4Sum, which return values) and O(n log n) time, which is dominated by the O(n²) or O(n³) scan anyway.</p>
+  <details class="cross"><summary>Could a hash set replace the inner two pointers in 3Sum?</summary><p>Yes: for each anchor, run Two Sum with a set on the rest. It is still O(n²) time but uses O(n) extra space, and removing duplicate triplets becomes harder (you need a set of sorted triplets). Sort + two pointers is simpler and O(1) extra space apart from the sort.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Opposite ends: <code>l = 0, r = n − 1, while (l &lt; r)</code>, move the side you can discard.</li>
+  <li>Read/write: <code>w</code> starts at 0 (or 1 for dedupe), <code>a[0..w)</code> is the answer, <code>w ≤ r</code>.</li>
+  <li>Fast/slow: phase 1 meet, phase 2 reset one pointer to start, both step once, meet at the entrance.</li>
+  <li>K-sum: sort numerically, skip equal anchors, two pointers inside, O(n<sup>k−1</sup>).</li>
+  <li>Merge: compare heads, take the smaller; in place, fill from the back.</li>
+  <li>Dutch flag: 0 → swap with low, move both; 1 → mid++; 2 → swap with high, mid stays.</li>
+</ul></div>
+
+<h2>Opposite ends converging</h2>
+
+<p>Start one pointer at each end and move them toward each other. Every step looks at the pair <code>(l, r)</code> and discards one side (or both). Use it for symmetric checks (palindromes), pair searches on sorted data, and "best pair" problems where you can prove the weaker side is useless.</p>
+
+<figure class="fig">
+  <svg viewBox="0 0 640 150" width="640" role="img" aria-label="Two pointers l and r move toward each other along an array">
+    <rect class="svg-acc" x="20" y="60" width="70" height="44" rx="6"/><text class="svg-txt" x="55" y="88" text-anchor="middle">a[0]</text>
+    <rect class="svg-box" x="100" y="60" width="70" height="44" rx="6"/><text class="svg-txt" x="135" y="88" text-anchor="middle">a[1]</text>
+    <rect class="svg-box" x="180" y="60" width="70" height="44" rx="6"/><text class="svg-txt" x="215" y="88" text-anchor="middle">…</text>
+    <rect class="svg-box" x="260" y="60" width="120" height="44" rx="6"/><text class="svg-txt" x="320" y="88" text-anchor="middle">meet here</text>
+    <rect class="svg-box" x="390" y="60" width="70" height="44" rx="6"/><text class="svg-txt" x="425" y="88" text-anchor="middle">…</text>
+    <rect class="svg-box" x="470" y="60" width="70" height="44" rx="6"/><text class="svg-txt" x="505" y="88" text-anchor="middle">a[n−2]</text>
+    <rect class="svg-acc" x="550" y="60" width="70" height="44" rx="6"/><text class="svg-txt" x="585" y="88" text-anchor="middle">a[n−1]</text>
+    <text class="svg-txt" x="55" y="40" text-anchor="middle">l</text>
+    <text class="svg-txt" x="585" y="40" text-anchor="middle">r</text>
+    <path class="svg-flow" d="M70 36 H250"/>
+    <path class="svg-flow" d="M570 36 H390"/>
+    <text class="svg-dim" x="320" y="135" text-anchor="middle">each step: inspect (l, r), discard one side, the gap shrinks by at least 1</text>
+  </svg>
+  <figcaption>Opposite ends: the gap r − l only shrinks, so the loop runs at most n − 1 times.</figcaption>
+</figure>
+
+<div class="problem" data-id="valid-palindrome" data-level="easy" data-pattern="Two pointers: opposite ends"
+     data-sig="bool isPalindrome(string s)">
+<h3>Valid Palindrome <small class="dim">(LeetCode 125)</small></h3>
+<p>You get a string <code>s</code> of printable ASCII characters. Ignore every character that is not a letter or a digit, and treat upper and lower case as equal. Return <code>true</code> if what remains reads the same forwards and backwards, else <code>false</code>. An empty cleaned string counts as a palindrome. Length is up to 2 · 10<sup>5</sup>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":["A man, a plan, a canal: Panama"],"out":true,"why":"Keeping only letters and digits in lower case gives <code>amanaplanacanalpanama</code>, which reads the same both ways."},
+ {"in":["race a car"],"out":false,"why":"Cleaned text is <code>raceacar</code>. Reversed it is <code>racaecar</code>, so it is not a palindrome."},
+ {"in":[" "],"out":true},
+ {"in":["a."],"out":true},
+ {"in":["0P"],"out":false},
+ {"in":["ab_a"],"out":true},
+ {"in":["Was it a car or a cat I saw?"],"out":true},
+ {"in":["12321"],"out":true},
+ {"in":[".,"],"out":true},
+ {"in":["No lemon, no melon"],"out":true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function isPalindrome(s) {
+  const ok = c => /[a-z0-9]/i.test(c);
+  let l = 0, r = s.length - 1;
+  while (l < r) {
+    if (!ok(s[l])) { l++; continue; }
+    if (!ok(s[r])) { r--; continue; }
+    if (s[l].toLowerCase() !== s[r].toLowerCase()) return false;
+    l++; r--;
+  }
+  return true;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool isPalindrome(string s) {
+        int l = 0, r = (int)s.size() - 1;
+        while (l < r) {
+            if (!isalnum((unsigned char)s[l])) { l++; continue; }
+            if (!isalnum((unsigned char)s[r])) { r--; continue; }
+            if (tolower((unsigned char)s[l]) != tolower((unsigned char)s[r])) return false;
+            l++; r--;
+        }
+        return true;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>You do not need to build the cleaned string. Can you compare the first useful character with the last useful character directly in <code>s</code>?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep <code>l</code> and <code>r</code>. If <code>s[l]</code> is not alphanumeric, move <code>l</code>; if <code>s[r]</code> is not, move <code>r</code>; otherwise compare lower-cased characters.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>A palindrome is a mirror: character i from the left must equal character i from the right. Two pointers walk in from both ends, skipping junk, and compare mirror pairs.</p>
+  <h4>Brute force first</h4><p>Build the cleaned lower-case string, reverse it, compare. O(n) time but O(n) extra space for two new strings. Fine in practice, but the interviewer usually asks for O(1) space, which is the two-pointer version.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>l = 0</code>, <code>r = n − 1</code>.</li>
+    <li>While <code>l &lt; r</code>: skip a non-alphanumeric character on the left (<code>l++</code>) or on the right (<code>r--</code>), one at a time.</li>
+    <li>Both are alphanumeric: if their lower-case forms differ, return false. Otherwise move both inward.</li>
+    <li>If the loop ends, every mirror pair matched: return true.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: s = &quot;Top spot!&quot;" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function isPalindrome(s) {","  const ok = c => /[a-z0-9]/i.test(c);","  let l = 0, r = s.length - 1;","  while (l < r) {","    if (!ok(s[l])) { l++; continue; }","    if (!ok(s[r])) { r--; continue; }","    if (s[l].toLowerCase() !== s[r].toLowerCase()) return false;","    l++; r--;","  }","  return true;","}"],
+"steps": [
+ {"line":3,"arrays":{"s":"Top spot!"},"ptr":{"s":{"l":0,"r":8}},"vars":{"l":0,"r":8},"note":"Put <code>l</code> on the first character and <code>r</code> on the last. A palindrome must match from the outside in, so we compare the two ends."},
+ {"line":6,"ptr":{"s":{"l":0,"r":8}},"bad":{"s":[8]},"ok":{"s":[]},"vars":{"l":0,"r":8},"note":"s[8] is '!', not a letter or digit. Skip it from the right: <code>r--</code>."},
+ {"line":8,"ptr":{"s":{"l":0,"r":7}},"hi":{"s":[0,7]},"ok":{"s":[0,7]},"vars":{"l":0,"r":7},"note":"'T' and 't' are equal when case is ignored. This outer pair is settled, so both pointers move inward."},
+ {"line":8,"ptr":{"s":{"l":1,"r":6}},"hi":{"s":[1,6]},"ok":{"s":[0,7,1,6]},"vars":{"l":1,"r":6},"note":"'o' and 'o' are equal when case is ignored. This outer pair is settled, so both pointers move inward."},
+ {"line":8,"ptr":{"s":{"l":2,"r":5}},"hi":{"s":[2,5]},"ok":{"s":[0,7,1,6,2,5]},"vars":{"l":2,"r":5},"note":"'p' and 'p' are equal when case is ignored. This outer pair is settled, so both pointers move inward."},
+ {"line":5,"ptr":{"s":{"l":3,"r":4}},"bad":{"s":[3]},"ok":{"s":[0,7,1,6,2,5]},"vars":{"l":3,"r":4},"note":"s[3] is a space, not a letter or digit. It does not take part, so skip it: <code>l++</code>."},
+ {"line":10,"ptr":{"s":{"l":4,"r":4}},"ok":{"s":[0,7,1,6,2,5]},"vars":{"l":4,"r":4},"note":"Now l = 4 and r = 4, so <code>l &lt; r</code> is false. Every pair matched (a middle character needs no partner). Return <b>true</b>."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): each step moves at least one pointer inward. Space O(1): no new string.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>A string of only punctuation (<code>".,"</code>) or a single space: the pointers meet without comparing anything, so return true.</li>
+    <li>Digits count: <code>"0P"</code> is false because <code>0</code> ≠ <code>p</code>.</li>
+    <li>In C++ pass <code>(unsigned char)</code> to <code>isalnum</code> and <code>tolower</code>; a negative <code>char</code> is undefined behaviour.</li>
+    <li>Follow-up: what if you may delete one character? That is the next problem.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="valid-palindrome-ii" data-level="easy" data-pattern="Two pointers: opposite ends with one skip"
+     data-sig="bool validPalindrome(string s)">
+<h3>Valid Palindrome II <small class="dim">(LeetCode 680)</small></h3>
+<p>Given a lowercase string <code>s</code>, return <code>true</code> if it can become a palindrome after deleting <b>at most one</b> character. Length is up to 10<sup>5</sup>, so trying every deletion (O(n²)) is too slow.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":["aba"],"out":true,"why":"Already a palindrome. Deleting nothing is allowed."},
+ {"in":["abca"],"out":true,"why":"Delete <code>c</code> (or <code>b</code>) to get <code>aba</code> (or <code>aca</code>)."},
+ {"in":["abc"],"out":false},
+ {"in":["a"],"out":true},
+ {"in":["deeee"],"out":true},
+ {"in":["cbbcc"],"out":true},
+ {"in":["eeccccbebaeeabebccceea"],"out":false},
+ {"in":["ebcbbececabbacecbbcbe"],"out":true},
+ {"in":["abbcba"],"out":true},
+ {"in":["abcdba"],"out":true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function validPalindrome(s) {
+  const isPal = (l, r) => {
+    while (l < r) {
+      if (s[l] !== s[r]) return false;
+      l++; r--;
+    }
+    return true;
+  };
+  let l = 0, r = s.length - 1;
+  while (l < r) {
+    if (s[l] !== s[r]) return isPal(l + 1, r) || isPal(l, r - 1);
+    l++; r--;
+  }
+  return true;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+    bool isPal(const string& s, int l, int r) {
+        while (l < r) {
+            if (s[l] != s[r]) return false;
+            l++; r--;
+        }
+        return true;
+    }
+public:
+    bool validPalindrome(string s) {
+        int l = 0, r = (int)s.size() - 1;
+        while (l < r) {
+            if (s[l] != s[r]) return isPal(s, l + 1, r) || isPal(s, l, r - 1);
+            l++; r--;
+        }
+        return true;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Walk inward from both ends while the characters match. Matching pairs never need a deletion.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>At the first mismatch <code>s[l] ≠ s[r]</code>, the deleted character must be <code>s[l]</code> or <code>s[r]</code>. Check whether <code>s[l+1..r]</code> or <code>s[l..r−1]</code> is a plain palindrome.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Until the first mismatch, the outer characters are fine as they are. At the mismatch you have exactly two choices, and after making one you have no deletions left, so each choice is a simple palindrome check on the inside.</p>
+  <h4>Brute force first</h4><p>For each index i, delete it and test the result: n deletions × O(n) check = O(n²). With n = 10<sup>5</sup> that is 10<sup>10</sup> steps, too slow.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Two pointers from the ends while <code>s[l] === s[r]</code>.</li>
+    <li>On the first mismatch return <code>isPal(l + 1, r) || isPal(l, r − 1)</code>.</li>
+    <li>If no mismatch happens, the string is already a palindrome: return true.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: s = &quot;cbbcc&quot;" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function validPalindrome(s) {","  const isPal = (l, r) => {","    while (l < r) {","      if (s[l] !== s[r]) return false;","      l++; r--;","    }","    return true;","  };","  let l = 0, r = s.length - 1;","  while (l < r) {","    if (s[l] !== s[r]) return isPal(l + 1, r) || isPal(l, r - 1);","    l++; r--;","  }","  return true;","}"],
+"steps": [
+ {"line":9,"arrays":{"s":"cbbcc"},"ptr":{"s":{"l":0,"r":4}},"vars":{"l":0,"r":4},"note":"Same start as Valid Palindrome: compare the two ends and walk inward."},
+ {"line":12,"ptr":{"s":{"l":0,"r":4}},"hi":{"s":[0,4]},"vars":{"l":0,"r":4},"note":"s[0] = s[4] = 'c'. Matching ends cost no deletion, so move both inward."},
+ {"line":11,"ptr":{"s":{"l":1,"r":3}},"bad":{"s":[1,3]},"vars":{"l":1,"r":3},"note":"First mismatch: s[1] = 'b' but s[3] = 'c'. One of these two must be the deleted character. Everything outside is already matched, so try both options on the inside only."},
+ {"line":2,"ptr":{"s":{"l":2,"r":3}},"dim":{"s":[0,1,4]},"vars":{"l":2,"r":3,"trying":"isPal(2, 3)"},"note":"Option: delete s[1]. Check if s[2..3] is a plain palindrome with no more deletions."},
+ {"line":4,"ptr":{"s":{"l":2,"r":3}},"bad":{"s":[2,3]},"dim":{"s":[0,1,4]},"vars":{"l":2,"r":3},"note":"'b' ≠ 'c'. A second deletion is not allowed, so this option fails. Try the other one."},
+ {"line":2,"ptr":{"s":{"l":1,"r":2}},"dim":{"s":[0,3,4]},"vars":{"l":1,"r":2,"trying":"isPal(1, 2)"},"note":"Option: delete s[3]. Check if s[1..2] is a plain palindrome with no more deletions."},
+ {"line":4,"ptr":{"s":{"l":1,"r":2}},"hi":{"s":[1,2]},"dim":{"s":[0,3,4]},"vars":{"l":1,"r":2},"note":"'b' = 'b', keep going."},
+ {"line":7,"ptr":{"s":{"l":2,"r":1}},"ok":{"s":[1,2]},"dim":{"s":[0,3,4]},"vars":{"l":2,"r":1},"note":"The inside is a palindrome. So \"delete s[3]\" works and the answer is <b>true</b>."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): the main scan plus at most two inner scans, each O(n). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Why must you try both options? In <code>"cbbcc"</code> deleting the left mismatched <code>b</code> fails, deleting the right <code>c</code> works. Greedy "always skip left" gives the wrong answer.</li>
+    <li>Length 1 or 2 is always true.</li>
+    <li>Follow-up: at most <code>k</code> deletions (LeetCode 1216). Branching both ways at each mismatch explodes to O(2<sup>k</sup>·n); the standard answer is DP on the longest palindromic subsequence: the string works if <code>n − LPS ≤ k</code>.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="two-sum-ii-input-array-is-sorted" data-level="medium" data-pattern="Two pointers: opposite ends pair sum"
+     data-sig="vector&lt;int&gt; twoSum(vector&lt;int&gt;&amp; numbers, int target)">
+<h3>Two Sum II: Input Array Is Sorted <small class="dim">(LeetCode 167)</small></h3>
+<p>The array <code>numbers</code> is sorted in non-decreasing order. Exactly one pair of different positions adds up to <code>target</code>. Return the two positions as <b>1-indexed</b> <code>[index1, index2]</code> with <code>index1 &lt; index2</code>. Use only O(1) extra space.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[2,7,11,15],9],"out":[1,2],"why":"2 + 7 = 9. They are at positions 1 and 2 (1-indexed)."},
+ {"in":[[2,3,4],6],"out":[1,3],"why":"2 + 4 = 6, positions 1 and 3."},
+ {"in":[[-1,0],-1],"out":[1,2]},
+ {"in":[[1,2,3,4,4,9,56,90],8],"out":[4,5]},
+ {"in":[[5,25,75],100],"out":[2,3]},
+ {"in":[[-3,-1,0,2,6],5],"out":[2,5]},
+ {"in":[[0,0,3,4],0],"out":[1,2]},
+ {"in":[[1,3,4,6,8,11],10],"out":[3,4]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function twoSum(numbers, target) {
+  let l = 0, r = numbers.length - 1;
+  while (l < r) {
+    const sum = numbers[l] + numbers[r];
+    if (sum === target) return [l + 1, r + 1];
+    if (sum < target) l++;
+    else r--;
+  }
+  return [];
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> twoSum(vector<int>& numbers, int target) {
+        int l = 0, r = (int)numbers.size() - 1;
+        while (l < r) {
+            int sum = numbers[l] + numbers[r];
+            if (sum == target) return {l + 1, r + 1};
+            if (sum < target) l++;
+            else r--;
+        }
+        return {};
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The hash-map Two Sum works but uses O(n) space. What does "sorted" give you for free?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Look at the smallest and the largest value. If their sum is too small, can the smallest value be in any valid pair?</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>With <code>l</code> on the smallest and <code>r</code> on the largest remaining value, the sum tells you which one is useless. Too small: <code>numbers[l]</code> fails even with the biggest partner, drop it. Too big: <code>numbers[r]</code> fails even with the smallest partner, drop it.</p>
+  <h4>Brute force first</h4><p>Check every pair: O(n²) time. Or binary search the partner of each element: O(n log n). Two pointers do it in O(n) with O(1) space.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>l = 0</code>, <code>r = n − 1</code>.</li>
+    <li>While <code>l &lt; r</code>: compute <code>sum</code>. Equal: return <code>[l + 1, r + 1]</code>. Less: <code>l++</code>. Greater: <code>r--</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: numbers = [1,3,4,6,8,11], target = 10" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function twoSum(numbers, target) {","  let l = 0, r = numbers.length - 1;","  while (l < r) {","    const sum = numbers[l] + numbers[r];","    if (sum === target) return [l + 1, r + 1];","    if (sum < target) l++;","    else r--;","  }","  return [];","}"],
+"steps": [
+ {"line":2,"arrays":{"numbers":[1,3,4,6,8,11]},"ptr":{"numbers":{"l":0,"r":5}},"vars":{"target":10},"note":"l at the smallest value, r at the largest. Their sum is the middle of every possible pair sum we can still make."},
+ {"line":7,"ptr":{"numbers":{"l":0,"r":5}},"hi":{"numbers":[0,5]},"dim":{"numbers":[]},"vars":{"sum":12},"note":"1 + 11 = 12 &gt; 10. Even the smallest partner is too big for 11, so 11 can never be in the answer. Drop it: <code>r--</code>."},
+ {"line":6,"ptr":{"numbers":{"l":0,"r":4}},"hi":{"numbers":[0,4]},"dim":{"numbers":[5]},"vars":{"sum":9},"note":"1 + 8 = 9 &lt; 10. Even the largest partner is too small for 1, so 1 can never be in the answer. Drop it: <code>l++</code>."},
+ {"line":7,"ptr":{"numbers":{"l":1,"r":4}},"hi":{"numbers":[1,4]},"dim":{"numbers":[0,5]},"vars":{"sum":11},"note":"3 + 8 = 11 &gt; 10. Even the smallest partner is too big for 8, so 8 can never be in the answer. Drop it: <code>r--</code>."},
+ {"line":6,"ptr":{"numbers":{"l":1,"r":3}},"hi":{"numbers":[1,3]},"dim":{"numbers":[0,4,5]},"vars":{"sum":9},"note":"3 + 6 = 9 &lt; 10. Even the largest partner is too small for 3, so 3 can never be in the answer. Drop it: <code>l++</code>."},
+ {"line":5,"ptr":{"numbers":{"l":2,"r":3}},"ok":{"numbers":[2,3]},"dim":{"numbers":[0,1,4,5]},"vars":{"sum":10},"note":"4 + 6 = 10. Found it. Return 1-indexed positions <b>[3, 4]</b>."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): at most n − 1 moves. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Negative numbers and zeros work unchanged; only the order matters.</li>
+    <li>Duplicates like <code>[0, 0, 3, 4]</code>, target 0: the two zeros are different positions, so <code>[1, 2]</code> is valid.</li>
+    <li>Values up to 1000 in the real problem, so <code>int</code> is safe. With values near 2<sup>31</sup> use <code>long long</code> for the sum in C++.</li>
+    <li>Follow-up: count all pairs with sum ≤ target. When <code>a[l] + a[r] ≤ target</code>, every index in <code>(l, r]</code> pairs with <code>l</code>, so add <code>r − l</code> and move <code>l</code>.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="container-with-most-water" data-level="medium" data-pattern="Two pointers: opposite ends, move the shorter side"
+     data-sig="int maxArea(vector&lt;int&gt;&amp; height)">
+<h3>Container With Most Water <small class="dim">(LeetCode 11)</small></h3>
+<p><code>height[i]</code> is a vertical line at position <code>i</code>. Pick two lines; together with the x-axis they form a container holding <code>min(height[i], height[j]) × (j − i)</code> water. Return the largest amount any pair can hold. There are at least 2 lines and up to 10<sup>5</sup>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,8,6,2,5,4,8,3,7]],"out":49,"why":"Lines at index 1 (height 8) and index 8 (height 7): width 7, water height 7, area 49."},
+ {"in":[[1,1]],"out":1,"why":"Only one pair: width 1, height 1."},
+ {"in":[[4,3,2,1,4]],"out":16},
+ {"in":[[1,2,1]],"out":2},
+ {"in":[[2,3,4,5,18,17,6]],"out":17},
+ {"in":[[0,0]],"out":0},
+ {"in":[[1,2,4,3]],"out":4},
+ {"in":[[10,9,8,7,6,5,4,3,2,1]],"out":25}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function maxArea(height) {
+  let l = 0, r = height.length - 1, best = 0;
+  while (l < r) {
+    const area = Math.min(height[l], height[r]) * (r - l);
+    best = Math.max(best, area);
+    if (height[l] < height[r]) l++;
+    else r--;
+  }
+  return best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int maxArea(vector<int>& height) {
+        int l = 0, r = (int)height.size() - 1, best = 0;
+        while (l < r) {
+            int area = min(height[l], height[r]) * (r - l);
+            best = max(best, area);
+            if (height[l] < height[r]) l++;
+            else r--;
+        }
+        return best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Start with the widest container (first and last line). To find something better you must lose width, so you need a taller limiting line.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>The shorter of the two lines caps the water. Can the shorter line ever do better with a partner that is closer to it?</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Say <code>height[l] &lt; height[r]</code>. Any container that uses line <code>l</code> with a partner inside <code>(l, r)</code> is narrower and still capped at <code>height[l]</code>, so it holds less than the current one. Line <code>l</code> has given its best, so drop it. Moving the taller line instead could never help, because the cap stays at the shorter line while width shrinks.</p>
+  <h4>Brute force first</h4><p>Try all pairs: O(n²). For n = 10<sup>5</sup> that is 5 · 10<sup>9</sup> pairs, too slow.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>l = 0</code>, <code>r = n − 1</code>, <code>best = 0</code>.</li>
+    <li>While <code>l &lt; r</code>: area = <code>min(h[l], h[r]) × (r − l)</code>; update <code>best</code>.</li>
+    <li>Move the pointer at the shorter line (on a tie, either one).</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: height = [1,8,6,2,5,4,8,3,7]" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function maxArea(height) {","  let l = 0, r = height.length - 1, best = 0;","  while (l < r) {","    const area = Math.min(height[l], height[r]) * (r - l);","    best = Math.max(best, area);","    if (height[l] < height[r]) l++;","    else r--;","  }","  return best;","}"],
+"steps": [
+ {"line":2,"arrays":{"height":[1,8,6,2,5,4,8,3,7]},"ptr":{"height":{"l":0,"r":8}},"vars":{"best":0},"note":"Start with the widest container: the first and the last line."},
+ {"line":[4,5],"ptr":{"height":{"l":0,"r":8}},"hi":{"height":[0,8]},"dim":{"height":[]},"vars":{"width":8,"area":8,"best":8},"note":"Width 8 × min(1, 7) = 8, a new best. height[l] = 1 is the shorter side. Any other container using it would be narrower and still capped at 1, so it can never beat 8. Drop it: <code>l++</code>."},
+ {"line":[4,5],"ptr":{"height":{"l":1,"r":8}},"hi":{"height":[1,8]},"dim":{"height":[0]},"vars":{"width":7,"area":49,"best":49},"note":"Width 7 × min(8, 7) = 49, a new best. height[r] = 7 is the shorter side. Every narrower container using it is capped at 7, so it can never beat 49. Drop it: <code>r--</code>."},
+ {"line":[4,5],"ptr":{"height":{"l":1,"r":7}},"hi":{"height":[1,7]},"dim":{"height":[0,8]},"vars":{"width":6,"area":18,"best":49},"note":"Width 6 × min(8, 3) = 18. height[r] = 3 is the shorter side. Every narrower container using it is capped at 3, so it can never beat 18. Drop it: <code>r--</code>."},
+ {"line":[4,5],"ptr":{"height":{"l":1,"r":6}},"hi":{"height":[1,6]},"dim":{"height":[0,7,8]},"vars":{"width":5,"area":40,"best":49},"note":"Width 5 × min(8, 8) = 40. height[r] = 8 is not taller (a tie). Every narrower container using it is capped at 8, so it can never beat 40. Drop it: <code>r--</code>."},
+ {"line":[4,5],"ptr":{"height":{"l":1,"r":5}},"hi":{"height":[1,5]},"dim":{"height":[0,6,7,8]},"vars":{"width":4,"area":16,"best":49},"note":"Width 4 × min(8, 4) = 16. height[r] = 4 is the shorter side. Every narrower container using it is capped at 4, so it can never beat 16. Drop it: <code>r--</code>."},
+ {"line":[4,5],"ptr":{"height":{"l":1,"r":4}},"hi":{"height":[1,4]},"dim":{"height":[0,5,6,7,8]},"vars":{"width":3,"area":15,"best":49},"note":"Width 3 × min(8, 5) = 15. height[r] = 5 is the shorter side. Every narrower container using it is capped at 5, so it can never beat 15. Drop it: <code>r--</code>."},
+ {"line":[4,5],"ptr":{"height":{"l":1,"r":3}},"hi":{"height":[1,3]},"dim":{"height":[0,4,5,6,7,8]},"vars":{"width":2,"area":4,"best":49},"note":"Width 2 × min(8, 2) = 4. height[r] = 2 is the shorter side. Every narrower container using it is capped at 2, so it can never beat 4. Drop it: <code>r--</code>."},
+ {"line":[4,5],"ptr":{"height":{"l":1,"r":2}},"hi":{"height":[1,2]},"dim":{"height":[0,3,4,5,6,7,8]},"vars":{"width":1,"area":6,"best":49},"note":"Width 1 × min(8, 6) = 6. height[r] = 6 is the shorter side. Every narrower container using it is capped at 6, so it can never beat 6. Drop it: <code>r--</code>."},
+ {"line":9,"ptr":{"height":{"l":1,"r":1}},"vars":{"best":49},"note":"The pointers met. Every line was dropped only when it could not be part of a better container, so <b>49</b> is the maximum."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Ties: when both lines are equal, moving either is safe. Both lines are capped at that height, and neither can pair better with a closer line.</li>
+    <li>All zeros: area 0.</li>
+    <li>Do not confuse with Trapping Rain Water: here only two lines matter and lines have no thickness; there every bar holds water.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="senior">
+  <summary>Prove that moving the shorter line in Container With Most Water never skips the optimal pair.</summary>
+  <p>Let the optimal pair be <code>(i*, j*)</code>. Suppose at some step the pointers are <code>(l, r)</code> with <code>l ≤ i* &lt; j* ≤ r</code>, and we move <code>l</code> because <code>h[l] &lt; h[r]</code>. If <code>l ≠ i*</code>, nothing is lost. If <code>l = i*</code>, then the pair <code>(l, r)</code> has area <code>h[l] × (r − l)</code>, which is at least <code>min(h[l], h[j*]) × (j* − l)</code> because the width is larger and the cap <code>h[l]</code> is the smallest possible cap for any pair using <code>l</code>. So the current pair is already as good as the optimum, and we recorded it before moving. Either way the best answer is seen.</p>
+  <details class="cross"><summary>Does the same proof work if you move the taller line?</summary><p>No. Take <code>[1, 5, 4, 3]</code>. Start at heights 1 and 3: area 1 × 3 = 3. Moving the taller line (3) next gives pairs (1, 4) and (1, 5), both capped at 1. The pointers meet with best = 3, but the real answer is lines 5 and 3: min(5, 3) × 2 = 6. The short line 1 was the useless one, and keeping it hid every good pair.</p></details>
+</details>
+
+<div class="problem" data-id="boats-to-save-people" data-level="medium" data-pattern="Sort + two pointers: pair heaviest with lightest"
+     data-sig="int numRescueBoats(vector&lt;int&gt;&amp; people, int limit)">
+<h3>Boats to Save People <small class="dim">(LeetCode 881)</small></h3>
+<p><code>people[i]</code> is the weight of person i. Every boat carries <b>at most two</b> people, and their total weight must be at most <code>limit</code>. Nobody weighs more than <code>limit</code>. Return the minimum number of boats needed to carry everyone.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,2],3],"out":1,"why":"Both fit in one boat: 1 + 2 = 3."},
+ {"in":[[3,2,2,1],3],"out":3,"why":"Boats: (1, 2), (2), (3)."},
+ {"in":[[3,5,3,4],5],"out":4},
+ {"in":[[5],5],"out":1},
+ {"in":[[2,2,2,2],4],"out":2},
+ {"in":[[1,5,3,5],7],"out":3},
+ {"in":[[3,5,3,4,1],5],"out":4},
+ {"in":[[1,1,1,1,1],10],"out":3},
+ {"in":[[2,4,6,8,9],10],"out":3}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function numRescueBoats(people, limit) {
+  people.sort((a, b) => a - b);
+  let l = 0, r = people.length - 1, boats = 0;
+  while (l <= r) {
+    if (people[l] + people[r] <= limit) l++;
+    r--;
+    boats++;
+  }
+  return boats;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int numRescueBoats(vector<int>& people, int limit) {
+        sort(people.begin(), people.end());
+        int l = 0, r = (int)people.size() - 1, boats = 0;
+        while (l <= r) {
+            if (people[l] + people[r] <= limit) l++;
+            r--;
+            boats++;
+        }
+        return boats;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Think about the heaviest person. Who is the best partner for them, if anyone?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Sort. If the heaviest cannot ride with the lightest, they ride alone. If they can, pairing them is never worse than any other choice.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The heaviest person needs a boat no matter what. Their only possible partners are light people, and the lightest is the most likely to fit. If even the lightest does not fit, the heaviest goes alone. If the lightest fits, taking them is safe (an exchange argument: in any optimal plan you can swap the heaviest's partner with the lightest person and keep both boats valid).</p>
+  <h4>Brute force first</h4><p>Try all ways to pair people: exponential. A smarter brute force is maximum matching in a graph, far more than needed. The greedy with sorting is O(n log n).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Sort ascending. <code>l = 0</code> (lightest), <code>r = n − 1</code> (heaviest), <code>boats = 0</code>.</li>
+    <li>While <code>l &lt;= r</code>: if <code>people[l] + people[r] ≤ limit</code>, the lightest boards too (<code>l++</code>). The heaviest always boards (<code>r--</code>). <code>boats++</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: people = [3,5,3,4,1], limit = 5" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function numRescueBoats(people, limit) {","  people.sort((a, b) => a - b);","  let l = 0, r = people.length - 1, boats = 0;","  while (l <= r) {","    if (people[l] + people[r] <= limit) l++;","    r--;","    boats++;","  }","  return boats;","}"],
+"steps": [
+ {"line":2,"arrays":{"people":[1,3,3,4,5]},"vars":{"limit":5},"note":"Sort: [3,5,3,4,1] becomes [1,3,3,4,5]. Now the lightest person is on the left and the heaviest on the right."},
+ {"line":5,"ptr":{"people":{"l":0,"r":4}},"hi":{"people":[4]},"dim":{"people":[]},"vars":{"boats":1},"note":"Heaviest 5 + lightest 1 = 6 &gt; 5. If 5 cannot ride with the lightest person, they cannot ride with anyone. 5 goes alone."},
+ {"line":5,"ptr":{"people":{"l":0,"r":3}},"hi":{"people":[0,3]},"dim":{"people":[4]},"vars":{"boats":2},"note":"Heaviest 4 + lightest 1 = 5 ≤ 5. They share a boat. Pairing the heaviest with the lightest is safe: if anyone can ride with 4, the lightest can."},
+ {"line":5,"ptr":{"people":{"l":1,"r":2}},"hi":{"people":[2]},"dim":{"people":[4,0,3]},"vars":{"boats":3},"note":"Heaviest 3 + lightest 3 = 6 &gt; 5. If 3 cannot ride with the lightest person, they cannot ride with anyone. 3 goes alone."},
+ {"line":5,"ptr":{"people":{"l":1,"r":1}},"hi":{"people":[1]},"dim":{"people":[4,0,3,2]},"vars":{"boats":4},"note":"Only one person (weight 3) is left. They take a boat alone."},
+ {"line":9,"ptr":{"people":{"l":1,"r":0}},"dim":{"people":[4,0,3,2,1]},"vars":{"boats":4},"note":"l &gt; r: everyone is on a boat. Answer <b>4</b>."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log n) for the sort, then O(n). Space O(1) extra in C++ (or O(log n) sort stack); JavaScript sort is in place too. A counting sort makes it O(n + limit).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li><code>l &lt;= r</code>, not <code>l &lt; r</code>: when one person is left (<code>l == r</code>), they still need a boat.</li>
+    <li>When <code>l == r</code> the check <code>people[l] + people[r]</code> may be true and <code>l++</code> runs, but <code>r--</code> also runs, so the loop ends after counting one boat. Correct either way.</li>
+    <li>Follow-up: boats with capacity 3 people. The greedy no longer holds; this becomes a much harder packing problem.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="trapping-rain-water" data-level="hard" data-pattern="Two pointers: opposite ends with running maxima"
+     data-sig="int trap(vector&lt;int&gt;&amp; height)">
+<h3>Trapping Rain Water <small class="dim">(LeetCode 42)</small></h3>
+<p><code>height</code> is an elevation map: bar i has width 1 and height <code>height[i]</code> (non-negative). After rain, how many units of water are trapped between the bars? The array may be empty. This is a hard problem, but it is asked so often that you must know it.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[0,1,0,2,1,0,1,3,2,1,2,1]],"out":6,"why":"Water sits at indexes 2 (1 unit), 4 (1), 5 (2), 6 (1) and 9 (1): total 6."},
+ {"in":[[4,2,0,3,2,5]],"out":9,"why":"Water per index: 0, 2, 4, 1, 2, 0. Total 9."},
+ {"in":[[1]],"out":0},
+ {"in":[[3,0,3]],"out":3},
+ {"in":[[5,4,3,2,1]],"out":0},
+ {"in":[[2,0,2,0,2]],"out":4},
+ {"in":[[0,0,0]],"out":0},
+ {"in":[[]],"out":0},
+ {"in":[[5,2,1,2,1,5]],"out":14}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function trap(height) {
+  let l = 0, r = height.length - 1;
+  let leftMax = 0, rightMax = 0, water = 0;
+  while (l < r) {
+    if (height[l] < height[r]) {
+      leftMax = Math.max(leftMax, height[l]);
+      water += leftMax - height[l];
+      l++;
+    } else {
+      rightMax = Math.max(rightMax, height[r]);
+      water += rightMax - height[r];
+      r--;
+    }
+  }
+  return water;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int trap(vector<int>& height) {
+        int l = 0, r = (int)height.size() - 1;
+        int leftMax = 0, rightMax = 0, water = 0;
+        while (l < r) {
+            if (height[l] < height[r]) {
+                leftMax = max(leftMax, height[l]);
+                water += leftMax - height[l];
+                l++;
+            } else {
+                rightMax = max(rightMax, height[r]);
+                water += rightMax - height[r];
+                r--;
+            }
+        }
+        return water;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Look at one bar. The water above it is <code>min(tallest bar to its left, tallest bar to its right) − its own height</code> (never negative, because the bar itself counts in both maxima).</p></details>
+<details class="hint"><summary>Hint 2</summary><p>If <code>height[l] &lt; height[r]</code>, the right side already has a wall at least <code>height[r]</code> tall, so for bar <code>l</code> the left maximum is the only limit that matters. Settle bar <code>l</code> and move on.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Water at bar i is decided by the <b>lower</b> of its two walls, so we never need both exact maxima, only the smaller one. Compare the two current bars. If <code>height[l] &lt; height[r]</code>, the right side already owns a wall at least <code>height[r]</code> tall, which is taller than anything that made us move left so far. So for bar <code>l</code> the left wall (<code>leftMax</code>) is the lower one, and the water there is exactly <code>leftMax − height[l]</code>. Settle that bar and move <code>l</code>. Mirror the logic for the right side.</p>
+  <h4>Brute force first</h4><p>For each bar scan left and right for maxima: O(n²). Better: precompute <code>leftMax[]</code> and <code>rightMax[]</code> arrays (prefix and suffix maxima), then sum <code>min(leftMax[i], rightMax[i]) − h[i]</code>: O(n) time, O(n) space. Two pointers remove the two arrays: O(1) space.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>l = 0</code>, <code>r = n − 1</code>, <code>leftMax = rightMax = water = 0</code>.</li>
+    <li>While <code>l &lt; r</code>: if <code>h[l] &lt; h[r]</code>: update <code>leftMax</code> with <code>h[l]</code>, add <code>leftMax − h[l]</code>, <code>l++</code>.</li>
+    <li>Else: update <code>rightMax</code> with <code>h[r]</code>, add <code>rightMax − h[r]</code>, <code>r--</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: height = [4,2,0,3,2,5]" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function trap(height) {","  let l = 0, r = height.length - 1;","  let leftMax = 0, rightMax = 0, water = 0;","  while (l < r) {","    if (height[l] < height[r]) {","      leftMax = Math.max(leftMax, height[l]);","      water += leftMax - height[l];","      l++;","    } else {","      rightMax = Math.max(rightMax, height[r]);","      water += rightMax - height[r];","      r--;","    }","  }","  return water;","}"],
+"steps": [
+ {"line":2,"arrays":{"height":[4,2,0,3,2,5],"water at i":[0,0,0,0,0,0]},"ptr":{"height":{"l":0,"r":5}},"vars":{"leftMax":0,"rightMax":0,"water":0},"note":"Water above bar i = min(tallest bar on its left, tallest bar on its right) − height[i]. We will settle one bar per step from whichever side is lower."},
+ {"line":[6,7],"arrays":{"water at i":[0,0,0,0,0,0]},"ptr":{"height":{"l":0,"r":5},"water at i":{"l":0}},"hi":{"height":[0]},"vars":{"leftMax":4,"rightMax":0,"water":0},"note":"height[l] = 4 &lt; height[r] = 5. A bar at least 5 tall exists on the right, so the left wall (leftMax = 4) is the limit for index 0. Water here: 4 − 4 = 0."},
+ {"line":[6,7],"arrays":{"water at i":[0,2,0,0,0,0]},"ptr":{"height":{"l":1,"r":5},"water at i":{"l":1}},"hi":{"height":[1]},"vars":{"leftMax":4,"rightMax":0,"water":2},"note":"height[l] = 2 &lt; height[r] = 5. A bar at least 5 tall exists on the right, so the left wall (leftMax = 4) is the limit for index 1. Water here: 4 − 2 = 2."},
+ {"line":[6,7],"arrays":{"water at i":[0,2,4,0,0,0]},"ptr":{"height":{"l":2,"r":5},"water at i":{"l":2}},"hi":{"height":[2]},"vars":{"leftMax":4,"rightMax":0,"water":6},"note":"height[l] = 0 &lt; height[r] = 5. A bar at least 5 tall exists on the right, so the left wall (leftMax = 4) is the limit for index 2. Water here: 4 − 0 = 4."},
+ {"line":[6,7],"arrays":{"water at i":[0,2,4,1,0,0]},"ptr":{"height":{"l":3,"r":5},"water at i":{"l":3}},"hi":{"height":[3]},"vars":{"leftMax":4,"rightMax":0,"water":7},"note":"height[l] = 3 &lt; height[r] = 5. A bar at least 5 tall exists on the right, so the left wall (leftMax = 4) is the limit for index 3. Water here: 4 − 3 = 1."},
+ {"line":[6,7],"arrays":{"water at i":[0,2,4,1,2,0]},"ptr":{"height":{"l":4,"r":5},"water at i":{"l":4}},"hi":{"height":[4]},"vars":{"leftMax":4,"rightMax":0,"water":9},"note":"height[l] = 2 &lt; height[r] = 5. A bar at least 5 tall exists on the right, so the left wall (leftMax = 4) is the limit for index 4. Water here: 4 − 2 = 2."},
+ {"line":15,"ptr":{"height":{"l":5,"r":5}},"ok":{"water at i":[0,1,2,3,4,5]},"vars":{"water":9},"note":"Pointers met on the tallest bar, which holds no water. Total <b>9</b>."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), one pass. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Empty or 1 to 2 bars: no water. <code>r = −1</code> for an empty array, the loop does not run.</li>
+    <li>Strictly increasing or decreasing heights: 0, there is no second wall.</li>
+    <li>Why is it correct when <code>h[l] &lt; h[r]</code>? Invariant: <code>leftMax ≤ max(h[r..n−1])</code> whenever we move <code>l</code>, because we only move <code>l</code> while some bar on the right is taller than every bar we passed on the left. So <code>min(leftMax, trueRightMax) = leftMax</code>.</li>
+    <li>Follow-up: a monotonic stack also solves it in O(n) by filling water layer by layer (see the Stack page). Follow-up 2: Trapping Rain Water II (2D grid) needs a min-heap from the borders.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>In Trapping Rain Water, why can we add <code>leftMax − h[l]</code> without knowing the real maximum on the right?</summary>
+  <p>We move <code>l</code> only when <code>h[l] &lt; h[r]</code>. Each earlier left move also happened while some right bar was taller than the left bar we passed, so <code>leftMax</code> is at most some bar still on the right. Therefore the true right maximum for bar <code>l</code> is at least <code>leftMax</code>, and the water level <code>min(leftMax, rightMaxTrue)</code> equals <code>leftMax</code>.</p>
+  <details class="cross"><summary>What happens on a tie <code>h[l] == h[r]</code>?</summary><p>The code takes the <code>else</code> branch and settles the right bar. That is safe by the mirrored argument: the left side has a bar (<code>h[l]</code>) at least as tall as <code>h[r]</code>, which bounds <code>rightMax</code>. Either choice works on a tie.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Palindrome: skip junk on each side, compare lower-cased, move both.</li>
+  <li>Palindrome with one deletion: at the first mismatch test both inside ranges.</li>
+  <li>Sorted pair sum: too small → l++, too big → r--.</li>
+  <li>Container: area = min × width, always move the shorter line.</li>
+  <li>Boats: sort, heaviest always boards, lightest joins if it fits, loop <code>l &lt;= r</code>.</li>
+  <li>Rain water: settle the lower side with its running max; O(1) space.</li>
+</ul></div>
+
+<h2>Same direction: read pointer and write pointer</h2>
+
+<p>Both pointers start at the left and move right. The <b>read</b> pointer <code>r</code> visits every element once. The <b>write</b> pointer <code>w</code> marks the end of the finished part. This rewrites an array in place with O(1) extra space, which is what "do it in place" in a problem statement asks for.</p>
+
+<div class="analogy"><p>Sorting mail at a desk. Your right hand picks up each letter in turn (read pointer). Your left hand places the letters you keep on a neat pile at the front of the desk (write pointer). The pile never grows faster than you pick letters up, so you never cover a letter you have not looked at yet.</p></div>
+
+<div class="note"><p><b>About the output format of LeetCode 26 and 27.</b> On LeetCode these functions return an integer <code>k</code> and the judge then reads the first <code>k</code> slots of <code>nums</code>. Our test runner compares return values, so here the functions return the <b>kept prefix itself</b>: <code>nums.slice(0, k)</code> in JavaScript, <code>nums.resize(k); return nums;</code> in C++. This checks both <code>k</code> (the length) and the contents. The algorithm is exactly the LeetCode one; on LeetCode just <code>return w</code> instead. For Remove Element the order of kept values may be anything (LeetCode allows it), so its tests ignore order.</p></div>
+
+<div class="problem" data-id="remove-duplicates-from-sorted-array" data-level="easy" data-pattern="Read/write pointers: dedupe sorted"
+     data-sig="vector&lt;int&gt; removeDuplicates(vector&lt;int&gt;&amp; nums)">
+<h3>Remove Duplicates from Sorted Array <small class="dim">(LeetCode 26)</small></h3>
+<p><code>nums</code> is sorted in non-decreasing order. Remove the duplicates <b>in place</b> so each value appears once, keeping the original order, using O(1) extra memory. Let k be the number of unique values; the first k slots of <code>nums</code> must hold them. <b>On this page</b> return that prefix (the first k elements) as the answer; see the note above.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,1,2]],"out":[1,2],"why":"k = 2. The first two slots become <code>[1, 2]</code>."},
+ {"in":[[0,0,1,1,1,2,2,3,3,4]],"out":[0,1,2,3,4],"why":"k = 5. The first five slots become <code>[0, 1, 2, 3, 4]</code>."},
+ {"in":[[1]],"out":[1]},
+ {"in":[[]],"out":[]},
+ {"in":[[2,2,2]],"out":[2]},
+ {"in":[[-3,-1,-1,0,5,5]],"out":[-3,-1,0,5]},
+ {"in":[[1,2,3]],"out":[1,2,3]},
+ {"in":[[-100,-100,100]],"out":[-100,100]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function removeDuplicates(nums) {
+  if (nums.length === 0) return [];
+  let w = 1; // nums[0..w) is the deduplicated prefix
+  for (let r = 1; r < nums.length; r++) {
+    if (nums[r] !== nums[w - 1]) {
+      nums[w] = nums[r];
+      w++;
+    }
+  }
+  return nums.slice(0, w); // on LeetCode: return w
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> removeDuplicates(vector<int>& nums) {
+        if (nums.empty()) return {};
+        int w = 1; // nums[0..w) is the deduplicated prefix
+        for (int r = 1; r < (int)nums.size(); r++) {
+            if (nums[r] != nums[w - 1]) {
+                nums[w] = nums[r];
+                w++;
+            }
+        }
+        nums.resize(w); // on LeetCode: return w
+        return nums;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Because the array is sorted, all copies of a value sit next to each other. How do you know an element is new?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep <code>w</code> = length of the clean prefix. An element is new exactly when it differs from the last kept value <code>nums[w − 1]</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The clean prefix <code>nums[0..w)</code> grows by one every time the reader meets a value different from the last kept one. Since the array is sorted, "different from the last kept" means "never seen before".</p>
+  <h4>Brute force first</h4><p>Put values in a set or a new array and copy back: O(n) time but O(n) extra space, which breaks the O(1) rule. Shifting the rest of the array left on every duplicate is O(n²).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Empty array: return empty. Otherwise <code>w = 1</code> (the first element is always kept).</li>
+    <li>For <code>r</code> from 1 to n − 1: if <code>nums[r] ≠ nums[w − 1]</code>, write <code>nums[w] = nums[r]</code> and <code>w++</code>.</li>
+    <li>The answer is <code>nums[0..w)</code> (LeetCode: return <code>w</code>).</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [0,0,1,1,1,2,3,3]" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function removeDuplicates(nums) {","  if (nums.length === 0) return [];","  let w = 1; // nums[0..w) is the deduplicated prefix","  for (let r = 1; r < nums.length; r++) {","    if (nums[r] !== nums[w - 1]) {","      nums[w] = nums[r];","      w++;","    }","  }","  return nums.slice(0, w); // on LeetCode: return w","}"],
+"steps": [
+ {"line":3,"arrays":{"nums":[0,0,1,1,1,2,3,3]},"ptr":{"nums":{"w":1}},"ok":{"nums":[0]},"vars":{"w":1},"note":"The first element is always kept. <code>w</code> is the next slot to write; everything before it is the clean answer so far."},
+ {"line":5,"ptr":{"nums":{"w":1,"r":1}},"bad":{"nums":[1]},"ok":{"nums":[0]},"vars":{"w":1},"note":"nums[1] = 0 equals the last kept value nums[0]. The array is sorted, so duplicates are next to each other: skip it."},
+ {"line":[6,7],"arrays":{"nums":[0,1,1,1,1,2,3,3]},"ptr":{"nums":{"w":2,"r":2}},"hi":{"nums":[1]},"ok":{"nums":[0,1]},"vars":{"w":2},"note":"nums[2] = 1 differs from the last kept value 0, so it is new. Copy it into slot 1 (overwrites the old 0, which was already handled) and advance w."},
+ {"line":5,"ptr":{"nums":{"w":2,"r":3}},"bad":{"nums":[3]},"ok":{"nums":[0,1]},"vars":{"w":2},"note":"nums[3] = 1 equals the last kept value nums[1]. The array is sorted, so duplicates are next to each other: skip it."},
+ {"line":5,"ptr":{"nums":{"w":2,"r":4}},"bad":{"nums":[4]},"ok":{"nums":[0,1]},"vars":{"w":2},"note":"nums[4] = 1 equals the last kept value nums[1]. The array is sorted, so duplicates are next to each other: skip it."},
+ {"line":[6,7],"arrays":{"nums":[0,1,2,1,1,2,3,3]},"ptr":{"nums":{"w":3,"r":5}},"hi":{"nums":[2]},"ok":{"nums":[0,1,2]},"vars":{"w":3},"note":"nums[5] = 2 differs from the last kept value 1, so it is new. Copy it into slot 2 (overwrites the old 1, which was already handled) and advance w."},
+ {"line":[6,7],"arrays":{"nums":[0,1,2,3,1,2,3,3]},"ptr":{"nums":{"w":4,"r":6}},"hi":{"nums":[3]},"ok":{"nums":[0,1,2,3]},"vars":{"w":4},"note":"nums[6] = 3 differs from the last kept value 2, so it is new. Copy it into slot 3 (overwrites the old 1, which was already handled) and advance w."},
+ {"line":5,"ptr":{"nums":{"w":4,"r":7}},"bad":{"nums":[7]},"ok":{"nums":[0,1,2,3]},"vars":{"w":4},"note":"nums[7] = 3 equals the last kept value nums[3]. The array is sorted, so duplicates are next to each other: skip it."},
+ {"line":10,"ptr":{"nums":{"w":4}},"ok":{"nums":[0,1,2,3]},"dim":{"nums":[4,5,6,7]},"vars":{"w":4},"note":"Done. The prefix nums[0..4) = [0, 1, 2, 3] is the answer. Slots after it are leftovers we do not care about."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), one pass. Space O(1) extra (the returned prefix is the input array itself in C++; in JavaScript <code>slice</code> copies it only to hand it to the tests).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Compare with <code>nums[w − 1]</code>, not <code>nums[r − 1]</code>. Both work for this problem, but <code>nums[w − 1]</code> generalises.</li>
+    <li>Follow-up (LeetCode 80): allow each value <b>at most twice</b>. Start <code>w = 2</code> and keep <code>nums[r]</code> when <code>nums[r] ≠ nums[w − 2]</code>. For "at most k times" compare with <code>nums[w − k]</code>.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="remove-element" data-level="easy" data-pattern="Read/write pointers: filter in place"
+     data-sig="vector&lt;int&gt; removeElement(vector&lt;int&gt;&amp; nums, int val)" data-compare="unordered">
+<h3>Remove Element <small class="dim">(LeetCode 27)</small></h3>
+<p>Remove every occurrence of <code>val</code> from <code>nums</code> <b>in place</b>. The first k slots of <code>nums</code> must hold the values that are not <code>val</code>, in any order, where k is how many there are. <b>On this page</b> return that prefix; the tests ignore its order.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[3,2,2,3],3],"out":[2,2],"why":"Remove both 3s. k = 2 and the kept values are <code>[2, 2]</code>."},
+ {"in":[[0,1,2,2,3,0,4,2],2],"out":[0,1,3,0,4],"why":"k = 5. Kept values <code>[0, 1, 3, 0, 4]</code> in any order."},
+ {"in":[[],0],"out":[]},
+ {"in":[[1],1],"out":[]},
+ {"in":[[4,5],3],"out":[4,5]},
+ {"in":[[2,2,2],2],"out":[]},
+ {"in":[[1,2,3,4],1],"out":[2,3,4]},
+ {"in":[[3,3,1,3],3],"out":[1]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function removeElement(nums, val) {
+  let w = 0; // nums[0..w) holds the kept values
+  for (let r = 0; r < nums.length; r++) {
+    if (nums[r] !== val) {
+      nums[w] = nums[r];
+      w++;
+    }
+  }
+  return nums.slice(0, w); // on LeetCode: return w
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> removeElement(vector<int>& nums, int val) {
+        int w = 0; // nums[0..w) holds the kept values
+        for (int r = 0; r < (int)nums.size(); r++) {
+            if (nums[r] != val) {
+                nums[w] = nums[r];
+                w++;
+            }
+        }
+        nums.resize(w); // on LeetCode: return w
+        return nums;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>You do not need to "delete" anything. Copy the values you keep to the front.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Read pointer <code>r</code> scans everything; write pointer <code>w</code> receives every <code>nums[r] ≠ val</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>A filter, done in place. The front of the array becomes the output buffer. The buffer can never overtake the reader because it only grows when the reader moves.</p>
+  <h4>Brute force first</h4><p><code>splice</code> / <code>erase</code> each match: each removal shifts the tail, so O(n²) worst case (all equal to <code>val</code>). A new array is O(n) space.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>w = 0</code>.</li>
+    <li>For each <code>r</code>: if <code>nums[r] ≠ val</code>, <code>nums[w++] = nums[r]</code>.</li>
+    <li>The answer is <code>nums[0..w)</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [0,1,2,2,3,0,4,2], val = 2" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function removeElement(nums, val) {","  let w = 0; // nums[0..w) holds the kept values","  for (let r = 0; r < nums.length; r++) {","    if (nums[r] !== val) {","      nums[w] = nums[r];","      w++;","    }","  }","  return nums.slice(0, w); // on LeetCode: return w","}"],
+"steps": [
+ {"line":2,"arrays":{"nums":[0,1,2,2,3,0,4,2]},"ptr":{"nums":{"w":0,"r":0}},"vars":{"val":2,"w":0},"note":"<code>r</code> reads every element once. <code>w</code> marks where the next kept value goes. The write pointer never passes the read pointer, so we never overwrite something unread."},
+ {"line":[5,6],"arrays":{"nums":[0,1,2,2,3,0,4,2]},"ptr":{"nums":{"w":1,"r":0}},"hi":{"nums":[0]},"ok":{"nums":[0]},"vars":{"w":1},"note":"nums[0] = 0 is not 2: keep it. Write it to slot 0, then w = 1."},
+ {"line":[5,6],"arrays":{"nums":[0,1,2,2,3,0,4,2]},"ptr":{"nums":{"w":2,"r":1}},"hi":{"nums":[1]},"ok":{"nums":[0,1]},"vars":{"w":2},"note":"nums[1] = 1 is not 2: keep it. Write it to slot 1, then w = 2."},
+ {"line":4,"ptr":{"nums":{"w":2,"r":2}},"bad":{"nums":[2]},"ok":{"nums":[0,1]},"vars":{"w":2},"note":"nums[2] = 2 must go. Do not write it; only r moves on, so the gap between w and r grows."},
+ {"line":4,"ptr":{"nums":{"w":2,"r":3}},"bad":{"nums":[3]},"ok":{"nums":[0,1]},"vars":{"w":2},"note":"nums[3] = 2 must go. Do not write it; only r moves on, so the gap between w and r grows."},
+ {"line":[5,6],"arrays":{"nums":[0,1,3,2,3,0,4,2]},"ptr":{"nums":{"w":3,"r":4}},"hi":{"nums":[2]},"ok":{"nums":[0,1,2]},"vars":{"w":3},"note":"nums[4] = 3 is not 2: keep it. Write it to slot 2, then w = 3."},
+ {"line":[5,6],"arrays":{"nums":[0,1,3,0,3,0,4,2]},"ptr":{"nums":{"w":4,"r":5}},"hi":{"nums":[3]},"ok":{"nums":[0,1,2,3]},"vars":{"w":4},"note":"nums[5] = 0 is not 2: keep it. Write it to slot 3, then w = 4."},
+ {"line":[5,6],"arrays":{"nums":[0,1,3,0,4,0,4,2]},"ptr":{"nums":{"w":5,"r":6}},"hi":{"nums":[4]},"ok":{"nums":[0,1,2,3,4]},"vars":{"w":5},"note":"nums[6] = 4 is not 2: keep it. Write it to slot 4, then w = 5."},
+ {"line":4,"ptr":{"nums":{"w":5,"r":7}},"bad":{"nums":[7]},"ok":{"nums":[0,1,2,3,4]},"vars":{"w":5},"note":"nums[7] = 2 must go. Do not write it; only r moves on, so the gap between w and r grows."},
+ {"line":9,"ptr":{"nums":{"w":5}},"ok":{"nums":[0,1,2,3,4]},"dim":{"nums":[5,6,7]},"vars":{"w":5},"note":"k = 5. The prefix [0, 1, 3, 0, 4] holds every value that is not 2."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Empty array, or every element equals <code>val</code>: answer is empty (k = 0).</li>
+    <li>Follow-up: "make as few writes as possible when <code>val</code> is rare". Use opposite ends instead: when <code>nums[i] == val</code>, copy <code>nums[n − 1]</code> into slot i and shrink n; do not advance i (the copied value is unchecked). Order changes, which this problem allows.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="move-zeroes" data-level="easy" data-pattern="Read/write pointers: stable partition with swaps"
+     data-sig="void moveZeroes(vector&lt;int&gt;&amp; nums)">
+<h3>Move Zeroes <small class="dim">(LeetCode 283)</small></h3>
+<p>Move all zeros in <code>nums</code> to the end while keeping the non-zero values in their original relative order. Change the array in place (the function returns nothing; the tests check <code>nums</code> after the call).</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[0,1,0,3,12]],"out":[1,3,12,0,0],"why":"Non-zeros keep their order 1, 3, 12. Both zeros move to the end."},
+ {"in":[[0]],"out":[0]},
+ {"in":[[1,2,3]],"out":[1,2,3]},
+ {"in":[[0,0,1]],"out":[1,0,0]},
+ {"in":[[4,0,0,-2,0,5]],"out":[4,-2,5,0,0,0]},
+ {"in":[[]],"out":[]},
+ {"in":[[-1,0,-1]],"out":[-1,-1,0]},
+ {"in":[[0,0,0,7]],"out":[7,0,0,0]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function moveZeroes(nums) {
+  let w = 0; // nums[0..w) are the non-zeros in order
+  for (let r = 0; r < nums.length; r++) {
+    if (nums[r] !== 0) {
+      [nums[w], nums[r]] = [nums[r], nums[w]];
+      w++;
+    }
+  }
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    void moveZeroes(vector<int>& nums) {
+        int w = 0; // nums[0..w) are the non-zeros in order
+        for (int r = 0; r < (int)nums.size(); r++) {
+            if (nums[r] != 0) {
+                swap(nums[w], nums[r]);
+                w++;
+            }
+        }
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>This is Remove Element with <code>val = 0</code>, except the zeros must survive at the end.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Instead of copying <code>nums[r]</code> to <code>nums[w]</code>, swap them. The zero at <code>w</code> moves to <code>r</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Invariant: <code>nums[0..w)</code> = non-zeros seen so far, in order; <code>nums[w..r)</code> = zeros. A non-zero at <code>r</code> swaps with the first zero (at <code>w</code>), so the zero block slides right and the non-zero block grows.</p>
+  <h4>Brute force first</h4><p>Copy non-zeros to a new array, pad with zeros, copy back: O(n) time, O(n) space. Or bubble each zero to the end: O(n²).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>w = 0</code>.</li>
+    <li>For each <code>r</code>: if <code>nums[r] ≠ 0</code>, swap <code>nums[w]</code> and <code>nums[r]</code>, then <code>w++</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [0,1,0,3,12]" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function moveZeroes(nums) {","  let w = 0; // nums[0..w) are the non-zeros in order","  for (let r = 0; r < nums.length; r++) {","    if (nums[r] !== 0) {","      [nums[w], nums[r]] = [nums[r], nums[w]];","      w++;","    }","  }","}"],
+"steps": [
+ {"line":2,"arrays":{"nums":[0,1,0,3,12]},"ptr":{"nums":{"w":0,"r":0}},"vars":{"w":0},"note":"Invariant: nums[0..w) holds the non-zeros seen so far, in order, and nums[w..r) holds only zeros."},
+ {"line":4,"ptr":{"nums":{"w":0,"r":0}},"bad":{"nums":[0]},"ok":{"nums":[]},"vars":{"w":0},"note":"nums[0] is 0. Leave it; it now sits in the zero block between w and r."},
+ {"line":[5,6],"arrays":{"nums":[1,0,0,3,12]},"ptr":{"nums":{"w":1,"r":1}},"hi":{"nums":[0,1]},"ok":{"nums":[0]},"vars":{"w":1},"note":"nums[1] = 1 is non-zero. Swap it with the first zero at slot 0. The zero moves right, the non-zero joins the front block."},
+ {"line":4,"ptr":{"nums":{"w":1,"r":2}},"bad":{"nums":[2]},"ok":{"nums":[0]},"vars":{"w":1},"note":"nums[2] is 0. Leave it; it now sits in the zero block between w and r."},
+ {"line":[5,6],"arrays":{"nums":[1,3,0,0,12]},"ptr":{"nums":{"w":2,"r":3}},"hi":{"nums":[1,3]},"ok":{"nums":[0,1]},"vars":{"w":2},"note":"nums[3] = 3 is non-zero. Swap it with the first zero at slot 1. The zero moves right, the non-zero joins the front block."},
+ {"line":[5,6],"arrays":{"nums":[1,3,12,0,0]},"ptr":{"nums":{"w":3,"r":4}},"hi":{"nums":[2,4]},"ok":{"nums":[0,1,2]},"vars":{"w":3},"note":"nums[4] = 12 is non-zero. Swap it with the first zero at slot 2. The zero moves right, the non-zero joins the front block."},
+ {"line":1,"ptr":{"nums":{"w":3}},"ok":{"nums":[0,1,2]},"dim":{"nums":[3,4]},"vars":{"w":3},"note":"Finished: [1, 3, 12, 0, 0]. Non-zeros in original order, zeros at the end, no extra array."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), space O(1). At most one swap per non-zero.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>No zeros: every swap is a self-swap (<code>w == r</code>), harmless.</li>
+    <li>Alternative with fewer writes on long zero runs: copy non-zeros forward (Remove Element), then fill <code>nums[w..n)</code> with zeros. Same O(n).</li>
+    <li>Follow-up: move zeros to the <b>front</b> keeping order. Run the same loop from right to left.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="is-subsequence" data-level="easy" data-pattern="Two pointers on two sequences"
+     data-sig="bool isSubsequence(string s, string t)">
+<h3>Is Subsequence <small class="dim">(LeetCode 392)</small></h3>
+<p>Return <code>true</code> if <code>s</code> is a <b>subsequence</b> of <code>t</code>: you can delete zero or more characters of <code>t</code>, without reordering the rest, to get <code>s</code>. The empty string is a subsequence of every string. <code>s</code> is up to 100 characters, <code>t</code> up to 10<sup>4</sup>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":["abc","ahbgdc"],"out":true,"why":"Pick <code>a</code>, <code>b</code>, <code>c</code> from t at indexes 0, 2, 5. The order is kept."},
+ {"in":["axc","ahbgdc"],"out":false,"why":"There is no <code>x</code> in t."},
+ {"in":["","ahbgdc"],"out":true},
+ {"in":["",""],"out":true},
+ {"in":["a",""],"out":false},
+ {"in":["aaa","aa"],"out":false},
+ {"in":["ace","abcde"],"out":true},
+ {"in":["acb","abc"],"out":false},
+ {"in":["b","abc"],"out":true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function isSubsequence(s, t) {
+  let i = 0; // next character of s we still need
+  for (let j = 0; j < t.length && i < s.length; j++) {
+    if (s[i] === t[j]) i++;
+  }
+  return i === s.length;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool isSubsequence(string s, string t) {
+        int i = 0; // next character of s we still need
+        for (int j = 0; j < (int)t.size() && i < (int)s.size(); j++) {
+            if (s[i] == t[j]) i++;
+        }
+        return i == (int)s.size();
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Walk through <code>t</code> once. Which character of <code>s</code> are you waiting for right now?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>When <code>t[j]</code> equals the awaited <code>s[i]</code>, take it immediately (greedy). Taking the earliest match never hurts.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>One pointer per string. <code>j</code> always moves through <code>t</code>; <code>i</code> moves through <code>s</code> only on a match. If a match is available now, using it leaves the longest possible remainder of <code>t</code> for the rest of <code>s</code>, so greedy is optimal.</p>
+  <h4>Brute force first</h4><p>Generate all subsequences of <code>t</code>: 2<sup>|t|</sup>, impossible. DP on (i, j) is O(|s|·|t|), more than needed.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>i = 0</code>.</li>
+    <li>For <code>j</code> over <code>t</code> while <code>i &lt; |s|</code>: if <code>s[i] == t[j]</code>, <code>i++</code>.</li>
+    <li>Return <code>i == |s|</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: s = &quot;abc&quot;, t = &quot;ahbgdc&quot;" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function isSubsequence(s, t) {","  let i = 0; // next character of s we still need","  for (let j = 0; j < t.length && i < s.length; j++) {","    if (s[i] === t[j]) i++;","  }","  return i === s.length;","}"],
+"steps": [
+ {"line":2,"arrays":{"s":"abc","t":"ahbgdc"},"ptr":{"s":{"i":0},"t":{"j":0}},"vars":{"i":0},"note":"<code>i</code> walks s, <code>j</code> walks t. j always moves; i moves only on a match. Taking the earliest match is always safe: it leaves the most of t for the rest of s."},
+ {"line":4,"ptr":{"s":{"i":1},"t":{"j":0}},"hi":{"t":[0]},"ok":{"s":[0],"t":[0]},"vars":{"i":1},"note":"t[0] = 'a' matches s[0]. Use it and move to the next character of s."},
+ {"line":4,"ptr":{"s":{"i":1},"t":{"j":1}},"bad":{"t":[1]},"ok":{"s":[0],"t":[0]},"vars":{"i":1},"note":"t[1] = 'h' is not s[1] = 'b'. Skip it; only j moves."},
+ {"line":4,"ptr":{"s":{"i":2},"t":{"j":2}},"hi":{"t":[2]},"ok":{"s":[0,1],"t":[0,2]},"vars":{"i":2},"note":"t[2] = 'b' matches s[1]. Use it and move to the next character of s."},
+ {"line":4,"ptr":{"s":{"i":2},"t":{"j":3}},"bad":{"t":[3]},"ok":{"s":[0,1],"t":[0,2]},"vars":{"i":2},"note":"t[3] = 'g' is not s[2] = 'c'. Skip it; only j moves."},
+ {"line":4,"ptr":{"s":{"i":2},"t":{"j":4}},"bad":{"t":[4]},"ok":{"s":[0,1],"t":[0,2]},"vars":{"i":2},"note":"t[4] = 'd' is not s[2] = 'c'. Skip it; only j moves."},
+ {"line":4,"ptr":{"s":{"i":3},"t":{"j":5}},"hi":{"t":[5]},"ok":{"s":[0,1,2],"t":[0,2,5]},"vars":{"i":3},"note":"t[5] = 'c' matches s[2]. Use it and move to the next character of s."},
+ {"line":6,"ptr":{"s":{"i":3}},"ok":{"s":[0,1,2],"t":[0,2,5]},"vars":{"i":3},"note":"i = 3 = s.length: every character of s was found in order. Return <b>true</b>."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(|t|), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li><code>s</code> empty: true even if <code>t</code> is empty. <code>t</code> empty and <code>s</code> not: false.</li>
+    <li>Order matters: <code>"acb"</code> is not a subsequence of <code>"abc"</code>.</li>
+    <li>Follow-up (asked on LeetCode): billions of strings <code>s</code> against one fixed <code>t</code>. Precompute, for each letter, the sorted list of its positions in <code>t</code>. For each character of <code>s</code>, binary search the first position after the previous one: O(|s| log |t|) per query.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="reverse-words-in-a-string" data-level="medium" data-pattern="Two pointers: scan words from the right"
+     data-sig="string reverseWords(string s)">
+<h3>Reverse Words in a String <small class="dim">(LeetCode 151)</small></h3>
+<p>A <b>word</b> is a maximal run of non-space characters. Return the words of <code>s</code> in reverse order, joined by exactly one space. Remove leading and trailing spaces and squeeze runs of spaces between words. <code>s</code> contains at least one word.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":["the sky is blue"],"out":"blue is sky the","why":"Words in reverse order, one space between them."},
+ {"in":["  hello world  "],"out":"world hello","why":"Leading and trailing spaces are dropped."},
+ {"in":["a good   example"],"out":"example good a"},
+ {"in":["x"],"out":"x"},
+ {"in":["   a   "],"out":"a"},
+ {"in":["one two"],"out":"two one"},
+ {"in":["Alice  Bob 42"],"out":"42 Bob Alice"},
+ {"in":["  a b  c d "],"out":"d c b a"}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function reverseWords(s) {
+  const words = [];
+  let r = s.length - 1;
+  while (r >= 0) {
+    while (r >= 0 && s[r] === ' ') r--; // skip spaces
+    if (r < 0) break;
+    let l = r;
+    while (l >= 0 && s[l] !== ' ') l--; // walk to the word start
+    words.push(s.slice(l + 1, r + 1));  // word is s[l+1..r]
+    r = l;
+  }
+  return words.join(' ');
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    string reverseWords(string s) {
+        string res;
+        int r = (int)s.size() - 1;
+        while (r >= 0) {
+            while (r >= 0 && s[r] == ' ') r--; // skip spaces
+            if (r < 0) break;
+            int l = r;
+            while (l >= 0 && s[l] != ' ') l--; // walk to the word start
+            if (!res.empty()) res += ' ';
+            res += s.substr(l + 1, r - l);     // word is s[l+1..r]
+            r = l;
+        }
+        return res;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The last word of <code>s</code> is the first word of the answer. Scan from the right.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Use <code>r</code> to skip spaces and land on the last character of a word, then <code>l</code> to walk left to the space before it. The word is <code>s[l+1..r]</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Two pointers bracket one word at a time, from right to left. Spaces are skipped by <code>r</code>, so extra spaces never reach the output.</p>
+  <h4>Brute force first</h4><p><code>s.trim().split(/\s+/).reverse().join(' ')</code> in JavaScript is O(n) and perfectly fine in real code. Interviewers ask for the manual version to see pointer handling, or the in-place O(1) version in C++.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>r = n − 1</code>.</li>
+    <li>Loop: move <code>r</code> left over spaces; if <code>r &lt; 0</code> stop.</li>
+    <li><code>l = r</code>; move <code>l</code> left while <code>s[l]</code> is not a space. Append <code>s[l+1..r]</code>. Set <code>r = l</code>.</li>
+    <li>Join the collected words with single spaces.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: s = &quot; sky is  blue&quot;" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function reverseWords(s) {","  const words = [];","  let r = s.length - 1;","  while (r >= 0) {","    while (r >= 0 && s[r] === ' ') r--; // skip spaces","    if (r < 0) break;","    let l = r;","    while (l >= 0 && s[l] !== ' ') l--; // walk to the word start","    words.push(s.slice(l + 1, r + 1));  // word is s[l+1..r]","    r = l;","  }","  return words.join(' ');","}"],
+"steps": [
+ {"line":3,"arrays":{"s":" sky is  blue"},"ptr":{"s":{"r":12}},"vars":{"words":"[]"},"note":"Scan from the right end. The first word we meet from the right is the first word of the answer."},
+ {"line":8,"ptr":{"s":{"l":8,"r":12}},"hi":{"s":[9,10,11,12]},"vars":{"words":"[]"},"note":"Move l left until a space (or the start). The word is s[9..12] = \"blue\"."},
+ {"line":[9,10],"ptr":{"s":{"r":8}},"ok":{"s":[9,10,11,12]},"vars":{"words":"[\"blue\"]"},"note":"Save \"blue\" and continue from r = l = 8."},
+ {"line":5,"ptr":{"s":{"r":6}},"dim":{"s":[7,8]},"vars":{"words":"[\"blue\"]"},"note":"Skip 2 space(s). Spaces are never part of a word, and extra ones must disappear."},
+ {"line":8,"ptr":{"s":{"l":4,"r":6}},"hi":{"s":[5,6]},"vars":{"words":"[\"blue\"]"},"note":"Move l left until a space (or the start). The word is s[5..6] = \"is\"."},
+ {"line":[9,10],"ptr":{"s":{"r":4}},"ok":{"s":[5,6]},"vars":{"words":"[\"blue\",\"is\"]"},"note":"Save \"is\" and continue from r = l = 4."},
+ {"line":5,"ptr":{"s":{"r":3}},"dim":{"s":[4]},"vars":{"words":"[\"blue\",\"is\"]"},"note":"Skip 1 space(s). Spaces are never part of a word, and extra ones must disappear."},
+ {"line":8,"ptr":{"s":{"l":0,"r":3}},"hi":{"s":[1,2,3]},"vars":{"words":"[\"blue\",\"is\"]"},"note":"Move l left until a space (or the start). The word is s[1..3] = \"sky\"."},
+ {"line":[9,10],"ptr":{"s":{"r":0}},"ok":{"s":[1,2,3]},"vars":{"words":"[\"blue\",\"is\",\"sky\"]"},"note":"Save \"sky\" and continue from r = l = 0."},
+ {"line":5,"ptr":{"s":{"r":-1}},"dim":{"s":[0]},"vars":{"words":"[\"blue\",\"is\",\"sky\"]"},"note":"Only spaces were left. r fell off the left end, so stop."},
+ {"line":12,"ptr":{"s":{"r":-1}},"vars":{"result":"blue is sky"},"note":"Join with single spaces: <b>\"blue is sky\"</b>."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): <code>l</code> and <code>r</code> together cross the string once. Space O(n) for the output.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Only one word, or words padded with many spaces: handled by the skip loop.</li>
+    <li>Follow-up: in place with O(1) extra space (C++ strings are mutable). Three steps, all two-pointer: (1) reverse the whole string, (2) reverse each word, (3) compact with a read/write pointer that copies words and a single space between them, then <code>resize</code>.</li>
+  </ul>
+<pre><code class="lang-cpp">string reverseWordsInPlace(string s) {
+    reverse(s.begin(), s.end());                 // "  sky is" -&gt; "si yks  "
+    int n = s.size(), w = 0;
+    for (int r = 0; r &lt; n; r++) {
+        if (s[r] == ' ') continue;
+        if (w &gt; 0) s[w++] = ' ';                  // one space between words
+        int start = w;
+        while (r &lt; n &amp;&amp; s[r] != ' ') s[w++] = s[r++];
+        reverse(s.begin() + start, s.begin() + w); // fix the word itself
+    }
+    s.resize(w);
+    return s;
+}</code></pre>
+</details>
+</div>
+
+<details class="qa" data-level="basic">
+  <summary>What does "in place" really require, and does returning a new array break it?</summary>
+  <p>"In place" means the algorithm uses O(1) extra memory besides the input (a few indexes), and the result lives inside the input array. Creating a second array of size n breaks it. Recursion depth also counts as memory. The read/write pattern is the standard way to meet it.</p>
+  <details class="cross"><summary>Is JavaScript <code>filter</code> in place?</summary><p>No. <code>filter</code> allocates a new array. It is O(n) time and O(n) space. Fine in product code, not what "in place" asks for in an interview.</p></details>
+  <details class="cross"><summary>Is sorting in place?</summary><p>C++ <code>std::sort</code> (introsort) uses O(log n) stack. JavaScript <code>Array.prototype.sort</code> sorts the array itself, but engines such as V8 use TimSort, which may allocate up to O(n) temporary memory. Interviewers usually accept sorting as "in place" but say the caveat if asked.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Read/write: <code>r</code> reads everything, <code>w</code> writes the keepers, <code>w ≤ r</code>.</li>
+  <li>Dedupe sorted: keep if <code>nums[r] ≠ nums[w − 1]</code>; at most k copies: compare with <code>nums[w − k]</code>.</li>
+  <li>Remove value: keep if <code>≠ val</code>; return k (here: the prefix).</li>
+  <li>Move zeroes: swap instead of copy, keeps order.</li>
+  <li>Subsequence: j always moves, i moves on match; greedy earliest match is optimal.</li>
+  <li>Reverse words: scan from the right, bracket each word with l and r; in place = reverse all, reverse each, compact.</li>
+</ul></div>
+
+<h2>Fast and slow pointers on arrays</h2>
+
+<p>Fast and slow pointers usually appear on linked lists (see the Linked List page). They also work on an array whenever every value is a valid index: then <code>i → nums[i]</code> is a "next" link, and the array becomes an implicit linked list. A repeated value means two indexes link to the same place, which creates a cycle.</p>
+
+<figure class="fig">
+  <svg viewBox="0 0 620 170" width="620" role="img" aria-label="nums = [1,3,4,2,2] seen as links 0 to 1 to 3 to 2 to 4 and back to 2">
+    <rect class="svg-box" x="20" y="60" width="64" height="44" rx="22"/><text class="svg-txt" x="52" y="87" text-anchor="middle">0</text>
+    <rect class="svg-box" x="130" y="60" width="64" height="44" rx="22"/><text class="svg-txt" x="162" y="87" text-anchor="middle">1</text>
+    <rect class="svg-box" x="240" y="60" width="64" height="44" rx="22"/><text class="svg-txt" x="272" y="87" text-anchor="middle">3</text>
+    <rect class="svg-acc pulse" x="350" y="60" width="64" height="44" rx="22"/><text class="svg-txt" x="382" y="87" text-anchor="middle">2</text>
+    <rect class="svg-box" x="470" y="60" width="64" height="44" rx="22"/><text class="svg-txt" x="502" y="87" text-anchor="middle">4</text>
+    <path class="svg-flow" d="M84 82 H130"/><path class="svg-flow" d="M194 82 H240"/><path class="svg-flow" d="M304 82 H350"/><path class="svg-flow" d="M414 82 H470"/>
+    <path class="svg-flow" d="M502 104 Q450 155 390 106"/>
+    <text class="svg-dim" x="310" y="30" text-anchor="middle">index i links to nums[i]; two indexes (3 and 4) link to 2, so 2 is the cycle entrance</text>
+    <text class="svg-dim" x="440" y="160" text-anchor="middle">4 → 2</text>
+  </svg>
+  <figcaption>nums = [1,3,4,2,2] as a linked list. The entrance of the cycle is the duplicate value.</figcaption>
+</figure>
+
+<div class="problem" data-id="find-the-duplicate-number" data-level="medium" data-pattern="Fast and slow pointers on index links (Floyd)"
+     data-sig="int findDuplicate(vector&lt;int&gt;&amp; nums)">
+<h3>Find the Duplicate Number <small class="dim">(LeetCode 287)</small></h3>
+<p><code>nums</code> has <code>n + 1</code> integers, each in the range <code>[1, n]</code>. Exactly one value is repeated (it may appear two or more times). Return it <b>without modifying the array</b> and using only O(1) extra space.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,3,4,2,2]],"out":2,"why":"Values are 1 to 4 in 5 slots. 2 appears twice."},
+ {"in":[[3,1,3,4,2]],"out":3,"why":"3 appears twice."},
+ {"in":[[1,1]],"out":1},
+ {"in":[[1,1,2]],"out":1},
+ {"in":[[2,2,2,2,2]],"out":2},
+ {"in":[[1,4,4,2,4]],"out":4},
+ {"in":[[2,5,9,6,9,3,8,9,7,1]],"out":9},
+ {"in":[[3,3,3,3]],"out":3}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function findDuplicate(nums) {
+  let slow = 0, fast = 0;
+  do {
+    slow = nums[slow];          // one hop
+    fast = nums[nums[fast]];    // two hops
+  } while (slow !== fast);
+  slow = 0;                     // phase 2: find the cycle entrance
+  while (slow !== fast) {
+    slow = nums[slow];
+    fast = nums[fast];
+  }
+  return slow;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int findDuplicate(vector<int>& nums) {
+        int slow = 0, fast = 0;
+        do {
+            slow = nums[slow];          // one hop
+            fast = nums[nums[fast]];    // two hops
+        } while (slow != fast);
+        slow = 0;                       // phase 2: find the cycle entrance
+        while (slow != fast) {
+            slow = nums[slow];
+            fast = nums[fast];
+        }
+        return slow;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Every value is between 1 and n, so every value is a valid index. Follow <code>i → nums[i]</code> starting at index 0. What shape does that path make?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>The path must loop, and the loop starts at the value that two indexes point to. Finding the start of a cycle with O(1) space is Floyd's algorithm.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Index 0 is never a target (values are ≥ 1), so it is a clean starting node. The path from 0 visits indexes until it repeats one; the first repeated node is reached from two different indexes, which means two cells hold the same value: the duplicate. Floyd's tortoise and hare finds that entrance in O(1) space.</p>
+  <h4>Brute force first</h4><p>Sort a copy and check neighbours: O(n log n) and needs a copy (we may not modify). A hash set: O(n) time, O(n) space. Binary search on the value with counting (pigeonhole): O(n log n) time, O(1) space, a valid alternative.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Phase 1: <code>slow = fast = 0</code>. Repeat <code>slow = nums[slow]</code>, <code>fast = nums[nums[fast]]</code> until they are equal.</li>
+    <li>Phase 2: <code>slow = 0</code>. Move both one step at a time until equal.</li>
+    <li>Return that value.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [1,3,4,2,2]" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function findDuplicate(nums) {","  let slow = 0, fast = 0;","  do {","    slow = nums[slow];          // one hop","    fast = nums[nums[fast]];    // two hops","  } while (slow !== fast);","  slow = 0;                     // phase 2: find the cycle entrance","  while (slow !== fast) {","    slow = nums[slow];","    fast = nums[fast];","  }","  return slow;","}"],
+"steps": [
+ {"line":2,"arrays":{"nums":[1,3,4,2,2]},"ptr":{"nums":{"slow":0,"fast":0}},"vars":{"slow":0,"fast":0},"note":"Read nums as a linked list: index i points to index nums[i]. Path from 0: 0 → 1 → 3 → 2 → 4 → 2 → 4 … Two indexes point to 2, so the path loops back there. The loop entrance is the duplicate."},
+ {"line":[4,5],"ptr":{"nums":{"slow":1,"fast":3}},"hi":{"nums":[1,3]},"vars":{"slow":1,"fast":3,"phase":1},"note":"slow hops once to 1; fast hops twice to 3."},
+ {"line":[4,5],"ptr":{"nums":{"slow":3,"fast":4}},"hi":{"nums":[3,4]},"vars":{"slow":3,"fast":4,"phase":1},"note":"slow hops once to 3; fast hops twice to 4."},
+ {"line":[4,5],"ptr":{"nums":{"slow":2,"fast":4}},"hi":{"nums":[2,4]},"vars":{"slow":2,"fast":4,"phase":1},"note":"slow hops once to 2; fast hops twice to 4."},
+ {"line":[4,5],"ptr":{"nums":{"slow":4,"fast":4}},"hi":{"nums":[4]},"vars":{"slow":4,"fast":4,"phase":1},"note":"slow = fast = 4. They meet inside the loop. Fast gains one step per round, so once both are in the loop it must catch slow."},
+ {"line":7,"ptr":{"nums":{"slow":0,"fast":4}},"vars":{"slow":0,"fast":4,"phase":2},"note":"Phase 2: reset slow to the start, keep fast at the meeting point. Now move both one hop at a time. Floyd's math: the distance from the start to the entrance equals the distance from the meeting point to the entrance (mod loop length)."},
+ {"line":[9,10],"ptr":{"nums":{"slow":1,"fast":2}},"hi":{"nums":[1,2]},"vars":{"slow":1,"fast":2,"phase":2},"note":"slow → 1, fast → 2. Not equal yet."},
+ {"line":[9,10],"ptr":{"nums":{"slow":3,"fast":4}},"hi":{"nums":[3,4]},"vars":{"slow":3,"fast":4,"phase":2},"note":"slow → 3, fast → 4. Not equal yet."},
+ {"line":[9,10],"ptr":{"nums":{"slow":2,"fast":2}},"hi":{"nums":[2]},"ok":{"nums":[2]},"vars":{"slow":2,"fast":2,"phase":2},"note":"They meet at 2: the loop entrance."},
+ {"line":12,"ptr":{"nums":{"slow":2,"fast":2}},"ok":{"nums":[2]},"vars":{"answer":2},"note":"Return <b>2</b>. Two different indexes (3 and 4) hold 2, which is exactly why the path enters the loop there."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): fast catches slow within one loop length after slow enters the loop, and phase 2 walks at most the path length. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>The duplicate may appear many times (<code>[2,2,2,2,2]</code>); the cycle argument still holds.</li>
+    <li>Why phase 2 works: let the tail length be a and the meeting point be b steps into a loop of length L. Slow walked a + b, fast walked 2(a + b), and the difference a + b is a multiple of L. So walking a more steps from the meeting point lands at b + a ≡ 0 (mod L), the entrance, exactly when the pointer from the start arrives there.</li>
+    <li>Related: Happy Number (LeetCode 202) uses the same fast/slow loop with <code>next(n)</code> = sum of squared digits; Linked List Cycle II is the same algorithm on real nodes.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="senior">
+  <summary>Why must fast move exactly two steps and slow one? Would three and one work?</summary>
+  <p>For detecting <b>whether</b> a cycle exists, other speeds can fail. Inside a loop of length L, the gap between the pointers changes by the speed difference d each round, taken mod L. With d = 1 the gap shrinks by exactly one per round, so it must reach 0. With d = 2 (speeds 3 and 1) and an even L, an odd gap stays odd forever and the pointers can circle without ever meeting. For finding the <b>entrance</b>, the phase-2 math uses "fast walked twice as far". With other ratios the formula changes and the simple "reset one pointer and walk together" trick no longer lands on the entrance in general.</p>
+  <details class="cross"><summary>Can you find the duplicate if modifying the array were allowed?</summary><p>Yes, with O(1) space and simpler code: mark visits by negating. For each <code>x</code>, look at <code>nums[|x|]</code>; if it is already negative, <code>|x|</code> is the duplicate, else negate it. Or cyclic sort: swap each value into its home slot until a home slot already holds it. Both break the "do not modify" rule.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Values in 1..n with n + 1 cells: treat <code>i → nums[i]</code> as a linked list starting at 0.</li>
+  <li>A duplicate value = two links into one node = the entrance of a cycle.</li>
+  <li>Phase 1: slow 1 hop, fast 2 hops, until they meet.</li>
+  <li>Phase 2: reset slow to 0, both 1 hop, they meet at the entrance.</li>
+  <li>O(n) time, O(1) space, array not modified.</li>
+</ul></div>
+
+<h2>K-sum reduction: sort plus two pointers</h2>
+
+<p>To find k numbers with a target sum, sort the array, fix the first k − 2 numbers with nested loops, and solve the last two with the opposite-ends scan. Each fixed number turns the problem into a smaller one: 4Sum → 3Sum → Two Sum II.</p>
+
+<ul class="tree">
+  <li><b>4Sum(target)</b>
+    <ul>
+      <li><span>fix nums[i]</span> <i>skip if equal to previous i</i>
+        <ul>
+          <li><span>3Sum(target − nums[i])</span>
+            <ul><li><span>fix nums[j]</span> <i>skip if equal to previous j</i>
+              <ul><li><b>Two Sum II on nums[j+1..n−1]</b> <i>two pointers, skip equal l after a hit</i></li></ul>
+            </li></ul>
+          </li>
+        </ul>
+      </li>
+    </ul>
+  </li>
+</ul>
+
+<div class="problem" data-id="3sum" data-level="medium" data-pattern="K-sum: sort + fix one + two pointers"
+     data-sig="vector&lt;vector&lt;int&gt;&gt; threeSum(vector&lt;int&gt;&amp; nums)" data-compare="nested">
+<h3>3Sum <small class="dim">(LeetCode 15)</small></h3>
+<p>Return every <b>distinct</b> triplet of values <code>[a, b, c]</code> taken from three different positions of <code>nums</code> with <code>a + b + c = 0</code>. Two triplets with the same values (in any order) count once. The order of triplets and of values inside a triplet does not matter. <code>n</code> is up to 3000.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[-1,0,1,2,-1,-4]],"out":[[-1,0,1],[-1,-1,2]],"why":"Two different triplets: <code>[-1, -1, 2]</code> and <code>[-1, 0, 1]</code>. The two <code>-1</code>s do not create a duplicate <code>[-1, 0, 1]</code>."},
+ {"in":[[0,1,1]],"out":[],"why":"No triplet sums to 0."},
+ {"in":[[0,0,0]],"out":[[0,0,0]]},
+ {"in":[[0,0,0,0]],"out":[[0,0,0]]},
+ {"in":[[-2,0,1,1,2]],"out":[[-2,0,2],[-2,1,1]]},
+ {"in":[[]],"out":[]},
+ {"in":[[1,2,-2,-1]],"out":[]},
+ {"in":[[-4,-2,-2,-2,0,1,2,2,2,3,3,4,4,6,6]],"out":[[-4,-2,6],[-4,0,4],[-4,1,3],[-4,2,2],[-2,-2,4],[-2,0,2]]},
+ {"in":[[3,-2,1,0]],"out":[]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function threeSum(nums) {
+  nums.sort((a, b) => a - b);
+  const res = [];
+  for (let i = 0; i < nums.length - 2; i++) {
+    if (nums[i] > 0) break;                          // smallest is positive
+    if (i > 0 && nums[i] === nums[i - 1]) continue;  // same anchor again
+    let l = i + 1, r = nums.length - 1;
+    while (l < r) {
+      const sum = nums[i] + nums[l] + nums[r];
+      if (sum < 0) l++;
+      else if (sum > 0) r--;
+      else {
+        res.push([nums[i], nums[l], nums[r]]);
+        l++; r--;
+        while (l < r && nums[l] === nums[l - 1]) l++; // skip equal l values
+      }
+    }
+  }
+  return res;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<vector<int>> threeSum(vector<int>& nums) {
+        sort(nums.begin(), nums.end());
+        vector<vector<int>> res;
+        int n = nums.size();
+        for (int i = 0; i + 2 < n; i++) {
+            if (nums[i] > 0) break;                          // smallest is positive
+            if (i > 0 && nums[i] == nums[i - 1]) continue;   // same anchor again
+            int l = i + 1, r = n - 1;
+            while (l < r) {
+                int sum = nums[i] + nums[l] + nums[r];
+                if (sum < 0) l++;
+                else if (sum > 0) r--;
+                else {
+                    res.push_back({nums[i], nums[l], nums[r]});
+                    l++; r--;
+                    while (l < r && nums[l] == nums[l - 1]) l++; // skip equal l values
+                }
+            }
+        }
+        return res;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Fix one number <code>a</code>. Now you need two numbers summing to <code>−a</code>. Which problem is that?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Sort first. Then Two Sum II works for the inner part, and equal values are neighbours, so you can skip duplicates by comparing with the previous element.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Sorting makes the inner search a two-pointer scan and makes duplicates adjacent. Each anchor value is used only once (skip equal anchors), and after a hit the left pointer skips equal values, so each triplet is produced exactly once.</p>
+  <h4>Brute force first</h4><p>Three nested loops plus a set of sorted triplets: O(n³). With n = 3000 that is about 4.5 · 10<sup>9</sup> triples, too slow. Sort + two pointers is O(n²) ≈ 9 · 10<sup>6</sup>.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Sort numerically.</li>
+    <li>For each <code>i</code>: stop if <code>nums[i] &gt; 0</code> (three positives cannot sum to 0). Skip if <code>nums[i] == nums[i − 1]</code>.</li>
+    <li><code>l = i + 1</code>, <code>r = n − 1</code>. Sum &lt; 0: <code>l++</code>. Sum &gt; 0: <code>r--</code>. Sum = 0: record, move both, then skip equal values at <code>l</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [-1,0,1,2,-1,-4]" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function threeSum(nums) {","  nums.sort((a, b) => a - b);","  const res = [];","  for (let i = 0; i < nums.length - 2; i++) {","    if (nums[i] > 0) break;                          // smallest is positive","    if (i > 0 && nums[i] === nums[i - 1]) continue;  // same anchor again","    let l = i + 1, r = nums.length - 1;","    while (l < r) {","      const sum = nums[i] + nums[l] + nums[r];","      if (sum < 0) l++;","      else if (sum > 0) r--;","      else {","        res.push([nums[i], nums[l], nums[r]]);","        l++; r--;","        while (l < r && nums[l] === nums[l - 1]) l++; // skip equal l values","      }","    }","  }","  return res;","}"],
+"steps": [
+ {"line":2,"arrays":{"nums":[-4,-1,-1,0,1,2]},"vars":{"res":"[]"},"note":"Sort first: [-1,0,1,2,-1,-4] becomes [-4,-1,-1,0,1,2]. Sorting lets us move pointers by size and lets equal values sit together so duplicates are easy to skip."},
+ {"line":7,"ptr":{"nums":{"i":0,"l":1,"r":5}},"hi":{"nums":[0]},"vars":{"anchor":-4,"need":4,"sum":null},"note":"Fix the anchor nums[0] = -4. Now we need two numbers to the right that sum to 4: that is Two Sum II on nums[1..5]."},
+ {"line":10,"ptr":{"nums":{"i":0,"l":1,"r":5}},"hi":{"nums":[1,5]},"vars":{"sum":-3},"note":"-4 + -1 + 2 = -3 &lt; 0. Need a bigger total, and only moving l right can raise it."},
+ {"line":10,"ptr":{"nums":{"i":0,"l":2,"r":5}},"hi":{"nums":[2,5]},"vars":{"sum":-3},"note":"-4 + -1 + 2 = -3 &lt; 0. Need a bigger total, and only moving l right can raise it."},
+ {"line":10,"ptr":{"nums":{"i":0,"l":3,"r":5}},"hi":{"nums":[3,5]},"vars":{"sum":-2},"note":"-4 + 0 + 2 = -2 &lt; 0. Need a bigger total, and only moving l right can raise it."},
+ {"line":10,"ptr":{"nums":{"i":0,"l":4,"r":5}},"hi":{"nums":[4,5]},"vars":{"sum":-1},"note":"-4 + 1 + 2 = -1 &lt; 0. Need a bigger total, and only moving l right can raise it."},
+ {"line":7,"ptr":{"nums":{"i":1,"l":2,"r":5}},"hi":{"nums":[1]},"vars":{"anchor":-1,"need":1,"sum":null},"note":"Fix the anchor nums[1] = -1. Now we need two numbers to the right that sum to 1: that is Two Sum II on nums[2..5]."},
+ {"line":13,"ptr":{"nums":{"i":1,"l":2,"r":5}},"ok":{"nums":[1,2,5]},"vars":{"sum":0,"res":"[[-1,-1,2]]"},"note":"-1 + -1 + 2 = 0. Record it, then move both pointers: keeping either one alone cannot give a new triplet with this anchor."},
+ {"line":13,"ptr":{"nums":{"i":1,"l":3,"r":4}},"ok":{"nums":[1,3,4]},"vars":{"sum":0,"res":"[[-1,-1,2],[-1,0,1]]"},"note":"-1 + 0 + 1 = 0. Record it, then move both pointers: keeping either one alone cannot give a new triplet with this anchor."},
+ {"line":6,"ptr":{"nums":{"i":2}},"bad":{"nums":[2]},"vars":{"sum":null},"note":"nums[2] = -1 equals the previous anchor. Every triplet it could start was already found with nums[1]. Skip it to avoid duplicates."},
+ {"line":7,"ptr":{"nums":{"i":3,"l":4,"r":5}},"hi":{"nums":[3]},"vars":{"anchor":0,"need":0,"sum":null},"note":"Fix the anchor nums[3] = 0. Now we need two numbers to the right that sum to 0: that is Two Sum II on nums[4..5]."},
+ {"line":11,"ptr":{"nums":{"i":3,"l":4,"r":5}},"hi":{"nums":[4,5]},"vars":{"sum":3},"note":"0 + 1 + 2 = 3 &gt; 0. Need a smaller total: move r left."},
+ {"line":19,"vars":{"res":"[[-1,-1,2],[-1,0,1]]"},"note":"All anchors done. Answer: <b>[[-1,-1,2],[-1,0,1]]</b>."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n²): n anchors × O(n) scan; the O(n log n) sort is smaller. Space O(1) extra besides the output and the sort.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li><code>[0, 0, 0, 0]</code> gives one triplet <code>[0, 0, 0]</code>, thanks to the anchor skip and the <code>l</code> skip.</li>
+    <li>Fewer than 3 numbers: the loop does not run, return <code>[]</code>.</li>
+    <li>JavaScript trap: <code>nums.sort()</code> without a comparator sorts as strings: <code>[10, 2, -1, -4].sort()</code> gives <code>[-1, -4, 10, 2]</code>. Always pass <code>(a, b) =&gt; a − b</code>.</li>
+    <li>Why skip only on <code>l</code> after a hit, not on <code>r</code>? After <code>l</code> moves past all equal values, the sum with the old <code>r</code> value would change, so the scan naturally moves <code>r</code> past its duplicates. Skipping both is also correct and common.</li>
+    <li>Follow-up: count triplets with sum &lt; target (LeetCode 259): when the sum is small, all <code>r − l</code> pairs work; add them and <code>l++</code>.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="3sum-closest" data-level="medium" data-pattern="K-sum: sort + two pointers, track the best"
+     data-sig="int threeSumClosest(vector&lt;int&gt;&amp; nums, int target)">
+<h3>3Sum Closest <small class="dim">(LeetCode 16)</small></h3>
+<p>Pick three numbers from different positions of <code>nums</code> so that their sum is as close as possible to <code>target</code>. Return that sum. The input guarantees exactly one closest sum. <code>n</code> is between 3 and 500.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[-1,2,1,-4],1],"out":2,"why":"-1 + 2 + 1 = 2 is the closest sum to 1 (distance 1)."},
+ {"in":[[0,0,0],1],"out":0,"why":"Only one triplet: sum 0."},
+ {"in":[[1,1,1,0],-100],"out":2},
+ {"in":[[1,2,5,10,11],12],"out":13},
+ {"in":[[-3,-2,-5,3,-4],-1],"out":-2},
+ {"in":[[4,0,5,-5,3,3,0,-4,-5],-2],"out":-2},
+ {"in":[[1,1,-1,-1,3],-1],"out":-1},
+ {"in":[[10,20,30,40],1000],"out":90}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function threeSumClosest(nums, target) {
+  nums.sort((a, b) => a - b);
+  let best = nums[0] + nums[1] + nums[2];
+  for (let i = 0; i < nums.length - 2; i++) {
+    let l = i + 1, r = nums.length - 1;
+    while (l < r) {
+      const sum = nums[i] + nums[l] + nums[r];
+      if (Math.abs(sum - target) < Math.abs(best - target)) best = sum;
+      if (sum === target) return sum;   // cannot get closer than 0
+      if (sum < target) l++;
+      else r--;
+    }
+  }
+  return best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int threeSumClosest(vector<int>& nums, int target) {
+        sort(nums.begin(), nums.end());
+        int n = nums.size();
+        int best = nums[0] + nums[1] + nums[2];
+        for (int i = 0; i + 2 < n; i++) {
+            int l = i + 1, r = n - 1;
+            while (l < r) {
+                int sum = nums[i] + nums[l] + nums[r];
+                if (abs(sum - target) < abs(best - target)) best = sum;
+                if (sum == target) return sum;   // cannot get closer than 0
+                if (sum < target) l++;
+                else r--;
+            }
+        }
+        return best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Same skeleton as 3Sum: sort, fix one number, two pointers on the rest. What changes?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Instead of looking for an exact zero, update a <code>best</code> sum whenever <code>|sum − target|</code> improves, and move the pointer that brings the sum toward <code>target</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>For a fixed anchor, the two-pointer scan visits every candidate that could be closest: when the sum is below the target, any pair with the same <code>l</code> and a smaller <code>r</code> is even further below, so <code>l</code> can be dropped; mirrored for above.</p>
+  <h4>Brute force first</h4><p>Check all triples: O(n³) ≈ 2 · 10<sup>7</sup> for n = 500, which might pass, but the interviewer wants O(n²).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Sort. <code>best = nums[0] + nums[1] + nums[2]</code> (a real sum, so no infinity tricks).</li>
+    <li>For each <code>i</code>: two pointers <code>l, r</code>. Compute <code>sum</code>, update <code>best</code> if closer.</li>
+    <li>If <code>sum == target</code> return it at once. Else move <code>l</code> up if <code>sum &lt; target</code>, otherwise <code>r</code> down.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [-1,2,1,-4,7], target = 1" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function threeSumClosest(nums, target) {","  nums.sort((a, b) => a - b);","  let best = nums[0] + nums[1] + nums[2];","  for (let i = 0; i < nums.length - 2; i++) {","    let l = i + 1, r = nums.length - 1;","    while (l < r) {","      const sum = nums[i] + nums[l] + nums[r];","      if (Math.abs(sum - target) < Math.abs(best - target)) best = sum;","      if (sum === target) return sum;   // cannot get closer than 0","      if (sum < target) l++;","      else r--;","    }","  }","  return best;","}"],
+"steps": [
+ {"line":[2,3],"arrays":{"nums":[-4,-1,1,2,7]},"vars":{"target":1,"best":-4},"note":"Sort to [-4,-1,1,2,7]. Start best with any real triplet sum, here the first three: -4."},
+ {"line":[7,8],"ptr":{"nums":{"i":0,"l":1,"r":4}},"hi":{"nums":[0,1,4]},"vars":{"sum":2,"distance":1,"best":2},"note":"-4 + -1 + 7 = 2, distance |2 − 1| = 1. Closer than before: best = 2. The sum is above the target, so move r left to lower it."},
+ {"line":[7,8],"ptr":{"nums":{"i":0,"l":1,"r":3}},"hi":{"nums":[0,1,3]},"vars":{"sum":-3,"distance":4,"best":2},"note":"-4 + -1 + 2 = -3, distance |-3 − 1| = 4. Not closer. The sum is below the target, so move l right to raise it."},
+ {"line":[7,8],"ptr":{"nums":{"i":0,"l":2,"r":3}},"hi":{"nums":[0,2,3]},"vars":{"sum":-1,"distance":2,"best":2},"note":"-4 + 1 + 2 = -1, distance |-1 − 1| = 2. Not closer. The sum is below the target, so move l right to raise it."},
+ {"line":[7,8],"ptr":{"nums":{"i":1,"l":2,"r":4}},"hi":{"nums":[1,2,4]},"vars":{"sum":7,"distance":6,"best":2},"note":"-1 + 1 + 7 = 7, distance |7 − 1| = 6. Not closer. The sum is above the target, so move r left to lower it."},
+ {"line":[7,8],"ptr":{"nums":{"i":1,"l":2,"r":3}},"hi":{"nums":[1,2,3]},"vars":{"sum":2,"distance":1,"best":2},"note":"-1 + 1 + 2 = 2, distance |2 − 1| = 1. Not closer. The sum is above the target, so move r left to lower it."},
+ {"line":[7,8],"ptr":{"nums":{"i":2,"l":3,"r":4}},"hi":{"nums":[2,3,4]},"vars":{"sum":10,"distance":9,"best":2},"note":"1 + 2 + 7 = 10, distance |10 − 1| = 9. Not closer. The sum is above the target, so move r left to lower it."},
+ {"line":14,"vars":{"best":2},"note":"Every anchor checked. The closest sum is <b>2</b>."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n²), space O(1) besides the sort.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Exactly 3 numbers: <code>best</code> is the answer and the loop confirms it.</li>
+    <li>No duplicate skipping is needed for correctness here (we return one number, not a set), though skipping equal anchors saves time.</li>
+    <li>Overflow: values are small here, but with values near 10<sup>9</sup> use <code>long long</code> in C++ for the sum and the distance.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="4sum" data-level="medium" data-pattern="K-sum: sort + fix two + two pointers"
+     data-sig="vector&lt;vector&lt;int&gt;&gt; fourSum(vector&lt;int&gt;&amp; nums, int target)" data-compare="nested">
+<h3>4Sum <small class="dim">(LeetCode 18)</small></h3>
+<p>Return every distinct quadruplet of values <code>[a, b, c, d]</code> from four different positions with <code>a + b + c + d = target</code>. Values can be as large as 10<sup>9</sup> in absolute value, so the sum of four can overflow a 32-bit integer. Order does not matter.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,0,-1,0,-2,2],0],"out":[[-1,0,0,1],[-2,-1,1,2],[-2,0,0,2]],"why":"Three distinct quadruplets sum to 0."},
+ {"in":[[2,2,2,2,2],8],"out":[[2,2,2,2]],"why":"Only one distinct quadruplet, even though there are five 2s."},
+ {"in":[[],0],"out":[]},
+ {"in":[[1000000000,1000000000,1000000000,1000000000],-294967296],"out":[]},
+ {"in":[[0,0,0,0],0],"out":[[0,0,0,0]]},
+ {"in":[[-3,-1,0,2,4,5],2],"out":[[-3,-1,2,4]]},
+ {"in":[[1,-2,-5,-4,-3,3,3,5],-11],"out":[[-5,-4,-3,1]]},
+ {"in":[[-2,-1,-1,1,1,2,2],0],"out":[[-2,-1,1,2],[-1,-1,1,1]]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function fourSum(nums, target) {
+  nums.sort((a, b) => a - b);
+  const n = nums.length, res = [];
+  for (let i = 0; i < n - 3; i++) {
+    if (i > 0 && nums[i] === nums[i - 1]) continue;
+    for (let j = i + 1; j < n - 2; j++) {
+      if (j > i + 1 && nums[j] === nums[j - 1]) continue;
+      let l = j + 1, r = n - 1;
+      while (l < r) {
+        const sum = nums[i] + nums[j] + nums[l] + nums[r];
+        if (sum < target) l++;
+        else if (sum > target) r--;
+        else {
+          res.push([nums[i], nums[j], nums[l], nums[r]]);
+          l++; r--;
+          while (l < r && nums[l] === nums[l - 1]) l++;
+        }
+      }
+    }
+  }
+  return res;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<vector<int>> fourSum(vector<int>& nums, int target) {
+        sort(nums.begin(), nums.end());
+        int n = nums.size();
+        vector<vector<int>> res;
+        for (int i = 0; i + 3 < n; i++) {
+            if (i > 0 && nums[i] == nums[i - 1]) continue;
+            for (int j = i + 1; j + 2 < n; j++) {
+                if (j > i + 1 && nums[j] == nums[j - 1]) continue;
+                int l = j + 1, r = n - 1;
+                while (l < r) {
+                    long long sum = (long long)nums[i] + nums[j] + nums[l] + nums[r];
+                    if (sum < target) l++;
+                    else if (sum > target) r--;
+                    else {
+                        res.push_back({nums[i], nums[j], nums[l], nums[r]});
+                        l++; r--;
+                        while (l < r && nums[l] == nums[l - 1]) l++;
+                    }
+                }
+            }
+        }
+        return res;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Add one more loop around 3Sum. Fix <code>i</code> and <code>j</code>, then two pointers.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Skip duplicates at every level: <code>i</code> against <code>i − 1</code>, <code>j</code> against <code>j − 1</code> but only when <code>j &gt; i + 1</code>. Use a 64-bit sum in C++.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>k-sum with k = 4: two fixed numbers, two pointers for the rest. The duplicate rule at each level is "this value was already used at this level by the previous iteration".</p>
+  <h4>Brute force first</h4><p>Four loops: O(n⁴). For n = 200 that is 1.6 · 10<sup>9</sup>, too slow. Sort + two loops + two pointers is O(n³) = 8 · 10<sup>6</sup>.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Sort.</li>
+    <li>For <code>i</code> (skip equal to previous), for <code>j &gt; i</code> (skip equal to previous when <code>j &gt; i + 1</code>).</li>
+    <li>Two pointers on <code>[j + 1, n − 1]</code> exactly like 3Sum, comparing the 64-bit sum with <code>target</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [1,0,-1,0,-2,2], target = 0" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function fourSum(nums, target) {","  nums.sort((a, b) => a - b);","  const n = nums.length, res = [];","  for (let i = 0; i < n - 3; i++) {","    if (i > 0 && nums[i] === nums[i - 1]) continue;","    for (let j = i + 1; j < n - 2; j++) {","      if (j > i + 1 && nums[j] === nums[j - 1]) continue;","      let l = j + 1, r = n - 1;","      while (l < r) {","        const sum = nums[i] + nums[j] + nums[l] + nums[r];","        if (sum < target) l++;","        else if (sum > target) r--;","        else {","          res.push([nums[i], nums[j], nums[l], nums[r]]);","          l++; r--;","          while (l < r && nums[l] === nums[l - 1]) l++;","        }","      }","    }","  }","  return res;","}"],
+"steps": [
+ {"line":2,"arrays":{"nums":[-2,-1,0,0,1,2]},"vars":{"target":0,"res":"[]"},"note":"Sort to [-2,-1,0,0,1,2]. 4Sum = fix two numbers with loops, then run Two Sum II on the rest."},
+ {"line":11,"ptr":{"nums":{"i":0,"j":1,"l":2,"r":5}},"hi":{"nums":[0,1]},"vars":{"sum":-1},"note":"-2 + -1 + 0 + 2 = -1 &lt; 0: move l right."},
+ {"line":11,"ptr":{"nums":{"i":0,"j":1,"l":3,"r":5}},"hi":{"nums":[0,1]},"vars":{"sum":-1},"note":"-2 + -1 + 0 + 2 = -1 &lt; 0: move l right."},
+ {"line":14,"ptr":{"nums":{"i":0,"j":1,"l":4,"r":5}},"ok":{"nums":[0,1,4,5]},"vars":{"sum":0,"res":"[[-2,-1,1,2]]"},"note":"-2 + -1 + 1 + 2 = 0. Record it and move both inner pointers."},
+ {"line":14,"ptr":{"nums":{"i":0,"j":2,"l":3,"r":5}},"ok":{"nums":[0,2,3,5]},"vars":{"sum":0,"res":"[[-2,-1,1,2],[-2,0,0,2]]"},"note":"-2 + 0 + 0 + 2 = 0. Record it and move both inner pointers."},
+ {"line":7,"ptr":{"nums":{"i":0,"j":3}},"bad":{"nums":[3]},"vars":{"sum":null},"note":"nums[3] = 0 repeats the previous second number. Same pairs would come out again, so skip."},
+ {"line":12,"ptr":{"nums":{"i":1,"j":2,"l":3,"r":5}},"hi":{"nums":[1,2]},"vars":{"sum":1},"note":"-1 + 0 + 0 + 2 = 1 &gt; 0: move r left."},
+ {"line":14,"ptr":{"nums":{"i":1,"j":2,"l":3,"r":4}},"ok":{"nums":[1,2,3,4]},"vars":{"sum":0,"res":"[[-2,-1,1,2],[-2,0,0,2],[-1,0,0,1]]"},"note":"-1 + 0 + 0 + 1 = 0. Record it and move both inner pointers."},
+ {"line":7,"ptr":{"nums":{"i":1,"j":3}},"bad":{"nums":[3]},"vars":{"sum":null},"note":"nums[3] = 0 repeats the previous second number. Same pairs would come out again, so skip."},
+ {"line":12,"ptr":{"nums":{"i":2,"j":3,"l":4,"r":5}},"hi":{"nums":[2,3]},"vars":{"sum":3},"note":"0 + 0 + 1 + 2 = 3 &gt; 0: move r left."},
+ {"line":21,"vars":{"res":"[[-2,-1,1,2],[-2,0,0,2],[-1,0,0,1]]"},"note":"Done: <b>[[-2,-1,1,2],[-2,0,0,2],[-1,0,0,1]]</b>. Two loops × one linear scan = O(n³)."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n³), space O(1) besides output and sort.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Test 4 (<code>[10<sup>9</sup> × 4]</code>, target −294967296) catches 32-bit overflow: 4 · 10<sup>9</sup> wraps to −294967296 in 32-bit arithmetic, giving a false match. C++ must cast to <code>long long</code> before adding. JavaScript numbers are exact up to 2<sup>53</sup>, so it is safe there.</li>
+    <li>The <code>j &gt; i + 1</code> condition matters: <code>[2,2,2,2,2]</code> must still allow <code>j</code> to take the value 2 right after <code>i</code>.</li>
+    <li>Follow-up: a generic <code>kSum(nums, target, k, start)</code> that recurses until k = 2, then runs two pointers. Same code solves 3Sum, 4Sum, 5Sum.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>How do the duplicate-skip rules in 3Sum guarantee each triplet appears once?</summary>
+  <p>After sorting, every triplet can be written in non-decreasing order <code>a ≤ b ≤ c</code>, and the algorithm only builds triplets in that form (anchor at i, then l, then r to the right). The anchor skip makes each distinct value of <code>a</code> used once. For a fixed <code>a</code>, after recording <code>(b, c)</code>, the <code>l</code> skip moves past all copies of <code>b</code>, so <code>(b, c)</code> cannot be recorded again. So each distinct <code>(a, b, c)</code> is produced exactly once.</p>
+  <details class="cross"><summary>Why compare the anchor with <code>nums[i − 1]</code> and not <code>nums[i + 1]</code>?</summary><p>Comparing with <code>nums[i + 1]</code> and skipping would skip the <b>first</b> copy, losing triplets that use two copies of the same value, like <code>[-1, -1, 2]</code>. Comparing with the previous element keeps the first copy (which can still pair with later copies through <code>l</code>) and skips only repeats.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>K-sum: sort, k − 2 loops, two pointers inside: O(n<sup>k−1</sup>).</li>
+  <li>3Sum: break when anchor &gt; 0, skip equal anchors with <code>nums[i − 1]</code>, skip equal <code>l</code> after a hit.</li>
+  <li>3Sum Closest: track <code>best</code> by distance, return early on exact match.</li>
+  <li>4Sum: skip <code>j</code> only when <code>j &gt; i + 1</code>; use <code>long long</code> in C++.</li>
+  <li>JavaScript: always <code>sort((a, b) =&gt; a - b)</code>.</li>
+</ul></div>
+
+<h2>Merging two sorted sequences</h2>
+
+<p>Give each sorted sequence its own pointer. Compare the two heads, output the smaller, advance that pointer. This is the merge step of merge sort. Two twists appear in interviews: the output must go <b>into one of the inputs</b> (fill from the back), and the "two sequences" are hidden inside one array (Squares of a Sorted Array, where the negative part and the positive part are each sorted).</p>
+
+<div class="seq" data-actors="nums1 tail (i)|write slot (k)|nums2 tail (j)" data-title="Merge from the back, one step">
+  <div class="msg" data-from="0" data-to="1">offer nums1[i]</div>
+  <div class="msg" data-from="2" data-to="1">offer nums2[j]</div>
+  <div class="msg" data-from="1">keep the larger at slot k</div>
+  <div class="msg ret" data-from="1" data-to="0">if it was nums1[i]: i--</div>
+  <div class="msg ret" data-from="1" data-to="2">if it was nums2[j]: j--</div>
+  <div class="msg" data-from="1">k--, repeat until j &lt; 0</div>
+</div>
+
+<div class="problem" data-id="merge-sorted-array" data-level="easy" data-pattern="Merge two sorted sequences from the back"
+     data-sig="void merge(vector&lt;int&gt;&amp; nums1, int m, vector&lt;int&gt;&amp; nums2, int n)">
+<h3>Merge Sorted Array <small class="dim">(LeetCode 88)</small></h3>
+<p><code>nums1</code> has length <code>m + n</code>: its first <code>m</code> values are sorted and the last <code>n</code> slots are zeros used as free space. <code>nums2</code> holds <code>n</code> sorted values. Merge <code>nums2</code> into <code>nums1</code> so that <code>nums1</code> becomes one sorted array of length <code>m + n</code>. Return nothing; the tests check <code>nums1</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,2,3,0,0,0],3,[2,5,6],3],"out":[1,2,2,3,5,6],"why":"Merge [1,2,3] and [2,5,6] into nums1."},
+ {"in":[[1],1,[],0],"out":[1],"why":"nums2 is empty; nums1 stays [1]."},
+ {"in":[[0],0,[1],1],"out":[1]},
+ {"in":[[4,5,6,0,0,0],3,[1,2,3],3],"out":[1,2,3,4,5,6]},
+ {"in":[[2,0],1,[1],1],"out":[1,2]},
+ {"in":[[-1,0,0,3,3,3,0,0,0],6,[1,2,2],3],"out":[-1,0,0,1,2,2,3,3,3]},
+ {"in":[[1,1,0,0],2,[1,1],2],"out":[1,1,1,1]},
+ {"in":[[1,3,5,0,0],3,[2,4],2],"out":[1,2,3,4,5]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function merge(nums1, m, nums2, n) {
+  let i = m - 1, j = n - 1, k = m + n - 1;
+  while (j >= 0) {
+    if (i >= 0 && nums1[i] > nums2[j]) {
+      nums1[k] = nums1[i];
+      i--;
+    } else {
+      nums1[k] = nums2[j];
+      j--;
+    }
+    k--;
+  }
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    void merge(vector<int>& nums1, int m, vector<int>& nums2, int n) {
+        int i = m - 1, j = n - 1, k = m + n - 1;
+        while (j >= 0) {
+            if (i >= 0 && nums1[i] > nums2[j]) {
+                nums1[k] = nums1[i];
+                i--;
+            } else {
+                nums1[k] = nums2[j];
+                j--;
+            }
+            k--;
+        }
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Merging from the front would overwrite values of <code>nums1</code> you have not placed yet. Where is the free space?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Fill from index <code>m + n − 1</code> downward, taking the larger of <code>nums1[i]</code> and <code>nums2[j]</code>. Stop when <code>nums2</code> is used up.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The largest value overall belongs in the last slot, and it is one of the two tails. Writing at <code>k</code> from the back is safe because <code>k ≥ i</code> always: the free slots stay ahead of the unread part of <code>nums1</code>.</p>
+  <h4>Brute force first</h4><p>Copy <code>nums2</code> into the tail and sort: O((m + n) log(m + n)). Or merge from the front into a new array and copy back: O(m + n) time but O(m + n) extra space.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>i = m − 1</code>, <code>j = n − 1</code>, <code>k = m + n − 1</code>.</li>
+    <li>While <code>j ≥ 0</code>: if <code>i ≥ 0</code> and <code>nums1[i] &gt; nums2[j]</code>, write <code>nums1[i]</code> and <code>i--</code>; else write <code>nums2[j]</code> and <code>j--</code>. Then <code>k--</code>.</li>
+    <li>Leftover <code>nums1</code> values are already in place; no copy needed.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums1 = [1,2,3,0,0,0], m = 3, nums2 = [2,5,6], n = 3" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function merge(nums1, m, nums2, n) {","  let i = m - 1, j = n - 1, k = m + n - 1;","  while (j >= 0) {","    if (i >= 0 && nums1[i] > nums2[j]) {","      nums1[k] = nums1[i];","      i--;","    } else {","      nums1[k] = nums2[j];","      j--;","    }","    k--;","  }","}"],
+"steps": [
+ {"line":2,"arrays":{"nums1":[1,2,3,0,0,0],"nums2":[2,5,6]},"ptr":{"nums1":{"i":2,"k":5},"nums2":{"j":2}},"dim":{"nums1":[3,4,5]},"note":"Fill nums1 from the back. The free slots are at the end, so writing at k never destroys an unread value of nums1."},
+ {"line":11,"arrays":{"nums1":[1,2,3,0,0,6]},"ptr":{"nums1":{"i":2,"k":4},"nums2":{"j":1}},"ok":{"nums1":[5]},"hi":{"nums1":[5]},"note":"nums2[j] = 6 ≥ nums1[i] = 3. Write 6 to slot 5."},
+ {"line":11,"arrays":{"nums1":[1,2,3,0,5,6]},"ptr":{"nums1":{"i":2,"k":3},"nums2":{"j":0}},"ok":{"nums1":[5,4]},"hi":{"nums1":[4]},"note":"nums2[j] = 5 ≥ nums1[i] = 3. Write 5 to slot 4."},
+ {"line":11,"arrays":{"nums1":[1,2,3,3,5,6]},"ptr":{"nums1":{"i":1,"k":2},"nums2":{"j":0}},"ok":{"nums1":[5,4,3]},"hi":{"nums1":[3]},"note":"nums1[i] = 3 &gt; nums2[j] = 2. The larger one belongs at the back: write 3 to slot 3."},
+ {"line":11,"arrays":{"nums1":[1,2,2,3,5,6]},"ptr":{"nums1":{"i":1,"k":1},"nums2":{"j":-1}},"ok":{"nums1":[5,4,3,2]},"hi":{"nums1":[2]},"note":"nums2[j] = 2 ≥ nums1[i] = 2. Write 2 to slot 2."},
+ {"line":3,"ptr":{"nums1":{"i":1,"k":1},"nums2":{"j":-1}},"ok":{"nums1":[0,1,2,3,4,5]},"note":"j &lt; 0: nums2 is fully placed. The remaining nums1 values (index 0..1) are already in the right place, so we stop. Result [1, 2, 2, 3, 5, 6]."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(m + n), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li><code>m = 0</code>: copy all of <code>nums2</code>; the <code>i ≥ 0</code> guard handles it.</li>
+    <li><code>n = 0</code>: the loop never runs; <code>nums1</code> is unchanged.</li>
+    <li>Loop on <code>j ≥ 0</code>, not on <code>i ≥ 0 &amp;&amp; j ≥ 0</code> with a forgotten tail copy. Looping on <code>j</code> alone is the shortest correct form.</li>
+    <li>Follow-up: merge k sorted arrays. Use a min-heap of the k heads: O(N log k) (see the Heap page).</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="squares-of-a-sorted-array" data-level="easy" data-pattern="Merge from both ends, fill from the back"
+     data-sig="vector&lt;int&gt; sortedSquares(vector&lt;int&gt;&amp; nums)">
+<h3>Squares of a Sorted Array <small class="dim">(LeetCode 977)</small></h3>
+<p><code>nums</code> is sorted in non-decreasing order and may contain negatives. Return a new array with the square of each value, sorted in non-decreasing order. Aim for O(n), not O(n log n).</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[-4,-1,0,3,10]],"out":[0,1,9,16,100],"why":"Squares are 16, 1, 0, 9, 100; sorted: 0, 1, 9, 16, 100."},
+ {"in":[[-7,-3,2,3,11]],"out":[4,9,9,49,121],"why":"Squares 49, 9, 4, 9, 121; sorted: 4, 9, 9, 49, 121."},
+ {"in":[[1]],"out":[1]},
+ {"in":[[-5,-3,-1]],"out":[1,9,25]},
+ {"in":[[0,2,3]],"out":[0,4,9]},
+ {"in":[[-2,-2,2,2]],"out":[4,4,4,4]},
+ {"in":[[-10000,0,10000]],"out":[0,100000000,100000000]},
+ {"in":[[]],"out":[]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function sortedSquares(nums) {
+  const n = nums.length, res = new Array(n);
+  let l = 0, r = n - 1;
+  for (let k = n - 1; k >= 0; k--) {     // fill from the biggest square
+    if (Math.abs(nums[l]) > Math.abs(nums[r])) {
+      res[k] = nums[l] * nums[l];
+      l++;
+    } else {
+      res[k] = nums[r] * nums[r];
+      r--;
+    }
+  }
+  return res;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> sortedSquares(vector<int>& nums) {
+        int n = nums.size();
+        vector<int> res(n);
+        int l = 0, r = n - 1;
+        for (int k = n - 1; k >= 0; k--) {     // fill from the biggest square
+            if (abs(nums[l]) > abs(nums[r])) {
+                res[k] = nums[l] * nums[l];
+                l++;
+            } else {
+                res[k] = nums[r] * nums[r];
+                r--;
+            }
+        }
+        return res;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Squaring breaks the order only for negatives: −4 becomes 16. Where can the largest square be?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>The largest square is at one of the two ends. Compare <code>|nums[l]|</code> and <code>|nums[r]|</code>, write the bigger square at the back of the result.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The array is really two sorted lists glued together: the negatives (whose squares are sorted in <b>decreasing</b> order) and the non-negatives (squares in increasing order). Reading the two from the outside in gives squares from largest to smallest: a merge, run backwards.</p>
+  <h4>Brute force first</h4><p>Square everything and sort: O(n log n). Correct and short, and a good first answer; then improve.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>l = 0</code>, <code>r = n − 1</code>, result array <code>res</code> of size n.</li>
+    <li>For <code>k</code> from n − 1 down to 0: put the larger of <code>nums[l]²</code> and <code>nums[r]²</code> in <code>res[k]</code> and move that pointer inward.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [-4,-1,0,3,10]" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function sortedSquares(nums) {","  const n = nums.length, res = new Array(n);","  let l = 0, r = n - 1;","  for (let k = n - 1; k >= 0; k--) {     // fill from the biggest square","    if (Math.abs(nums[l]) > Math.abs(nums[r])) {","      res[k] = nums[l] * nums[l];","      l++;","    } else {","      res[k] = nums[r] * nums[r];","      r--;","    }","  }","  return res;","}"],
+"steps": [
+ {"line":3,"arrays":{"nums":[-4,-1,0,3,10],"res":[null,null,null,null,null]},"ptr":{"nums":{"l":0,"r":4},"res":{"k":4}},"note":"The biggest square comes from one of the two ends (most negative or most positive). So compare the ends and fill res from the back."},
+ {"line":4,"arrays":{"res":[null,null,null,null,100]},"ptr":{"nums":{"l":0,"r":3},"res":{"k":4}},"hi":{"res":[4]},"dim":{"nums":[4]},"ok":{"res":[4]},"note":"|-4| ≤ |10|, so 10² = 100 is the largest square left. Put it at res[4], move r."},
+ {"line":4,"arrays":{"res":[null,null,null,16,100]},"ptr":{"nums":{"l":1,"r":3},"res":{"k":3}},"hi":{"res":[3]},"dim":{"nums":[0,4]},"ok":{"res":[3,4]},"note":"|-4| &gt; |3|, so -4² = 16 is the largest square left. Put it at res[3], move l."},
+ {"line":4,"arrays":{"res":[null,null,9,16,100]},"ptr":{"nums":{"l":1,"r":2},"res":{"k":2}},"hi":{"res":[2]},"dim":{"nums":[0,3,4]},"ok":{"res":[2,3,4]},"note":"|-1| ≤ |3|, so 3² = 9 is the largest square left. Put it at res[2], move r."},
+ {"line":4,"arrays":{"res":[null,1,9,16,100]},"ptr":{"nums":{"l":2,"r":2},"res":{"k":1}},"hi":{"res":[1]},"dim":{"nums":[0,1,3,4]},"ok":{"res":[1,2,3,4]},"note":"|-1| &gt; |0|, so -1² = 1 is the largest square left. Put it at res[1], move l."},
+ {"line":4,"arrays":{"res":[0,1,9,16,100]},"ptr":{"nums":{"l":2,"r":1},"res":{"k":0}},"hi":{"res":[0]},"dim":{"nums":[0,1,2,3,4]},"ok":{"res":[0,1,2,3,4]},"note":"|0| ≤ |0|, so 0² = 0 is the largest square left. Put it at res[0], move r."},
+ {"line":13,"ok":{"res":[0,1,2,3,4]},"dim":{"nums":[0,1,2,3,4]},"note":"All filled in O(n): <b>[0, 1, 9, 16, 100]</b>. No sort needed."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), space O(n) for the output (O(1) extra).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>All negative or all non-negative: one pointer does all the moving; still correct.</li>
+    <li>Values up to 10<sup>4</sup>, so squares fit in <code>int</code> (10<sup>8</sup>).</li>
+    <li>Why not fill from the front? The smallest square is somewhere in the middle (near zero), not at an end, so you would first need to binary search for the split point. Filling from the back avoids that.</li>
+  </ul>
+</details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Merge = compare heads, take the smaller, advance; O(n + m).</li>
+  <li>Output inside an input: fill from the back so writes never hit unread data.</li>
+  <li>Merge Sorted Array: loop while <code>j ≥ 0</code>; leftover <code>nums1</code> is already placed.</li>
+  <li>Squares: largest square is at an end; fill <code>res</code> from the back.</li>
+  <li>Many sorted lists: heap of heads, O(N log k).</li>
+</ul></div>
+
+<h2>Dutch national flag: three-way partition</h2>
+
+<p>When the values fall into three groups (less than / equal to / greater than a pivot, or the colours 0, 1, 2), three pointers sort the array in one pass. <code>low</code> is the end of the left group, <code>high</code> the start of the right group, and <code>mid</code> scans the unknown middle.</p>
+
+<figure class="fig">
+  <svg viewBox="0 0 640 140" width="640" role="img" aria-label="Four zones: zeros before low, ones from low to mid, unknown from mid to high, twos after high">
+    <rect class="svg-ok" x="20" y="50" width="130" height="44" rx="6"/><text class="svg-txt" x="85" y="77" text-anchor="middle">0s</text>
+    <rect class="svg-acc" x="160" y="50" width="130" height="44" rx="6"/><text class="svg-txt" x="225" y="77" text-anchor="middle">1s</text>
+    <rect class="svg-box" x="300" y="50" width="180" height="44" rx="6"/><text class="svg-txt" x="390" y="77" text-anchor="middle">unknown</text>
+    <rect class="svg-warn" x="490" y="50" width="130" height="44" rx="6"/><text class="svg-txt" x="555" y="77" text-anchor="middle">2s</text>
+    <text class="svg-txt" x="160" y="36" text-anchor="middle">low</text>
+    <text class="svg-txt" x="300" y="36" text-anchor="middle">mid</text>
+    <text class="svg-txt" x="480" y="36" text-anchor="middle">high</text>
+    <text class="svg-dim" x="320" y="125" text-anchor="middle">[0, low) = 0s · [low, mid) = 1s · [mid, high] = unknown · (high, n) = 2s</text>
+  </svg>
+  <figcaption>The invariant. Every step moves one unknown cell into its zone.</figcaption>
+</figure>
+
+<div class="problem" data-id="sort-colors" data-level="medium" data-pattern="Dutch national flag: low / mid / high"
+     data-sig="void sortColors(vector&lt;int&gt;&amp; nums)">
+<h3>Sort Colors <small class="dim">(LeetCode 75)</small></h3>
+<p><code>nums</code> contains only 0 (red), 1 (white) and 2 (blue). Sort it in place so all 0s come first, then 1s, then 2s, without using a library sort. The follow-up asks for <b>one pass</b> and O(1) extra space. Return nothing; the tests check <code>nums</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[2,0,2,1,1,0]],"out":[0,0,1,1,2,2],"why":"Two 0s, two 1s, two 2s, grouped in that order."},
+ {"in":[[2,0,1]],"out":[0,1,2]},
+ {"in":[[0]],"out":[0]},
+ {"in":[[1]],"out":[1]},
+ {"in":[[2,2,2]],"out":[2,2,2]},
+ {"in":[[1,0]],"out":[0,1]},
+ {"in":[[0,1,2,0,1,2]],"out":[0,0,1,1,2,2]},
+ {"in":[[2,1,0,0,1,2,2,0]],"out":[0,0,0,1,1,2,2,2]},
+ {"in":[[]],"out":[]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function sortColors(nums) {
+  let low = 0, mid = 0, high = nums.length - 1;
+  while (mid <= high) {
+    if (nums[mid] === 0) {
+      [nums[low], nums[mid]] = [nums[mid], nums[low]];
+      low++; mid++;
+    } else if (nums[mid] === 1) {
+      mid++;
+    } else {
+      [nums[mid], nums[high]] = [nums[high], nums[mid]];
+      high--; // do not move mid: the new nums[mid] is unchecked
+    }
+  }
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    void sortColors(vector<int>& nums) {
+        int low = 0, mid = 0, high = (int)nums.size() - 1;
+        while (mid <= high) {
+            if (nums[mid] == 0) {
+                swap(nums[low], nums[mid]);
+                low++; mid++;
+            } else if (nums[mid] == 1) {
+                mid++;
+            } else {
+                swap(nums[mid], nums[high]);
+                high--; // do not move mid: the new nums[mid] is unchecked
+            }
+        }
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Two passes is easy: count 0s, 1s, 2s, then overwrite. For one pass, keep a zone of 0s on the left and a zone of 2s on the right.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Scan with <code>mid</code>. A 0 swaps to <code>low</code>, a 2 swaps to <code>high</code>. After swapping with <code>high</code>, do not advance <code>mid</code>: the value that arrived is unchecked.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Keep the four zones of the figure above. Look at <code>nums[mid]</code>: a 1 is already in place; a 0 belongs at the end of the 0-zone; a 2 belongs at the start of the 2-zone. Each step shrinks the unknown zone by one, so it is one pass.</p>
+  <h4>Brute force first</h4><p>Library sort: O(n log n). Counting sort (two passes): O(n), perfectly good, but the interviewer then asks for one pass.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>low = mid = 0</code>, <code>high = n − 1</code>.</li>
+    <li>While <code>mid ≤ high</code>: 0 → swap(<code>low</code>, <code>mid</code>), <code>low++</code>, <code>mid++</code>. 1 → <code>mid++</code>. 2 → swap(<code>mid</code>, <code>high</code>), <code>high--</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [2,0,2,1,1,0]" data-speed="1700">
+<script type="application/json">{
+"lang": "js",
+"code": ["function sortColors(nums) {","  let low = 0, mid = 0, high = nums.length - 1;","  while (mid <= high) {","    if (nums[mid] === 0) {","      [nums[low], nums[mid]] = [nums[mid], nums[low]];","      low++; mid++;","    } else if (nums[mid] === 1) {","      mid++;","    } else {","      [nums[mid], nums[high]] = [nums[high], nums[mid]];","      high--; // do not move mid: the new nums[mid] is unchecked","    }","  }","}"],
+"steps": [
+ {"line":2,"arrays":{"nums":[2,0,2,1,1,0]},"ptr":{"nums":{"low":0,"mid":0,"high":5}},"note":"Four zones: [0, low) are 0s, [low, mid) are 1s, [mid, high] are unknown, (high, end) are 2s. Each step shrinks the unknown zone by one."},
+ {"line":10,"arrays":{"nums":[0,0,2,1,1,2]},"ptr":{"nums":{"low":0,"mid":0,"high":4}},"ok":{"nums":[5]},"note":"nums[mid] = 2: swap it to the end at high = 5 and shrink high. The value that came to mid is unknown, so mid stays to check it."},
+ {"line":5,"arrays":{"nums":[0,0,2,1,1,2]},"ptr":{"nums":{"low":1,"mid":1,"high":4}},"ok":{"nums":[0,5]},"note":"nums[mid] = 0: swap it to the 0-zone at low = 0. What comes back from low is a 1 (or the same cell), already checked, so move both low and mid."},
+ {"line":5,"arrays":{"nums":[0,0,2,1,1,2]},"ptr":{"nums":{"low":2,"mid":2,"high":4}},"ok":{"nums":[0,1,5]},"note":"nums[mid] = 0: swap it to the 0-zone at low = 1. What comes back from low is a 1 (or the same cell), already checked, so move both low and mid."},
+ {"line":10,"arrays":{"nums":[0,0,1,1,2,2]},"ptr":{"nums":{"low":2,"mid":2,"high":3}},"ok":{"nums":[0,1,4,5]},"note":"nums[mid] = 2: swap it to the end at high = 4 and shrink high. The value that came to mid is unknown, so mid stays to check it."},
+ {"line":8,"arrays":{"nums":[0,0,1,1,2,2]},"ptr":{"nums":{"low":2,"mid":3,"high":3}},"ok":{"nums":[0,1,4,5]},"note":"nums[mid] = 1: it is already in the 1-zone. Just move mid."},
+ {"line":8,"arrays":{"nums":[0,0,1,1,2,2]},"ptr":{"nums":{"low":2,"mid":4,"high":3}},"ok":{"nums":[0,1,4,5]},"note":"nums[mid] = 1: it is already in the 1-zone. Just move mid."},
+ {"line":3,"ptr":{"nums":{"low":2,"mid":4,"high":3}},"ok":{"nums":[0,1,2,3,4,5]},"note":"mid &gt; high: the unknown zone is empty. Result <b>[0, 0, 1, 1, 2, 2]</b> in one pass."}
+]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), one pass, each step either advances <code>mid</code> or shrinks <code>high</code>. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Loop condition is <code>mid ≤ high</code>, not <code>&lt;</code>: the cell at <code>high</code> is still unknown and must be checked.</li>
+    <li>Why can <code>mid</code> advance after a swap with <code>low</code>? The cell coming from <code>low</code> is from the 1-zone (already checked), or it is <code>mid</code> itself when <code>low == mid</code>.</li>
+    <li>Follow-up: k colours (LintCode "Sort Colors II"): counting sort in O(n + k), or recursive partition by colour ranges in O(n log k) with O(1) space.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>How does the Dutch flag partition help quicksort?</summary>
+  <p>Plain quicksort splits into "&lt; pivot" and "≥ pivot". With many equal keys (say all values equal), each split peels off only one element and quicksort degrades to O(n²). A three-way partition puts all keys equal to the pivot in the middle, where they are final, and recurses only on the strict "&lt;" and "&gt;" parts. With few distinct values it runs close to O(n).</p>
+  <details class="cross"><summary>Is the Dutch flag partition stable?</summary><p>No. Swapping a 2 with <code>nums[high]</code> jumps it over other elements, so equal keys from different original positions can change their relative order. For plain integers that is invisible; for records with satellite data it matters. If stability is required, use counting sort with a stable placement pass.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Zones: [0, low) 0s, [low, mid) 1s, [mid, high] unknown, (high, n) 2s.</li>
+  <li>0: swap low/mid, both move. 1: mid moves. 2: swap mid/high, only high moves.</li>
+  <li>Loop while <code>mid ≤ high</code>.</li>
+  <li>One pass, O(1) space, not stable.</li>
+  <li>Same partition powers 3-way quicksort for many duplicate keys.</li>
+</ul></div>
+
+<h2>Pattern recognition drill</h2>
+
+<p>Read each short problem and choose the shape before you look at the answer. Speed here is what lets you start coding in the first five minutes of an interview.</p>
+
+<div class="quiz">
+  <p>Given a sorted array and a target, count the pairs <code>(i &lt; j)</code> with <code>nums[i] + nums[j] &lt; target</code>.</p>
+  <ul><li>Hash map of complements</li><li data-correct>Opposite ends: when the sum is small, add r − l and move l</li><li>Read/write pointers</li><li>Fast and slow pointers</li></ul>
+  <p class="why">Sorted + pair sum. When <code>nums[l] + nums[r] &lt; target</code>, every index between l and r also works with l, so count <code>r − l</code> at once and drop l.</p>
+</div>
+
+<div class="quiz">
+  <p>Remove all duplicates from a sorted array so each value appears at most twice, in place.</p>
+  <ul><li>Sort Colors style three pointers</li><li>Opposite ends</li><li data-correct>Read/write: keep nums[r] if it differs from nums[w − 2]</li><li>Hash set</li></ul>
+  <p class="why">In place + keep some elements = read/write. The "at most k copies" rule compares with <code>nums[w − k]</code> (LeetCode 80).</p>
+</div>
+
+<div class="quiz">
+  <p>An array of n + 1 integers, each in [1, n]. Find the repeated value without changing the array, O(1) space.</p>
+  <ul><li>Sort then scan neighbours</li><li>Hash set</li><li data-correct>Fast/slow pointers on i → nums[i]</li><li>XOR of all values</li></ul>
+  <p class="why">Sorting modifies the array and a set uses O(n). XOR fails when the duplicate appears more than twice. Values that are valid indexes signal Floyd's cycle detection.</p>
+</div>
+
+<div class="quiz">
+  <p>Find the longest substring without repeating characters.</p>
+  <ul><li>Opposite ends</li><li data-correct>Sliding window (same-direction pointers over a contiguous range)</li><li>Merge two sorted sequences</li><li>Dutch national flag</li></ul>
+  <p class="why">The answer is a contiguous range, and the condition ("no repeats") can be kept while growing the right end and shrinking the left end. That is a sliding window, covered on the next page.</p>
+</div>
+
+<div class="quiz">
+  <p>Rearrange an array so that all negative numbers come before all positive numbers (zeros in the middle), in one pass, O(1) space. Order does not matter.</p>
+  <ul><li>Merge from the back</li><li>Read/write copy</li><li data-correct>Three-way partition with pivot 0</li><li>K-sum</li></ul>
+  <p class="why">Three groups (&lt; 0, = 0, &gt; 0) in one pass is exactly the Dutch flag with pivot 0.</p>
+</div>
+
+<div class="quiz">
+  <p>Given two sorted arrays, return their intersection (each common value once).</p>
+  <ul><li data-correct>One pointer per array, advance the smaller value; on equal, record and skip duplicates</li><li>Opposite ends on the concatenation</li><li>Fast and slow pointers</li><li>Three-way partition</li></ul>
+  <p class="why">Two sorted sequences walked together is the merge shape. The smaller head cannot match anything later in the other array, so it is safe to drop.</p>
+</div>
+
+<div class="quiz">
+  <p>Find three numbers in an unsorted array whose sum equals target and return their <b>original indexes</b>.</p>
+  <ul><li>Sort + two pointers on the values only</li><li data-correct>Sort pairs of (value, original index), then fix one + two pointers, return the stored indexes</li><li>Read/write pointers</li><li>Dutch flag</li></ul>
+  <p class="why">Sorting loses positions. Keep each value with its original index before sorting (or use a hash map for the last number). The two-pointer logic is unchanged.</p>
+</div>
+
+<div class="quiz">
+  <p>Check whether a string can be a palindrome after removing at most one character.</p>
+  <ul><li>Count characters with a hash map</li><li data-correct>Opposite ends; at the first mismatch try skipping either side</li><li>Sliding window</li><li>Reverse and compare</li></ul>
+  <p class="why">Palindrome = opposite ends. The single deletion branches only once, at the first mismatch (LeetCode 680).</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Pair counting on sorted data: add <code>r − l</code> in one step.</li>
+  <li>"At most k copies, in place": compare with <code>nums[w − k]</code>.</li>
+  <li>Values are indexes + repeat: Floyd.</li>
+  <li>Contiguous range answer: sliding window, not classic two pointers.</li>
+  <li>Three groups: Dutch flag; two sorted inputs: merge shape.</li>
+  <li>Need original indexes after sorting: sort (value, index) pairs.</li>
+</ul></div>
+
+<h2>Common mistakes and edge cases</h2>
+
+<div class="trap"><p><b><code>l &lt; r</code> versus <code>l &lt;= r</code>.</b> Use <code>l &lt; r</code> when you need two different elements (pair sum, palindrome, container). Use <code>l &lt;= r</code> when the last single element still needs work (Boats: the last person needs a boat; Squares: the last value must be written; Dutch flag: <code>mid ≤ high</code>). Say this out loud in the interview; it shows you thought about it.</p></div>
+
+<div class="trap"><p><b>Unsigned size in C++.</b> <code>int r = nums.size() - 1;</code> on an empty vector computes <code>0u − 1</code>, a huge unsigned value, before the conversion. Write <code>(int)nums.size() - 1</code>, and loop with <code>i + 2 &lt; n</code> instead of <code>i &lt; nums.size() - 2</code>.</p></div>
+
+<div class="trap"><p><b>Default JavaScript sort.</b> <code>[10, 9, 1].sort()</code> gives <code>[1, 10, 9]</code> because it compares strings. Every k-sum and Boats solution in JavaScript needs <code>sort((a, b) =&gt; a - b)</code>.</p></div>
+
+<div class="trap"><p><b>Duplicates in k-sum.</b> Skipping with <code>nums[i] == nums[i + 1]</code> loses answers like <code>[-1, -1, 2]</code>. Compare with the previous element at the same level, and in 4Sum skip <code>j</code> only when <code>j &gt; i + 1</code>.</p></div>
+
+<div class="trap"><p><b>Overflow.</b> 4Sum with values near 10<sup>9</sup> overflows 32-bit <code>int</code>. In C++ write <code>(long long)nums[i] + nums[j] + nums[l] + nums[r]</code>; casting after the addition is too late.</p></div>
+
+<div class="trap"><p><b>Advancing <code>mid</code> after swapping with <code>high</code>.</b> In Sort Colors the value swapped in from <code>high</code> has not been examined. Moving <code>mid</code> would leave a 0 or 2 in the wrong zone. Example: with that bug, <code>[1, 2, 0]</code> ends as <code>[1, 0, 2]</code>, because the 0 that arrived from the end is never examined.</p></div>
+
+<div class="trap"><p><b>Merging from the front into <code>nums1</code>.</b> It overwrites values you still need. Fill from the back.</p></div>
+
+<div class="warn"><p><b>Two pointers on unsorted data.</b> The discard argument needs order. On an unsorted array, "sum too small, move l" can skip the answer. Sort first (if indexes are not needed) or use a hash map.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>Which edge cases should you test for any two-pointer solution?</summary>
+  <p>Empty input; one element; two elements; all elements equal; the answer at the very ends (indexes 0 and n − 1); no answer at all; negative numbers and zeros; duplicates around the answer; and for C++ large values that can overflow. These are exactly the tests used in the problems above.</p>
+  <details class="cross"><summary>How do you dry-run quickly in an interview?</summary><p>Write the array with indexes, put <code>l</code> and <code>r</code> (or <code>w</code> and <code>r</code>) under it, and update a small table of variables after every loop iteration, as in the animated dry runs on this page. Two or three iterations plus the final state are usually enough to catch off-by-one bugs.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>An interviewer says: "Your two-pointer solution is O(n), but you sorted first. Is it O(n)?"</summary>
+  <p>No: the total is O(n log n) because of the sort. Say it precisely: O(n log n) time for sorting plus O(n) for the scan. If the input is already sorted, or the values have a small range (counting sort), the total is O(n). For k-sum with k ≥ 3 the sort does not matter, because the O(n²) scan dominates.</p>
+  <details class="cross"><summary>Could you avoid the sort for Two Sum?</summary><p>Yes, with a hash map: O(n) expected time, O(n) space, and it keeps original indexes. Choosing between them is a time/space and "are indexes needed" trade-off, and saying that is the real answer.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>l &lt; r</code> for pairs, <code>l &lt;= r</code> when a single last element needs work.</li>
+  <li>C++: cast <code>size()</code> to <code>int</code>; use <code>long long</code> for 4-value sums.</li>
+  <li>JavaScript: numeric comparator in <code>sort</code>.</li>
+  <li>K-sum duplicates: compare with the previous element at the same level.</li>
+  <li>Dutch flag: after a swap with <code>high</code>, <code>mid</code> stays.</li>
+  <li>Unsorted input: sort first or switch to a hash map.</li>
+</ul></div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Two pointers = two indexes moving one way each; every step discards something, so O(n).</li>
+  <li>Six shapes: opposite ends, read/write, fast/slow, k-sum, merge, three-way partition.</li>
+  <li>Always state the discard argument: why the element you drop can never be in the answer.</li>
+  <li>In place means O(1) extra space; read/write and fill-from-the-back are the tools.</li>
+  <li>Sorting costs O(n log n) and loses indexes; say both trade-offs.</li>
+  <li>Check: empty, single, all equal, duplicates, negatives, overflow.</li>
+</ul></div>
+
+<table>
+  <tr><th>Problem</th><th>Key idea in one line</th><th>Time</th><th>Space</th></tr>
+  <tr><td>Valid Palindrome (125)</td><td>Skip non-alphanumerics from both ends, compare lower-case</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Valid Palindrome II (680)</td><td>At the first mismatch test <code>[l+1, r]</code> and <code>[l, r−1]</code></td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Two Sum II (167)</td><td>Sum small → l++, big → r--</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Container With Most Water (11)</td><td>Move the shorter line; it has given its best</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Boats to Save People (881)</td><td>Sort; heaviest boards, lightest joins if it fits</td><td>O(n log n)</td><td>O(1)</td></tr>
+  <tr><td>Trapping Rain Water (42)</td><td>Settle the lower side with its running max</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Remove Duplicates (26)</td><td>Keep if <code>≠ nums[w−1]</code></td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Remove Element (27)</td><td>Keep if <code>≠ val</code></td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Move Zeroes (283)</td><td>Swap non-zero into <code>w</code></td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Is Subsequence (392)</td><td>j always moves, i on match</td><td>O(|t|)</td><td>O(1)</td></tr>
+  <tr><td>Reverse Words (151)</td><td>Bracket words from the right with l and r</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Find the Duplicate Number (287)</td><td>Floyd on <code>i → nums[i]</code>; entrance = duplicate</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>3Sum (15)</td><td>Sort, fix i, two pointers, skip duplicates</td><td>O(n²)</td><td>O(1)</td></tr>
+  <tr><td>3Sum Closest (16)</td><td>Same, track best distance</td><td>O(n²)</td><td>O(1)</td></tr>
+  <tr><td>4Sum (18)</td><td>Fix i and j, two pointers, 64-bit sum</td><td>O(n³)</td><td>O(1)</td></tr>
+  <tr><td>Merge Sorted Array (88)</td><td>Fill from the back while <code>j ≥ 0</code></td><td>O(m + n)</td><td>O(1)</td></tr>
+  <tr><td>Squares of a Sorted Array (977)</td><td>Bigger absolute end goes to the back of res</td><td>O(n)</td><td>O(n) output</td></tr>
+  <tr><td>Sort Colors (75)</td><td>low / mid / high, mid stays after a swap with high</td><td>O(n)</td><td>O(1)</td></tr>
+</table>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

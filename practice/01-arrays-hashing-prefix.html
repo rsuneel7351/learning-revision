@@ -1,0 +1,1993 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arrays, Hashing and Prefix Sums · DSA Practice Lab · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">DSA Practice · Arrays and Hashing</span>
+  <h1>Arrays, Hashing and Prefix Sums</h1>
+  <p class="lead">The most common family of interview problems. Learn to spot when a hash map, a prefix sum, an in-place index trick, Kadane's running best or a matrix walk is the answer, then drill 20 classic problems with a runnable editor, animated dry runs and verified JavaScript and C++ solutions.</p>
+  <div class="meta"><span>⏱ 5 sessions</span><span>Level: easy → hard</span><span>Prereq: <a href="../dsa/01-complexity-arrays-strings.html">DSA Part 1</a></span></div>
+</header>
+
+<p>How to use this page: read the recognition section and the templates first. Then, for each problem, read the statement, try it in the editor for 15 to 25 minutes, open Hint 1, then Hint 2, and only then the solution. Play the dry run even when you solved it: it shows the exact state at every line, which is how you explain a solution out loud in an interview.</p>
+<ul>
+  <li>Recognise the five sub-patterns of this family from the wording of a problem.</li>
+  <li>Write the hash map, prefix sum, difference array, index-marking, Kadane and matrix templates from memory in JavaScript and C++.</li>
+  <li>Solve the 20 must-do problems below and explain their complexity and edge cases.</li>
+</ul>
+
+<h2>How to recognise this pattern</h2>
+
+<div class="analogy"><p>A hash map is a coat check: you hand over a coat (a value) and get a ticket, and later you get the coat back instantly by ticket, without searching the whole room. A prefix sum is a car's odometer: the distance between two towns is one subtraction of two readings, not a re-measurement of the road.</p></div>
+
+<p>Almost every problem in this family starts from the same brute force: two nested loops over the array, O(n²). Each sub-pattern is a different way to remember something about the part of the array you already walked, so that the inner loop becomes a single O(1) step. Ask yourself: <b>"What do I need to know about the past, and what is the cheapest structure that remembers it?"</b></p>
+
+<table>
+  <tr><th>Words in the problem</th><th>What to remember about the past</th><th>Tool</th></tr>
+  <tr><td>"duplicate", "seen before", "appears twice", "distinct"</td><td>Which values occurred</td><td>Hash set</td></tr>
+  <tr><td>"pair that sums to", "complement", "target"</td><td>Value → index of earlier elements</td><td>Hash map (complement lookup)</td></tr>
+  <tr><td>"anagram", "group", "most frequent", "count of each"</td><td>How often each value / key occurs</td><td>Frequency map, group-by-key map</td></tr>
+  <tr><td>"sum of range l..r", many queries</td><td>Running totals</td><td>Prefix sums</td></tr>
+  <tr><td>"number of subarrays with sum k", negatives allowed</td><td>How often each running total occurred</td><td>Prefix sum + hash map</td></tr>
+  <tr><td>"add v to every element from l to r", many times</td><td>Where effects start and stop</td><td>Difference array</td></tr>
+  <tr><td>"values in 1..n", "O(1) extra space", "missing", "duplicate"</td><td>Seen flags stored in the array itself</td><td>Index as hash, cyclic placement</td></tr>
+  <tr><td>"maximum sum contiguous subarray", "best time to buy"</td><td>Best answer ending at the previous index</td><td>Kadane / running minimum</td></tr>
+  <tr><td>"matrix", "in place", "rotate", "spiral", "row and column"</td><td>Boundaries, markers inside the grid</td><td>Matrix tricks</td></tr>
+</table>
+
+<div class="flow" data-dir="v" data-title="Decision flow for an array problem">
+  <div class="step">Read constraints<p>n up to 10<sup>5</sup> means you need O(n) or O(n log n). If the brute force is O(n²), something must remember the past.</p></div>
+  <div class="step">Lookup by value?<p>Need to know if a value (or its complement) appeared, or how many times? Use a <b>hash set or hash map</b>.</p></div>
+  <div class="step">Sum of a range?<p>Many range-sum queries on a fixed array: <b>prefix sums</b>. Many range updates, read at the end: <b>difference array</b>.</p></div>
+  <div class="step">Count subarrays with sum k?<p>Values can be negative, so a sliding window breaks. Use <b>prefix sum + hash map</b> (Two Sum on prefix sums).</p></div>
+  <div class="step">Values 1..n, O(1) space?<p>Use the array itself as the hash table: <b>sign marking</b> or <b>cyclic placement</b>.</p></div>
+  <div class="step">Best contiguous run?<p>Max subarray sum, best single trade: <b>Kadane</b>, carry the best answer ending here.</p></div>
+  <div class="step">2D grid in place?<p>Rotate, spiral, set zeroes: <b>boundaries</b>, <b>transpose + reverse</b>, <b>first row/column as markers</b>.</p></div>
+</div>
+
+<div class="key"><p>Every trick on this page trades memory for time, or hides the memory inside the input. Hash map: O(n) memory buys O(1) lookups. Prefix sums: O(n) memory buys O(1) range sums. Index marking and Kadane: the memory is the array itself or one variable.</p></div>
+
+<p>The picture below is the core idea behind prefix sums, the most reused trick in this family. Step through it: every range sum is a subtraction of two prefix values.</p>
+
+<div class="trace" data-title="Template dry run: prefix sums on nums = [3,1,4,1,5,9]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["// prefix sums: pre[i] = sum of the first i values","const pre = [0];","for (const x of nums) pre.push(pre.at(-1) + x);","// sum of nums[l..r] = pre[r + 1] - pre[l]","const rangeSum = (l, r) => pre[r + 1] - pre[l];"],"steps":[{"line":3,"arrays":{"nums":[3,1,4,1,5,9],"pre":[0]},"note":"pre[0] = 0 is the sum of zero elements. It removes every \"is l zero?\" special case."},{"line":4,"arrays":{"pre":[0,3]},"ptr":{"nums":{"i":0}},"hi":{"nums":[0],"pre":[1]},"note":"pre[1] = pre[0] + nums[0] = 0 + 3 = 3. Each entry reuses the previous one: O(1) per element."},{"line":4,"arrays":{"pre":[0,3,4]},"ptr":{"nums":{"i":1}},"hi":{"nums":[1],"pre":[2]},"note":"pre[2] = pre[1] + nums[1] = 3 + 1 = 4. Each entry reuses the previous one: O(1) per element."},{"line":4,"arrays":{"pre":[0,3,4,8]},"ptr":{"nums":{"i":2}},"hi":{"nums":[2],"pre":[3]},"note":"pre[3] = pre[2] + nums[2] = 4 + 4 = 8. Each entry reuses the previous one: O(1) per element."},{"line":4,"arrays":{"pre":[0,3,4,8,9]},"ptr":{"nums":{"i":3}},"hi":{"nums":[3],"pre":[4]},"note":"pre[4] = pre[3] + nums[3] = 8 + 1 = 9. Each entry reuses the previous one: O(1) per element."},{"line":4,"arrays":{"pre":[0,3,4,8,9,14]},"ptr":{"nums":{"i":4}},"hi":{"nums":[4],"pre":[5]},"note":"pre[5] = pre[4] + nums[4] = 9 + 5 = 14. Each entry reuses the previous one: O(1) per element."},{"line":4,"arrays":{"pre":[0,3,4,8,9,14,23]},"ptr":{"nums":{"i":5}},"hi":{"nums":[5],"pre":[6]},"note":"pre[6] = pre[5] + nums[5] = 14 + 9 = 23. Each entry reuses the previous one: O(1) per element."},{"line":6,"ok":{"nums":[1,2,3],"pre":[4]},"bad":{"pre":[1]},"vars":{"l":1,"r":3,"sum":6},"note":"Sum of nums[1..3] = pre[4] − pre[1] = 9 − 3 = 6. Green minus red, no loop."},{"line":6,"ok":{"nums":[0,1,2,3,4,5],"pre":[6]},"bad":{"pre":[0]},"vars":{"l":0,"r":5,"sum":23},"note":"Sum of nums[0..5] = pre[6] − pre[0] = 23 − 0 = 23. Green minus red, no loop."},{"line":6,"ok":{"nums":[4],"pre":[5]},"bad":{"pre":[4]},"vars":{"l":4,"r":4,"sum":5},"note":"Sum of nums[4..4] = pre[5] − pre[4] = 14 − 9 = 5. Green minus red, no loop."}]}</script>
+</div>
+
+<figure class="fig">
+  <svg viewBox="0 0 640 170" width="640" role="img" aria-label="Range sum as a difference of two prefix sums">
+    <rect class="svg-box" x="20" y="20" width="600" height="34" rx="6"/>
+    <text class="svg-txt" x="320" y="42" text-anchor="middle">pre[r + 1]: sum of nums[0..r]</text>
+    <rect class="svg-warn" x="20" y="70" width="220" height="34" rx="6"/>
+    <text class="svg-txt" x="130" y="92" text-anchor="middle">pre[l]: nums[0..l-1]</text>
+    <rect class="svg-ok" x="240" y="120" width="380" height="34" rx="6"/>
+    <text class="svg-txt" x="430" y="142" text-anchor="middle">pre[r + 1] − pre[l] = nums[l..r]</text>
+    <path class="svg-flow" d="M240 54 V120"/>
+  </svg>
+  <figcaption>Subtract the part before l from the part up to r: what is left is exactly the range l..r.</figcaption>
+</figure>
+
+<details class="qa" data-level="basic">
+  <summary>Why is a hash map lookup O(1)?</summary>
+  <p>A hash map stores entries in an array of buckets. A hash function turns the key into a bucket index, so a lookup computes the hash and checks one bucket instead of scanning all entries. With a good hash function and a table that grows when it gets too full (rehashing), each bucket holds O(1) entries on average, so insert, lookup and delete are O(1) on average. The trade-off: it uses more memory than an array, and it has no order.</p>
+  <details class="cross"><summary>Is it O(1) in the worst case too?</summary><p>No. If many keys land in the same bucket (bad hash, or an attacker choosing keys on purpose), a lookup degrades to O(n) for chaining. C++ <code>unordered_map</code> has this weakness on competitive-programming "anti-hash" tests. Java 8+ <code>HashMap</code> turns long chains into balanced trees, giving O(log n) worst case. In interviews say "O(1) average, O(n) worst case".</p></details>
+  <details class="cross"><summary>When would you use a sorted map (C++ <code>map</code>, a TreeMap) instead?</summary><p>When you need order: smallest key above x, range queries, iterating keys in sorted order. A balanced tree gives O(log n) per operation with guaranteed worst case.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When is an array of counters better than a hash map?</summary>
+  <p>When keys are small integers in a known range, like 26 lowercase letters or values 0..1000. An array index is the key, so there is no hashing and no memory overhead per entry, and it is much faster in practice. Valid Anagram uses <code>int[26]</code> for exactly this reason. Use a hash map when the key range is huge or unknown (any 32-bit integer, strings).</p>
+  <details class="cross"><summary>What if the values are integers up to 10<sup>9</sup> but there are only 10<sup>5</sup> of them?</summary><p>An array of size 10<sup>9</sup> is too big. Either use a hash map, or <b>compress coordinates</b>: sort the distinct values and replace each value by its rank (0..m−1), then use an array of size m.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Brute force O(n²) on an array means "remember the past" to reach O(n).</li>
+  <li>Seen / complement / count / group: hash set or hash map.</li>
+  <li>Range sums: prefix sums with a leading 0. Range updates: difference array.</li>
+  <li>Count subarrays with sum k and negatives: prefix sum + hash map seeded with {0: 1}.</li>
+  <li>Values 1..n and O(1) space: the array is its own hash table.</li>
+  <li>Best contiguous run: Kadane. Grids in place: boundaries and markers.</li>
+</ul></div>
+
+<h2>The template</h2>
+
+<p>Learn these snippets until you can type them without thinking. Every problem below is one of them plus one problem-specific idea.</p>
+
+<h3>Hash set and hash map: seen, complement, count, group</h3>
+<pre><code class="lang-js">// 1. Frequency count
+const freq = new Map();
+for (const x of arr) freq.set(x, (freq.get(x) || 0) + 1);
+
+// 2. Seen-set: "have I met x before?"
+const seen = new Set();
+for (const x of arr) {
+  if (seen.has(x)) { /* duplicate found */ }
+  seen.add(x);
+}
+
+// 3. Complement lookup: "did I pass the value that completes me?"
+const where = new Map();               // value -> index
+for (let i = 0; i &lt; arr.length; i++) {
+  const need = target - arr[i];
+  if (where.has(need)) return [where.get(need), i];
+  where.set(arr[i], i);                // insert AFTER the lookup
+}
+
+// 4. Group by key: same key -> same bucket
+const groups = new Map();
+for (const item of items) {
+  const key = keyOf(item);             // e.g. sorted letters
+  if (!groups.has(key)) groups.set(key, []);
+  groups.get(key).push(item);
+}</code></pre>
+<pre><code class="lang-cpp">// 1. Frequency count
+unordered_map&lt;int, int> freq;
+for (int x : arr) freq[x]++;            // operator[] creates 0 first
+
+// 2. Seen-set
+unordered_set&lt;int> seen;
+for (int x : arr) {
+    if (seen.count(x)) { /* duplicate found */ }
+    seen.insert(x);
+}
+
+// 3. Complement lookup
+unordered_map&lt;int, int> where;          // value -> index
+for (int i = 0; i &lt; (int)arr.size(); i++) {
+    auto it = where.find(target - arr[i]);
+    if (it != where.end()) return {it->second, i};
+    where[arr[i]] = i;
+}
+
+// 4. Group by key
+unordered_map&lt;string, vector&lt;string>> groups;
+for (const string&amp; s : items) {
+    string key = s;
+    sort(key.begin(), key.end());
+    groups[key].push_back(s);
+}</code></pre>
+<ol class="steps">
+  <li><b>Frequency count:</b> <code>(freq.get(x) || 0) + 1</code> handles the first visit in JavaScript. In C++ <code>freq[x]++</code> works because <code>operator[]</code> inserts a zero first.</li>
+  <li><b>Seen-set:</b> check before inserting, otherwise every value "was seen" by itself.</li>
+  <li><b>Complement lookup:</b> compute what would complete the current element, look it up, and only then insert the current element. This is the shape of Two Sum and of every "prefix + hash map" problem.</li>
+  <li><b>Group by key:</b> pick a key that is equal for items that belong together and different otherwise (sorted letters, a letter-count string, a (row, digit) pair).</li>
+</ol>
+<p>Complexity: O(n) time on average and O(n) space for the map. In C++ prefer <code>find</code> or <code>count</code> to test membership: <code>map[key]</code> silently inserts a default value.</p>
+
+<h3>Prefix sums, prefix sum + hash map, difference array</h3>
+<pre><code class="lang-js">// Prefix sums: pre has n + 1 entries, pre[0] = 0
+const pre = [0];
+for (const x of nums) pre.push(pre[pre.length - 1] + x);
+const rangeSum = (l, r) => pre[r + 1] - pre[l];   // O(1) per query
+
+// Prefix sum + hash map: count subarrays whose sum is k
+function countSubarrays(nums, k) {
+  const seen = new Map([[0, 1]]);      // prefix value -> how many times
+  let sum = 0, count = 0;
+  for (const x of nums) {
+    sum += x;
+    count += seen.get(sum - k) || 0;   // earlier prefixes that make sum k
+    seen.set(sum, (seen.get(sum) || 0) + 1);
+  }
+  return count;
+}
+
+// Difference array: add v to a[l..r] for many updates, then rebuild once
+const diff = new Array(n + 1).fill(0);
+for (const [l, r, v] of updates) { diff[l] += v; diff[r + 1] -= v; }
+let run = 0;
+for (let i = 0; i &lt; n; i++) { run += diff[i]; a[i] += run; }</code></pre>
+<pre><code class="lang-cpp">// Prefix sums (long long avoids overflow on big inputs)
+vector&lt;long long> pre(nums.size() + 1, 0);
+for (size_t i = 0; i &lt; nums.size(); i++) pre[i + 1] = pre[i] + nums[i];
+auto rangeSum = [&amp;](int l, int r) { return pre[r + 1] - pre[l]; };
+
+// Prefix sum + hash map
+int countSubarrays(vector&lt;int>&amp; nums, int k) {
+    unordered_map&lt;long long, int> seen{{0, 1}};
+    long long sum = 0; int count = 0;
+    for (int x : nums) {
+        sum += x;
+        auto it = seen.find(sum - k);
+        if (it != seen.end()) count += it->second;
+        seen[sum]++;
+    }
+    return count;
+}
+
+// Difference array
+vector&lt;long long> diff(n + 1, 0);
+for (auto&amp; u : updates) { diff[u[0]] += u[2]; diff[u[1] + 1] -= u[2]; }
+long long run = 0;
+for (int i = 0; i &lt; n; i++) { run += diff[i]; a[i] += run; }</code></pre>
+<ol class="steps">
+  <li><b>Prefix sums:</b> <code>pre[i]</code> is the sum of the first i elements. The extra leading 0 makes <code>rangeSum(0, r)</code> work without an <code>if</code>.</li>
+  <li><b>Prefix sum + hash map:</b> sum of <code>nums[i..j]</code> equals <code>pre[j + 1] − pre[i]</code>. Setting that to k gives "an earlier prefix equal to <code>sum − k</code>": Two Sum on prefix values. Seed the map with <code>{0: 1}</code> for subarrays that start at index 0. To find the <i>longest</i> such subarray instead of counting, store the <i>first index</i> of each prefix value.</li>
+  <li><b>Difference array:</b> the reverse of prefix sums. A range update touches two cells; one prefix pass at the end rebuilds all values. O(1) per update plus O(n) once, instead of O(n) per update.</li>
+</ol>
+<div class="trace" data-title="Template dry run: difference array, 3 range updates on 6 zeros" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["const diff = new Array(n + 1).fill(0);","for (const [l, r, v] of updates) {   // add v to a[l..r]","  diff[l] += v;","  diff[r + 1] -= v;","}","let run = 0;","for (let i = 0; i < n; i++) { run += diff[i]; a[i] += run; }"],"steps":[{"line":1,"arrays":{"a":[0,0,0,0,0,0],"diff":[0,0,0,0,0,0,0]},"note":"Three updates will add a value to a whole range. Instead of touching every cell, each update touches two cells of diff."},{"line":[3,4],"arrays":{"diff":[0,5,0,0,-5,0,0]},"hi":{"diff":[1,4]},"vars":{"update":"+5 on [1..3]"},"note":"Add 5 at diff[1] (the effect starts here) and -5 at diff[4] (the effect stops after index 3)."},{"line":[3,4],"arrays":{"diff":[0,5,2,0,-5,0,-2]},"hi":{"diff":[2,6]},"vars":{"update":"+2 on [2..5]"},"note":"Add 2 at diff[2] (the effect starts here) and -2 at diff[6] (the effect stops after index 5)."},{"line":[3,4],"arrays":{"diff":[-1,5,3,0,-5,0,-2]},"hi":{"diff":[0,2]},"vars":{"update":"-1 on [0..1]"},"note":"Add -1 at diff[0] (the effect starts here) and 1 at diff[2] (the effect stops after index 1)."},{"line":7,"arrays":{"a":[-1,0,0,0,0,0]},"ptr":{"diff":{"i":0},"a":{"i":0}},"ok":{"a":[0]},"vars":{"update":null,"run":-1},"note":"Running sum of diff up to 0 is -1: that is the total added to a[0]."},{"line":7,"arrays":{"a":[-1,4,0,0,0,0]},"ptr":{"diff":{"i":1},"a":{"i":1}},"ok":{"a":[1]},"vars":{"update":null,"run":4},"note":"Running sum of diff up to 1 is 4: that is the total added to a[1]."},{"line":7,"arrays":{"a":[-1,4,7,0,0,0]},"ptr":{"diff":{"i":2},"a":{"i":2}},"ok":{"a":[2]},"vars":{"update":null,"run":7},"note":"Running sum of diff up to 2 is 7: that is the total added to a[2]."},{"line":7,"arrays":{"a":[-1,4,7,7,0,0]},"ptr":{"diff":{"i":3},"a":{"i":3}},"ok":{"a":[3]},"vars":{"update":null,"run":7},"note":"Running sum of diff up to 3 is 7: that is the total added to a[3]."},{"line":7,"arrays":{"a":[-1,4,7,7,2,0]},"ptr":{"diff":{"i":4},"a":{"i":4}},"ok":{"a":[4]},"vars":{"update":null,"run":2},"note":"Running sum of diff up to 4 is 2: that is the total added to a[4]."},{"line":7,"arrays":{"a":[-1,4,7,7,2,2]},"ptr":{"diff":{"i":5},"a":{"i":5}},"ok":{"a":[5]},"vars":{"update":null,"run":2},"note":"Running sum of diff up to 5 is 2: that is the total added to a[5]."}]}</script>
+</div>
+<p>The same "start and stop" idea solves "Car Pooling", "Corporate Flight Bookings" and "how many meetings overlap at time t" problems. In 2D, a prefix sum table <code>P[i][j]</code> gives any rectangle sum with four lookups (inclusion and exclusion).</p>
+
+<h3>In-place index tricks: the array is the hash table</h3>
+<pre><code class="lang-js">// Index as hash: values are 1..n, mark "value v seen" at index v - 1
+for (const x of nums) {
+  const i = Math.abs(x) - 1;
+  if (nums[i] > 0) nums[i] = -nums[i];  // negative = seen
+}
+
+// Cyclic placement: put each value v (1..n) at index v - 1
+for (let i = 0; i &lt; n; i++) {
+  while (nums[i] >= 1 &amp;&amp; nums[i] &lt;= n &amp;&amp; nums[nums[i] - 1] !== nums[i]) {
+    const j = nums[i] - 1;
+    [nums[i], nums[j]] = [nums[j], nums[i]];
+  }
+}
+// afterwards: the first i with nums[i] !== i + 1 is "missing"</code></pre>
+<pre><code class="lang-cpp">// Index as hash (sign marking)
+for (int x : nums) {
+    int i = abs(x) - 1;
+    if (nums[i] > 0) nums[i] = -nums[i];
+}
+
+// Cyclic placement
+for (int i = 0; i &lt; n; i++)
+    while (nums[i] >= 1 &amp;&amp; nums[i] &lt;= n &amp;&amp; nums[nums[i] - 1] != nums[i])
+        swap(nums[i], nums[nums[i] - 1]);</code></pre>
+<p>Both work only when values map onto indexes (1..n into 0..n−1). Sign marking keeps the original number readable through <code>Math.abs</code>. Cyclic placement does at most n swaps in total because every swap puts one value at its final home. Both are O(n) time and O(1) extra space, but they modify the input: say so in the interview.</p>
+
+<h3>Kadane and the running best</h3>
+<pre><code class="lang-js">// Kadane: best sum of a non-empty contiguous subarray
+let cur = nums[0], best = nums[0];
+for (let i = 1; i &lt; nums.length; i++) {
+  cur = Math.max(nums[i], cur + nums[i]);  // extend or restart
+  best = Math.max(best, cur);
+}
+
+// Running-minimum cousin (buy low, sell high)
+let lo = Infinity, profit = 0;
+for (const p of prices) { lo = Math.min(lo, p); profit = Math.max(profit, p - lo); }</code></pre>
+<pre><code class="lang-cpp">int cur = nums[0], best = nums[0];
+for (size_t i = 1; i &lt; nums.size(); i++) {
+    cur = max(nums[i], cur + nums[i]);
+    best = max(best, cur);
+}
+
+int lo = INT_MAX, profit = 0;
+for (int p : prices) { lo = min(lo, p); profit = max(profit, p - lo); }</code></pre>
+<p><code>cur</code> is the best answer that <b>ends exactly here</b>; <code>best</code> is the best answer anywhere so far. That two-variable split (ending here vs. overall) is the smallest dynamic programming you will meet, and it returns in many DP problems. O(n) time, O(1) space.</p>
+
+<h3>Matrix basics</h3>
+<pre><code class="lang-js">const m = grid.length, n = grid[0].length;
+// 4-direction neighbours (right, down, left, up)
+const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+for (const [dr, dc] of DIRS) {
+  const r = row + dr, c = col + dc;
+  if (r &lt; 0 || r >= m || c &lt; 0 || c >= n) continue;   // bounds check first
+  // use grid[r][c]
+}
+// 3x3 box id in Sudoku-like grids
+const box = Math.floor(r / 3) * 3 + Math.floor(c / 3);
+// Rotate n x n clockwise in place: transpose, then reverse each row
+for (let i = 0; i &lt; n; i++)
+  for (let j = i + 1; j &lt; n; j++)
+    [grid[i][j], grid[j][i]] = [grid[j][i], grid[i][j]];
+for (const row of grid) row.reverse();</code></pre>
+<pre><code class="lang-cpp">int m = grid.size(), n = grid[0].size();
+int DR[] = {0, 1, 0, -1}, DC[] = {1, 0, -1, 0};
+for (int d = 0; d &lt; 4; d++) {
+    int r = row + DR[d], c = col + DC[d];
+    if (r &lt; 0 || r >= m || c &lt; 0 || c >= n) continue;
+    // use grid[r][c]
+}
+int box = (r / 3) * 3 + c / 3;          // integer division in C++
+for (int i = 0; i &lt; n; i++)
+    for (int j = i + 1; j &lt; n; j++) swap(grid[i][j], grid[j][i]);
+for (auto&amp; row : grid) reverse(row.begin(), row.end());</code></pre>
+<ul>
+  <li>Check bounds <b>before</b> reading <code>grid[r][c]</code>. In JavaScript <code>grid[-1]</code> is <code>undefined</code> and <code>grid[-1][0]</code> throws; in C++ it is undefined behaviour.</li>
+  <li>m is the number of rows (<code>grid.length</code>), n the number of columns (<code>grid[0].length</code>). Do not assume square.</li>
+  <li>A row-major index <code>r * n + c</code> turns a 2D cell into one integer, useful as a hash key.</li>
+</ul>
+
+<details class="qa" data-level="mid">
+  <summary>In prefix sum + hash map problems, why do you look up before you insert the current prefix?</summary>
+  <p>The lookup asks "how many earlier prefixes P satisfy current − P = k?". If you insert the current prefix first, then for k = 0 the current prefix matches itself, which counts an empty subarray (from j + 1 to j). Looking up first means only strictly earlier prefixes are matched, so every counted subarray has at least one element.</p>
+  <details class="cross"><summary>Why seed the map with {0: 1}?</summary><p>The empty prefix (before index 0) has sum 0. Without it, a subarray that starts at index 0 has no earlier prefix to subtract, and it is missed. For "longest subarray" variants the seed is <code>{0: −1}</code>, the index just before the array.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>When would you choose a difference array over a segment tree?</summary>
+  <p>A difference array handles many range updates in O(1) each, but you can only read the values after one O(n) rebuild at the end. If updates and queries are interleaved (update, query, update, query), each query would need a rebuild. Then a Fenwick tree or a segment tree with lazy propagation gives O(log n) for both. So: all updates first, reads later, use a difference array; interleaved, use a tree.</p>
+  <details class="cross"><summary>What breaks with a difference array when the coordinates are up to 10<sup>9</sup>?</summary><p>The array would be too large. Compress the coordinates (only the l and r + 1 values matter), or store the start and stop events in a sorted map and sweep them in order: this is the "sweep line" pattern.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Hash map templates: count, seen, complement (look up, then insert), group by key.</li>
+  <li>Prefix sums: <code>pre</code> has n + 1 entries, range = <code>pre[r + 1] − pre[l]</code>.</li>
+  <li>Count with {0: 1}; longest with {0: −1} and first index only.</li>
+  <li>Difference array: <code>diff[l] += v; diff[r + 1] −= v</code>, rebuild with one prefix pass.</li>
+  <li>Values 1..n: sign marking or cyclic placement, O(1) space, input modified.</li>
+  <li>Kadane: <code>cur = max(x, cur + x)</code>, <code>best = max(best, cur)</code>.</li>
+  <li>Matrix: bounds check first, rotate = transpose + reverse rows.</li>
+</ul></div>
+
+<h2>Frequency counting and hash maps</h2>
+
+<p>These problems all ask a question about values you already passed: was it here, where was it, how many times, which group does it belong to. Start with the easy seen-set and counting problems, then move to keys you design yourself (sorted letters, composite keys) and to the "start of a run" trick.</p>
+
+<div class="problem" data-id="contains-duplicate" data-level="easy" data-pattern="Hash set: seen before?" data-sig="bool containsDuplicate(vector&lt;int&gt;&amp; nums)">
+<h3>Contains Duplicate <small class="dim">(LeetCode 217)</small></h3>
+<p>You get an integer array <code>nums</code>. Return <code>true</code> if some value occurs at least twice anywhere in the array, and <code>false</code> if every value is distinct. The array can be empty or very long (up to 10<sup>5</sup> values), and values can be negative.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,2,3,1]],"out":true,"why":"The value 1 appears at index 0 and again at index 3."},
+ {"in":[[1,2,3,4]],"out":false,"why":"All four values are different."},
+ {"in":[[]],"out":false},
+ {"in":[[7]],"out":false},
+ {"in":[[1,1,1,3,3,4,3,2,4,2]],"out":true},
+ {"in":[[-1,0,1,-1]],"out":true},
+ {"in":[[1000000000,-1000000000,5,6]],"out":false},
+ {"in":[[0,0]],"out":true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function containsDuplicate(nums) {
+  const seen = new Set();
+  for (const x of nums) {
+    if (seen.has(x)) return true;
+    seen.add(x);
+  }
+  return false;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool containsDuplicate(vector<int>& nums) {
+        unordered_set<int> seen;
+        for (int x : nums) {
+            if (seen.count(x)) return true;
+            seen.insert(x);
+        }
+        return false;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>For each value you only need to know one thing: have I met this value before?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>A hash set answers "have I seen x?" in O(1) on average. Check, then insert.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>Walk the array once and keep a "guest list" of values already met. The first time a value is already on the list, you have found a duplicate. A hash set is exactly such a guest list with O(1) average lookup.</p>
+<h4>Brute force first</h4>
+<p>Compare every pair <code>(i, j)</code> with <code>i &lt; j</code>. That is n(n−1)/2 comparisons, so O(n²) time: about 5·10<sup>9</sup> for n = 10<sup>5</sup>, far too slow. Sorting first and checking neighbours is O(n log n) with O(1) extra space, a fine alternative if you may modify the input.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>Create an empty hash set <code>seen</code>.</li>
+<li>For each value <code>x</code>: if <code>x</code> is in <code>seen</code>, return <code>true</code> right away.</li>
+<li>Otherwise insert <code>x</code> into <code>seen</code>.</li>
+<li>If the loop ends, no value repeated: return <code>false</code>.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [1,2,3,1]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function containsDuplicate(nums) {","  const seen = new Set();","  for (const x of nums) {","    if (seen.has(x)) return true;","    seen.add(x);","  }","  return false;","}"],"steps":[{"line":2,"arrays":{"nums":[1,2,3,1]},"vars":{"seen":"{}"},"note":"Start with an empty set. It will hold every value we have already passed."},{"line":4,"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"x":1},"note":"x = 1. Is it in seen? No, this is its first visit."},{"line":5,"ptr":{"nums":{"i":0}},"ok":{"nums":[0]},"vars":{"seen":"{1}"},"note":"Add 1 to seen so a later copy of 1 will be caught."},{"line":4,"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"x":2},"note":"x = 2. Is it in seen? No, this is its first visit."},{"line":5,"ptr":{"nums":{"i":1}},"ok":{"nums":[1]},"vars":{"seen":"{1, 2}"},"note":"Add 2 to seen so a later copy of 2 will be caught."},{"line":4,"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"x":3},"note":"x = 3. Is it in seen? No, this is its first visit."},{"line":5,"ptr":{"nums":{"i":2}},"ok":{"nums":[2]},"vars":{"seen":"{1, 2, 3}"},"note":"Add 3 to seen so a later copy of 3 will be caught."},{"line":4,"ptr":{"nums":{"i":3}},"bad":{"nums":[0,3]},"vars":{"x":1},"note":"x = 1 is already in <code>seen<\/code>, so it appeared earlier (index 0). Return <b>true<\/b> without looking further."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(n): one pass, each set lookup and insert is O(1) on average. Space O(n): in the worst case (all distinct) the set holds every value.</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>Empty array or one element: the loop never finds a repeat, answer <code>false</code>.</li>
+<li>Negative numbers and zero hash like any other value.</li>
+<li>Follow-up: "Use O(1) extra space." Sort in place and compare <code>nums[i]</code> with <code>nums[i-1]</code>: O(n log n) time.</li>
+<li>Follow-up: "Is there a duplicate within distance k?" (LeetCode 219). Keep a map value → last index, or a sliding set of the last k values.</li>
+</ul>
+</details>
+</div>
+
+<div class="problem" data-id="valid-anagram" data-level="easy" data-pattern="Frequency counting" data-sig="bool isAnagram(string s, string t)">
+<h3>Valid Anagram <small class="dim">(LeetCode 242)</small></h3>
+<p>Two strings <code>s</code> and <code>t</code> contain only lowercase English letters. Return <code>true</code> if <code>t</code> uses exactly the same letters as <code>s</code>, each the same number of times (only the order may differ). Otherwise return <code>false</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":["anagram","nagaram"],"out":true,"why":"Both have three a, one n, one g, one r, one m."},
+ {"in":["rat","car"],"out":false,"why":"<code>s</code> has a t, <code>t</code> has a c instead."},
+ {"in":["a","a"],"out":true},
+ {"in":["ab","a"],"out":false},
+ {"in":["aacc","ccac"],"out":false},
+ {"in":["",""],"out":true},
+ {"in":["listen","silent"],"out":true},
+ {"in":["abc","abd"],"out":false}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function isAnagram(s, t) {
+  if (s.length !== t.length) return false;
+  const count = new Array(26).fill(0);
+  for (let i = 0; i < s.length; i++) {
+    count[s.charCodeAt(i) - 97]++;
+    count[t.charCodeAt(i) - 97]--;
+  }
+  return count.every(c => c === 0);
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool isAnagram(string s, string t) {
+        if (s.size() != t.size()) return false;
+        int count[26] = {0};
+        for (size_t i = 0; i < s.size(); i++) {
+            count[s[i] - 'a']++;
+            count[t[i] - 'a']--;
+        }
+        for (int c : count) if (c != 0) return false;
+        return true;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Two strings are anagrams exactly when every letter has the same count in both.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Use one array of 26 counters: add 1 for each letter of s and subtract 1 for each letter of t. All counters must end at 0.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>Think of two bags of letter tiles. They are anagrams if the bags hold the same tiles. Put the tiles of <code>s</code> into a tally (+1) and take the tiles of <code>t</code> out (−1). If any letter is left over or missing, the tally is not zero.</p>
+<h4>Brute force first</h4>
+<p>Sort both strings and compare: O(n log n) time. It works and is a fine first answer, but counting is O(n) and is what the interviewer wants to see next.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>If the lengths differ, return <code>false</code> at once.</li>
+<li>Make 26 counters, all 0.</li>
+<li>For each index <code>i</code>: increment the counter of <code>s[i]</code> and decrement the counter of <code>t[i]</code>.</li>
+<li>Return <code>true</code> only if every counter is 0.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: s = &quot;anagram&quot;, t = &quot;nagaram&quot;" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function isAnagram(s, t) {","  if (s.length !== t.length) return false;","  const count = new Array(26).fill(0);","  for (let i = 0; i < s.length; i++) {","    count[s.charCodeAt(i) - 97]++;","    count[t.charCodeAt(i) - 97]--;","  }","  return count.every(c => c === 0);","}"],"steps":[{"line":2,"arrays":{"s":"anagram","t":"nagaram"},"vars":{"non-zero counts":"{}"},"note":"Lengths are equal (7 and 7), so an anagram is possible. All 26 counters start at 0."},{"line":[5,6],"ptr":{"s":{"i":0},"t":{"i":0}},"hi":{"s":[0],"t":[0]},"vars":{"non-zero counts":"{a:1, n:-1}"},"note":"+1 for 'a' from s, −1 for 'n' from t."},{"line":[5,6],"ptr":{"s":{"i":1},"t":{"i":1}},"hi":{"s":[1],"t":[1]},"vars":{"non-zero counts":"{}"},"note":"+1 for 'n' from s, −1 for 'a' from t."},{"line":[5,6],"ptr":{"s":{"i":2},"t":{"i":2}},"hi":{"s":[2],"t":[2]},"vars":{"non-zero counts":"{a:1, g:-1}"},"note":"+1 for 'a' from s, −1 for 'g' from t."},{"line":[5,6],"ptr":{"s":{"i":3},"t":{"i":3}},"hi":{"s":[3],"t":[3]},"vars":{"non-zero counts":"{}"},"note":"+1 for 'g' from s, −1 for 'a' from t."},{"line":[5,6],"ptr":{"s":{"i":4},"t":{"i":4}},"hi":{"s":[4],"t":[4]},"vars":{"non-zero counts":"{}"},"note":"+1 for 'r' from s, −1 for 'r' from t. Same letter, so they cancel."},{"line":[5,6],"ptr":{"s":{"i":5},"t":{"i":5}},"hi":{"s":[5],"t":[5]},"vars":{"non-zero counts":"{}"},"note":"+1 for 'a' from s, −1 for 'a' from t. Same letter, so they cancel."},{"line":[5,6],"ptr":{"s":{"i":6},"t":{"i":6}},"hi":{"s":[6],"t":[6]},"vars":{"non-zero counts":"{}"},"note":"+1 for 'm' from s, −1 for 'm' from t. Same letter, so they cancel."},{"line":8,"ok":{"s":[0,1,2,3,4,5,6],"t":[0,1,2,3,4,5,6]},"note":"Every counter is back to 0: each letter appears equally often in both strings. Return <b>true<\/b>."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(n): one pass plus a 26-step check. Space O(1): the counter array has a fixed size of 26, no matter how long the strings are.</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>Different lengths: return <code>false</code> before counting.</li>
+<li>Two empty strings are anagrams of each other.</li>
+<li>Follow-up: "What if the input has Unicode characters?" Use a hash map from character (code point) to count instead of a fixed array of 26.</li>
+</ul>
+</details>
+</div>
+
+<div class="problem" data-id="two-sum" data-level="easy" data-pattern="Hash map: complement lookup" data-sig="vector&lt;int&gt; twoSum(vector&lt;int&gt;&amp; nums, int target)" data-compare="unordered">
+<h3>Two Sum <small class="dim">(LeetCode 1)</small></h3>
+<p>Given an integer array <code>nums</code> and an integer <code>target</code>, return the indices of the two different positions whose values add up to <code>target</code>. Each test has exactly one such pair, and you may not use the same index twice. The two indices can be returned in any order.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[3,9,5,1,6],7],"out":[3,4],"why":"<code>nums[3] + nums[4] = 1 + 6 = 7</code>."},
+ {"in":[[2,7,11,15],9],"out":[0,1],"why":"<code>2 + 7 = 9</code>."},
+ {"in":[[3,3],6],"out":[0,1]},
+ {"in":[[3,2,4],6],"out":[1,2]},
+ {"in":[[-3,4,3,90],0],"out":[0,2]},
+ {"in":[[0,4,3,0],0],"out":[0,3]},
+ {"in":[[1,5,9,-2],3],"out":[1,3]},
+ {"in":[[-1000000000,5,1000000000],0],"out":[0,2]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function twoSum(nums, target) {
+  const seen = new Map();
+  for (let i = 0; i < nums.length; i++) {
+    const need = target - nums[i];
+    if (seen.has(need)) return [seen.get(need), i];
+    seen.set(nums[i], i);
+  }
+  return [];
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> twoSum(vector<int>& nums, int target) {
+        unordered_map<int, int> seen;
+        for (int i = 0; i < (int)nums.size(); i++) {
+            long long need = (long long)target - nums[i];
+            if (need >= INT_MIN && need <= INT_MAX) {
+                auto it = seen.find((int)need);
+                if (it != seen.end()) return {it->second, i};
+            }
+            seen[nums[i]] = i;
+        }
+        return {};
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Standing at index i, which exact value would complete the pair?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Store every value you pass in a map value → index. For nums[i], look up target − nums[i] before inserting nums[i].</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>At position <code>i</code> you know the value you need: <code>need = target − nums[i]</code>. The question "did I already pass <code>need</code>, and where?" is a dictionary lookup. So remember every value with its index in a hash map as you walk.</p>
+<h4>Brute force first</h4>
+<p>Try every pair <code>(i, j)</code>: O(n²) time, O(1) space. With n = 10<sup>4</sup> that is 5·10<sup>7</sup> checks, slow and not what the interviewer wants. Sorting plus two pointers is O(n log n) but loses the original indices unless you sort index pairs.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>Create an empty map <code>seen</code> (value → index).</li>
+<li>For each index <code>i</code>, compute <code>need = target − nums[i]</code>.</li>
+<li>If <code>need</code> is in the map, return <code>[seen[need], i]</code>.</li>
+<li>Otherwise store <code>nums[i] → i</code> and continue. Inserting <i>after</i> the lookup stops an element from pairing with itself.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [3,9,5,1,6], target = 7" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function twoSum(nums, target) {","  const seen = new Map();","  for (let i = 0; i < nums.length; i++) {","    const need = target - nums[i];","    if (seen.has(need)) return [seen.get(need), i];","    seen.set(nums[i], i);","  }","  return [];","}"],"steps":[{"line":2,"arrays":{"nums":[3,9,5,1,6]},"vars":{"target":7,"seen":"{}"},"note":"The map will remember each value we pass and where it was."},{"line":[4,5],"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"need":4},"note":"need = 7 − 3 = 4. 4 is not in the map, so no partner has been seen yet."},{"line":6,"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"seen":"{3→0}"},"note":"Store 3 → 0. A later element that needs 3 will find it."},{"line":[4,5],"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"need":-2},"note":"need = 7 − 9 = -2. -2 is not in the map, so no partner has been seen yet."},{"line":6,"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"seen":"{3→0, 9→1}"},"note":"Store 9 → 1. A later element that needs 9 will find it."},{"line":[4,5],"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"need":2},"note":"need = 7 − 5 = 2. 2 is not in the map, so no partner has been seen yet."},{"line":6,"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"seen":"{3→0, 9→1, 5→2}"},"note":"Store 5 → 2. A later element that needs 5 will find it."},{"line":[4,5],"ptr":{"nums":{"i":3}},"hi":{"nums":[3]},"vars":{"need":6},"note":"need = 7 − 1 = 6. 6 is not in the map, so no partner has been seen yet."},{"line":6,"ptr":{"nums":{"i":3}},"hi":{"nums":[3]},"vars":{"seen":"{3→0, 9→1, 5→2, 1→3}"},"note":"Store 1 → 3. A later element that needs 1 will find it."},{"line":5,"ptr":{"nums":{"i":4}},"ok":{"nums":[3,4]},"vars":{"need":1},"note":"need = 7 − 6 = 1, and 1 is in the map at index 3. Return <b>[3, 4]<\/b>."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(n): each index does one map lookup and one insert, O(1) on average. Space O(n) for the map.</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>Duplicates like <code>[3,3]</code>, target 6: the first 3 is stored, the second finds it. Because we look up before inserting, one 3 never pairs with itself.</li>
+<li>Negative numbers and zero work unchanged.</li>
+<li>In C++, <code>target − nums[i]</code> can overflow <code>int</code> when values are near ±10<sup>9</sup>; the solution computes it in <code>long long</code>.</li>
+<li>Follow-up: "The array is sorted, use O(1) space." Use two pointers from both ends (LeetCode 167).</li>
+</ul>
+</details>
+</div>
+
+<div class="problem" data-id="majority-element" data-level="easy" data-pattern="Counting: Boyer-Moore vote" data-sig="int majorityElement(vector&lt;int&gt;&amp; nums)">
+<h3>Majority Element <small class="dim">(LeetCode 169)</small></h3>
+<p>An array <code>nums</code> of length n always contains a <b>majority element</b>: a value that occurs more than ⌊n / 2⌋ times. Return that value. Try to use O(1) extra space.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[2,2,1,1,1,2,2]],"out":2,"why":"2 occurs 4 times out of 7, more than 3."},
+ {"in":[[3,2,3]],"out":3,"why":"3 occurs twice out of 3."},
+ {"in":[[1]],"out":1},
+ {"in":[[6,5,5]],"out":5},
+ {"in":[[-1,-1,-1,2,2]],"out":-1},
+ {"in":[[4,4,4,4]],"out":4},
+ {"in":[[1,2,1,2,1,2,2]],"out":2},
+ {"in":[[9,8,9,7,9,6,9]],"out":9}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function majorityElement(nums) {
+  let cand = 0, count = 0;
+  for (const x of nums) {
+    if (count === 0) cand = x;
+    count += (x === cand) ? 1 : -1;
+  }
+  return cand;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int majorityElement(vector<int>& nums) {
+        int cand = 0, count = 0;
+        for (int x : nums) {
+            if (count == 0) cand = x;
+            count += (x == cand) ? 1 : -1;
+        }
+        return cand;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>A hash map of counts works in O(n) time and O(n) space. Can you do it with two variables?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Pair up each majority value with a different value and cancel both. The majority has more copies than all others together, so it survives.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>Picture an election where opposing voters cancel each other out in pairs. Keep a current candidate and a lead counter. A matching vote raises the lead, a different vote lowers it. When the lead drops to 0, the next value becomes the new candidate. The majority value has more votes than everyone else combined, so it is the one standing at the end.</p>
+<h4>Brute force first</h4>
+<p>For each value, count its occurrences: O(n²). A hash map of counts makes it O(n) time but O(n) space. Sorting and returning <code>nums[n/2]</code> is O(n log n). Boyer-Moore voting gets O(n) time and O(1) space.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>Start with <code>count = 0</code>.</li>
+<li>For each <code>x</code>: if <code>count</code> is 0, make <code>x</code> the candidate.</li>
+<li>If <code>x</code> equals the candidate, <code>count++</code>, else <code>count--</code>.</li>
+<li>Return the candidate (the problem guarantees a majority exists, so no second check pass is needed).</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [2,2,1,1,1,2,2]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function majorityElement(nums) {","  let cand = 0, count = 0;","  for (const x of nums) {","    if (count === 0) cand = x;","    count += (x === cand) ? 1 : -1;","  }","  return cand;","}"],"steps":[{"line":2,"arrays":{"nums":[2,2,1,1,1,2,2]},"vars":{"cand":"-","count":0},"note":"No candidate yet: the lead counter is 0."},{"line":[4,5],"ptr":{"nums":{"i":0}},"ok":{"nums":[0]},"vars":{"cand":2,"count":1},"note":"count was 0, so 2 becomes the new candidate. 2 matches the candidate: count goes up to 1."},{"line":5,"ptr":{"nums":{"i":1}},"ok":{"nums":[1]},"vars":{"cand":2,"count":2},"note":"2 matches the candidate: count goes up to 2."},{"line":5,"ptr":{"nums":{"i":2}},"bad":{"nums":[2]},"vars":{"cand":2,"count":1},"note":"1 differs from 2: they cancel, count drops to 1."},{"line":5,"ptr":{"nums":{"i":3}},"bad":{"nums":[3]},"vars":{"cand":2,"count":0},"note":"1 differs from 2: they cancel, count drops to 0."},{"line":[4,5],"ptr":{"nums":{"i":4}},"ok":{"nums":[4]},"vars":{"cand":1,"count":1},"note":"count was 0, so 1 becomes the new candidate. 1 matches the candidate: count goes up to 1."},{"line":5,"ptr":{"nums":{"i":5}},"bad":{"nums":[5]},"vars":{"cand":1,"count":0},"note":"2 differs from 1: they cancel, count drops to 0."},{"line":[4,5],"ptr":{"nums":{"i":6}},"ok":{"nums":[6]},"vars":{"cand":2,"count":1},"note":"count was 0, so 2 becomes the new candidate. 2 matches the candidate: count goes up to 1."},{"line":7,"vars":{"cand":2,"count":1},"note":"Return <b>2<\/b>. Every non-majority vote cancelled one majority vote, but the majority had more votes than all others together."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(n): a single pass. Space O(1): just <code>cand</code> and <code>count</code>.</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>One element: it is the candidate and the answer.</li>
+<li>Candidate changes several times, like <code>[1,2,1,2,1,2,2]</code>: the final survivor is still the majority.</li>
+<li>Follow-up: "What if a majority might not exist?" Run a second pass to count the candidate and check it is more than n/2.</li>
+<li>Follow-up: "Find all values that occur more than n/3 times" (LeetCode 229). Keep two candidates and two counters.</li>
+</ul>
+</details>
+</div>
+
+<div class="problem" data-id="group-anagrams" data-level="medium" data-pattern="Hash map: group by key" data-sig="vector&lt;vector&lt;string&gt;&gt; groupAnagrams(vector&lt;string&gt;&amp; strs)" data-compare="nested">
+<h3>Group Anagrams <small class="dim">(LeetCode 49)</small></h3>
+<p>You get a list of lowercase words <code>strs</code>. Put words that are anagrams of each other (same letters with the same counts) into the same group, and return the list of groups. The order of the groups and the order of words inside a group do not matter. Words can repeat, and a word can be empty.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[["eat","tea","tan","ate","nat","bat"]],"out":[["eat","tea","ate"],["tan","nat"],["bat"]],"why":"\"eat\", \"tea\", \"ate\" share the letters a, e, t. \"tan\" and \"nat\" share a, n, t. \"bat\" is alone."},
+ {"in":[[""]],"out":[[""]],"why":"One empty word forms one group."},
+ {"in":[["a"]],"out":[["a"]]},
+ {"in":[["ab","ba","ab"]],"out":[["ab","ba","ab"]]},
+ {"in":[["abc","def","ghi"]],"out":[["abc"],["def"],["ghi"]]},
+ {"in":[["","b",""]],"out":[["",""],["b"]]},
+ {"in":[["listen","silent","enlist","google","gogole"]],"out":[["listen","silent","enlist"],["google","gogole"]]},
+ {"in":[["ddc","cdd","dcd","cd"]],"out":[["ddc","cdd","dcd"],["cd"]]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function groupAnagrams(strs) {
+  const groups = new Map();
+  for (const s of strs) {
+    const key = [...s].sort().join('');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(s);
+  }
+  return [...groups.values()];
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<vector<string>> groupAnagrams(vector<string>& strs) {
+        unordered_map<string, vector<string>> groups;
+        for (const string& s : strs) {
+            string key = s;
+            sort(key.begin(), key.end());
+            groups[key].push_back(s);
+        }
+        vector<vector<string>> res;
+        for (auto& [key, words] : groups) res.push_back(words);
+        return res;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Find a "signature" that is identical for all anagrams of a word and different for everything else.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>The sorted word is such a signature ("eat", "tea", "ate" all become "aet"). Use it as a hash map key whose value is the list of words.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>Anagrams look different but have the same letters. If we turn each word into a canonical form, all anagrams get the same form. Then grouping is the classic "bucket by key" hash map: key = canonical form, value = list of words.</p>
+<h4>Brute force first</h4>
+<p>Compare each word with the first word of every existing group using an anagram check: O(n² · k) for n words of length k. With 10<sup>4</sup> words this is too slow.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>Create a map from key (sorted letters) to a list of words.</li>
+<li>For each word, build its key by sorting its letters.</li>
+<li>Append the word to the list for that key (create the list the first time).</li>
+<li>Return all the lists in the map.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: strs = [&quot;eat&quot;,&quot;tea&quot;,&quot;tan&quot;,&quot;ate&quot;,&quot;nat&quot;,&quot;bat&quot;]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function groupAnagrams(strs) {","  const groups = new Map();","  for (const s of strs) {","    const key = [...s].sort().join('');","    if (!groups.has(key)) groups.set(key, []);","    groups.get(key).push(s);","  }","  return [...groups.values()];","}"],"steps":[{"line":2,"arrays":{"strs":["eat","tea","tan","ate","nat","bat"]},"vars":{"groups":"{}"},"note":"Each word will go into the bucket named by its sorted letters."},{"line":[4,5,6],"ptr":{"strs":{"i":0}},"hi":{"strs":[0]},"vars":{"key":"aet","groups":"{aet→[eat]}"},"note":"Sort \"eat\" to get key \"aet\". This key is new, so start a new group."},{"line":[4,6],"ptr":{"strs":{"i":1}},"hi":{"strs":[1]},"vars":{"key":"aet","groups":"{aet→[eat,tea]}"},"note":"Sort \"tea\" to get key \"aet\". Group \"aet\" already exists: \"tea\" joins it."},{"line":[4,5,6],"ptr":{"strs":{"i":2}},"hi":{"strs":[2]},"vars":{"key":"ant","groups":"{aet→[eat,tea], ant→[tan]}"},"note":"Sort \"tan\" to get key \"ant\". This key is new, so start a new group."},{"line":[4,6],"ptr":{"strs":{"i":3}},"hi":{"strs":[3]},"vars":{"key":"aet","groups":"{aet→[eat,tea,ate], ant→[tan]}"},"note":"Sort \"ate\" to get key \"aet\". Group \"aet\" already exists: \"ate\" joins it."},{"line":[4,6],"ptr":{"strs":{"i":4}},"hi":{"strs":[4]},"vars":{"key":"ant","groups":"{aet→[eat,tea,ate], ant→[tan,nat]}"},"note":"Sort \"nat\" to get key \"ant\". Group \"ant\" already exists: \"nat\" joins it."},{"line":[4,5,6],"ptr":{"strs":{"i":5}},"hi":{"strs":[5]},"vars":{"key":"abt","groups":"{aet→[eat,tea,ate], ant→[tan,nat], abt→[bat]}"},"note":"Sort \"bat\" to get key \"abt\". This key is new, so start a new group."},{"line":8,"note":"Return the 3 groups: [eat, tea, ate] [tan, nat] [bat]."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(n · k log k) for n words of maximum length k: each word is sorted once. Space O(n · k) for the map that stores every word and key.</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>Empty word: its key is the empty string, a valid key.</li>
+<li>Duplicate words go into the same group twice.</li>
+<li>Follow-up: "Avoid the sort." Use a 26-count key like <code>"1#0#0#...#"</code> built from letter counts: O(n · k) time.</li>
+</ul>
+</details>
+</div>
+
+<div class="problem" data-id="top-k-frequent-elements" data-level="medium" data-pattern="Frequency counting + bucket sort" data-sig="vector&lt;int&gt; topKFrequent(vector&lt;int&gt;&amp; nums, int k)" data-compare="unordered">
+<h3>Top K Frequent Elements <small class="dim">(LeetCode 347)</small></h3>
+<p>Given an integer array <code>nums</code> and an integer <code>k</code>, return the <code>k</code> values that occur most often. The tests guarantee the answer is unique (no tie at the cut-off). Return them in any order. Aim for better than O(n log n).</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,1,1,2,2,3],2],"out":[1,2],"why":"1 occurs 3 times, 2 occurs twice, 3 once. The top 2 are 1 and 2."},
+ {"in":[[1],1],"out":[1]},
+ {"in":[[4,4,5,5,5,6],1],"out":[5]},
+ {"in":[[-1,-1,2,2,2,3],2],"out":[2,-1]},
+ {"in":[[7,8,9],3],"out":[7,8,9]},
+ {"in":[[5,3,5,3,5,2,2,2,2],2],"out":[2,5]},
+ {"in":[[0,0,0,1,1,2,2,2,2,3],3],"out":[2,0,1]},
+ {"in":[[10,10,20,30,30,30],1],"out":[30]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function topKFrequent(nums, k) {
+  const freq = new Map();
+  for (const x of nums) freq.set(x, (freq.get(x) || 0) + 1);
+  const buckets = Array.from({ length: nums.length + 1 }, () => []);
+  for (const [x, f] of freq) buckets[f].push(x);
+  const res = [];
+  for (let f = nums.length; f >= 1 && res.length < k; f--) {
+    for (const x of buckets[f]) if (res.length < k) res.push(x);
+  }
+  return res;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> topKFrequent(vector<int>& nums, int k) {
+        unordered_map<int, int> freq;
+        for (int x : nums) freq[x]++;
+        int n = nums.size();
+        vector<vector<int>> buckets(n + 1);
+        for (auto& [x, f] : freq) buckets[f].push_back(x);
+        vector<int> res;
+        for (int f = n; f >= 1 && (int)res.size() < k; f--)
+            for (int x : buckets[f])
+                if ((int)res.size() < k) res.push_back(x);
+        return res;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>First count how often each value occurs with a hash map.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>A frequency is between 1 and n. Make an array of n + 1 buckets where bucket f lists the values that occur f times, then read buckets from high f to low.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>Two steps: count, then pick the biggest counts. Sorting all counts costs O(m log m). But counts are small integers bounded by n, so we can "sort" them by dropping each value into bucket number <code>count</code>, the same idea as counting sort. Walking buckets from the top gives the most frequent values first.</p>
+<h4>Brute force first</h4>
+<p>Count with a map, then sort the (value, count) pairs by count: O(n log n). A min-heap of size k gives O(n log k), which is the other common interview answer. Bucket sort gives O(n).</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>Count each value: <code>freq[x]++</code>.</li>
+<li>Create <code>n + 1</code> empty buckets. Put each value <code>x</code> in <code>buckets[freq[x]]</code>.</li>
+<li>Walk <code>f</code> from n down to 1 and collect values until you have <code>k</code>.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [1,1,1,2,2,3], k = 2" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function topKFrequent(nums, k) {","  const freq = new Map();","  for (const x of nums) freq.set(x, (freq.get(x) || 0) + 1);","  const buckets = Array.from({ length: nums.length + 1 }, () => []);","  for (const [x, f] of freq) buckets[f].push(x);","  const res = [];","  for (let f = nums.length; f >= 1 && res.length < k; f--) {","    for (const x of buckets[f]) if (res.length < k) res.push(x);","  }","  return res;","}"],"steps":[{"line":2,"arrays":{"nums":[1,1,1,2,2,3]},"vars":{"k":2,"freq":"{}"},"note":"Step 1: count how often each value occurs."},{"line":3,"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"freq":"{1→1}"},"note":"Count 1: now 1."},{"line":3,"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"freq":"{1→2}"},"note":"Count 1: now 2."},{"line":3,"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"freq":"{1→3}"},"note":"Count 1: now 3."},{"line":3,"ptr":{"nums":{"i":3}},"hi":{"nums":[3]},"vars":{"freq":"{1→3, 2→1}"},"note":"Count 2: now 1."},{"line":3,"ptr":{"nums":{"i":4}},"hi":{"nums":[4]},"vars":{"freq":"{1→3, 2→2}"},"note":"Count 2: now 2."},{"line":3,"ptr":{"nums":{"i":5}},"hi":{"nums":[5]},"vars":{"freq":"{1→3, 2→2, 3→1}"},"note":"Count 3: now 1."},{"line":[4,5],"arrays":{"buckets":["","3","2","1","","",""]},"note":"Step 2: bucket index = frequency. Value 3 goes to bucket 1, value 2 to bucket 2, value 1 to bucket 3. Index 0 is never used."},{"line":[7,8],"ptr":{"buckets":{"f":6}},"hi":{"buckets":[6]},"vars":{"f":6,"res":"[]"},"note":"Bucket 6 is empty: no value occurs 6 times."},{"line":[7,8],"ptr":{"buckets":{"f":5}},"hi":{"buckets":[5]},"vars":{"f":5,"res":"[]"},"note":"Bucket 5 is empty: no value occurs 5 times."},{"line":[7,8],"ptr":{"buckets":{"f":4}},"hi":{"buckets":[4]},"vars":{"f":4,"res":"[]"},"note":"Bucket 4 is empty: no value occurs 4 times."},{"line":[7,8],"ptr":{"buckets":{"f":3}},"ok":{"buckets":[3]},"vars":{"f":3,"res":"[1]"},"note":"Bucket 3 holds 1: take 1 value(s). res has 1 of 2."},{"line":[7,8],"ptr":{"buckets":{"f":2}},"ok":{"buckets":[2]},"vars":{"f":2,"res":"[1,2]"},"note":"Bucket 2 holds 2: take 1 value(s). res has 2 of 2."},{"line":10,"note":"We have k = 2 values. Return <b>[1, 2]<\/b>."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(n): counting is O(n), filling buckets is O(m) for m distinct values, and the bucket walk touches at most n + 1 buckets. Space O(n) for the map and buckets.</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li><code>k</code> equals the number of distinct values: return all of them.</li>
+<li>Negative values work: they are map keys, not bucket indexes. The bucket index is the frequency.</li>
+<li>Follow-up: "The stream is huge and does not fit in memory." Keep a min-heap of size k over counts, or use an approximate counter such as Count-Min Sketch.</li>
+</ul>
+</details>
+</div>
+
+<div class="problem" data-id="encode-and-decode-strings" data-level="medium" data-pattern="Length-prefix encoding" data-sig="vector&lt;string&gt; roundTrip(vector&lt;string&gt;&amp; strs)">
+<h3>Encode and Decode Strings <small class="dim">(LeetCode 271)</small></h3>
+<p>Design a way to turn a list of strings into <b>one</b> string (so it can be sent over a network) and back again. The strings can contain any printable character, including digits, <code>#</code>, spaces and commas, and a string can be empty.</p>
+<p>The original problem asks for two methods, <code>encode</code> and <code>decode</code>. Here you write both as helper functions, and the judged function <code>roundTrip(strs)</code> must return <code>decode(encode(strs))</code>. The test passes when you get the original list back exactly. (Returning <code>strs</code> directly would also pass, but that is not the exercise: the encoded value must be a single string.)</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[["lint","code","love","you"]],"out":["lint","code","love","you"],"why":"For example encode to <code>\"4#lint4#code4#love3#you\"</code>, then decode it back into four strings."},
+ {"in":[["we","say",":","yes"]],"out":["we","say",":","yes"]},
+ {"in":[[]],"out":[]},
+ {"in":[[""]],"out":[""]},
+ {"in":[["","",""]],"out":["","",""]},
+ {"in":[["a#b","3#","#","12#abc"]],"out":["a#b","3#","#","12#abc"]},
+ {"in":[["hello world",",","  "]],"out":["hello world",",","  "]},
+ {"in":[["0123456789abc"]],"out":["0123456789abc"]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function encode(strs) {
+  let out = '';
+  for (const s of strs) out += s.length + '#' + s;
+  return out;
+}
+
+function decode(str) {
+  const res = [];
+  let i = 0;
+  while (i < str.length) {
+    let j = i;
+    while (str[j] !== '#') j++;
+    const len = Number(str.slice(i, j));
+    res.push(str.slice(j + 1, j + 1 + len));
+    i = j + 1 + len;
+  }
+  return res;
+}
+
+function roundTrip(strs) {
+  return decode(encode(strs));
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    string encode(const vector<string>& strs) {
+        string out;
+        for (const string& s : strs) out += to_string(s.size()) + "#" + s;
+        return out;
+    }
+
+    vector<string> decode(const string& str) {
+        vector<string> res;
+        size_t i = 0;
+        while (i < str.size()) {
+            size_t j = i;
+            while (str[j] != '#') j++;
+            int len = stoi(str.substr(i, j - i));
+            res.push_back(str.substr(j + 1, len));
+            i = j + 1 + len;
+        }
+        return res;
+    }
+
+    vector<string> roundTrip(vector<string>& strs) {
+        return decode(encode(strs));
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Joining with a separator like "," breaks as soon as a string contains ",". Escaping is possible but fiddly. What if the decoder knew each string's length up front?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Write each string as <code>length + "#" + string</code>. The decoder reads digits up to the first "#", then takes exactly that many characters, whatever they are.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>A separator alone is ambiguous because the separator can appear inside the data. A <b>length prefix</b> removes the ambiguity: the decoder never searches the data for a delimiter, it just counts characters. The <code>#</code> only marks where the number ends, and we only look for it right after a string finishes, where it is guaranteed to follow digits. This is how many real protocols frame messages (for example HTTP <code>Content-Length</code>).</p>
+<h4>Brute force first</h4>
+<p>The "naive" idea is to join with a rare delimiter, but no delimiter is safe when strings can contain any character. Escaping (like CSV quoting) works but needs careful rules for escaping the escape character. Length-prefix encoding is O(total length) and simple.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li><b>encode</b>: for each string append its length, then <code>#</code>, then the string itself.</li>
+<li><b>decode</b>: set <code>i = 0</code>. Move <code>j</code> from <code>i</code> to the next <code>#</code>; the digits <code>str[i..j)</code> are the length.</li>
+<li>Take the next <code>len</code> characters after the <code>#</code> as one string (they may contain <code>#</code> or digits; we do not inspect them).</li>
+<li>Jump <code>i</code> to <code>j + 1 + len</code> and repeat until the end.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: strs = [&quot;lint&quot;,&quot;co#de&quot;,&quot;&quot;]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function encode(strs) {","  let out = '';","  for (const s of strs) out += s.length + '#' + s;","  return out;","}","","function decode(str) {","  const res = [];","  let i = 0;","  while (i < str.length) {","    let j = i;","    while (str[j] !== '#') j++;","    const len = Number(str.slice(i, j));","    res.push(str.slice(j + 1, j + 1 + len));","    i = j + 1 + len;","  }","  return res;","}","","function roundTrip(strs) {","  return decode(encode(strs));","}"],"steps":[{"line":2,"arrays":{"strs":["lint","co#de",""]},"vars":{"out":"\"\""},"note":"Encode: write each string as length + \"#\" + string."},{"line":3,"ptr":{"strs":{"k":0}},"hi":{"strs":[0]},"vars":{"out":"\"4#lint\""},"note":"\"lint\" has length 4, so append \"4#lint\". "},{"line":3,"ptr":{"strs":{"k":1}},"hi":{"strs":[1]},"vars":{"out":"\"4#lint5#co#de\""},"note":"\"co#de\" has length 5, so append \"5#co#de\". The # inside the data is harmless: the decoder will count characters, not search for #."},{"line":3,"ptr":{"strs":{"k":2}},"hi":{"strs":[2]},"vars":{"out":"\"4#lint5#co#de0#\""},"note":"\"\" has length 0, so append \"0#\". An empty string becomes \"0#\"."},{"line":[8,9,10],"arrays":{"encoded":"4#lint5#co#de0#"},"vars":{"out":null,"res":"[]"},"note":"Decode the 15-character string. i marks the start of the next length number."},{"line":[11,12,13],"ptr":{"encoded":{"i":0,"j":1}},"hi":{"encoded":[0,1]},"vars":{"len":4},"note":"Digits from i up to the first # (at j = 1) give len = 4."},{"line":14,"ptr":{"encoded":{"i":0,"j":1}},"ok":{"encoded":[2,3,4,5]},"vars":{"res":"[\"lint\"]"},"note":"Take exactly 4 characters after the #: \"lint\"."},{"line":15,"ptr":{"encoded":{"i":6}},"note":"Jump i to j + 1 + len = 6."},{"line":[11,12,13],"ptr":{"encoded":{"i":6,"j":7}},"hi":{"encoded":[6,7]},"vars":{"len":5},"note":"Digits from i up to the first # (at j = 7) give len = 5."},{"line":14,"ptr":{"encoded":{"i":6,"j":7}},"ok":{"encoded":[8,9,10,11,12]},"vars":{"res":"[\"lint\",\"co#de\"]"},"note":"Take exactly 5 characters after the #: \"co#de\". It contains a #, but we never looked inside it."},{"line":15,"ptr":{"encoded":{"i":13}},"note":"Jump i to j + 1 + len = 13."},{"line":[11,12,13],"ptr":{"encoded":{"i":13,"j":14}},"hi":{"encoded":[13,14]},"vars":{"len":0},"note":"Digits from i up to the first # (at j = 14) give len = 0."},{"line":14,"ptr":{"encoded":{"i":13,"j":14}},"ok":{"encoded":[]},"vars":{"res":"[\"lint\",\"co#de\",\"\"]"},"note":"Take exactly 0 characters after the #: \"\"."},{"line":15,"ptr":{"encoded":{"i":15}},"note":"Jump i to j + 1 + len = 15. That is the end of the string."},{"line":21,"note":"decode(encode(strs)) returns <b>[\"lint\",\"co#de\",\"\"]<\/b>, identical to the input."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(L) where L is the total number of characters: each character is written once and read once. Space O(L) for the encoded string and the output.</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>Empty list encodes to the empty string, and decoding the empty string gives an empty list.</li>
+<li>Empty strings encode as <code>"0#"</code>, so <code>[""]</code> and <code>[]</code> stay different.</li>
+<li>Strings that contain <code>#</code> or digits are safe because we never search inside the data.</li>
+<li>Follow-up: "Make the header fixed width." Write the length as 4 bytes (or a fixed number of digits), so no <code>#</code> is needed at all.</li>
+</ul>
+</details>
+</div>
+
+<div class="problem" data-id="valid-sudoku" data-level="medium" data-pattern="Hash set with composite keys" data-sig="bool isValidSudoku(vector&lt;vector&lt;char&gt;&gt;&amp; board)">
+<h3>Valid Sudoku <small class="dim">(LeetCode 36)</small></h3>
+<p>A 9×9 Sudoku board is given as a grid of characters: a digit <code>'1'</code> to <code>'9'</code>, or <code>'.'</code> for an empty cell. Return <code>true</code> if the filled cells break no rule: no digit repeats within a row, within a column, or within any of the nine 3×3 boxes. You do <b>not</b> need to check whether the puzzle can be solved, only that the current digits are consistent.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[["5","3",".",".","7",".",".",".","."],["6",".",".","1","9","5",".",".","."],[".","9","8",".",".",".",".","6","."],["8",".",".",".","6",".",".",".","3"],["4",".",".","8",".","3",".",".","1"],["7",".",".",".","2",".",".",".","6"],[".","6",".",".",".",".","2","8","."],[".",".",".","4","1","9",".",".","5"],[".",".",".",".","8",".",".","7","9"]]],"out":true,"why":"No row, column or 3×3 box contains a repeated digit."},
+ {"in":[[["8","3",".",".","7",".",".",".","."],["6",".",".","1","9","5",".",".","."],[".","9","8",".",".",".",".","6","."],["8",".",".",".","6",".",".",".","3"],["4",".",".","8",".","3",".",".","1"],["7",".",".",".","2",".",".",".","6"],[".","6",".",".",".",".","2","8","."],[".",".",".","4","1","9",".",".","5"],[".",".",".",".","8",".",".","7","9"]]],"out":false,"why":"Changing the top-left 5 to 8 puts two 8s in column 0 (rows 0 and 3) and two 8s in the top-left box."},
+ {"in":[[[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."]]],"out":true},
+ {"in":[[[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],["1",".",".",".","1",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."]]],"out":false},
+ {"in":[[["2",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],["2",".",".",".",".",".",".",".","."]]],"out":false},
+ {"in":[[["3",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".","3",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."]]],"out":false},
+ {"in":[[["5","3","4","6","7","8","9","1","2"],["6","7","2","1","9","5","3","4","8"],["1","9","8","3","4","2","5","6","7"],["8","5","9","7","6","1","4","2","3"],["4","2","6","8","5","3","7","9","1"],["7","1","3","9","2","4","8","5","6"],["9","6","1","5","3","7","2","8","4"],["2","8","7","4","1","9","6","3","5"],["3","4","5","2","8","6","1","7","9"]]],"out":true},
+ {"in":[[["5","3",".",".","7",".",".",".","."],["6",".",".","1","9","5",".",".","."],[".","9","5",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."]]],"out":false}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function isValidSudoku(board) {
+  const seen = new Set();
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      const v = board[r][c];
+      if (v === '.') continue;
+      const b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
+      const keys = ['r' + r + v, 'c' + c + v, 'b' + b + v];
+      if (keys.some(k => seen.has(k))) return false;
+      keys.forEach(k => seen.add(k));
+    }
+  }
+  return true;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool isValidSudoku(vector<vector<char>>& board) {
+        bool row[9][9] = {}, col[9][9] = {}, box[9][9] = {};
+        for (int r = 0; r < 9; r++) {
+            for (int c = 0; c < 9; c++) {
+                if (board[r][c] == '.') continue;
+                int d = board[r][c] - '1';
+                int b = (r / 3) * 3 + c / 3;
+                if (row[r][d] || col[c][d] || box[b][d]) return false;
+                row[r][d] = col[c][d] = box[b][d] = true;
+            }
+        }
+        return true;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Every filled cell belongs to exactly three groups: its row, its column and its box. Box number = (r / 3) * 3 + c / 3 with integer division.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep "seen" records per group, for example strings like "r4:7" (row 4 has a 7). Before recording a cell, check its three records.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>This is "seen before?" three times at once. For each digit we ask: has this row, this column, or this box already seen it? Encoding the question as a composite key (<code>"r" + row + digit</code>, and so on) lets one hash set answer all three. The only real trick is the box index formula <code>(r / 3) * 3 + c / 3</code>, which numbers the boxes 0 to 8 left to right, top to bottom.</p>
+<h4>Brute force first</h4>
+<p>Check each of the 27 groups separately with its own set: 27 × 9 = 243 cell reads. That is already O(1) for a fixed 9×9 board, so "brute force" here is fine. The single pass is shorter and shows the composite-key idea that generalises to other grid problems.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>Scan every cell. Skip <code>.</code> cells.</li>
+<li>Compute the box number <code>b = (r / 3) * 3 + c / 3</code>.</li>
+<li>Build three keys: (row r, digit), (column c, digit), (box b, digit). If any key is already in the set, return <code>false</code>.</li>
+<li>Otherwise add the three keys and continue. If the scan ends, return <code>true</code>.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: a board with two 5s in the top-left box" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function isValidSudoku(board) {","  const seen = new Set();","  for (let r = 0; r < 9; r++) {","    for (let c = 0; c < 9; c++) {","      const v = board[r][c];","      if (v === '.') continue;","      const b = Math.floor(r / 3) * 3 + Math.floor(c / 3);","      const keys = ['r' + r + v, 'c' + c + v, 'b' + b + v];","      if (keys.some(k => seen.has(k))) return false;","      keys.forEach(k => seen.add(k));","    }","  }","  return true;","}"],"steps":[{"line":2,"grids":{"board":[["5","3",".",".","7",".",".",".","."],["6",".",".","1","9","5",".",".","."],[".","9","5",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."]]},"vars":{"keys stored":0},"note":"Scan row by row. Empty cells (.) are skipped silently, so the dry run only stops on digits."},{"line":[7,8,10],"hi":{"board":[[0,0]]},"vars":{"r":0,"c":0,"v":"5","b":0,"keys":"r05 c05 b05","keys stored":3},"note":"Cell (0,0) = 5: box = 0·3 + 0 = 0. None of its 3 keys exist yet, so store them."},{"line":[7,8,10],"hi":{"board":[[0,1]]},"vars":{"r":0,"c":1,"v":"3","b":0,"keys":"r03 c13 b03","keys stored":6},"note":"Cell (0,1) = 3: box = 0·3 + 0 = 0. None of its 3 keys exist yet, so store them."},{"line":[7,8,10],"hi":{"board":[[0,4]]},"vars":{"r":0,"c":4,"v":"7","b":1,"keys":"r07 c47 b17","keys stored":9},"note":"Cell (0,4) = 7: box = 0·3 + 1 = 1. None of its 3 keys exist yet, so store them."},{"line":[7,8,10],"hi":{"board":[[1,0]]},"vars":{"r":1,"c":0,"v":"6","b":0,"keys":"r16 c06 b06","keys stored":12},"note":"Cell (1,0) = 6: box = 0·3 + 0 = 0. None of its 3 keys exist yet, so store them."},{"line":[7,8,10],"hi":{"board":[[1,3]]},"vars":{"r":1,"c":3,"v":"1","b":1,"keys":"r11 c31 b11","keys stored":15},"note":"Cell (1,3) = 1: box = 0·3 + 1 = 1. None of its 3 keys exist yet, so store them."},{"line":[7,8,10],"hi":{"board":[[1,4]]},"vars":{"r":1,"c":4,"v":"9","b":1,"keys":"r19 c49 b19","keys stored":18},"note":"Cell (1,4) = 9: box = 0·3 + 1 = 1. None of its 3 keys exist yet, so store them."},{"line":[7,8,10],"hi":{"board":[[1,5]]},"vars":{"r":1,"c":5,"v":"5","b":1,"keys":"r15 c55 b15","keys stored":21},"note":"Cell (1,5) = 5: box = 0·3 + 1 = 1. None of its 3 keys exist yet, so store them."},{"line":[7,8,10],"hi":{"board":[[2,1]]},"vars":{"r":2,"c":1,"v":"9","b":0,"keys":"r29 c19 b09","keys stored":24},"note":"Cell (2,1) = 9: box = 0·3 + 0 = 0. None of its 3 keys exist yet, so store them."},{"line":9,"bad":{"board":[[2,2],[0,0]]},"vars":{"r":2,"c":2,"v":"5","b":0,"keys":"r25 c25 b05"},"note":"Cell (2,2) = 5 is in box 0. Key \"b05\" is already stored: box 0 already has a 5. Return <b>false<\/b>."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(81) = O(1) for a fixed board; O(n²) for an n×n board. Space O(1) for the fixed board (at most 3 × 81 keys); the C++ version uses three 9×9 boolean tables instead of string keys, which is faster.</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>An empty board is valid.</li>
+<li>A board can be valid but unsolvable; that still returns <code>true</code> here.</li>
+<li>Integer division matters: in JavaScript use <code>Math.floor(r / 3)</code>, since <code>r / 3</code> is a fraction.</li>
+<li>Follow-up: "Use bit masks." Keep 9 row masks, 9 column masks and 9 box masks of 9 bits each and test <code>mask &amp; (1 &lt;&lt; d)</code>.</li>
+</ul>
+</details>
+</div>
+
+<div class="problem" data-id="longest-consecutive-sequence" data-level="medium" data-pattern="Hash set: start of a run" data-sig="int longestConsecutive(vector&lt;int&gt;&amp; nums)">
+<h3>Longest Consecutive Sequence <small class="dim">(LeetCode 128)</small></h3>
+<p>Given an unsorted integer array <code>nums</code>, return the length of the longest run of consecutive integers (like 4, 5, 6, 7) whose values all appear in the array. The values can be in any positions; duplicates count once. Your algorithm must run in O(n) time, so sorting is not allowed.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[100,4,200,1,3,2]],"out":4,"why":"The run 1, 2, 3, 4 has length 4."},
+ {"in":[[0,3,7,2,5,8,4,6,0,1]],"out":9,"why":"0 through 8 are all present: length 9."},
+ {"in":[[]],"out":0},
+ {"in":[[5]],"out":1},
+ {"in":[[1,2,0,1]],"out":3},
+ {"in":[[-3,-2,-1,10,11]],"out":3},
+ {"in":[[9,1,4,7,3,-1,0,5,8,-1,6]],"out":7},
+ {"in":[[10,30,20]],"out":1}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function longestConsecutive(nums) {
+  const set = new Set(nums);
+  let best = 0;
+  for (const x of set) {
+    if (set.has(x - 1)) continue;
+    let len = 1;
+    while (set.has(x + len)) len++;
+    best = Math.max(best, len);
+  }
+  return best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int longestConsecutive(vector<int>& nums) {
+        unordered_set<int> s(nums.begin(), nums.end());
+        int best = 0;
+        for (int x : s) {
+            if (s.count(x - 1)) continue;
+            int len = 1;
+            while (s.count(x + len)) len++;
+            best = max(best, len);
+        }
+        return best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Put every value in a hash set so "is v present?" is O(1).</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Only start counting from a value x when x − 1 is NOT in the set: x is the beginning of a run. Then count x + 1, x + 2, ... upward.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>Each run has exactly one starting value: the one whose predecessor is missing. If we count upward only from starting values, every value is visited by at most one counting walk. So even though there is a loop inside a loop, the total work is O(n).</p>
+<h4>Brute force first</h4>
+<p>Sort and scan for runs: O(n log n), which the problem forbids. Counting upward from <i>every</i> value (without the start check) is O(n²) on input like 1, 2, ..., n.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>Insert all values into a set (this also removes duplicates).</li>
+<li>For each value <code>x</code> in the set: if <code>x − 1</code> is present, skip it; it is not a start.</li>
+<li>Otherwise count <code>len</code> while <code>x + len</code> is present.</li>
+<li>Keep the maximum <code>len</code>.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [100,4,200,1,3,2]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function longestConsecutive(nums) {","  const set = new Set(nums);","  let best = 0;","  for (const x of set) {","    if (set.has(x - 1)) continue;","    let len = 1;","    while (set.has(x + len)) len++;","    best = Math.max(best, len);","  }","  return best;","}"],"steps":[{"line":2,"arrays":{"set (insertion order)":[100,4,200,1,3,2]},"vars":{"best":0},"note":"All values go into a set for O(1) membership tests."},{"line":[6,7,8],"ptr":{"set (insertion order)":{"x":0}},"ok":{"set (insertion order)":[0]},"vars":{"x":100,"len":1,"best":1},"note":"99 is missing, so 100 starts a run. Count up: 100 (nothing follows). Length 1, best = 1."},{"line":5,"ptr":{"set (insertion order)":{"x":1}},"dim":{"set (insertion order)":[1]},"vars":{"x":4,"len":null},"note":"3 is in the set, so 4 is in the middle of a run. Skip it: the run will be counted from its start."},{"line":[6,7,8],"ptr":{"set (insertion order)":{"x":2}},"ok":{"set (insertion order)":[2]},"vars":{"x":200,"len":1,"best":1},"note":"199 is missing, so 200 starts a run. Count up: 200 (nothing follows). Length 1, best = 1."},{"line":[6,7,8],"ptr":{"set (insertion order)":{"x":3}},"ok":{"set (insertion order)":[3,5,4,1]},"vars":{"x":1,"len":4,"best":4},"note":"0 is missing, so 1 starts a run. Count up: 1, 2, 3, 4. Length 4, best = 4."},{"line":5,"ptr":{"set (insertion order)":{"x":4}},"dim":{"set (insertion order)":[4]},"vars":{"x":3,"len":null},"note":"2 is in the set, so 3 is in the middle of a run. Skip it: the run will be counted from its start."},{"line":5,"ptr":{"set (insertion order)":{"x":5}},"dim":{"set (insertion order)":[5]},"vars":{"x":2,"len":null},"note":"1 is in the set, so 2 is in the middle of a run. Skip it: the run will be counted from its start."},{"line":10,"note":"Return <b>4<\/b>. Each value was walked over at most once inside a counting loop."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(n) on average: building the set is O(n); the inner <code>while</code> runs only from run starts, so across the whole loop every value is counted once. Space O(n) for the set.</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>Empty array: return 0 (not 1).</li>
+<li>Duplicates such as <code>[1,2,0,1]</code>: the set removes them, answer 3.</li>
+<li>Iterate over the set, not over <code>nums</code>: with many duplicates of a run start, iterating <code>nums</code> repeats the same counting walk.</li>
+<li>Follow-up: "Solve it with Union-Find." Union x with x + 1 when both exist and return the largest component size.</li>
+</ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>Longest Consecutive Sequence has a while loop inside a for loop. Why is it still O(n)?</summary>
+  <p>The inner loop runs only when x is the start of a run (x − 1 is absent). Each value belongs to exactly one run, and only that run's start walks over it. So the total number of inner-loop steps over the whole algorithm is at most n. This counting argument is called <b>amortised</b> analysis: you count total work, not work per outer iteration.</p>
+  <details class="cross"><summary>What happens if you iterate over <code>nums</code> instead of the set?</summary><p>If a run start appears many times (for example 1 repeated 10<sup>5</sup> times, plus 2..10<sup>5</sup>), you would walk the same long run once per copy: O(n²). Iterating over the set visits each distinct value once.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Contains Duplicate: seen-set, check before insert.</li>
+  <li>Valid Anagram: 26 counters, +1 for s, −1 for t, all zero.</li>
+  <li>Two Sum: map value → index, look up <code>target − x</code> before inserting x.</li>
+  <li>Majority Element: Boyer-Moore vote, O(1) space.</li>
+  <li>Group Anagrams: key = sorted letters (or a count signature).</li>
+  <li>Top K Frequent: count, then bucket by frequency for O(n).</li>
+  <li>Encode/Decode: length + "#" + string; never search inside the data.</li>
+  <li>Valid Sudoku: composite keys row/col/box, box = (r/3)*3 + c/3. Longest Consecutive: count only from run starts.</li>
+</ul></div>
+
+<h2>Prefix sums and difference arrays</h2>
+
+<p>Prefix sums turn "sum of a range" into one subtraction. Combine them with a hash map and they answer "how many subarrays have sum k" or "longest subarray with balance 0" in one pass. The same running-product idea solves Product of Array Except Self.</p>
+
+<div class="problem" data-id="range-sum-query-immutable" data-level="easy" data-pattern="Prefix sums" data-design="NumArray(vector&lt;int&gt;&amp; nums); int sumRange(int left, int right)">
+<h3>Range Sum Query: Immutable <small class="dim">(LeetCode 303)</small></h3>
+<p>Build a class <code>NumArray</code> that is created once from an integer array and then answers many queries <code>sumRange(left, right)</code>: the sum of <code>nums[left]</code> through <code>nums[right]</code>, both ends included. The array never changes after construction. There can be up to 10<sup>4</sup> queries, so each one should be O(1).</p>
+<script type="application/json" data-kind="tests">[
+ {"ops":["NumArray","sumRange","sumRange","sumRange"],"args":[[[-2,0,3,-5,2,-1]],[0,2],[2,5],[0,5]],"out":[null,1,-1,-3],"why":"<code>-2+0+3 = 1</code>, <code>3-5+2-1 = -1</code>, and the whole array sums to <code>-3</code>."},
+ {"ops":["NumArray","sumRange","sumRange"],"args":[[[5]],[0,0],[0,0]],"out":[null,5,5]},
+ {"ops":["NumArray","sumRange","sumRange","sumRange"],"args":[[[1,2,3,4,5]],[1,3],[4,4],[0,4]],"out":[null,9,5,15]},
+ {"ops":["NumArray","sumRange","sumRange"],"args":[[[0,0,0]],[0,2],[1,1]],"out":[null,0,0]},
+ {"ops":["NumArray","sumRange","sumRange","sumRange"],"args":[[[-1,-1,-1,-1]],[0,3],[1,2],[3,3]],"out":[null,-4,-2,-1]},
+ {"ops":["NumArray","sumRange","sumRange"],"args":[[[100000,-100000,100000]],[0,2],[0,1]],"out":[null,100000,0]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+class NumArray {
+  constructor(nums) {
+    this.pre = [0];
+    for (const x of nums) this.pre.push(this.pre[this.pre.length - 1] + x);
+  }
+  sumRange(left, right) {
+    return this.pre[right + 1] - this.pre[left];
+  }
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class NumArray {
+    vector<long long> pre;
+public:
+    NumArray(vector<int>& nums) {
+        pre.assign(nums.size() + 1, 0);
+        for (size_t i = 0; i < nums.size(); i++) pre[i + 1] = pre[i] + nums[i];
+    }
+
+    int sumRange(int left, int right) {
+        return (int)(pre[right + 1] - pre[left]);
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Do the work once in the constructor so every query is cheap.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Store <code>pre[i]</code> = sum of the first i elements (so <code>pre[0] = 0</code>). Then the sum of <code>left..right</code> is <code>pre[right + 1] − pre[left]</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>Think of a car's odometer. To know how far you drove between two towns, you do not re-measure the road: you subtract the odometer readings. A prefix sum array is an odometer for the array: <code>pre[i]</code> is the distance travelled before index i. Any range is one subtraction.</p>
+<h4>Brute force first</h4>
+<p>Loop from <code>left</code> to <code>right</code> on every query: O(n) per query, O(n · q) in total. With 10<sup>4</sup> elements and 10<sup>4</sup> queries that is 10<sup>8</sup> additions.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>Constructor: <code>pre[0] = 0</code>, and <code>pre[i + 1] = pre[i] + nums[i]</code>.</li>
+<li>Query: return <code>pre[right + 1] − pre[left]</code>. The extra leading 0 means <code>left = 0</code> needs no special case.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [-2,0,3,-5,2,-1], then three queries" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["class NumArray {","  constructor(nums) {","    this.pre = [0];","    for (const x of nums) this.pre.push(this.pre[this.pre.length - 1] + x);","  }","  sumRange(left, right) {","    return this.pre[right + 1] - this.pre[left];","  }","}"],"steps":[{"line":3,"arrays":{"nums":[-2,0,3,-5,2,-1],"pre":[0]},"note":"pre has one more slot than nums. pre[0] = 0 means \"sum of nothing\"."},{"line":4,"arrays":{"pre":[0,-2]},"ptr":{"nums":{"i":0}},"hi":{"nums":[0],"pre":[1]},"note":"pre[1] = pre[0] + nums[0] = 0 + (-2) = -2."},{"line":4,"arrays":{"pre":[0,-2,-2]},"ptr":{"nums":{"i":1}},"hi":{"nums":[1],"pre":[2]},"note":"pre[2] = pre[1] + nums[1] = -2 + (0) = -2."},{"line":4,"arrays":{"pre":[0,-2,-2,1]},"ptr":{"nums":{"i":2}},"hi":{"nums":[2],"pre":[3]},"note":"pre[3] = pre[2] + nums[2] = -2 + (3) = 1."},{"line":4,"arrays":{"pre":[0,-2,-2,1,-4]},"ptr":{"nums":{"i":3}},"hi":{"nums":[3],"pre":[4]},"note":"pre[4] = pre[3] + nums[3] = 1 + (-5) = -4."},{"line":4,"arrays":{"pre":[0,-2,-2,1,-4,-2]},"ptr":{"nums":{"i":4}},"hi":{"nums":[4],"pre":[5]},"note":"pre[5] = pre[4] + nums[4] = -4 + (2) = -2."},{"line":4,"arrays":{"pre":[0,-2,-2,1,-4,-2,-3]},"ptr":{"nums":{"i":5}},"hi":{"nums":[5],"pre":[6]},"note":"pre[6] = pre[5] + nums[5] = -2 + (-1) = -3."},{"line":7,"ok":{"nums":[0,1,2],"pre":[3]},"bad":{"pre":[0]},"vars":{"left":0,"right":2,"answer":1},"note":"sumRange(0, 2) = pre[3] − pre[0] = 1 − 0 = 1. Green cells in nums are the range we summed without looping."},{"line":7,"ok":{"nums":[2,3,4,5],"pre":[6]},"bad":{"pre":[2]},"vars":{"left":2,"right":5,"answer":-1},"note":"sumRange(2, 5) = pre[6] − pre[2] = -3 − -2 = -1. Green cells in nums are the range we summed without looping."},{"line":7,"ok":{"nums":[0,1,2,3,4,5],"pre":[6]},"bad":{"pre":[0]},"vars":{"left":0,"right":5,"answer":-3},"note":"sumRange(0, 5) = pre[6] − pre[0] = -3 − 0 = -3. Green cells in nums are the range we summed without looping."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Constructor O(n) time and O(n) space. Each <code>sumRange</code> is O(1).</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li><code>left = 0</code>: works because of the leading 0 in <code>pre</code>.</li>
+<li><code>left = right</code>: returns the single element.</li>
+<li>Large sums: the C++ version stores prefix sums in <code>long long</code> to be safe against overflow on long arrays.</li>
+<li>Follow-up: "The array also gets point updates" (LeetCode 307). Prefix sums would need O(n) per update; use a Fenwick tree or segment tree for O(log n) update and query.</li>
+</ul>
+</details>
+</div>
+
+<div class="problem" data-id="product-of-array-except-self" data-level="medium" data-pattern="Prefix and suffix products" data-sig="vector&lt;int&gt; productExceptSelf(vector&lt;int&gt;&amp; nums)">
+<h3>Product of Array Except Self <small class="dim">(LeetCode 238)</small></h3>
+<p>Given an integer array <code>nums</code> (length at least 2), return an array <code>ans</code> where <code>ans[i]</code> is the product of all elements except <code>nums[i]</code>. Do it in O(n) time <b>without using division</b>. Values can be negative or zero; every product fits in a 32-bit integer.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,2,3,4]],"out":[24,12,8,6],"why":"<code>ans[0] = 2·3·4 = 24</code>, <code>ans[1] = 1·3·4 = 12</code>, and so on."},
+ {"in":[[-1,1,0,-3,3]],"out":[0,0,9,0,0],"why":"Every product except the one that skips the 0 contains the 0."},
+ {"in":[[2,3]],"out":[3,2]},
+ {"in":[[0,0]],"out":[0,0]},
+ {"in":[[0,4,5]],"out":[20,0,0]},
+ {"in":[[-2,-3,-4]],"out":[12,8,6]},
+ {"in":[[1,1,1,1]],"out":[1,1,1,1]},
+ {"in":[[5,-1,2,10]],"out":[-20,100,-50,-10]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function productExceptSelf(nums) {
+  const n = nums.length, ans = new Array(n);
+  ans[0] = 1;
+  for (let i = 1; i < n; i++) ans[i] = ans[i - 1] * nums[i - 1];
+  let right = 1;
+  for (let i = n - 1; i >= 0; i--) {
+    ans[i] *= right;
+    right *= nums[i];
+  }
+  return ans;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> productExceptSelf(vector<int>& nums) {
+        int n = nums.size();
+        vector<int> ans(n, 1);
+        for (int i = 1; i < n; i++) ans[i] = ans[i - 1] * nums[i - 1];
+        int right = 1;
+        for (int i = n - 1; i >= 0; i--) {
+            ans[i] *= right;
+            right *= nums[i];
+        }
+        return ans;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The product of everything except i = (product of everything left of i) × (product of everything right of i).</p></details>
+<details class="hint"><summary>Hint 2</summary><p>First fill <code>ans[i]</code> with the left product in a forward pass. Then walk backward with one running variable for the right product and multiply it in.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>This is a prefix sum with multiplication instead of addition, done from both sides. The left-to-right pass stores "everything before me". The right-to-left pass multiplies in "everything after me" using a single variable, so no extra array is needed.</p>
+<h4>Brute force first</h4>
+<p>For each i multiply all other elements: O(n²). The division trick (total product / nums[i]) is forbidden and also breaks on zeros.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li><code>ans[0] = 1</code>; for <code>i ≥ 1</code>: <code>ans[i] = ans[i − 1] × nums[i − 1]</code>. Now <code>ans[i]</code> is the product of everything left of i.</li>
+<li>Set <code>right = 1</code>. Walk i from n − 1 down to 0: <code>ans[i] *= right</code>, then <code>right *= nums[i]</code>.</li>
+<li>Return <code>ans</code>.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [1,2,3,4]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function productExceptSelf(nums) {","  const n = nums.length, ans = new Array(n);","  ans[0] = 1;","  for (let i = 1; i < n; i++) ans[i] = ans[i - 1] * nums[i - 1];","  let right = 1;","  for (let i = n - 1; i >= 0; i--) {","    ans[i] *= right;","    right *= nums[i];","  }","  return ans;","}"],"steps":[{"line":3,"arrays":{"nums":[1,2,3,4],"ans":[1,null,null,null]},"hi":{"ans":[0]},"note":"Nothing is left of index 0, so its left product is 1."},{"line":4,"arrays":{"ans":[1,1,null,null]},"ptr":{"ans":{"i":1}},"hi":{"ans":[1],"nums":[0]},"note":"ans[1] = ans[0] × nums[0] = 1 × 1 = 1: the product of everything left of index 1."},{"line":4,"arrays":{"ans":[1,1,2,null]},"ptr":{"ans":{"i":2}},"hi":{"ans":[2],"nums":[1]},"note":"ans[2] = ans[1] × nums[1] = 1 × 2 = 2: the product of everything left of index 2."},{"line":4,"arrays":{"ans":[1,1,2,6]},"ptr":{"ans":{"i":3}},"hi":{"ans":[3],"nums":[2]},"note":"ans[3] = ans[2] × nums[2] = 2 × 3 = 6: the product of everything left of index 3."},{"line":5,"vars":{"right":1},"note":"Second pass, right to left. right = product of everything to the right of i, starting empty (1)."},{"line":7,"arrays":{"ans":[1,1,2,6]},"ptr":{"ans":{"i":3},"nums":{"i":3}},"ok":{"ans":[3]},"vars":{"right":1},"note":"ans[3] = left 6 × right 1 = 6. Index 3 is final."},{"line":8,"ptr":{"ans":{"i":3},"nums":{"i":3}},"hi":{"nums":[3]},"vars":{"right":4},"note":"Include nums[3] = 4 in right for the next index: right = 4."},{"line":7,"arrays":{"ans":[1,1,8,6]},"ptr":{"ans":{"i":2},"nums":{"i":2}},"ok":{"ans":[2]},"vars":{"right":4},"note":"ans[2] = left 2 × right 4 = 8. Index 2 is final."},{"line":8,"ptr":{"ans":{"i":2},"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"right":12},"note":"Include nums[2] = 3 in right for the next index: right = 12."},{"line":7,"arrays":{"ans":[1,12,8,6]},"ptr":{"ans":{"i":1},"nums":{"i":1}},"ok":{"ans":[1]},"vars":{"right":12},"note":"ans[1] = left 1 × right 12 = 12. Index 1 is final."},{"line":8,"ptr":{"ans":{"i":1},"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"right":24},"note":"Include nums[1] = 2 in right for the next index: right = 24."},{"line":7,"arrays":{"ans":[24,12,8,6]},"ptr":{"ans":{"i":0},"nums":{"i":0}},"ok":{"ans":[0]},"vars":{"right":24},"note":"ans[0] = left 1 × right 24 = 24. Index 0 is final."},{"line":8,"ptr":{"ans":{"i":0},"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"right":24},"note":"Include nums[0] = 1 in right for the next index: right = 24."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(n): two passes. Space O(1) extra besides the output array (the problem does not count the output).</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>One zero: only the position of the zero gets a non-zero product.</li>
+<li>Two or more zeros: every answer is 0.</li>
+<li>Negative numbers need no special handling.</li>
+<li>Follow-up: "Why not divide?" Division fails with zeros and is explicitly banned; also integer division can lose precision in other variants.</li>
+</ul>
+</details>
+</div>
+
+<div class="problem" data-id="subarray-sum-equals-k" data-level="medium" data-pattern="Prefix sum + hash map" data-sig="int subarraySum(vector&lt;int&gt;&amp; nums, int k)">
+<h3>Subarray Sum Equals K <small class="dim">(LeetCode 560)</small></h3>
+<p>Given an integer array <code>nums</code> (values may be negative) and an integer <code>k</code>, count how many contiguous, non-empty subarrays have a sum exactly equal to <code>k</code>. Subarrays at different positions count separately even if they contain the same values.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,2,3,-2,2],3],"out":4,"why":"The subarrays [1,2], [3], [2,3,-2] and [3,-2,2] each sum to 3."},
+ {"in":[[1,1,1],2],"out":2,"why":"[1,1] at indices 0..1 and [1,1] at 1..2."},
+ {"in":[[1],0],"out":0},
+ {"in":[[0,0,0],0],"out":6},
+ {"in":[[1,-1,0],0],"out":3},
+ {"in":[[3,4,7,2,-3,1,4,2],7],"out":4},
+ {"in":[[-1,-1,1],0],"out":1},
+ {"in":[[5],5],"out":1}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function subarraySum(nums, k) {
+  const count = new Map([[0, 1]]);
+  let sum = 0, res = 0;
+  for (const x of nums) {
+    sum += x;
+    res += count.get(sum - k) || 0;
+    count.set(sum, (count.get(sum) || 0) + 1);
+  }
+  return res;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int subarraySum(vector<int>& nums, int k) {
+        unordered_map<int, int> count;
+        count[0] = 1;
+        int sum = 0, res = 0;
+        for (int x : nums) {
+            sum += x;
+            auto it = count.find(sum - k);
+            if (it != count.end()) res += it->second;
+            count[sum]++;
+        }
+        return res;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The sum of nums[i..j] equals pre[j + 1] − pre[i]. You want that difference to be k.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Walking left to right with the running sum S, each earlier prefix equal to S − k ends a valid subarray here. Count earlier prefix sums in a hash map, starting with {0: 1}.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>This is Two Sum on prefix sums. A subarray ending at the current index sums to k exactly when some earlier prefix sum equals <code>current − k</code>. So keep a map "prefix sum value → how many times seen" and add that count at every step. Because values can be negative, a sliding window does not work here (the window sum is not monotonic), which is why the hash map is needed.</p>
+<h4>Brute force first</h4>
+<p>Fix each start i and extend j, keeping a running sum: O(n²) time, O(1) space. With n = 2·10<sup>4</sup> that is 2·10<sup>8</sup> steps, too slow.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>Start the map with <code>{0: 1}</code>: the empty prefix, so subarrays that start at index 0 are counted.</li>
+<li>For each value add it to <code>sum</code>.</li>
+<li>Add <code>count[sum − k]</code> to the answer: each such earlier prefix starts a subarray that ends here with sum k.</li>
+<li>Then record the current <code>sum</code> in the map (after the lookup, so the empty subarray is never counted).</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [1,2,3,-2,2], k = 3" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function subarraySum(nums, k) {","  const count = new Map([[0, 1]]);","  let sum = 0, res = 0;","  for (const x of nums) {","    sum += x;","    res += count.get(sum - k) || 0;","    count.set(sum, (count.get(sum) || 0) + 1);","  }","  return res;","}"],"steps":[{"line":2,"arrays":{"nums":[1,2,3,-2,2]},"vars":{"k":3,"sum":0,"res":0,"count":"{0→1}"},"note":"count starts with {0→1}: the empty prefix before index 0."},{"line":[5,6],"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"sum":1,"need":-2,"res":0},"note":"sum = 1. Look for earlier prefix 1 − 3 = -2: seen 0 time(s). res = 0."},{"line":7,"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"count":"{0→1, 1→1}"},"note":"Record prefix sum 1 for later indexes."},{"line":[5,6],"ptr":{"nums":{"i":1}},"ok":{"nums":[1]},"vars":{"sum":3,"need":0,"res":1},"note":"sum = 3. Look for earlier prefix 3 − 3 = 0: seen 1 time(s), so 1 subarray(s) ending at index 1 sum to 3. res = 1."},{"line":7,"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"count":"{0→1, 1→1, 3→1}"},"note":"Record prefix sum 3 for later indexes."},{"line":[5,6],"ptr":{"nums":{"i":2}},"ok":{"nums":[2]},"vars":{"sum":6,"need":3,"res":2},"note":"sum = 6. Look for earlier prefix 6 − 3 = 3: seen 1 time(s), so 1 subarray(s) ending at index 2 sum to 3. res = 2."},{"line":7,"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"count":"{0→1, 1→1, 3→1, 6→1}"},"note":"Record prefix sum 6 for later indexes."},{"line":[5,6],"ptr":{"nums":{"i":3}},"ok":{"nums":[3]},"vars":{"sum":4,"need":1,"res":3},"note":"sum = 4. Look for earlier prefix 4 − 3 = 1: seen 1 time(s), so 1 subarray(s) ending at index 3 sum to 3. res = 3."},{"line":7,"ptr":{"nums":{"i":3}},"hi":{"nums":[3]},"vars":{"count":"{0→1, 1→1, 3→1, 6→1, 4→1}"},"note":"Record prefix sum 4 for later indexes."},{"line":[5,6],"ptr":{"nums":{"i":4}},"ok":{"nums":[4]},"vars":{"sum":6,"need":3,"res":4},"note":"sum = 6. Look for earlier prefix 6 − 3 = 3: seen 1 time(s), so 1 subarray(s) ending at index 4 sum to 3. res = 4."},{"line":7,"ptr":{"nums":{"i":4}},"hi":{"nums":[4]},"vars":{"count":"{0→1, 1→1, 3→1, 6→2, 4→1}"},"note":"Record prefix sum 6 for later indexes."},{"line":9,"note":"Return <b>4<\/b>."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(n): one pass with O(1) average map operations. Space O(n) for the map of prefix sums.</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>Forgetting <code>{0: 1}</code> misses every subarray that starts at index 0.</li>
+<li>Zeros: <code>[0,0,0]</code> with k = 0 has 6 subarrays; the map counts repeated prefix sums correctly.</li>
+<li>Negative numbers are why a sliding window fails: growing the window can make the sum smaller.</li>
+<li>Follow-up: "Count subarrays whose sum is divisible by k" (LeetCode 974). Use the prefix sum modulo k as the key.</li>
+</ul>
+</details>
+</div>
+
+<div class="problem" data-id="contiguous-array" data-level="medium" data-pattern="Prefix balance + first index map" data-sig="int findMaxLength(vector&lt;int&gt;&amp; nums)">
+<h3>Contiguous Array <small class="dim">(LeetCode 525)</small></h3>
+<p>A binary array <code>nums</code> contains only 0s and 1s. Return the length of the longest contiguous subarray that contains the same number of 0s and 1s. Return 0 if there is none.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[0,1,1,0,1,1,0]],"out":4,"why":"<code>[0,1,1,0]</code> (indices 0..3) has two of each. No longer balanced subarray exists."},
+ {"in":[[0,1]],"out":2,"why":"The whole array has one 0 and one 1."},
+ {"in":[[0]],"out":0},
+ {"in":[[1,1,1]],"out":0},
+ {"in":[[0,1,0]],"out":2},
+ {"in":[[0,0,1,0,0,0,1,1]],"out":6},
+ {"in":[[1,0,1,0,1,0]],"out":6},
+ {"in":[[1,1,0,0,1,1,1,0]],"out":6}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function findMaxLength(nums) {
+  const first = new Map([[0, -1]]);
+  let bal = 0, best = 0;
+  for (let i = 0; i < nums.length; i++) {
+    bal += nums[i] === 1 ? 1 : -1;
+    if (first.has(bal)) best = Math.max(best, i - first.get(bal));
+    else first.set(bal, i);
+  }
+  return best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int findMaxLength(vector<int>& nums) {
+        unordered_map<int, int> first;
+        first[0] = -1;
+        int bal = 0, best = 0;
+        for (int i = 0; i < (int)nums.size(); i++) {
+            bal += nums[i] == 1 ? 1 : -1;
+            auto it = first.find(bal);
+            if (it != first.end()) best = max(best, i - it->second);
+            else first[bal] = i;
+        }
+        return best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Replace each 0 with −1. Then "equal number of 0s and 1s" means "subarray sum is 0".</p></details>
+<details class="hint"><summary>Hint 2</summary><p>A subarray sums to 0 when two prefix sums are equal. For the longest one, remember the FIRST index where each prefix sum appeared.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>Treat 1 as a step up and 0 as a step down, and track your height (the "balance"). If you are at the same height at index j as you were at index i, the walk between them went up and down equally often. To make that stretch as long as possible, compare with the <b>earliest</b> time you were at this height.</p>
+<h4>Brute force first</h4>
+<p>Check every subarray with a running balance: O(n²). Too slow for n = 10<sup>5</sup>.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>Map <code>first</code> stores balance → first index seen. Start with <code>{0: −1}</code> (balance 0 before the array starts).</li>
+<li>For each i: add +1 for a 1, −1 for a 0.</li>
+<li>If this balance was seen before at index p, the subarray <code>p+1..i</code> is balanced: update <code>best = max(best, i − p)</code>.</li>
+<li>If it is new, record <code>first[bal] = i</code>. Never overwrite: the earliest index gives the longest subarray.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [0,1,1,0,1,1,0]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function findMaxLength(nums) {","  const first = new Map([[0, -1]]);","  let bal = 0, best = 0;","  for (let i = 0; i < nums.length; i++) {","    bal += nums[i] === 1 ? 1 : -1;","    if (first.has(bal)) best = Math.max(best, i - first.get(bal));","    else first.set(bal, i);","  }","  return best;","}"],"steps":[{"line":2,"arrays":{"nums":[0,1,1,0,1,1,0]},"vars":{"bal":0,"best":0,"first":"{0→-1}"},"note":"Balance 0 is \"seen\" at index −1, before the array starts."},{"line":[5,7],"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"bal":-1,"first":"{0→-1, -1→0}"},"note":"0 → −1, balance = -1. New balance: remember its first index 0."},{"line":[5,6],"ptr":{"nums":{"i":1}},"ok":{"nums":[0,1]},"vars":{"bal":0,"best":2},"note":"1 → +1, balance = 0. It was first seen at index -1, so indices 0..1 are balanced (length 2). best = 2."},{"line":[5,7],"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"bal":1,"first":"{0→-1, -1→0, 1→2}"},"note":"1 → +1, balance = 1. New balance: remember its first index 2."},{"line":[5,6],"ptr":{"nums":{"i":3}},"ok":{"nums":[0,1,2,3]},"vars":{"bal":0,"best":4},"note":"0 → −1, balance = 0. It was first seen at index -1, so indices 0..3 are balanced (length 4). best = 4."},{"line":[5,6],"ptr":{"nums":{"i":4}},"ok":{"nums":[3,4]},"vars":{"bal":1,"best":4},"note":"1 → +1, balance = 1. It was first seen at index 2, so indices 3..4 are balanced (length 2). best = 4."},{"line":[5,7],"ptr":{"nums":{"i":5}},"hi":{"nums":[5]},"vars":{"bal":2,"first":"{0→-1, -1→0, 1→2, 2→5}"},"note":"1 → +1, balance = 2. New balance: remember its first index 5."},{"line":[5,6],"ptr":{"nums":{"i":6}},"ok":{"nums":[3,4,5,6]},"vars":{"bal":1,"best":4},"note":"0 → −1, balance = 1. It was first seen at index 2, so indices 3..6 are balanced (length 4). best = 4."},{"line":9,"note":"Return <b>4<\/b>."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(n): one pass. Space O(n): the balance ranges from −n to n, so the map has at most 2n + 1 entries (an array of size 2n + 1 also works).</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>No balanced subarray (all 0s or all 1s): return 0.</li>
+<li>Overwriting <code>first[bal]</code> with later indices is the classic bug: it shrinks the answer.</li>
+<li>Follow-up: "Return the subarray itself." Also store the start index <code>first[bal] + 1</code> when you improve <code>best</code>.</li>
+</ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>Why does a sliding window fail on Subarray Sum Equals K?</summary>
+  <p>A sliding window needs a monotonic rule: growing the window must only increase the sum, so that when the sum is too big you can shrink from the left and never miss an answer. With negative numbers, adding an element can decrease the sum, and removing one can increase it, so the window cannot decide which way to move. Prefix sum + hash map does not care about signs.</p>
+  <details class="cross"><summary>So when is the sliding window the better choice?</summary><p>When all values are positive (or non-negative) and you want a subarray with sum at most / at least k, or exactly k. The window uses O(1) extra space, while the hash map uses O(n).</p></details>
+  <details class="cross"><summary>How would you prove the hash map version counts each subarray exactly once?</summary><p>Each subarray <code>i..j</code> corresponds to exactly one pair of prefix positions (i, j + 1). At step j we add the number of earlier positions i with the right prefix value, so the pair is counted once, at its right end, and never again.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>NumArray: build <code>pre</code> once, each query O(1).</li>
+  <li>Product Except Self: left products in a pass, right product in a variable on the way back.</li>
+  <li>Subarray Sum K: count map {0: 1}, add <code>count[sum − k]</code>, then record sum.</li>
+  <li>Contiguous Array: 0 → −1, first index map {0: −1}, longest = i − first[bal].</li>
+  <li>Difference array for many range updates read once at the end.</li>
+</ul></div>
+
+<h2>In-place array tricks: index as hash</h2>
+
+<p>When values live in 1..n and the array has n slots, the array can be its own hash table. This is the standard answer when the interviewer adds "now with O(1) extra space".</p>
+
+<div class="problem" data-id="find-all-numbers-disappeared-in-an-array" data-level="easy" data-pattern="Index as hash (sign marking)" data-sig="vector&lt;int&gt; findDisappearedNumbers(vector&lt;int&gt;&amp; nums)">
+<h3>Find All Numbers Disappeared in an Array <small class="dim">(LeetCode 448)</small></h3>
+<p>An array <code>nums</code> of length n holds values in the range 1 to n. Some values appear twice and others are missing. Return all values in 1..n that do not appear, in increasing order. Try to use no extra space apart from the output (you may modify <code>nums</code>).</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[4,3,2,7,8,2,3,1]],"out":[5,6],"why":"5 and 6 never appear; 2 and 3 appear twice."},
+ {"in":[[1,1]],"out":[2],"why":"2 is missing."},
+ {"in":[[1]],"out":[]},
+ {"in":[[2,2]],"out":[1]},
+ {"in":[[1,2,3,4]],"out":[]},
+ {"in":[[3,3,3]],"out":[1,2]},
+ {"in":[[5,4,3,2,1,1]],"out":[6]},
+ {"in":[[2,1,2,1,6,6]],"out":[3,4,5]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function findDisappearedNumbers(nums) {
+  for (const x of nums) {
+    const i = Math.abs(x) - 1;
+    if (nums[i] > 0) nums[i] = -nums[i];
+  }
+  const res = [];
+  for (let i = 0; i < nums.length; i++) if (nums[i] > 0) res.push(i + 1);
+  return res;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> findDisappearedNumbers(vector<int>& nums) {
+        for (int x : nums) {
+            int i = abs(x) - 1;
+            if (nums[i] > 0) nums[i] = -nums[i];
+        }
+        vector<int> res;
+        for (int i = 0; i < (int)nums.size(); i++)
+            if (nums[i] > 0) res.push_back(i + 1);
+        return res;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>A set of seen values works but uses O(n) space. Values are 1..n and the array has n slots: can the array itself be the set?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>For each value v, mark slot v − 1 as "seen" by making it negative (keep the number, just flip the sign). Slots still positive at the end are the missing values.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>Values 1..n map perfectly onto indexes 0..n−1, so the array can double as a checklist. Visiting value v ticks box v − 1. The tick must not destroy the number stored there (we still need to read it), so we tick by flipping the sign and read values with <code>Math.abs</code>.</p>
+<h4>Brute force first</h4>
+<p>For each v in 1..n search the array: O(n²). A boolean array or hash set gives O(n) time but O(n) extra space.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>For every value <code>x</code> (use <code>|x|</code> since it may already be flipped), let <code>i = |x| − 1</code>.</li>
+<li>If <code>nums[i]</code> is positive, make it negative: "value i + 1 was seen".</li>
+<li>Scan again: every index i with <code>nums[i] &gt; 0</code> means value <code>i + 1</code> never appeared.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [4,3,2,7,8,2,3,1]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function findDisappearedNumbers(nums) {","  for (const x of nums) {","    const i = Math.abs(x) - 1;","    if (nums[i] > 0) nums[i] = -nums[i];","  }","  const res = [];","  for (let i = 0; i < nums.length; i++) if (nums[i] > 0) res.push(i + 1);","  return res;","}"],"steps":[{"line":2,"arrays":{"nums":[4,3,2,7,8,2,3,1]},"note":"Values are 1..8 and there are 8 slots: slot v − 1 will record whether v was seen."},{"line":[3,4],"arrays":{"nums":[4,3,2,-7,8,2,3,1]},"ptr":{"nums":{"k":0,"i":3}},"hi":{"nums":[3]},"vars":{"x":4,"|x|":4,"i":3},"note":"Value 4 is present: mark slot 3 by making it negative."},{"line":[3,4],"arrays":{"nums":[4,3,-2,-7,8,2,3,1]},"ptr":{"nums":{"k":1,"i":2}},"hi":{"nums":[2]},"vars":{"x":3,"|x|":3,"i":2},"note":"Value 3 is present: mark slot 2 by making it negative."},{"line":[3,4],"arrays":{"nums":[4,-3,-2,-7,8,2,3,1]},"ptr":{"nums":{"k":2,"i":1}},"hi":{"nums":[1]},"vars":{"x":-2,"|x|":2,"i":1},"note":"Value 2 is present: mark slot 1 by making it negative."},{"line":[3,4],"arrays":{"nums":[4,-3,-2,-7,8,2,-3,1]},"ptr":{"nums":{"k":3,"i":6}},"hi":{"nums":[6]},"vars":{"x":-7,"|x|":7,"i":6},"note":"Value 7 is present: mark slot 6 by making it negative."},{"line":[3,4],"arrays":{"nums":[4,-3,-2,-7,8,2,-3,-1]},"ptr":{"nums":{"k":4,"i":7}},"hi":{"nums":[7]},"vars":{"x":8,"|x|":8,"i":7},"note":"Value 8 is present: mark slot 7 by making it negative."},{"line":3,"arrays":{"nums":[4,-3,-2,-7,8,2,-3,-1]},"ptr":{"nums":{"k":5,"i":1}},"dim":{"nums":[1]},"vars":{"x":2,"|x|":2,"i":1},"note":"Value 2 again: slot 1 is already negative, leave it."},{"line":3,"arrays":{"nums":[4,-3,-2,-7,8,2,-3,-1]},"ptr":{"nums":{"k":6,"i":2}},"dim":{"nums":[2]},"vars":{"x":-3,"|x|":3,"i":2},"note":"Value 3 again: slot 2 is already negative, leave it."},{"line":[3,4],"arrays":{"nums":[-4,-3,-2,-7,8,2,-3,-1]},"ptr":{"nums":{"k":7,"i":0}},"hi":{"nums":[0]},"vars":{"x":-1,"|x|":1,"i":0},"note":"Value 1 is present: mark slot 0 by making it negative."},{"line":7,"ok":{"nums":[4,5]},"vars":{"res":"[5,6]"},"note":"Slots 4 and 5 stayed positive, so values 5 and 6 never appeared. Return <b>[5, 6]<\/b>."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(n): two passes. Space O(1) extra (the output list is not counted). The input is modified; restore it with <code>Math.abs</code> afterwards if the caller needs it.</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>No missing values: return an empty list.</li>
+<li>Always read the value as <code>|x|</code>: it may already have been flipped by an earlier step.</li>
+<li>Follow-up: "Find All Duplicates in an Array" (LeetCode 442): when you are about to flip a slot that is already negative, that value is a duplicate.</li>
+</ul>
+</details>
+</div>
+
+<div class="problem" data-id="first-missing-positive" data-level="hard" data-pattern="Cyclic placement (index as hash)" data-sig="int firstMissingPositive(vector&lt;int&gt;&amp; nums)">
+<h3>First Missing Positive <small class="dim">(LeetCode 41)</small></h3>
+<p>Given an unsorted integer array <code>nums</code>, return the smallest positive integer (1, 2, 3, ...) that does not appear in it. The array can contain negatives, zeros, duplicates and huge values. You must use O(n) time and O(1) extra space (modifying <code>nums</code> is allowed).</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[3,4,-1,1]],"out":2,"why":"1 is present, 2 is not."},
+ {"in":[[1,2,0]],"out":3,"why":"1 and 2 are present, so the answer is 3."},
+ {"in":[[7,8,9,11,12]],"out":1},
+ {"in":[[1]],"out":2},
+ {"in":[[2]],"out":1},
+ {"in":[[1,1]],"out":2},
+ {"in":[[2,1,4,3,6,5]],"out":7},
+ {"in":[[-5,0,2,2,1,1000000]],"out":3}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function firstMissingPositive(nums) {
+  const n = nums.length;
+  for (let i = 0; i < n; i++) {
+    while (nums[i] > 0 && nums[i] <= n && nums[nums[i] - 1] !== nums[i]) {
+      const j = nums[i] - 1;
+      [nums[i], nums[j]] = [nums[j], nums[i]];
+    }
+  }
+  for (let i = 0; i < n; i++) if (nums[i] !== i + 1) return i + 1;
+  return n + 1;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int firstMissingPositive(vector<int>& nums) {
+        int n = nums.size();
+        for (int i = 0; i < n; i++) {
+            while (nums[i] > 0 && nums[i] <= n && nums[nums[i] - 1] != nums[i]) {
+                swap(nums[i], nums[nums[i] - 1]);
+            }
+        }
+        for (int i = 0; i < n; i++)
+            if (nums[i] != i + 1) return i + 1;
+        return n + 1;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>With n numbers the answer is always between 1 and n + 1. Values outside 1..n can never matter.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Try to put every value v in 1..n at index v − 1 by swapping ("each number goes home"). Then the first index i with nums[i] ≠ i + 1 gives the answer.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>Think of seats numbered 1 to n and guests holding tickets. Walk along the row; whenever the person in seat i holds a valid ticket for another seat, swap them into their own seat, and repeat until seat i holds a person who is home or has an invalid ticket. Afterwards, the first seat without its own guest is the smallest missing positive. Every swap seats one guest permanently, so there are at most n swaps in total.</p>
+<h4>Brute force first</h4>
+<p>Try k = 1, 2, 3, ... and search the array each time: O(n²). Sorting gives O(n log n); a hash set gives O(n) time but O(n) space. Both break the constraints.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>For each index i: while <code>nums[i]</code> is in 1..n and is not already at its home <code>nums[i] − 1</code>, swap it home.</li>
+<li>The check <code>nums[nums[i] − 1] !== nums[i]</code> (not just <code>i !== nums[i] − 1</code>) stops an endless loop on duplicates.</li>
+<li>Scan: the first i with <code>nums[i] !== i + 1</code> means <code>i + 1</code> is missing.</li>
+<li>If every slot is correct, the answer is <code>n + 1</code>.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [3,4,-1,1]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function firstMissingPositive(nums) {","  const n = nums.length;","  for (let i = 0; i < n; i++) {","    while (nums[i] > 0 && nums[i] <= n && nums[nums[i] - 1] !== nums[i]) {","      const j = nums[i] - 1;","      [nums[i], nums[j]] = [nums[j], nums[i]];","    }","  }","  for (let i = 0; i < n; i++) if (nums[i] !== i + 1) return i + 1;","  return n + 1;","}"],"steps":[{"line":2,"arrays":{"nums":[3,4,-1,1]},"vars":{"n":4},"note":"Goal: put value v at index v − 1. Values ≤ 0 or > 4 have no home and are left where they land."},{"line":[4,5,6],"arrays":{"nums":[-1,4,3,1]},"ptr":{"nums":{"i":0,"j":2}},"ok":{"nums":[2]},"hi":{"nums":[0]},"vars":{"i":0,"moved value":3},"note":"nums[0] was 3; its home is index 2. Swap: 3 is now home, and -1 arrives at index 0 to be checked next."},{"line":4,"ptr":{"nums":{"i":0}},"dim":{"nums":[0]},"vars":{"i":0,"moved value":null},"note":"nums[0] = -1 is outside 1..4: no home, leave it."},{"line":[4,5,6],"arrays":{"nums":[-1,1,3,4]},"ptr":{"nums":{"i":1,"j":3}},"ok":{"nums":[3]},"hi":{"nums":[1]},"vars":{"i":1,"moved value":4},"note":"nums[1] was 4; its home is index 3. Swap: 4 is now home, and 1 arrives at index 1 to be checked next."},{"line":[4,5,6],"arrays":{"nums":[1,-1,3,4]},"ptr":{"nums":{"i":1,"j":0}},"ok":{"nums":[0]},"hi":{"nums":[1]},"vars":{"i":1,"moved value":1},"note":"nums[1] was 1; its home is index 0. Swap: 1 is now home, and -1 arrives at index 1 to be checked next."},{"line":4,"ptr":{"nums":{"i":1}},"dim":{"nums":[1]},"vars":{"i":1,"moved value":null},"note":"nums[1] = -1 is outside 1..4: no home, leave it."},{"line":4,"ptr":{"nums":{"i":2}},"ok":{"nums":[2]},"vars":{"i":2,"moved value":null},"note":"nums[2] = 3 is already home. Move on."},{"line":4,"ptr":{"nums":{"i":3}},"ok":{"nums":[3]},"vars":{"i":3,"moved value":null},"note":"nums[3] = 4 is already home. Move on."},{"line":9,"ptr":{"nums":{"i":1}},"bad":{"nums":[1]},"ok":{"nums":[0]},"note":"Indexes 0..0 hold 1..1. Index 1 holds -1, not 2. Return <b>2<\/b>."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(n): every swap puts one value at its final home, and a value at home is never moved again, so there are at most n swaps over the whole run. Space O(1).</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>All values too big (<code>[7,8,9]</code>): no swaps, answer 1.</li>
+<li>Duplicates (<code>[1,1]</code>): the "target already holds this value" check prevents an infinite loop.</li>
+<li>Already complete (<code>[1,2,3]</code>): answer n + 1.</li>
+<li>Alternative O(1)-space idea: replace values outside 1..n with n + 1, then use sign marking as in LeetCode 448.</li>
+</ul>
+</details>
+</div>
+
+<details class="qa" data-level="senior">
+  <summary>Why is First Missing Positive O(n) even though there is a while loop inside the for loop?</summary>
+  <p>Each swap places one value at its home index, and the loop condition never moves a value that is already home. There are only n homes, so there are at most n swaps in the entire run. The failed checks cost O(1) per outer iteration. Total O(n), an amortised argument like Longest Consecutive Sequence.</p>
+  <details class="cross"><summary>Why must the loop check <code>nums[nums[i] − 1] !== nums[i]</code> rather than <code>nums[i] !== i + 1</code>?</summary><p>With a duplicate, say <code>[1,1]</code> at i = 1: nums[1] = 1 is not at home, but its home already holds a 1. The second condition would swap the two 1s forever. Checking the target slot stops as soon as the home is occupied by an equal value.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Answer for "smallest missing positive" is always in 1..n + 1.</li>
+  <li>Sign marking: flip <code>nums[|x| − 1]</code> negative; positive slots are missing values.</li>
+  <li>Cyclic placement: swap value v to index v − 1 until home or invalid; at most n swaps.</li>
+  <li>Guard duplicates by checking the target slot.</li>
+  <li>Mention that the input is modified.</li>
+</ul></div>
+
+<h2>Kadane and running best</h2>
+
+<p>Kadane's algorithm keeps the best answer that ends at the current index and extends or restarts it. Best Time to Buy and Sell Stock is the same idea with a running minimum.</p>
+
+<div class="problem" data-id="best-time-to-buy-and-sell-stock" data-level="easy" data-pattern="Running minimum (one pass)" data-sig="int maxProfit(vector&lt;int&gt;&amp; prices)">
+<h3>Best Time to Buy and Sell Stock <small class="dim">(LeetCode 121)</small></h3>
+<p><code>prices[i]</code> is a stock's price on day i. You may buy once and later sell once (selling must happen on a later day than buying). Return the largest profit possible, or 0 if no profitable trade exists.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[7,1,5,3,6,4]],"out":5,"why":"Buy at 1 (day 1), sell at 6 (day 4): profit 5."},
+ {"in":[[7,6,4,3,1]],"out":0,"why":"Prices only fall, so do not trade: 0."},
+ {"in":[[5]],"out":0},
+ {"in":[[1,2]],"out":1},
+ {"in":[[2,4,1]],"out":2},
+ {"in":[[3,3,3]],"out":0},
+ {"in":[[2,1,2,1,0,1,2]],"out":2},
+ {"in":[[9,2,8,1,6]],"out":6}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function maxProfit(prices) {
+  let minPrice = Infinity, best = 0;
+  for (const p of prices) {
+    minPrice = Math.min(minPrice, p);
+    best = Math.max(best, p - minPrice);
+  }
+  return best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        int minPrice = INT_MAX, best = 0;
+        for (int p : prices) {
+            minPrice = min(minPrice, p);
+            best = max(best, p - minPrice);
+        }
+        return best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>If you sell on day j, which buying day is best?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>The best buy for a sale on day j is the cheapest price before it. Keep a running minimum while you scan.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>Fix the selling day. The best buying day is simply the lowest price seen so far. So scan once, carry the lowest price so far, and at each day ask "what if I sold today?". This is the simplest member of the Kadane family: a running best answer built from a running summary of the past.</p>
+<h4>Brute force first</h4>
+<p>Try every (buy, sell) pair with buy &lt; sell: O(n²). With 10<sup>5</sup> prices that is 5·10<sup>9</sup> pairs.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>Set <code>minPrice = ∞</code>, <code>best = 0</code>.</li>
+<li>For each price: update <code>minPrice</code> first (buying and selling on the same day gives profit 0, which is harmless).</li>
+<li>Update <code>best = max(best, price − minPrice)</code>.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: prices = [7,1,5,3,6,4]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function maxProfit(prices) {","  let minPrice = Infinity, best = 0;","  for (const p of prices) {","    minPrice = Math.min(minPrice, p);","    best = Math.max(best, p - minPrice);","  }","  return best;","}"],"steps":[{"line":2,"arrays":{"prices":[7,1,5,3,6,4]},"vars":{"minPrice":"∞","best":0},"note":"No price seen yet, so the cheapest buy so far is \"infinity\"."},{"line":[4,5],"ptr":{"prices":{"buy":0,"i":0}},"hi":{"prices":[0]},"dim":{"prices":[0]},"vars":{"minPrice":7,"sell today":0,"best":0},"note":"7 is the new cheapest price: the best day to buy so far. Selling today gives 0."},{"line":[4,5],"ptr":{"prices":{"buy":1,"i":1}},"hi":{"prices":[1]},"dim":{"prices":[1]},"vars":{"minPrice":1,"sell today":0,"best":0},"note":"1 is the new cheapest price: the best day to buy so far. Selling today gives 0."},{"line":[4,5],"ptr":{"prices":{"buy":1,"i":2}},"hi":{"prices":[1]},"ok":{"prices":[2]},"vars":{"minPrice":1,"sell today":4,"best":4},"note":"Selling today at 5 after buying at 1 gives 4. New best."},{"line":[4,5],"ptr":{"prices":{"buy":1,"i":3}},"hi":{"prices":[1]},"dim":{"prices":[3]},"vars":{"minPrice":1,"sell today":2,"best":4},"note":"Selling today at 3 after buying at 1 gives 2."},{"line":[4,5],"ptr":{"prices":{"buy":1,"i":4}},"hi":{"prices":[1]},"ok":{"prices":[4]},"vars":{"minPrice":1,"sell today":5,"best":5},"note":"Selling today at 6 after buying at 1 gives 5. New best."},{"line":[4,5],"ptr":{"prices":{"buy":1,"i":5}},"hi":{"prices":[1]},"dim":{"prices":[5]},"vars":{"minPrice":1,"sell today":3,"best":5},"note":"Selling today at 4 after buying at 1 gives 3."},{"line":7,"note":"Return <b>5<\/b>."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(n), one pass. Space O(1).</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>Prices only fall: <code>best</code> stays 0.</li>
+<li>One day: no trade possible, 0.</li>
+<li>Same idea as Kadane: daily changes <code>prices[i] − prices[i−1]</code> form an array, and the answer is its maximum subarray sum (or 0).</li>
+<li>Follow-up: "Unlimited transactions" (LeetCode 122): add every positive daily change.</li>
+</ul>
+</details>
+</div>
+
+<div class="problem" data-id="maximum-subarray" data-level="medium" data-pattern="Kadane's algorithm" data-sig="int maxSubArray(vector&lt;int&gt;&amp; nums)">
+<h3>Maximum Subarray <small class="dim">(LeetCode 53)</small></h3>
+<p>Given a non-empty integer array <code>nums</code>, find the contiguous non-empty subarray with the largest sum and return that sum. Values can be negative, so the answer can be negative too.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[-2,1,-3,4,-1,2,1,-5,4]],"out":6,"why":"<code>[4,-1,2,1]</code> sums to 6."},
+ {"in":[[5,4,-1,7,8]],"out":23,"why":"The whole array: 23."},
+ {"in":[[1]],"out":1},
+ {"in":[[-1]],"out":-1},
+ {"in":[[-3,-2,-5]],"out":-2},
+ {"in":[[0,0,0]],"out":0},
+ {"in":[[2,-1,2,-1,2]],"out":4},
+ {"in":[[-2,3,-1,-10,4,1]],"out":5}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function maxSubArray(nums) {
+  let cur = nums[0], best = nums[0];
+  for (let i = 1; i < nums.length; i++) {
+    cur = Math.max(nums[i], cur + nums[i]);
+    best = Math.max(best, cur);
+  }
+  return best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int maxSubArray(vector<int>& nums) {
+        int cur = nums[0], best = nums[0];
+        for (size_t i = 1; i < nums.size(); i++) {
+            cur = max(nums[i], cur + nums[i]);
+            best = max(best, cur);
+        }
+        return best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Let cur be the best sum of a subarray that ends exactly at index i. How does cur at i depend on cur at i − 1?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Either extend the previous subarray (cur + nums[i]) or start fresh at nums[i]. If the running sum went negative, it only hurts, so start fresh.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>Walk along and carry a "bag" of the best subarray ending here. At each element decide: add it to the bag, or throw the bag away and start a new one with just this element. A bag with a negative total only drags the future down, so you drop it. The best bag ever seen is the answer. This is the smallest example of dynamic programming: <code>cur[i] = max(nums[i], cur[i−1] + nums[i])</code>.</p>
+<h4>Brute force first</h4>
+<p>Try every start and extend the end with a running sum: O(n²). Divide and conquer is O(n log n). Kadane is O(n) and O(1) space.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>Start <code>cur = best = nums[0]</code> (not 0: an all-negative array must return its largest element).</li>
+<li>For each next element: <code>cur = max(nums[i], cur + nums[i])</code>.</li>
+<li><code>best = max(best, cur)</code>.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [-2,1,-3,4,-1,2,1,-5,4]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function maxSubArray(nums) {","  let cur = nums[0], best = nums[0];","  for (let i = 1; i < nums.length; i++) {","    cur = Math.max(nums[i], cur + nums[i]);","    best = Math.max(best, cur);","  }","  return best;","}"],"steps":[{"line":2,"arrays":{"nums":[-2,1,-3,4,-1,2,1,-5,4]},"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"cur":-2,"best":-2},"note":"The best subarray ending at index 0 is just [-2]."},{"line":[4,5],"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"cur":1,"best":1},"note":"The previous sum was negative, so start fresh at 1. Best subarray ending here is indices 1..1, sum 1. New best = 1."},{"line":4,"ptr":{"nums":{"i":2}},"hi":{"nums":[1,2]},"vars":{"cur":-2,"best":1},"note":"Extend: previous sum plus -3 = -2. Best subarray ending here is indices 1..2, sum -2."},{"line":[4,5],"ptr":{"nums":{"i":3}},"hi":{"nums":[3]},"vars":{"cur":4,"best":4},"note":"The previous sum was negative, so start fresh at 4. Best subarray ending here is indices 3..3, sum 4. New best = 4."},{"line":4,"ptr":{"nums":{"i":4}},"hi":{"nums":[3,4]},"vars":{"cur":3,"best":4},"note":"Extend: previous sum plus -1 = 3. Best subarray ending here is indices 3..4, sum 3."},{"line":[4,5],"ptr":{"nums":{"i":5}},"hi":{"nums":[3,4,5]},"vars":{"cur":5,"best":5},"note":"Extend: previous sum plus 2 = 5. Best subarray ending here is indices 3..5, sum 5. New best = 5."},{"line":[4,5],"ptr":{"nums":{"i":6}},"hi":{"nums":[3,4,5,6]},"vars":{"cur":6,"best":6},"note":"Extend: previous sum plus 1 = 6. Best subarray ending here is indices 3..6, sum 6. New best = 6."},{"line":4,"ptr":{"nums":{"i":7}},"hi":{"nums":[3,4,5,6,7]},"vars":{"cur":1,"best":6},"note":"Extend: previous sum plus -5 = 1. Best subarray ending here is indices 3..7, sum 1."},{"line":4,"ptr":{"nums":{"i":8}},"hi":{"nums":[3,4,5,6,7,8]},"vars":{"cur":5,"best":6},"note":"Extend: previous sum plus 4 = 5. Best subarray ending here is indices 3..8, sum 5."},{"line":7,"ok":{"nums":[3,4,5,6]},"note":"Return <b>6<\/b>, from indices 3..6."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(n), one pass. Space O(1).</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>All negative: the answer is the largest single element, which is why we start from <code>nums[0]</code> and not 0.</li>
+<li>One element: return it.</li>
+<li>Follow-up: "Return the subarray boundaries." Track where the current run started and copy it when <code>best</code> improves (as the dry run does).</li>
+<li>Follow-up: "Maximum Product Subarray" (LeetCode 152): carry both the max and min product, because a negative times a negative becomes large.</li>
+</ul>
+</details>
+</div>
+
+<details class="qa" data-level="basic">
+  <summary>In Kadane's algorithm, why can we drop the running sum when it becomes negative?</summary>
+  <p>Any subarray that continues from a negative prefix would be larger without that prefix. So the best subarray ending at i either is <code>nums[i]</code> alone or extends the best one ending at i − 1, whichever is larger: <code>cur = max(nums[i], cur + nums[i])</code>. Restarting when <code>cur</code> is negative is exactly the case where <code>nums[i]</code> alone wins.</p>
+  <details class="cross"><summary>What is the bug in <code>cur = max(0, cur + x)</code> with <code>best</code> starting at 0?</summary><p>It returns 0 for an all-negative array, but the problem requires a non-empty subarray, so the right answer is the largest (least negative) element. Start <code>cur</code> and <code>best</code> at <code>nums[0]</code>.</p></details>
+  <details class="cross"><summary>How is Best Time to Buy and Sell Stock related?</summary><p>The profit of buying on day i and selling on day j is the sum of daily changes between them. So the answer is the maximum subarray sum of the daily-change array (or 0). The running-minimum version computes the same thing directly.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Stock: running minimum, profit = price − min, keep the max.</li>
+  <li>Kadane: <code>cur = max(x, cur + x)</code>, start from <code>nums[0]</code>.</li>
+  <li>cur = best ending here; best = best anywhere.</li>
+  <li>Track the start index on restart to return the subarray itself.</li>
+</ul></div>
+
+<h2>Matrix basics</h2>
+
+<p>Matrix problems test careful index work more than clever ideas. The three classics below teach the in-place tools you will reuse: transpose and reverse, shrinking boundaries, and using part of the matrix as a notepad.</p>
+
+<div class="problem" data-id="rotate-image" data-level="medium" data-pattern="Matrix: transpose + reverse" data-sig="void rotate(vector&lt;vector&lt;int&gt;&gt;&amp; matrix)">
+<h3>Rotate Image <small class="dim">(LeetCode 48)</small></h3>
+<p>Rotate an n×n integer matrix 90 degrees clockwise <b>in place</b>: change the given matrix, do not allocate a second matrix. The function returns nothing; the tests check the matrix after the call.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[[1,2,3],[4,5,6],[7,8,9]]],"out":[[7,4,1],[8,5,2],[9,6,3]],"why":"The first column read bottom to top (7,4,1) becomes the first row."},
+ {"in":[[[5,1,9,11],[2,4,8,10],[13,3,6,7],[15,14,12,16]]],"out":[[15,13,2,5],[14,3,4,1],[12,6,8,9],[16,7,10,11]]},
+ {"in":[[[1]]],"out":[[1]]},
+ {"in":[[[1,2],[3,4]]],"out":[[3,1],[4,2]]},
+ {"in":[[[0,0],[0,1]]],"out":[[0,0],[1,0]]},
+ {"in":[[[-1,-2,-3],[-4,-5,-6],[-7,-8,-9]]],"out":[[-7,-4,-1],[-8,-5,-2],[-9,-6,-3]]},
+ {"in":[[[1,2,3,4,5],[6,7,8,9,10],[11,12,13,14,15],[16,17,18,19,20],[21,22,23,24,25]]],"out":[[21,16,11,6,1],[22,17,12,7,2],[23,18,13,8,3],[24,19,14,9,4],[25,20,15,10,5]]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function rotate(matrix) {
+  const n = matrix.length;
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++)
+      [matrix[i][j], matrix[j][i]] = [matrix[j][i], matrix[i][j]];
+  for (const row of matrix) row.reverse();
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    void rotate(vector<vector<int>>& matrix) {
+        int n = matrix.size();
+        for (int i = 0; i < n; i++)
+            for (int j = i + 1; j < n; j++)
+                swap(matrix[i][j], matrix[j][i]);
+        for (auto& row : matrix) reverse(row.begin(), row.end());
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Where does element (i, j) go after a clockwise rotation? Write out a 3×3 example.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>(i, j) moves to (j, n − 1 − i). That is two simple moves: transpose (i, j) → (j, i), then reverse each row (j, i) → (j, n − 1 − i).</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>A rotation is hard to do in place directly, but it splits into two easy in-place steps. Transposing flips the matrix over its main diagonal (rows become columns). Reversing each row then mirrors it left to right. Together they give a 90 degree clockwise turn. For counter-clockwise, reverse each row first, or transpose and then reverse the order of rows.</p>
+<h4>Brute force first</h4>
+<p>Copy into a new matrix with <code>res[j][n−1−i] = m[i][j]</code>: O(n²) time and O(n²) extra space, which the problem forbids.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>Transpose: for every pair with <code>j &gt; i</code>, swap <code>m[i][j]</code> and <code>m[j][i]</code>. Only the upper triangle, or you would swap each pair back.</li>
+<li>Reverse every row.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: matrix = [[1,2,3],[4,5,6],[7,8,9]]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function rotate(matrix) {","  const n = matrix.length;","  for (let i = 0; i < n; i++)","    for (let j = i + 1; j < n; j++)","      [matrix[i][j], matrix[j][i]] = [matrix[j][i], matrix[i][j]];","  for (const row of matrix) row.reverse();","}"],"steps":[{"line":2,"grids":{"matrix":[[1,2,3],[4,5,6],[7,8,9]]},"note":"Plan: transpose (mirror over the main diagonal), then reverse each row."},{"line":5,"grids":{"matrix":[[1,4,3],[2,5,6],[7,8,9]]},"hi":{"matrix":[[0,1],[1,0]]},"vars":{"i":0,"j":1},"note":"Swap (0,1) and (1,0): now 4 and 2. The diagonal never moves."},{"line":5,"grids":{"matrix":[[1,4,7],[2,5,6],[3,8,9]]},"hi":{"matrix":[[0,2],[2,0]]},"vars":{"i":0,"j":2},"note":"Swap (0,2) and (2,0): now 7 and 3. The diagonal never moves."},{"line":5,"grids":{"matrix":[[1,4,7],[2,5,8],[3,6,9]]},"hi":{"matrix":[[1,2],[2,1]]},"vars":{"i":1,"j":2},"note":"Swap (1,2) and (2,1): now 8 and 6. The diagonal never moves."},{"line":6,"ok":{"matrix":[[0,0],[1,1],[2,2]]},"vars":{"i":null,"j":null},"note":"Transpose done: row k now holds the old column k."},{"line":6,"grids":{"matrix":[[7,4,1],[2,5,8],[3,6,9]]},"ok":{"matrix":[[0,0],[0,1],[0,2]]},"note":"Reverse row 0: it becomes [7, 4, 1]."},{"line":6,"grids":{"matrix":[[7,4,1],[8,5,2],[3,6,9]]},"ok":{"matrix":[[1,0],[1,1],[1,2]]},"note":"Reverse row 1: it becomes [8, 5, 2]."},{"line":6,"grids":{"matrix":[[7,4,1],[8,5,2],[9,6,3]]},"ok":{"matrix":[[2,0],[2,1],[2,2]]},"note":"Reverse row 2: it becomes [9, 6, 3]. The matrix is now rotated 90° clockwise."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(n²): each cell is touched a constant number of times. Space O(1).</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>1×1 matrix: nothing changes.</li>
+<li>Looping j from 0 instead of i + 1 swaps every pair twice and leaves the matrix unchanged.</li>
+<li>Follow-up: "Rotate by layers in one pass." Move four cells at a time in a cycle: top ← left ← bottom ← right ← top.</li>
+</ul>
+</details>
+</div>
+
+<div class="problem" data-id="spiral-matrix" data-level="medium" data-pattern="Matrix: shrinking boundaries" data-sig="vector&lt;int&gt; spiralOrder(vector&lt;vector&lt;int&gt;&gt;&amp; matrix)">
+<h3>Spiral Matrix <small class="dim">(LeetCode 54)</small></h3>
+<p>Given an m×n matrix (m, n ≥ 1), return all its elements in spiral order: go right along the top row, down the right column, left along the bottom row, up the left column, then repeat on the inner ring until every element has been listed once.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[[1,2,3,4],[5,6,7,8],[9,10,11,12]]],"out":[1,2,3,4,8,12,11,10,9,5,6,7],"why":"Outer ring 1,2,3,4,8,12,11,10,9,5, then the inner row 6,7."},
+ {"in":[[[1,2,3],[4,5,6],[7,8,9]]],"out":[1,2,3,6,9,8,7,4,5]},
+ {"in":[[[7]]],"out":[7]},
+ {"in":[[[1,2,3]]],"out":[1,2,3]},
+ {"in":[[[1],[2],[3]]],"out":[1,2,3]},
+ {"in":[[[1,2],[3,4]]],"out":[1,2,4,3]},
+ {"in":[[[1,2,3],[4,5,6],[7,8,9],[10,11,12]]],"out":[1,2,3,6,9,12,11,10,7,4,5,8]},
+ {"in":[[[1,2,3,4,5],[6,7,8,9,10]]],"out":[1,2,3,4,5,10,9,8,7,6]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function spiralOrder(matrix) {
+  const res = [];
+  let top = 0, bottom = matrix.length - 1;
+  let left = 0, right = matrix[0].length - 1;
+  while (top <= bottom && left <= right) {
+    for (let c = left; c <= right; c++) res.push(matrix[top][c]);
+    top++;
+    for (let r = top; r <= bottom; r++) res.push(matrix[r][right]);
+    right--;
+    if (top <= bottom) {
+      for (let c = right; c >= left; c--) res.push(matrix[bottom][c]);
+      bottom--;
+    }
+    if (left <= right) {
+      for (let r = bottom; r >= top; r--) res.push(matrix[r][left]);
+      left++;
+    }
+  }
+  return res;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> spiralOrder(vector<vector<int>>& matrix) {
+        vector<int> res;
+        int top = 0, bottom = matrix.size() - 1;
+        int left = 0, right = matrix[0].size() - 1;
+        while (top <= bottom && left <= right) {
+            for (int c = left; c <= right; c++) res.push_back(matrix[top][c]);
+            top++;
+            for (int r = top; r <= bottom; r++) res.push_back(matrix[r][right]);
+            right--;
+            if (top <= bottom) {
+                for (int c = right; c >= left; c--) res.push_back(matrix[bottom][c]);
+                bottom--;
+            }
+            if (left <= right) {
+                for (int r = bottom; r >= top; r--) res.push_back(matrix[r][left]);
+                left++;
+            }
+        }
+        return res;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Keep four walls: top, bottom, left, right. Each side you walk uses up one wall.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>After walking the top row, move top down; after the right column, move right left. Before walking the bottom row and the left column, check the walls have not crossed (single row or column left).</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>Peel the matrix like an onion. Four boundaries mark the unvisited rectangle. Walk its top edge, right edge, bottom edge and left edge, shrinking the matching boundary after each. The two <code>if</code> checks handle the last ring when it is a single row or a single column, so nothing is listed twice.</p>
+<h4>Brute force first</h4>
+<p>Simulate a walker with a direction and a visited matrix, turning right when the next cell is out of bounds or visited. Also O(m·n) time, but it needs O(m·n) extra space for the visited flags. The boundary method needs O(1) extra.</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li><code>top = 0</code>, <code>bottom = m − 1</code>, <code>left = 0</code>, <code>right = n − 1</code>.</li>
+<li>While the rectangle is not empty: walk top row left to right, then <code>top++</code>.</li>
+<li>Walk right column top to bottom, then <code>right--</code>.</li>
+<li>If rows remain, walk bottom row right to left, then <code>bottom--</code>. If columns remain, walk left column bottom to top, then <code>left++</code>.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: a 3×4 matrix" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function spiralOrder(matrix) {","  const res = [];","  let top = 0, bottom = matrix.length - 1;","  let left = 0, right = matrix[0].length - 1;","  while (top <= bottom && left <= right) {","    for (let c = left; c <= right; c++) res.push(matrix[top][c]);","    top++;","    for (let r = top; r <= bottom; r++) res.push(matrix[r][right]);","    right--;","    if (top <= bottom) {","      for (let c = right; c >= left; c--) res.push(matrix[bottom][c]);","      bottom--;","    }","    if (left <= right) {","      for (let r = bottom; r >= top; r--) res.push(matrix[r][left]);","      left++;","    }","  }","  return res;","}"],"steps":[{"line":[3,4],"grids":{"matrix":[[1,2,3,4],[5,6,7,8],[9,10,11,12]]},"vars":{"top":0,"bottom":2,"left":0,"right":3,"res":"[]"},"note":"The walls start at the outer edges of the 3×4 matrix."},{"line":[6,7],"ok":{"matrix":[]},"hi":{"matrix":[[0,0],[0,1],[0,2],[0,3]]},"vars":{"top":1,"bottom":2,"left":0,"right":3,"res":"[1,2,3,4]"},"note":"Top row 0, left to right: 1, 2, 3, 4. Then top moves down to 1."},{"line":[8,9],"ok":{"matrix":[[0,0],[0,1],[0,2],[0,3]]},"hi":{"matrix":[[1,3],[2,3]]},"vars":{"top":1,"bottom":2,"left":0,"right":2,"res":"[1,2,3,4,8,12]"},"note":"Right column 3, downward: 8, 12. Then right moves to 2."},{"line":[10,11,12],"ok":{"matrix":[[0,0],[0,1],[0,2],[0,3],[1,3],[2,3]]},"hi":{"matrix":[[2,2],[2,1],[2,0]]},"vars":{"top":1,"bottom":1,"left":0,"right":2,"res":"[1,2,3,4,8,12,11,10,9]"},"note":"top ≤ bottom, so walk bottom row 2 right to left: 11, 10, 9. bottom moves up to 1."},{"line":[14,15,16],"ok":{"matrix":[[0,0],[0,1],[0,2],[0,3],[1,3],[2,3],[2,2],[2,1],[2,0]]},"hi":{"matrix":[[1,0]]},"vars":{"top":1,"bottom":1,"left":1,"right":2,"res":"[1,2,3,4,8,12,11,10,9,5]"},"note":"left ≤ right, so walk left column 0 upward: 5. left moves to 1."},{"line":[6,7],"ok":{"matrix":[[0,0],[0,1],[0,2],[0,3],[1,3],[2,3],[2,2],[2,1],[2,0],[1,0]]},"hi":{"matrix":[[1,1],[1,2]]},"vars":{"top":2,"bottom":1,"left":1,"right":2,"res":"[1,2,3,4,8,12,11,10,9,5,6,7]"},"note":"Top row 1, left to right: 6, 7. Then top moves down to 2."},{"line":[8,9],"ok":{"matrix":[[0,0],[0,1],[0,2],[0,3],[1,3],[2,3],[2,2],[2,1],[2,0],[1,0],[1,1],[1,2]]},"hi":{"matrix":[]},"vars":{"top":2,"bottom":1,"left":1,"right":1,"res":"[1,2,3,4,8,12,11,10,9,5,6,7]"},"note":"No rows left between top and bottom in column 2. right moves to 1."},{"line":10,"ok":{"matrix":[[0,0],[0,1],[0,2],[0,3],[1,3],[2,3],[2,2],[2,1],[2,0],[1,0],[1,1],[1,2]]},"note":"top (2) > bottom (1): no row left, skip the bottom edge."},{"line":[14,15,16],"ok":{"matrix":[[0,0],[0,1],[0,2],[0,3],[1,3],[2,3],[2,2],[2,1],[2,0],[1,0],[1,1],[1,2]]},"hi":{"matrix":[]},"vars":{"top":2,"bottom":1,"left":2,"right":1,"res":"[1,2,3,4,8,12,11,10,9,5,6,7]"},"note":"left ≤ right, so walk left column 1 upward: nothing. left moves to 2."},{"line":19,"ok":{"matrix":[[0,0],[0,1],[0,2],[0,3],[1,3],[2,3],[2,2],[2,1],[2,0],[1,0],[1,1],[1,2]]},"note":"The walls crossed (top 2 > bottom 1). Return <b>[1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]<\/b>."}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(m·n): every element is pushed exactly once. Space O(1) besides the output.</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>Single row: the right-column walk and the bottom walk are skipped correctly by the bounds.</li>
+<li>Single column: the <code>left ≤ right</code> check stops the upward walk from repeating elements.</li>
+<li>Follow-up: "Spiral Matrix II" (LeetCode 59): same walls, but write 1..n² into an empty n×n matrix.</li>
+</ul>
+</details>
+</div>
+
+<div class="problem" data-id="set-matrix-zeroes" data-level="medium" data-pattern="Matrix: first row/column as markers" data-sig="void setZeroes(vector&lt;vector&lt;int&gt;&gt;&amp; matrix)">
+<h3>Set Matrix Zeroes <small class="dim">(LeetCode 73)</small></h3>
+<p>Given an m×n integer matrix, for every cell that holds 0, set its entire row and its entire column to 0. Do it <b>in place</b>. Only zeros that exist in the original matrix trigger changes; zeros you write yourself must not spread further. Aim for O(1) extra space.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[[1,1,1],[1,0,1],[1,1,1]]],"out":[[1,0,1],[0,0,0],[1,0,1]],"why":"The 0 in the centre clears row 1 and column 1."},
+ {"in":[[[0,1,2,0],[3,4,5,2],[1,3,1,5]]],"out":[[0,0,0,0],[0,4,5,0],[0,3,1,0]],"why":"Zeros at (0,0) and (0,3) clear row 0, column 0 and column 3."},
+ {"in":[[[5]]],"out":[[5]]},
+ {"in":[[[0]]],"out":[[0]]},
+ {"in":[[[1,0]]],"out":[[0,0]]},
+ {"in":[[[1],[0],[2]]],"out":[[0],[0],[0]]},
+ {"in":[[[1,2,0,4],[5,0,7,8],[9,10,11,12]]],"out":[[0,0,0,0],[0,0,0,0],[9,0,0,12]]},
+ {"in":[[[1,2],[3,4]]],"out":[[1,2],[3,4]]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function setZeroes(matrix) {
+  const m = matrix.length, n = matrix[0].length;
+  const firstRowZero = matrix[0].includes(0);
+  const firstColZero = matrix.some(row => row[0] === 0);
+  for (let i = 1; i < m; i++)
+    for (let j = 1; j < n; j++)
+      if (matrix[i][j] === 0) { matrix[i][0] = 0; matrix[0][j] = 0; }
+  for (let i = 1; i < m; i++)
+    for (let j = 1; j < n; j++)
+      if (matrix[i][0] === 0 || matrix[0][j] === 0) matrix[i][j] = 0;
+  if (firstRowZero) for (let j = 0; j < n; j++) matrix[0][j] = 0;
+  if (firstColZero) for (let i = 0; i < m; i++) matrix[i][0] = 0;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    void setZeroes(vector<vector<int>>& matrix) {
+        int m = matrix.size(), n = matrix[0].size();
+        bool firstRowZero = false, firstColZero = false;
+        for (int j = 0; j < n; j++) if (matrix[0][j] == 0) firstRowZero = true;
+        for (int i = 0; i < m; i++) if (matrix[i][0] == 0) firstColZero = true;
+        for (int i = 1; i < m; i++)
+            for (int j = 1; j < n; j++)
+                if (matrix[i][j] == 0) { matrix[i][0] = 0; matrix[0][j] = 0; }
+        for (int i = 1; i < m; i++)
+            for (int j = 1; j < n; j++)
+                if (matrix[i][0] == 0 || matrix[0][j] == 0) matrix[i][j] = 0;
+        if (firstRowZero) for (int j = 0; j < n; j++) matrix[0][j] = 0;
+        if (firstColZero) for (int i = 0; i < m; i++) matrix[i][0] = 0;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Zeroing while you scan makes new zeros spread. First record which rows and columns must be cleared, then clear. Two sets give O(m + n) space.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>For O(1) space, store those records inside the matrix: use row 0 as the "clear this column" flags and column 0 as the "clear this row" flags. Remember separately whether row 0 and column 0 themselves had a zero.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+<h4>Intuition</h4>
+<p>The safe plan is "mark first, act later". Instead of separate arrays for marks, borrow the first row and first column as notepads: <code>matrix[0][j] = 0</code> means "clear column j", <code>matrix[i][0] = 0</code> means "clear row i". The notepads overlap with real data, so we save two booleans about whether row 0 and column 0 must themselves be cleared, and we clear them last.</p>
+<h4>Brute force first</h4>
+<p>Copy the matrix and zero rows and columns in the copy based on the original: O(m·n) extra space. Two sets of rows and columns: O(m + n) space. Both are good first answers; the follow-up asks for O(1).</p>
+<h4>Algorithm</h4>
+<ol class="steps">
+<li>Record whether row 0 has a zero and whether column 0 has a zero.</li>
+<li>For each cell (i, j) with i, j ≥ 1 that is 0, write 0 into <code>matrix[i][0]</code> and <code>matrix[0][j]</code>.</li>
+<li>For each cell (i, j) with i, j ≥ 1, set it to 0 if its row marker or column marker is 0.</li>
+<li>Finally clear row 0 and column 0 if their saved flags say so. They go last because they hold the markers.</li>
+</ol>
+<h4>Dry run</h4>
+<div class="trace" data-title="Dry run: matrix = [[1,2,0,4],[5,0,7,8],[9,10,11,12]]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function setZeroes(matrix) {","  const m = matrix.length, n = matrix[0].length;","  const firstRowZero = matrix[0].includes(0);","  const firstColZero = matrix.some(row => row[0] === 0);","  for (let i = 1; i < m; i++)","    for (let j = 1; j < n; j++)","      if (matrix[i][j] === 0) { matrix[i][0] = 0; matrix[0][j] = 0; }","  for (let i = 1; i < m; i++)","    for (let j = 1; j < n; j++)","      if (matrix[i][0] === 0 || matrix[0][j] === 0) matrix[i][j] = 0;","  if (firstRowZero) for (let j = 0; j < n; j++) matrix[0][j] = 0;","  if (firstColZero) for (let i = 0; i < m; i++) matrix[i][0] = 0;","}"],"steps":[{"line":[3,4],"grids":{"matrix":[[1,2,0,4],[5,0,7,8],[9,10,11,12]]},"hi":{"matrix":[[0,0],[0,1],[0,2],[0,3],[1,0],[2,0]]},"vars":{"firstRowZero":true,"firstColZero":false},"note":"Row 0 contains a 0 (at column 2), column 0 does not. Save both facts now: row 0 and column 0 are about to be used as marker space."},{"line":7,"grids":{"matrix":[[1,0,0,4],[0,0,7,8],[9,10,11,12]]},"bad":{"matrix":[[1,1]]},"hi":{"matrix":[[1,0],[0,1]]},"note":"Original 0 at (1,1). Mark row 1 by writing 0 at (1,0) and column 1 by writing 0 at (0,1)."},{"line":[8,9,10],"grids":{"matrix":[[1,0,0,4],[0,0,0,0],[9,10,11,12]]},"ok":{"matrix":[[1,2],[1,3]]},"hi":{"matrix":[[1,0]]},"vars":{"i":1},"note":"Row 1: cells whose row marker (1,0) or column marker (0,j) is 0 become 0: (1,2), (1,3)."},{"line":[8,9,10],"grids":{"matrix":[[1,0,0,4],[0,0,0,0],[9,0,0,12]]},"ok":{"matrix":[[2,1],[2,2]]},"hi":{"matrix":[[2,0]]},"vars":{"i":2},"note":"Row 2: cells whose row marker (2,0) or column marker (0,j) is 0 become 0: (2,1), (2,2)."},{"line":11,"grids":{"matrix":[[0,0,0,0],[0,0,0,0],[9,0,0,12]]},"ok":{"matrix":[[0,0],[0,1],[0,2],[0,3]]},"vars":{"i":null},"note":"firstRowZero is true: clear row 0 now that its markers have been used."},{"line":12,"note":"firstColZero is false: column 0 keeps its other values. (Row 1 is already 0 at (1,0) because of the marker, which is correct: row 1 had a zero.)"}]}</script>
+</div>
+<div class="sol-code-here"></div>
+<h4>Complexity</h4>
+<p>Time O(m·n): a constant number of passes over the matrix. Space O(1): only two booleans.</p>
+<h4>Edge cases and follow-ups</h4>
+<ul>
+<li>Zeroing immediately during the first scan is the classic bug: the new zeros trigger more zeros until most of the matrix is wiped.</li>
+<li>Clearing row 0 or column 0 before the main fill pass destroys the markers.</li>
+<li>Single row or single column matrices work because the inner loops simply do not run.</li>
+<li>Follow-up: "Game of Life" (LeetCode 289) uses the same trick of encoding the new state inside the old cells.</li>
+</ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>How do you rotate a matrix 90 degrees counter-clockwise in place?</summary>
+  <p>Transpose, then reverse the order of the rows (equivalently, reverse each column). Another way: reverse each row first, then transpose. A 180 degree rotation is reversing every row and then reversing the order of rows.</p>
+  <details class="cross"><summary>And if the matrix is not square?</summary><p>An m×n matrix becomes n×m after rotation, so it cannot be done in the same array shape. Allocate a new n×m matrix with <code>res[j][m − 1 − i] = a[i][j]</code>.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Rotate clockwise: transpose (j from i + 1) then reverse each row.</li>
+  <li>Spiral: four walls; check <code>top ≤ bottom</code> and <code>left ≤ right</code> before the bottom and left edges.</li>
+  <li>Set Zeroes: mark in row 0 / column 0, save two flags, clear row 0 and column 0 last.</li>
+  <li>Never zero while scanning for zeros.</li>
+</ul></div>
+
+<h2>Pattern recognition drill</h2>
+
+<p>Each item describes a problem you have not seen. Pick the pattern before reading the explanation.</p>
+
+<div class="quiz">
+  <p>Given an array of integers (some negative), return the number of contiguous subarrays whose sum is divisible by k.</p>
+  <ul><li>Sliding window</li><li data-correct>Prefix sum + hash map keyed by prefix mod k</li><li>Kadane</li><li>Sorting and two pointers</li></ul>
+  <p class="why">Two prefixes with the same remainder mod k bound a subarray divisible by k. Count remainders in a map seeded with {0: 1}. Negatives rule out the window. (Normalise negative remainders: <code>((s % k) + k) % k</code>.)</p>
+</div>
+
+<div class="quiz">
+  <p>You get 10<sup>5</sup> bookings, each "add seats s to every flight from l to r", then must print the seat count of every flight.</p>
+  <ul><li>Hash map of flight → seats, update each flight</li><li data-correct>Difference array, then one prefix pass</li><li>Kadane</li><li>Segment tree is required</li></ul>
+  <p class="why">All updates come before all reads, so <code>diff[l] += s; diff[r + 1] −= s</code> and one prefix pass give O(n + q). Updating every flight is O(n·q).</p>
+</div>
+
+<div class="quiz">
+  <p>An array of length n + 1 contains values 1..n; exactly one value repeats (maybe several times). Find it with O(1) extra space and without modifying the array.</p>
+  <ul><li>Sign marking</li><li>Hash set</li><li data-correct>Floyd's cycle detection on i → nums[i]</li><li>Sort and scan</li></ul>
+  <p class="why">Sign marking and sorting modify the array; a hash set uses O(n) space. Treat each value as a pointer to an index: the duplicate is the entry point of a cycle (LeetCode 287).</p>
+</div>
+
+<div class="quiz">
+  <p>Return true if two strings are "close": one can become the other by swapping letters and by renaming all copies of one letter into another existing letter and vice versa.</p>
+  <ul><li>Kadane</li><li data-correct>Frequency counting: same letter set and same multiset of counts</li><li>Prefix sums</li><li>Spiral traversal</li></ul>
+  <p class="why">Swaps mean order does not matter; renaming means only the sorted list of counts matters, as long as both strings use the same set of letters. Two frequency maps answer it (LeetCode 1657).</p>
+</div>
+
+<div class="quiz">
+  <p>Find the maximum sum of a contiguous subarray in a circular array (the end wraps to the start).</p>
+  <ul><li data-correct>Kadane twice: max subarray, and total minus min subarray</li><li>Hash map complement lookup</li><li>Difference array</li><li>Cyclic placement</li></ul>
+  <p class="why">A wrapping subarray is the whole array minus a non-wrapping middle part. Answer = max(maxKadane, total − minKadane), except when all values are negative, then just maxKadane (LeetCode 918).</p>
+</div>
+
+<div class="quiz">
+  <p>Given a list of words, return true if any two of them are anagrams.</p>
+  <ul><li>Two pointers</li><li data-correct>Hash set of sorted-letter keys</li><li>Prefix sums</li><li>Kadane</li></ul>
+  <p class="why">Group-by-key with early exit: build the key for each word and check a seen-set of keys.</p>
+</div>
+
+<div class="quiz">
+  <p>Return a matrix where each cell holds the sum of the k×k block around it, for many cells.</p>
+  <ul><li data-correct>2D prefix sums</li><li>Spiral traversal</li><li>Hash map of rows</li><li>Sign marking</li></ul>
+  <p class="why">With <code>P[i][j]</code> = sum of the top-left i×j rectangle, any rectangle sum is <code>P[r2][c2] − P[r1][c2] − P[r2][c1] + P[r1][c1]</code>, O(1) each (LeetCode 1314).</p>
+</div>
+
+<div class="quiz">
+  <p>Find the longest subarray with sum exactly k, where values can be negative.</p>
+  <ul><li data-correct>Prefix sum + hash map storing the first index of each prefix</li><li>Prefix sum + hash map storing counts</li><li>Sliding window</li><li>Kadane</li></ul>
+  <p class="why">For "longest", keep the earliest index where each prefix value appeared (seed {0: −1}), exactly like Contiguous Array. Counts are for "how many".</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>"Number of subarrays with sum / divisible": prefix + count map.</li>
+  <li>"Longest subarray with sum": prefix + first-index map.</li>
+  <li>"Many range updates then read": difference array.</li>
+  <li>"Values 1..n, O(1) space": index as hash, or Floyd if read-only.</li>
+  <li>"Same letters / counts": frequency map or sorted key.</li>
+  <li>"Best contiguous sum": Kadane (circular: total − min).</li>
+</ul></div>
+
+<h2>Common mistakes and edge cases</h2>
+
+<div class="trap"><p><b>Inserting before looking up.</b> In Two Sum or prefix-sum counting, inserting the current element first lets it pair with itself (<code>[3]</code>, target 6 would return [0, 0]) or counts an empty subarray. Always look up first, then insert.</p></div>
+
+<div class="trap"><p><b>Forgetting the empty prefix.</b> Subarray-sum counting needs <code>{0: 1}</code>; longest-balanced-subarray needs <code>{0: −1}</code>. Without it, every answer that starts at index 0 is missed.</p></div>
+
+<div class="trap"><p><b>C++ <code>map[key]</code> inserts.</b> Writing <code>if (m[x] &gt; 0)</code> just to test membership adds x with value 0, which changes sizes and iteration. Use <code>m.count(x)</code> or <code>m.find(x)</code>.</p></div>
+
+<div class="trap"><p><b>Integer overflow.</b> Prefix sums over 10<sup>5</sup> values up to 10<sup>9</sup> reach 10<sup>14</sup>: use <code>long long</code> in C++. In JavaScript numbers are exact up to 2<sup>53</sup> − 1 (about 9·10<sup>15</sup>); products beyond that lose precision, so use <code>BigInt</code> if needed.</p></div>
+
+<div class="trap"><p><b>Kadane starting at 0.</b> <code>best = 0</code> returns 0 for <code>[-3, -1]</code>; the answer is −1. Start from <code>nums[0]</code>.</p></div>
+
+<div class="trap"><p><b>Integer division in JavaScript.</b> <code>r / 3</code> is 1.333 in JavaScript; use <code>Math.floor(r / 3)</code> (or <code>(r / 3) | 0</code> for non-negative numbers). C++ <code>int</code> division already truncates.</p></div>
+
+<div class="trap"><p><b>Modifying while scanning.</b> Set Matrix Zeroes and Game of Life break if new values are written where later reads expect old values. Mark first, apply later, or encode both states in the cell.</p></div>
+
+<div class="trap"><p><b>Sorting arrays of numbers in JavaScript.</b> <code>[10, 9, 1].sort()</code> gives <code>[1, 10, 9]</code> because the default sort compares strings. Use <code>sort((a, b) =&gt; a - b)</code>. (Sorting the characters of a word with <code>[...s].sort()</code> is fine.)</p></div>
+
+<p>Edge cases to test on every problem in this family: empty array, one element, all equal values, all negative values, zeros, duplicates, the answer at index 0, the answer at the last index, and the largest allowed values.</p>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Look up, then insert.</li>
+  <li>Seed prefix maps: {0: 1} for counts, {0: −1} for lengths.</li>
+  <li>C++: <code>count</code> / <code>find</code> for membership; <code>long long</code> for sums.</li>
+  <li>Kadane starts at <code>nums[0]</code>.</li>
+  <li><code>Math.floor</code> for integer division in JavaScript; numeric comparator for sort.</li>
+  <li>Mark first, apply later when editing in place.</li>
+</ul></div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Ask "what about the past do I need?" and pick the smallest structure that remembers it.</li>
+  <li>Hash set: seen. Hash map: where / how many / which group.</li>
+  <li>Prefix sums for range sums; prefix + map for "subarrays with sum k" (count: {0: 1}, longest: {0: −1}).</li>
+  <li>Difference array for many range updates read at the end.</li>
+  <li>Values 1..n with O(1) space: sign marking or cyclic placement.</li>
+  <li>Kadane: best ending here vs. best overall.</li>
+  <li>Matrix: transpose + reverse, four walls, markers in row 0 / column 0.</li>
+</ul></div>
+
+<table>
+  <tr><th>Problem</th><th>Key idea</th><th>Time</th><th>Space</th></tr>
+  <tr><td>Contains Duplicate</td><td>Seen-set, check then insert</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Valid Anagram</td><td>26 counters, +1 for s, −1 for t</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Two Sum</td><td>Map value → index, look up target − x first</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Majority Element</td><td>Boyer-Moore vote: candidate + counter</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Group Anagrams</td><td>Key = sorted letters, map key → list</td><td>O(n·k log k)</td><td>O(n·k)</td></tr>
+  <tr><td>Top K Frequent</td><td>Count, bucket by frequency, read from top</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Encode and Decode Strings</td><td>length + "#" + string</td><td>O(L)</td><td>O(L)</td></tr>
+  <tr><td>Valid Sudoku</td><td>Composite keys row/col/box; box = (r/3)*3 + c/3</td><td>O(1) (81 cells)</td><td>O(1)</td></tr>
+  <tr><td>Longest Consecutive Sequence</td><td>Set; count only from x with x − 1 absent</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Range Sum Query</td><td>pre[r + 1] − pre[l]</td><td>O(n) build, O(1) query</td><td>O(n)</td></tr>
+  <tr><td>Product Except Self</td><td>Left products, then right running product</td><td>O(n)</td><td>O(1) extra</td></tr>
+  <tr><td>Subarray Sum Equals K</td><td>Prefix sum + count map {0: 1}</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Contiguous Array</td><td>0 → −1, first-index map {0: −1}</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Disappeared Numbers</td><td>Flip sign at index |x| − 1</td><td>O(n)</td><td>O(1) extra</td></tr>
+  <tr><td>First Missing Positive</td><td>Cyclic placement, first index ≠ i + 1</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Best Time to Buy and Sell</td><td>Running minimum, best price − min</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Maximum Subarray</td><td>Kadane: cur = max(x, cur + x)</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Rotate Image</td><td>Transpose, reverse each row</td><td>O(n²)</td><td>O(1)</td></tr>
+  <tr><td>Spiral Matrix</td><td>Four shrinking walls, guard last row / column</td><td>O(m·n)</td><td>O(1)</td></tr>
+  <tr><td>Set Matrix Zeroes</td><td>Row 0 / column 0 as markers + two flags</td><td>O(m·n)</td><td>O(1)</td></tr>
+</table>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Start Here: Code Playground and the Pattern Map · DSA Practice Lab · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">DSA Practice · Start here</span>
+  <h1>Start Here: Code Playground and the Pattern Map</h1>
+  <p class="lead">Learn how this lab works, pick JavaScript or C++, learn to read the input size as a hint, and use the pattern map to turn any LeetCode easy or medium problem into a known template. Then warm up with four short problems.</p>
+  <div class="meta"><span>⏱ 1 to 2 sessions</span><span>Level: scratch → interview ready</span><span>Prereq: basic loops, arrays and functions in JS or C++</span></div>
+</header>
+
+<p>What you will be able to do after this page:</p>
+<ul>
+  <li>Use the in-page editor to write, run and test JavaScript and C++ code.</li>
+  <li>Follow a fixed solve loop for every problem, so you never stare at a blank editor.</li>
+  <li>Translate between JavaScript built-ins and the C++ STL (Standard Template Library) without hesitation.</li>
+  <li>Read the constraint "n ≤ 10<sup>5</sup>" and know which time complexity is allowed.</li>
+  <li>Recognise the pattern behind a problem from its wording, and jump to the page that teaches it.</li>
+  <li>Plan 12 weeks of practice that actually sticks.</li>
+</ul>
+
+<div class="tip"><p><b>Loops and arrays still feel shaky? Start one step earlier.</b> If writing a loop, tracing code by hand, or printing a star pattern feels hard, do the <a href="../logic/01-how-to-think.html">Logic Building from Zero</a> track first. Its 30-day plan ends right here, on this page. Coming back to DSA after that is faster than forcing it now.</p></div>
+
+<div class="flow" data-title="Map of this page">
+  <div class="step">Use the lab<p>The solve loop and how the editor, tests and dry runs work.</p></div>
+  <div class="step">Playground<p>A free editor for JavaScript and C++. Try ideas here.</p></div>
+  <div class="step">JS vs C++<p>The same data structures in both languages, side by side.</p></div>
+  <div class="step">Complexity budget<p>Input size tells you how fast the solution must be.</p></div>
+  <div class="step">Pattern map<p>Problem wording → pattern → page. Six animated pattern movements.</p></div>
+  <div class="step">Schedule and habits<p>A 12-week plan and the practice method that makes it stick.</p></div>
+  <div class="step">Warm-ups and drill<p>Four problems in the full format, ten recognition quizzes, and a revision sheet.</p></div>
+</div>
+
+<h2>How to use this lab</h2>
+
+<div class="analogy"><p>Learning DSA (data structures and algorithms) is like learning chess openings. A strong player does not invent every move from nothing. They see a position, recognise "this is the Sicilian", and play known moves. Each page in this track teaches one family of "openings" (patterns), then drills it until you recognise it on sight.</p></div>
+
+<p>Each page in this track has the same shape: how to recognise the pattern, the reusable template in both languages, then 12 to 18 problems ordered from easy to medium. Every problem gives you a statement, examples, hints, an editor that runs real tests, a step-by-step solution with an animated dry run, and checked solutions in JavaScript and C++.</p>
+
+<h3>The solve loop</h3>
+<p>Use this loop on every problem, in this order. It is also what interviewers want to see you do out loud.</p>
+
+<div class="flow" data-dir="v" data-title="The solve loop: one problem, seven steps">
+  <div class="step">1. Read<p>Read the statement twice. Write down the input, the output, and the constraints (size of n, range of values, sorted or not, can it be empty). Work the first example by hand.</p></div>
+  <div class="step">2. Recognise the pattern<p>Look for signal words ("contiguous", "sorted", "k-th largest", "all subsets", "minimum cost"). Use the pattern map on this page. Check the complexity budget from the size of n.</p></div>
+  <div class="step">3. Plan<p>Say the brute force and its complexity first. Then say the better idea in 2 or 3 sentences. Write the steps as comments before any real code.</p></div>
+  <div class="step">4. Code in the editor<p>Fill in the starter function. Keep names clear (<code>left</code>, <code>right</code>, <code>seen</code>). Do not optimise yet.</p></div>
+  <div class="step">5. Run tests<p>Press Run tests. Read the first failing test: its input, the expected output, and yours.</p></div>
+  <div class="step">6. Read the dry run<p>Open the solution only after a real attempt (about 20 to 30 minutes). Step through the animated dry run and compare it with what your code did.</p></div>
+  <div class="step">7. Revise<p>Fix your code yourself, then compare with the reference. Write one line in your notes: "pattern, key idea, mistake I made". Re-solve it later (see the practice section).</p></div>
+</div>
+
+<div class="key"><p>Never jump from reading straight to typing. Steps 2 and 3 (recognise, plan) are where interviews are won. Typing is the easy part.</p></div>
+
+<h3>How the editor works</h3>
+<table>
+  <tr><th>Feature</th><th>What happens</th></tr>
+  <tr><td>JavaScript</td><td>Runs inside your browser in a Web Worker (a background thread), so it works offline. A run that takes longer than 5 seconds is stopped, which catches infinite loops. Browser page APIs (the DOM) and Node.js APIs are not available.</td></tr>
+  <tr><td>C++</td><td>Your code is sent to the free online Compiler Explorer service (godbolt.org) and compiled with GCC in C++17 mode. If that fails, the Wandbox service is tried. So C++ <b>needs an internet connection</b>, and your code leaves your machine.</td></tr>
+  <tr><td>Run shortcut</td><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd> on Windows and Linux, <kbd>Cmd</kbd>+<kbd>Enter</kbd> on Mac. In a problem editor this runs all tests; in the playground it runs your program.</td></tr>
+  <tr><td>Saving</td><td>Your code is saved automatically in the browser (localStorage) per problem and per language. Close the tab and come back: it is still there. Reset brings back the empty starter code. Clearing browser data deletes it.</td></tr>
+  <tr><td>Predefined types</td><td><code>ListNode</code> and <code>TreeNode</code> are already defined with the LeetCode definitions, in both languages. Do not define them again. In C++, the standard headers and <code>using namespace std;</code> are already included in problem editors.</td></tr>
+  <tr><td>Tab</td><td>Indents (2 spaces in JS, 4 in C++). <kbd>Shift</kbd>+<kbd>Tab</kbd> removes indent. With several lines selected, it indents the whole block.</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>/</kbd> (<kbd>Cmd</kbd>+<kbd>/</kbd>)</td><td>Comments or uncomments the current line or every selected line with <code>//</code>.</td></tr>
+  <tr><td>Brackets and Enter</td><td>Typing <code>(</code>, <code>[</code>, <code>{</code> or a quote adds the closing one. Enter keeps the indent and adds one level after <code>{</code>.</td></tr>
+  <tr><td>Solved tick</td><td>When all tests pass, the problem is marked "solved" and the counter at the top of the page goes up.</td></tr>
+</table>
+
+<div class="tip"><p>Use <code>console.log</code> (JS) or <code>cout</code> (C++) freely while solving. Your printed output is shown under the test results, so you can debug without leaving the page.</p></div>
+
+<div class="warn"><p>If C++ shows "Could not reach the online C++ compiler", you are offline or the service is busy. Switch to JavaScript for that session. The algorithms on every page are the same in both languages.</p></div>
+
+<h3>Reading a problem block</h3>
+<ol class="steps">
+  <li><b>Title line:</b> difficulty (easy, medium, hard) and the pattern tag. Hide the tag in your mind if you want to practise recognition.</li>
+  <li><b>Statement and examples:</b> the first two tests are shown as examples. The other tests stay hidden until you run.</li>
+  <li><b>Hints:</b> two levels. Open Hint 1 after 10 minutes stuck, Hint 2 after another 10.</li>
+  <li><b>Editor:</b> starter code is generated from the function signature. Switch language with the JavaScript / C++ buttons.</li>
+  <li><b>Solution:</b> intuition, brute force, algorithm, animated dry run, code in both languages, complexity, edge cases and a follow-up question.</li>
+</ol>
+
+<details class="qa" data-level="basic">
+  <summary>How long should I try a problem before opening the solution?</summary>
+  <p>About 20 to 30 minutes for an easy or medium problem, with hints opened at roughly 10 and 20 minutes. Underneath, the goal is "desirable difficulty": struggling a little makes the memory stronger, but struggling for two hours with no new idea teaches nothing. The trade-off: if you are completely new to a pattern, read the template section of that page first, then try the problems.</p>
+  <details class="cross">
+    <summary>What if I solve it but my solution is slower than the reference?</summary>
+    <p>Count that as half solved. Read the reference, close it, and write the faster version yourself from memory. Then schedule a re-solve after 3 days.</p>
+  </details>
+  <details class="cross">
+    <summary>Is it bad to look at the dry run before coding?</summary>
+    <p>For the first problem of a new pattern it is fine: you are learning the template. For later problems, look only after an attempt. Otherwise you train reading, not solving.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Solve loop: read, recognise pattern, plan, code, run tests, read the dry run, revise.</li>
+  <li>Say brute force and its complexity before the better idea.</li>
+  <li>JS runs in the browser (offline, 5 s limit). C++ compiles online on Compiler Explorer and needs internet.</li>
+  <li>Ctrl/Cmd+Enter runs. Tab indents, Shift+Tab outdents, Ctrl/Cmd+/ toggles comments.</li>
+  <li>Code is saved per problem in the browser. ListNode and TreeNode are predefined.</li>
+  <li>Try 20 to 30 minutes, open hints at about 10 and 20 minutes.</li>
+</ul></div>
+
+<h2>Code playground</h2>
+
+<p>This is a free editor, not tied to any problem. Use it to test a small idea: how <code>sort</code> behaves, what <code>Map</code> prints, whether an expression overflows in C++. Your code is kept in the browser between visits.</p>
+
+<h3>JavaScript (switch to C++ with the buttons)</h3>
+<div class="playground" data-key="main"></div>
+
+<h3>C++</h3>
+<p>The C++ playground runs a full program, so it needs <code>#include</code> lines and a <code>main</code> function. Type input in the stdin box; <code>cin</code> reads from it. Remember: C++ compiles on the online service, so it needs internet.</p>
+<div class="playground" data-lang="cpp" data-key="cpp"></div>
+
+<div class="note"><p>In the playground, <code>console.log</code> of arrays, <code>Map</code> and <code>Set</code> prints their contents, for example <code>Map(2) {1 =&gt; 2, 3 =&gt; 4}</code>. In problem editors you do not write <code>main</code>: the judge calls your function for each test.</p></div>
+
+<div class="predict">
+  <pre><code class="lang-js">console.log([10, 9, 1, 2].sort());
+console.log([10, 9, 1, 2].sort((a, b) =&gt; a - b));</code></pre>
+  <details><summary>Show output and why</summary><p><code>[1, 10, 2, 9]</code> then <code>[1, 2, 9, 10]</code>. Without a comparator, JavaScript's <code>sort</code> converts elements to strings and compares them as text, and the text "10" comes before "2". Always pass <code>(a, b) =&gt; a - b</code> for numbers. Paste it into the playground to check.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-cpp">int a = 2000000000, b = 2000000000;
+long long bad = a + b;              // overflow happens before the conversion
+long long good = (long long)a + b;  // convert first, then add
+cout &lt;&lt; bad &lt;&lt; " " &lt;&lt; good;</code></pre>
+  <details><summary>Show output and why</summary><p><code>a + b</code> is computed in 32-bit <code>int</code>, whose maximum is 2,147,483,647. The sum 4,000,000,000 overflows. Signed overflow is undefined behaviour in C++, so the result is not guaranteed, but on GCC it usually wraps to <code>-294967296</code>. The second line converts <code>a</code> to 64 bits first, so it prints <code>4000000000</code>. Assigning to a <code>long long</code> variable afterwards does not help.</p></details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>The playground is a scratchpad for small experiments; problem editors run tests.</li>
+  <li>C++ playground needs <code>#include</code> and <code>main</code>; stdin box feeds <code>cin</code>.</li>
+  <li>JS <code>sort()</code> without a comparator sorts as strings.</li>
+  <li>In C++, cast to <code>long long</code> before the arithmetic, not after.</li>
+</ul></div>
+
+<h2>JavaScript vs C++ for interviews</h2>
+
+<p>Both languages are accepted almost everywhere. Pick the one you write fastest and stick to it for the whole preparation. JavaScript is shorter to type and has no overflow at typical sizes. C++ is faster, and its STL gives you a heap, a balanced tree map and a deque that JavaScript lacks. Every solution in this track is given in both.</p>
+
+<div class="cards">
+  <div class="card"><h4>Choose JavaScript if</h4><p>You are a frontend or full-stack developer, you use JS daily, and you want less typing. Learn to write a small heap class (below), because JS has none.</p></div>
+  <div class="card"><h4>Choose C++ if</h4><p>You already know it, you target companies that like competitive-style rounds, or you want a built-in heap, ordered map and deque. Watch integer overflow and unsigned sizes.</p></div>
+</div>
+
+<h3>STL vs JavaScript built-ins: cheat table</h3>
+<table>
+  <tr><th>Need</th><th>C++ (STL)</th><th>JavaScript</th><th>Watch out</th></tr>
+  <tr><td>Dynamic array</td><td><code>vector&lt;int&gt; v(n, 0); v.push_back(x); v.pop_back(); v.size();</code></td><td><code>const a = new Array(n).fill(0); a.push(x); a.pop(); a.length;</code></td><td><code>v.size()</code> is unsigned: <code>v.size() - 1</code> on an empty vector is a huge number. Cast: <code>(int)v.size() - 1</code>.</td></tr>
+  <tr><td>2D array</td><td><code>vector&lt;vector&lt;int&gt;&gt; g(r, vector&lt;int&gt;(c, 0));</code></td><td><code>Array.from({ length: r }, () =&gt; new Array(c).fill(0))</code></td><td>In JS, <code>new Array(r).fill(new Array(c))</code> shares <b>one</b> row object across all rows.</td></tr>
+  <tr><td>Hash map</td><td><code>unordered_map&lt;int,int&gt; m; m[k]++; m.count(k); m.find(k) != m.end();</code></td><td><code>const m = new Map(); m.set(k, (m.get(k) ?? 0) + 1); m.has(k);</code></td><td>In C++, <code>m[k]</code> <b>inserts</b> a zero if k is missing. Use <code>count</code> or <code>find</code> to only check. In JS prefer <code>Map</code> over a plain object for non-string keys.</td></tr>
+  <tr><td>Hash set</td><td><code>unordered_set&lt;int&gt; s; s.insert(x); s.count(x); s.erase(x);</code></td><td><code>const s = new Set(); s.add(x); s.has(x); s.delete(x);</code></td><td>Both are O(1) on average. A JS <code>Set</code> of arrays compares by reference: <code>[1,2]</code> is not found again. Use a string key like <code>`${r},${c}`</code>.</td></tr>
+  <tr><td>Sorted map / set</td><td><code>map&lt;int,int&gt;</code>, <code>set&lt;int&gt;</code> (balanced tree, O(log n), <code>lower_bound</code>)</td><td>No built-in. Sort an array and binary search, or use a heap.</td><td>Needed for "closest value at most x" style problems.</td></tr>
+  <tr><td>Heap (priority queue)</td><td><code>priority_queue&lt;int&gt; maxH;</code><br><code>priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; minH;</code></td><td><b>No built-in heap.</b> Write the <code>MinHeap</code> class below (2 minutes once practised).</td><td>C++ <code>priority_queue</code> is a <b>max</b>-heap by default. <code>top()</code> reads, <code>pop()</code> removes and returns nothing.</td></tr>
+  <tr><td>Deque (both ends)</td><td><code>deque&lt;int&gt; d; d.push_front(x); d.push_back(x); d.pop_front(); d.back();</code></td><td>No built-in. Array plus a head index: <code>q[head++]</code>.</td><td><code>arr.shift()</code> is O(n) in general. A BFS with <code>shift</code> on a huge queue can be slow; use a head index.</td></tr>
+  <tr><td>Queue</td><td><code>queue&lt;int&gt; q; q.push(x); q.front(); q.pop();</code></td><td><code>q.push(x)</code>, read <code>q[head++]</code></td><td>Same as deque.</td></tr>
+  <tr><td>Stack</td><td><code>stack&lt;int&gt; st; st.push(x); st.top(); st.pop();</code> (or a <code>vector</code>)</td><td><code>st.push(x); st[st.length - 1]; st.pop();</code></td><td>Check emptiness before <code>top()</code> in C++: calling it on an empty stack is undefined behaviour.</td></tr>
+  <tr><td>Sort ascending</td><td><code>sort(v.begin(), v.end());</code></td><td><code>a.sort((x, y) =&gt; x - y);</code></td><td>JS default sort compares as strings.</td></tr>
+  <tr><td>Sort with comparator</td><td><code>sort(v.begin(), v.end(), [](const vector&lt;int&gt;&amp; a, const vector&lt;int&gt;&amp; b) { return a[0] &lt; b[0]; });</code></td><td><code>iv.sort((a, b) =&gt; a[0] - b[0]);</code></td><td>C++ comparator returns <code>bool</code> "a goes before b" and must be strict (<code>&lt;</code>, never <code>&lt;=</code>). JS comparator returns a number (negative, zero, positive).</td></tr>
+  <tr><td>String basics</td><td><code>s.size(); s[i]; s.substr(pos, len); s += c; s.find("ab");</code></td><td><code>s.length; s[i]; s.slice(start, end); s += c; s.indexOf("ab");</code></td><td>C++ <code>substr</code> takes a <b>length</b>; JS <code>slice</code> takes an <b>end index</b>. C++ strings are mutable; JS strings are immutable.</td></tr>
+  <tr><td>Build a string in a loop</td><td><code>string r; r += c;</code> (amortised O(1))</td><td><code>parts.push(c); parts.join("")</code> (or <code>+=</code>, which engines optimise)</td><td>Never rebuild a whole string inside a loop with <code>slice</code> + concat: that is O(n<sup>2</sup>).</td></tr>
+  <tr><td>Char to number</td><td><code>c - 'a'</code>, <code>c - '0'</code></td><td><code>s.charCodeAt(i) - 97</code>, <code>Number(c)</code></td><td>In JS, <code>'7' - '0'</code> happens to give 7 (coercion), but be explicit.</td></tr>
+  <tr><td>Integer limits</td><td><code>INT_MAX</code> (2,147,483,647), <code>LLONG_MAX</code>, <code>long long</code></td><td><code>Infinity</code>, <code>Number.MAX_SAFE_INTEGER</code> (2<sup>53</sup> − 1), <code>BigInt</code></td><td>See overflow below.</td></tr>
+  <tr><td>Integer division</td><td><code>7 / 2 == 3</code>, <code>-7 / 2 == -3</code> (truncates toward zero)</td><td><code>Math.floor(7 / 2)</code>; for negatives use <code>Math.trunc(-7 / 2)</code> to match C++</td><td><code>-7 % 3</code> is <code>-1</code> in both languages. For a non-negative remainder: <code>((x % m) + m) % m</code>.</td></tr>
+  <tr><td>Passing arrays</td><td><code>f(vector&lt;int&gt;&amp; v)</code> shares; <code>f(vector&lt;int&gt; v)</code> <b>copies</b> (O(n) per call)</td><td>Arrays and objects are always shared (the reference is passed by value)</td><td>A forgotten <code>&amp;</code> in a recursive C++ function copies the array at every call and turns O(n) into O(n<sup>2</sup>).</td></tr>
+  <tr><td>Min / max / swap</td><td><code>min(a, b); max({a, b, c}); swap(a, b);</code></td><td><code>Math.min(a, b); [a, b] = [b, a];</code></td><td><code>Math.max(...arr)</code> on a huge array can exceed the call-stack limit. Loop instead.</td></tr>
+</table>
+
+<h3>Integer overflow and <code>long long</code></h3>
+<p>In C++, <code>int</code> is 32 bits on every common platform: from about −2.1 × 10<sup>9</sup> to 2.1 × 10<sup>9</sup>. <code>long long</code> is at least 64 bits: up to about 9.2 × 10<sup>18</sup>. Signed overflow is <b>undefined behaviour</b>: the program may print a wrong number or be "optimised" in surprising ways. Rules of thumb:</p>
+<ul>
+  <li>Sums of up to 10<sup>5</sup> values of size 10<sup>9</sup> need <code>long long</code> (up to 10<sup>14</sup>).</li>
+  <li>Products of two values above about 46,341 overflow <code>int</code>. Write <code>(long long)a * b</code>.</li>
+  <li>Binary search midpoint: write <code>lo + (hi - lo) / 2</code>, not <code>(lo + hi) / 2</code>.</li>
+  <li>"Return the answer modulo 10<sup>9</sup> + 7" means: keep values in <code>long long</code> and apply <code>% MOD</code> after every addition or multiplication.</li>
+</ul>
+<p>In JavaScript, every number is a 64-bit floating-point value. Integers are exact up to 2<sup>53</sup> − 1 (about 9 × 10<sup>15</sup>). So sums rarely break, but products of two values near 10<sup>9</sup> (10<sup>18</sup>) lose precision. Use <code>BigInt</code> (<code>10n ** 18n</code>) there. Also, the bitwise operators (<code>&amp;</code>, <code>|</code>, <code>^</code>, <code>&gt;&gt;</code>) convert to 32-bit integers first, so <code>(2 ** 31) | 0</code> is negative.</p>
+
+<h3>JavaScript has no heap: write this once, reuse it</h3>
+<p>A binary heap is an array where every parent is smaller than (or equal to) its children. The smallest element is always at index 0. For index <code>i</code>, the parent is <code>(i - 1) &gt;&gt; 1</code> and the children are <code>2i + 1</code> and <code>2i + 2</code>. Push adds at the end and "bubbles up"; pop moves the last element to the root and "sinks it down". Both are O(log n).</p>
+<pre><code class="lang-js">class MinHeap {
+  constructor(compare = (a, b) =&gt; a - b) { this.a = []; this.cmp = compare; }
+  get size() { return this.a.length; }
+  peek() { return this.a[0]; }
+  push(x) {
+    const a = this.a; a.push(x);
+    let i = a.length - 1;
+    while (i &gt; 0) {                        // bubble up
+      const p = (i - 1) &gt;&gt; 1;
+      if (this.cmp(a[i], a[p]) &gt;= 0) break;
+      [a[i], a[p]] = [a[p], a[i]]; i = p;
+    }
+  }
+  pop() {
+    const a = this.a, top = a[0], last = a.pop();
+    if (a.length) {
+      a[0] = last;
+      let i = 0;
+      while (true) {                       // sink down
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l &lt; a.length &amp;&amp; this.cmp(a[l], a[m]) &lt; 0) m = l;
+        if (r &lt; a.length &amp;&amp; this.cmp(a[r], a[m]) &lt; 0) m = r;
+        if (m === i) break;
+        [a[i], a[m]] = [a[m], a[i]]; i = m;
+      }
+    }
+    return top;
+  }
+}
+
+const h = new MinHeap();                    // min-heap of numbers
+[5, 1, 8, 3].forEach(x =&gt; h.push(x));
+console.log(h.pop(), h.pop());              // 1 3
+const maxH = new MinHeap((a, b) =&gt; b - a);  // max-heap: flip the comparator
+const byDist = new MinHeap((p, q) =&gt; p[0] - q[0]); // [distance, node] pairs</code></pre>
+<p>The same in C++, with the STL:</p>
+<pre><code class="lang-cpp">priority_queue&lt;int&gt; maxH;                                  // largest on top
+priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; minH;       // smallest on top
+minH.push(5); minH.push(1);
+int smallest = minH.top(); minH.pop();                      // top() reads, pop() removes
+
+// pairs compare by first, then second: a min-heap of {distance, node}
+priority_queue&lt;pair&lt;int,int&gt;, vector&lt;pair&lt;int,int&gt;&gt;, greater&lt;pair&lt;int,int&gt;&gt;&gt; pq;
+pq.push({0, start});</code></pre>
+
+<div class="trap"><p>"C++ <code>priority_queue</code> gives the smallest element first." Wrong: by default it is a <b>max</b>-heap. For a min-heap pass <code>greater&lt;int&gt;</code>, or push negated values.</p></div>
+
+<div class="say"><p>"I'll use JavaScript. It has no built-in heap, so for the top-k part I'll write a small binary heap class: push and pop are O(log n). If you prefer, I can treat it as a library call and focus on the main logic."</p></div>
+
+<details class="qa" data-level="mid">
+  <summary>Why is C++ <code>m[k]</code> dangerous when you only want to check if a key exists?</summary>
+  <p><code>operator[]</code> on <code>map</code> and <code>unordered_map</code> inserts the key with a default value (0 for <code>int</code>) when it is missing, then returns a reference to it. Underneath, this changes the map's size, and inside a loop over the same map it can even invalidate iteration. Use <code>m.count(k)</code> or <code>m.find(k) != m.end()</code> to check; use <code>m[k]</code> only when you want the insert, like counting with <code>m[k]++</code>.</p>
+  <details class="cross">
+    <summary>Is there a JavaScript equivalent of that bug?</summary>
+    <p>The opposite one: <code>m.get(k)</code> returns <code>undefined</code> for a missing key, and <code>undefined + 1</code> is <code>NaN</code>. Write <code>(m.get(k) ?? 0) + 1</code>.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Your C++ solution passes small tests but gives "Time limit exceeded" on large ones, with the same complexity as the reference. What do you check?</summary>
+  <p>First, hidden copies: a <code>vector</code> or <code>string</code> parameter without <code>&amp;</code> in a function called many times (especially recursion), or <code>for (auto x : grid)</code> copying every row (use <code>const auto&amp;</code>). Second, <code>m[k]</code> creating keys. Third, <code>s = s + c</code> creating a new string each time instead of <code>s += c</code>. Each turns an O(1) step into O(n).</p>
+  <details class="cross">
+    <summary>And in JavaScript, what are the usual hidden O(n) calls?</summary>
+    <p><code>arr.shift()</code> and <code>unshift</code> (move every element), <code>arr.includes</code> or <code>indexOf</code> inside a loop (use a <code>Set</code>), <code>slice</code> or spread to copy arrays inside recursion, and string concatenation with <code>slice</code> in a loop.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li><code>vector</code>/array, <code>unordered_map</code>/<code>Map</code>, <code>unordered_set</code>/<code>Set</code>, <code>stack</code>/array push-pop.</li>
+  <li>JS has no heap, deque or sorted map. Write <code>MinHeap</code>; use a head index for queues.</li>
+  <li>C++ <code>priority_queue</code> is a max-heap; <code>greater&lt;int&gt;</code> makes a min-heap.</li>
+  <li>JS <code>sort</code> needs <code>(a, b) =&gt; a - b</code>. C++ comparators return a strict <code>bool</code>.</li>
+  <li><code>int</code> overflows past about 2.1 × 10<sup>9</sup>: use <code>long long</code>, cast before multiplying.</li>
+  <li>Pass vectors by reference (<code>&amp;</code>) in C++ to avoid copies.</li>
+  <li><code>substr(pos, len)</code> vs <code>slice(start, end)</code>.</li>
+</ul></div>
+
+<h2>Complexity budget</h2>
+
+<p>A judge (LeetCode or an online assessment) gives your code about 1 to 2 seconds. A rough, widely used rule: a computer does about 10<sup>8</sup> simple operations per second in C++, and a few times fewer in JavaScript. So the size limit in the constraints tells you which time complexity is allowed, and that narrows down the pattern before you even read the story.</p>
+
+<table>
+  <tr><th>Constraint on n</th><th>Allowed complexity</th><th>Typical patterns</th></tr>
+  <tr><td>n ≤ 10</td><td>O(n!), O(n · n!)</td><td>Try all permutations (backtracking).</td></tr>
+  <tr><td>n ≤ 20</td><td>O(2<sup>n</sup>), O(n · 2<sup>n</sup>)</td><td>All subsets, bitmask DP, backtracking with pruning.</td></tr>
+  <tr><td>n ≤ 500</td><td>O(n<sup>3</sup>)</td><td>Three nested loops, interval DP, Floyd-Warshall (all-pairs shortest paths).</td></tr>
+  <tr><td>n ≤ 5,000</td><td>O(n<sup>2</sup>)</td><td>Two nested loops, 2D DP (LCS, edit distance), checking all pairs.</td></tr>
+  <tr><td>n ≤ 10<sup>6</sup> (most often 10<sup>5</sup>)</td><td>O(n log n) or O(n)</td><td>Sorting, heap, binary search inside a loop, two pointers, sliding window, hashing, prefix sums, BFS/DFS, monotonic stack, 1D DP.</td></tr>
+  <tr><td>n up to 10<sup>9</sup> or more (beyond 10<sup>8</sup>)</td><td>O(log n) or O(1)</td><td>You cannot even loop to n. Binary search on the answer, math formula, fast exponentiation.</td></tr>
+</table>
+
+<figure class="fig">
+  <svg viewBox="0 0 640 230" width="640" role="img" aria-label="Operations for n = 100,000 under different complexities">
+    <text class="svg-txt" x="20" y="24">Operations when n = 100,000 (budget about 10^8)</text>
+    <rect class="svg-ok" x="140" y="40" width="4" height="22" rx="2"/><text class="svg-txt" x="20" y="56">O(log n)</text><text class="svg-dim" x="152" y="56">≈ 17</text>
+    <rect class="svg-ok" x="140" y="72" width="40" height="22" rx="4"/><text class="svg-txt" x="20" y="88">O(n)</text><text class="svg-dim" x="188" y="88">10^5</text>
+    <rect class="svg-ok" x="140" y="104" width="120" height="22" rx="4"/><text class="svg-txt" x="20" y="120">O(n log n)</text><text class="svg-dim" x="268" y="120">≈ 1.7 × 10^6</text>
+    <rect class="svg-bad" x="140" y="136" width="480" height="22" rx="4"/><text class="svg-txt" x="20" y="152">O(n²)</text>
+    <text class="svg-dim" x="620" y="180" text-anchor="end">10^10: about 100 seconds, far too slow</text>
+    <text class="svg-dim" x="20" y="212">Budget: about 10^8 simple operations per second in C++, fewer in JavaScript.</text>
+  </svg>
+  <figcaption>Bars are not to scale. The point: at n = 10^5, O(n²) needs about 100 times the one-second budget, while O(n log n) uses about 2% of it.</figcaption>
+</figure>
+
+<h3>How to use the budget in an interview</h3>
+<ol class="steps">
+  <li><b>Find the largest size</b> in the constraints. If the interviewer gives none, ask: "How large can the input be?"</li>
+  <li><b>Read off the allowed complexity</b> from the table. n = 10<sup>5</sup> means your nested-loop brute force will not pass, so you need O(n log n) or O(n).</li>
+  <li><b>Map complexity to patterns.</b> O(n) on an array suggests hashing, two pointers, a sliding window, prefix sums or a monotonic stack. O(n log n) suggests sorting first or a heap.</li>
+  <li><b>Check space too.</b> A 2D DP table of 10<sup>5</sup> × 10<sup>5</sup> is 10<sup>10</sup> cells: impossible. That hints at a 1D DP or a greedy idea.</li>
+</ol>
+
+<div class="key"><p>Small n is a hint as strong as big n. "n ≤ 20" almost always means "try all subsets" or bitmask, which you would never attempt on 10<sup>5</sup>.</p></div>
+
+<div class="trap"><p>"O(n log n) is always slower than O(n)." In big-O, yes, for large enough n. In practice, sorting 10<sup>5</sup> numbers is fast, and an O(n) solution with a heavy hash map can be slower. Interviewers grade the complexity class first, then constants.</p></div>
+
+<div class="quiz">
+  <p>Constraints: 1 ≤ n ≤ 2 × 10<sup>5</sup>. Which complexity should your solution aim for?</p>
+  <ul><li>O(n<sup>2</sup>)</li><li data-correct>O(n log n) or O(n)</li><li>O(2<sup>n</sup>)</li><li>O(n<sup>3</sup>)</li></ul>
+  <p class="why">(2 × 10<sup>5</sup>)<sup>2</sup> = 4 × 10<sup>10</sup>, which is hundreds of times over the 10<sup>8</sup> per second budget. n log n is about 3.5 × 10<sup>6</sup>.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Budget: about 10<sup>8</sup> simple operations per second.</li>
+  <li>n ≤ 10: n!. n ≤ 20: 2<sup>n</sup>. n ≤ 500: n<sup>3</sup>. n ≤ 5,000: n<sup>2</sup>.</li>
+  <li>n ≤ 10<sup>6</sup>: n log n or n. n beyond 10<sup>8</sup>: log n or O(1).</li>
+  <li>Ask for the input size if the interviewer does not give it.</li>
+  <li>Check memory too: an n × n table for n = 10<sup>5</sup> does not fit.</li>
+</ul></div>
+
+<h2>The pattern map</h2>
+
+<div class="analogy"><p>A doctor does not test for every disease. They hear "fever plus rash" and narrow it to a few likely causes. The pattern map is your symptom checklist: certain words and constraints in a problem point to a small set of techniques. You then check whether the technique fits.</p></div>
+
+<p>About a dozen patterns cover nearly all LeetCode easy and medium problems. Walk the decision flow from the top. Stop at the first question that clearly fits, then confirm with the complexity budget. If two patterns seem to fit, try the simpler one first.</p>
+
+<div class="flow" data-dir="v" data-title="Decision flow: which pattern should I try?">
+  <div class="step">Read the constraints<p>Size of n gives the allowed complexity (see the budget table). n ≤ 20 points to backtracking or bitmask; n ≥ 10<sup>5</sup> needs O(n log n) or O(n).</p></div>
+  <div class="step">"All combinations / permutations / subsets"?<p>You must list every option. Use <b>backtracking</b>: choose, recurse, undo. Page 10.</p></div>
+  <div class="step">"Count ways / min cost / max value", choices repeat?<p>Overlapping subproblems with optimal substructure: <b>dynamic programming</b>. Write the recurrence, then a table. Page 11.</p></div>
+  <div class="step">Grid, network, dependencies, "connected"?<p>It is a <b>graph</b>. Fewest steps: BFS. Explore regions: DFS. Order with prerequisites: topological sort. Merging groups: union-find. Page 9.</p></div>
+  <div class="step">A tree?<p><b>DFS recursion</b> that returns information from children, or <b>BFS by level</b>. BST: use the ordering. Page 7.</p></div>
+  <div class="step">A linked list?<p><b>Fast and slow pointers</b> (middle, cycle), a dummy head, in-place reversal. Page 6.</p></div>
+  <div class="step">Sorted array, or "minimum x such that"?<p><b>Binary search</b>, on the index or on the answer itself when the condition is monotonic. Page 4.</p></div>
+  <div class="step">Contiguous subarray / substring with a condition?<p><b>Sliding window</b> when growing the window only makes it "more" (all positives, counts). <b>Prefix sums + hash map</b> when negatives exist or you count exact sums. Pages 3 and 1.</p></div>
+  <div class="step">Pairs or triples in a sorted array, or in-place compaction?<p><b>Two pointers</b>: converging from both ends, or reader/writer from the same end. Page 2.</p></div>
+  <div class="step">"Next greater / previous smaller", brackets, undo?<p><b>Stack</b> or <b>monotonic stack</b>. Sliding window maximum: monotonic deque. Page 5.</p></div>
+  <div class="step">"k-th largest / top k / merge k", intervals, schedules?<p><b>Heap</b> for k-th and top k. <b>Sort by start</b> for intervals. <b>Greedy</b> when a local best choice is provably safe. Page 8.</p></div>
+  <div class="step">"Seen before?", counting, grouping?<p><b>Hash map or set</b>: O(1) lookup replaces an inner loop. Page 1.</p></div>
+  <div class="step">Prefixes of words, XOR tricks, design a class?<p><b>Trie</b> for prefixes, <b>bit manipulation</b> for XOR and masks, <b>hash map + list</b> for designs like LRU cache. Page 12.</p></div>
+</div>
+
+<h3>If the problem says X, try pattern Y</h3>
+<table>
+  <tr><th>If the problem says…</th><th>Try this pattern</th><th>Page</th></tr>
+  <tr><td>"Find two numbers that add up to target" (unsorted)</td><td>Hash map of value → index (complement lookup)</td><td><a href="01-arrays-hashing-prefix.html">Arrays, Hashing &amp; Prefix Sums</a></td></tr>
+  <tr><td>"Contains duplicate", "group anagrams", "most frequent"</td><td>Hash set / frequency map, sorted-key grouping</td><td><a href="01-arrays-hashing-prefix.html">Arrays, Hashing &amp; Prefix Sums</a></td></tr>
+  <tr><td>"Sum of range i..j" many times, "subarray sum equals k" (negatives allowed)</td><td>Prefix sums (+ hash map of prefix counts)</td><td><a href="01-arrays-hashing-prefix.html">Arrays, Hashing &amp; Prefix Sums</a></td></tr>
+  <tr><td>"Product of array except self", "without division"</td><td>Prefix and suffix products</td><td><a href="01-arrays-hashing-prefix.html">Arrays, Hashing &amp; Prefix Sums</a></td></tr>
+  <tr><td>"Sorted array, find pair / triplet with sum", "3Sum"</td><td>Two pointers converging (after sorting)</td><td><a href="02-two-pointers.html">Two Pointers</a></td></tr>
+  <tr><td>"In place", "remove duplicates", "move zeroes", "O(1) extra space"</td><td>Two pointers: reader and writer</td><td><a href="02-two-pointers.html">Two Pointers</a></td></tr>
+  <tr><td>"Palindrome", "container with most water", "trapping rain water"</td><td>Two pointers from both ends</td><td><a href="02-two-pointers.html">Two Pointers</a></td></tr>
+  <tr><td>"Longest / shortest substring or subarray such that…"</td><td>Variable-size sliding window</td><td><a href="03-sliding-window.html">Sliding Window</a></td></tr>
+  <tr><td>"Every window of size k", "maximum average of k"</td><td>Fixed-size sliding window</td><td><a href="03-sliding-window.html">Sliding Window</a></td></tr>
+  <tr><td>"Contains a permutation of", "anagrams in a string"</td><td>Fixed window + frequency count</td><td><a href="03-sliding-window.html">Sliding Window</a></td></tr>
+  <tr><td>"Sorted", "rotated sorted", "find first / last position", "O(log n)"</td><td>Binary search on index</td><td><a href="04-binary-search.html">Binary Search</a></td></tr>
+  <tr><td>"Minimum speed / capacity / days such that it is possible"</td><td>Binary search on the answer</td><td><a href="04-binary-search.html">Binary Search</a></td></tr>
+  <tr><td>"Valid parentheses", "evaluate expression", "undo / backspace"</td><td>Stack</td><td><a href="05-stack-monotonic.html">Stack, Queue &amp; Monotonic Stack</a></td></tr>
+  <tr><td>"Next greater element", "daily temperatures", "largest rectangle"</td><td>Monotonic stack</td><td><a href="05-stack-monotonic.html">Stack, Queue &amp; Monotonic Stack</a></td></tr>
+  <tr><td>"Maximum in every window of size k"</td><td>Monotonic deque</td><td><a href="05-stack-monotonic.html">Stack, Queue &amp; Monotonic Stack</a></td></tr>
+  <tr><td>"Reverse a list", "merge two sorted lists", "remove n-th from end"</td><td>Pointer rewiring, dummy head, two pointers with a gap</td><td><a href="06-linked-list.html">Linked List</a></td></tr>
+  <tr><td>"Cycle", "middle of the list", "intersection"</td><td>Fast and slow pointers</td><td><a href="06-linked-list.html">Linked List</a></td></tr>
+  <tr><td>"Depth", "diameter", "balanced", "path sum", "same tree"</td><td>DFS recursion returning a value</td><td><a href="07-trees-bst.html">Trees &amp; BST</a></td></tr>
+  <tr><td>"Level order", "right side view", "zigzag"</td><td>BFS with a queue, level by level</td><td><a href="07-trees-bst.html">Trees &amp; BST</a></td></tr>
+  <tr><td>"BST", "k-th smallest", "validate BST", "lowest common ancestor"</td><td>Inorder traversal / use the ordering</td><td><a href="07-trees-bst.html">Trees &amp; BST</a></td></tr>
+  <tr><td>"k-th largest", "top k frequent", "k closest", "merge k sorted"</td><td>Heap of size k</td><td><a href="08-heap-intervals-greedy.html">Heap, Intervals &amp; Greedy</a></td></tr>
+  <tr><td>"Merge intervals", "meeting rooms", "insert interval", "non-overlapping"</td><td>Sort by start (or end), then sweep</td><td><a href="08-heap-intervals-greedy.html">Heap, Intervals &amp; Greedy</a></td></tr>
+  <tr><td>"Jump game", "gas station", "minimum number of …" with a safe local choice</td><td>Greedy</td><td><a href="08-heap-intervals-greedy.html">Heap, Intervals &amp; Greedy</a></td></tr>
+  <tr><td>"Number of islands", "flood fill", "connected components"</td><td>DFS / BFS on a grid</td><td><a href="09-graphs.html">Graphs</a></td></tr>
+  <tr><td>"Shortest path", "minimum steps" (equal weights), "rotting oranges"</td><td>BFS (multi-source if many starts)</td><td><a href="09-graphs.html">Graphs</a></td></tr>
+  <tr><td>"Prerequisites", "course schedule", "build order"</td><td>Topological sort (Kahn's BFS) / cycle detection</td><td><a href="09-graphs.html">Graphs</a></td></tr>
+  <tr><td>"Redundant connection", "accounts merge", "number of provinces"</td><td>Union-find (disjoint set)</td><td><a href="09-graphs.html">Graphs</a></td></tr>
+  <tr><td>"All subsets", "all permutations", "combination sum", "N-Queens"</td><td>Backtracking: choose, explore, un-choose</td><td><a href="10-backtracking.html">Recursion &amp; Backtracking</a></td></tr>
+  <tr><td>"Word search in a grid", "generate parentheses", "phone letter combinations"</td><td>Backtracking with pruning</td><td><a href="10-backtracking.html">Recursion &amp; Backtracking</a></td></tr>
+  <tr><td>"Climbing stairs", "house robber", "number of ways", "min cost"</td><td>1D DP</td><td><a href="11-dynamic-programming.html">Dynamic Programming</a></td></tr>
+  <tr><td>"Two strings": LCS, edit distance; "grid paths"</td><td>2D DP table</td><td><a href="11-dynamic-programming.html">Dynamic Programming</a></td></tr>
+  <tr><td>"Coin change", "partition equal subset", "can you make amount"</td><td>Knapsack DP</td><td><a href="11-dynamic-programming.html">Dynamic Programming</a></td></tr>
+  <tr><td>"Longest increasing subsequence", "word break"</td><td>DP over prefixes (+ binary search for LIS)</td><td><a href="11-dynamic-programming.html">Dynamic Programming</a></td></tr>
+  <tr><td>"Starts with prefix", "autocomplete", "word dictionary"</td><td>Trie</td><td><a href="12-trie-bits-design.html">Tries, Bits, Math &amp; Design</a></td></tr>
+  <tr><td>"Every number appears twice except one", "count set bits", "power of two"</td><td>Bit manipulation (XOR, masks)</td><td><a href="12-trie-bits-design.html">Tries, Bits, Math &amp; Design</a></td></tr>
+  <tr><td>"Design a cache / data structure with O(1) operations"</td><td>Hash map + doubly linked list (LRU), extra state</td><td><a href="12-trie-bits-design.html">Tries, Bits, Math &amp; Design</a></td></tr>
+</table>
+
+<div class="tip"><p>Words like "contiguous", "subarray" and "substring" mean the elements must be next to each other: think window or prefix sums. "Subsequence" means you may skip elements but keep the order: think DP or two pointers on two strings. Mixing these up is the most common recognition error.</p></div>
+
+<h3>Six core movements, animated</h3>
+<p>Each pattern has a characteristic "movement" through the data. Step through these six once now. When you meet a new problem, ask: which of these movements does the solution need?</p>
+
+<h4>Two pointers converging</h4>
+<p>Sorted array, find a pair with sum 10. Each comparison removes one value for good, so the scan is O(n) instead of checking all O(n<sup>2</sup>) pairs.</p>
+<div class="trace" data-title="Two pointers: nums = [1,3,4,6,8,11], target = 10" data-speed="1800">
+<script type="application/json">
+{"lang":"js","code":["function pairSum(nums, target) {","  let l = 0, r = nums.length - 1;","  while (l < r) {","    const sum = nums[l] + nums[r];","    if (sum === target) return [l, r];","    if (sum < target) l++;","    else r--;","  }","  return [-1, -1];","}"],"steps":[
+{"line":2,"arrays":{"nums":[1,3,4,6,8,11]},"ptr":{"nums":{"l":0,"r":5}},"vars":{"target":10},"note":"The array is sorted. Start one pointer at each end: the pair (l, r) is the smallest plus the largest value."},
+{"line":7,"ptr":{"nums":{"l":0,"r":5}},"hi":{"nums":[0,5]},"dim":{"nums":[]},"vars":{"sum":12},"note":"1 + 11 = 12 is too big. Moving l right would only make it bigger, so r--. Value 11 can never be part of the answer."},
+{"line":6,"ptr":{"nums":{"l":0,"r":4}},"hi":{"nums":[0,4]},"dim":{"nums":[5]},"vars":{"sum":9},"note":"1 + 8 = 9 is too small. Moving r left would only make it smaller, so the only useful move is l++. Value 1 can never be part of the answer."},
+{"line":7,"ptr":{"nums":{"l":1,"r":4}},"hi":{"nums":[1,4]},"dim":{"nums":[0,5]},"vars":{"sum":11},"note":"3 + 8 = 11 is too big. Moving l right would only make it bigger, so r--. Value 8 can never be part of the answer."},
+{"line":6,"ptr":{"nums":{"l":1,"r":3}},"hi":{"nums":[1,3]},"dim":{"nums":[0,4,5]},"vars":{"sum":9},"note":"3 + 6 = 9 is too small. Moving r left would only make it smaller, so the only useful move is l++. Value 3 can never be part of the answer."},
+{"line":5,"ptr":{"nums":{"l":2,"r":3}},"ok":{"nums":[2,3]},"dim":{"nums":[0,1,4,5]},"vars":{"sum":10},"note":"4 + 6 = 10 equals the target. Return [2, 3]."}]}
+</script>
+</div>
+
+<h4>Sliding window: grow, then shrink</h4>
+<p>Shortest subarray with sum at least 7 (all values positive). The right edge always moves forward; the left edge moves forward only while the window is still valid. Both edges move at most n times: O(n).</p>
+<div class="trace" data-title="Sliding window: nums = [2,3,1,2,4,3], target = 7" data-speed="1800">
+<script type="application/json">
+{"lang":"js","code":["function minSubArrayLen(target, nums) {","  let l = 0, sum = 0, best = Infinity;","  for (let r = 0; r < nums.length; r++) {","    sum += nums[r];               // grow: take nums[r] in","    while (sum >= target) {       // valid: try to shrink","      best = Math.min(best, r - l + 1);","      sum -= nums[l++];           // drop nums[l] out","    }","  }","  return best === Infinity ? 0 : best;","}"],"steps":[
+{"line":2,"arrays":{"nums":[2,3,1,2,4,3]},"ptr":{"nums":{"l":0}},"vars":{"target":7,"sum":0,"best":"∞"},"note":"The window is nums[l..r]. It starts empty. We want the shortest window whose sum is at least 7."},
+{"line":4,"ptr":{"nums":{"l":0,"r":0}},"hi":{"nums":[0]},"dim":{"nums":[1,2,3,4,5]},"vars":{"sum":2,"best":"∞"},"note":"Grow: add nums[0] = 2. Window sum is 2, still below 7, so keep growing."},
+{"line":4,"ptr":{"nums":{"l":0,"r":1}},"hi":{"nums":[0,1]},"dim":{"nums":[2,3,4,5]},"vars":{"sum":5,"best":"∞"},"note":"Grow: add nums[1] = 3. Window sum is 5, still below 7, so keep growing."},
+{"line":4,"ptr":{"nums":{"l":0,"r":2}},"hi":{"nums":[0,1,2]},"dim":{"nums":[3,4,5]},"vars":{"sum":6,"best":"∞"},"note":"Grow: add nums[2] = 1. Window sum is 6, still below 7, so keep growing."},
+{"line":4,"ptr":{"nums":{"l":0,"r":3}},"hi":{"nums":[0,1,2,3]},"dim":{"nums":[4,5]},"vars":{"sum":8,"best":"∞"},"note":"Grow: add nums[3] = 2. Window sum is 8, which reaches the target, so now we try to shrink."},
+{"line":[6,7],"ptr":{"nums":{"l":1,"r":3}},"hi":{"nums":[1,2,3]},"dim":{"nums":[0,4,5]},"vars":{"sum":6,"best":4},"note":"Window of length 4 was valid, so best = 4. Shrink: drop nums[0] = 2, sum is now 6, below 7, stop shrinking."},
+{"line":4,"ptr":{"nums":{"l":1,"r":4}},"hi":{"nums":[1,2,3,4]},"dim":{"nums":[0,5]},"vars":{"sum":10,"best":4},"note":"Grow: add nums[4] = 4. Window sum is 10, which reaches the target, so now we try to shrink."},
+{"line":[6,7],"ptr":{"nums":{"l":2,"r":4}},"hi":{"nums":[2,3,4]},"dim":{"nums":[0,1,5]},"vars":{"sum":7,"best":4},"note":"Window of length 4 was valid, so best = 4. Shrink: drop nums[1] = 3, sum is now 7, still valid, shrink again."},
+{"line":[6,7],"ptr":{"nums":{"l":3,"r":4}},"hi":{"nums":[3,4]},"dim":{"nums":[0,1,2,5]},"vars":{"sum":6,"best":3},"note":"Window of length 3 was valid, so best = 3. Shrink: drop nums[2] = 1, sum is now 6, below 7, stop shrinking."},
+{"line":4,"ptr":{"nums":{"l":3,"r":5}},"hi":{"nums":[3,4,5]},"dim":{"nums":[0,1,2]},"vars":{"sum":9,"best":3},"note":"Grow: add nums[5] = 3. Window sum is 9, which reaches the target, so now we try to shrink."},
+{"line":[6,7],"ptr":{"nums":{"l":4,"r":5}},"hi":{"nums":[4,5]},"dim":{"nums":[0,1,2,3]},"vars":{"sum":7,"best":3},"note":"Window of length 3 was valid, so best = 3. Shrink: drop nums[3] = 2, sum is now 7, still valid, shrink again."},
+{"line":[6,7],"ptr":{"nums":{"l":5,"r":5}},"hi":{"nums":[5]},"dim":{"nums":[0,1,2,3,4]},"vars":{"sum":3,"best":2},"note":"Window of length 2 was valid, so best = 2. Shrink: drop nums[4] = 4, sum is now 3, below 7, stop shrinking."},
+{"line":10,"ptr":{"nums":{"l":5}},"vars":{"best":2},"note":"r reached the end. Each index entered once and left at most once, so the work is O(n). Answer 2."}]}
+</script>
+</div>
+
+<h4>Binary search halving</h4>
+<p>Each check discards half of the remaining range: 10 cells take at most 4 checks, 10<sup>9</sup> cells take at most about 30.</p>
+<div class="trace" data-title="Binary search: find 23" data-speed="1800">
+<script type="application/json">
+{"lang":"js","code":["function search(nums, target) {","  let lo = 0, hi = nums.length - 1;","  while (lo <= hi) {","    const mid = lo + Math.floor((hi - lo) / 2);","    if (nums[mid] === target) return mid;","    if (nums[mid] < target) lo = mid + 1;","    else hi = mid - 1;","  }","  return -1;","}"],"steps":[
+{"line":2,"arrays":{"nums":[2,5,8,12,16,23,38,56,72,91]},"ptr":{"nums":{"lo":0,"hi":9}},"vars":{"target":23,"range size":10},"note":"The answer, if it exists, is inside [lo, hi]. Every comparison will throw away half of this range."},
+{"line":6,"ptr":{"nums":{"lo":0,"mid":4,"hi":9}},"hi":{"nums":[4]},"dim":{"nums":[]},"vars":{"mid":4},"note":"nums[4] = 16 &lt; 23. Everything at or left of mid is smaller too (sorted), so discard it: lo = 5."},
+{"line":3,"ptr":{"nums":{"lo":5,"hi":9}},"dim":{"nums":[0,1,2,3,4]},"vars":{"mid":null,"range size":5},"note":"The range shrank to 5 cells. Loop while lo &lt;= hi."},
+{"line":7,"ptr":{"nums":{"lo":5,"mid":7,"hi":9}},"hi":{"nums":[7]},"dim":{"nums":[0,1,2,3,4]},"vars":{"mid":7},"note":"nums[7] = 56 &gt; 23. Everything at or right of mid is bigger, so discard it: hi = 6."},
+{"line":3,"ptr":{"nums":{"lo":5,"hi":6}},"dim":{"nums":[0,1,2,3,4,7,8,9]},"vars":{"mid":null,"range size":2},"note":"The range shrank to 2 cells. Loop while lo &lt;= hi."},
+{"line":5,"ptr":{"nums":{"lo":5,"mid":5,"hi":6}},"ok":{"nums":[5]},"dim":{"nums":[0,1,2,3,4,7,8,9]},"vars":{"mid":5},"note":"nums[5] = 23 is the target. Found after 3 checks instead of up to 10."}]}
+</script>
+</div>
+
+<h4>Monotonic stack pops</h4>
+<p>Next greater element for each index. The stack keeps indices whose values never increase from bottom to top. A bigger value pops everything smaller than itself and becomes their answer.</p>
+<div class="trace" data-title="Monotonic stack: nums = [2,1,2,4,3]" data-speed="1700">
+<script type="application/json">
+{"lang":"js","code":["function nextGreater(nums) {","  const ans = new Array(nums.length).fill(-1);","  const st = [];                  // indices, values decreasing","  for (let i = 0; i < nums.length; i++) {","    while (st.length && nums[st[st.length - 1]] < nums[i]) {","      ans[st.pop()] = nums[i];    // nums[i] is their next greater","    }","    st.push(i);","  }","  return ans;","}"],"steps":[
+{"line":[2,3],"arrays":{"nums":[2,1,2,4,3],"ans":[-1,-1,-1,-1,-1],"stack (bottom→top, indices)":[]},"vars":{},"note":"ans starts as -1 (no greater element). The stack holds indices still waiting for their next greater value."},
+{"line":4,"ptr":{"nums":{"i":0}},"hi":{"nums":[0],"stack (bottom→top, indices)":[]},"vars":{"nums[i]":2},"note":"Look at nums[0] = 2. Compare it with the value at the stack top."},
+{"line":8,"arrays":{"stack (bottom→top, indices)":[0]},"ptr":{"nums":{"i":0}},"hi":{"stack (bottom→top, indices)":[0]},"note":"Push index 0. Stack values from bottom to top: [2], never increasing."},
+{"line":4,"ptr":{"nums":{"i":1}},"hi":{"nums":[1],"stack (bottom→top, indices)":[0]},"vars":{"nums[i]":1},"note":"Look at nums[1] = 1. Compare it with the value at the stack top."},
+{"line":8,"arrays":{"stack (bottom→top, indices)":[0,1]},"ptr":{"nums":{"i":1}},"hi":{"stack (bottom→top, indices)":[1]},"note":"Push index 1. Stack values from bottom to top: [2, 1], never increasing."},
+{"line":4,"ptr":{"nums":{"i":2}},"hi":{"nums":[2],"stack (bottom→top, indices)":[1]},"vars":{"nums[i]":2},"note":"Look at nums[2] = 2. Compare it with the value at the stack top."},
+{"line":6,"arrays":{"ans":[-1,2,-1,-1,-1],"stack (bottom→top, indices)":[0]},"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"ok":{"ans":[1]},"note":"nums[1] = 1 &lt; 2, so 2 is the first bigger value to its right. Pop index 1 and set ans[1] = 2. Each index is popped at most once."},
+{"line":8,"arrays":{"stack (bottom→top, indices)":[0,2]},"ptr":{"nums":{"i":2}},"hi":{"stack (bottom→top, indices)":[1]},"note":"Push index 2. Stack values from bottom to top: [2, 2], never increasing."},
+{"line":4,"ptr":{"nums":{"i":3}},"hi":{"nums":[3],"stack (bottom→top, indices)":[1]},"vars":{"nums[i]":4},"note":"Look at nums[3] = 4. Compare it with the value at the stack top."},
+{"line":6,"arrays":{"ans":[-1,2,4,-1,-1],"stack (bottom→top, indices)":[0]},"ptr":{"nums":{"i":3}},"hi":{"nums":[3]},"ok":{"ans":[2]},"note":"nums[2] = 2 &lt; 4, so 4 is the first bigger value to its right. Pop index 2 and set ans[2] = 4. Each index is popped at most once."},
+{"line":6,"arrays":{"ans":[4,2,4,-1,-1],"stack (bottom→top, indices)":[]},"ptr":{"nums":{"i":3}},"hi":{"nums":[3]},"ok":{"ans":[0]},"note":"nums[0] = 2 &lt; 4, so 4 is the first bigger value to its right. Pop index 0 and set ans[0] = 4. Each index is popped at most once."},
+{"line":8,"arrays":{"stack (bottom→top, indices)":[3]},"ptr":{"nums":{"i":3}},"hi":{"stack (bottom→top, indices)":[0]},"note":"Push index 3. Stack values from bottom to top: [4], never increasing."},
+{"line":4,"ptr":{"nums":{"i":4}},"hi":{"nums":[4],"stack (bottom→top, indices)":[0]},"vars":{"nums[i]":3},"note":"Look at nums[4] = 3. Compare it with the value at the stack top."},
+{"line":8,"arrays":{"stack (bottom→top, indices)":[3,4]},"ptr":{"nums":{"i":4}},"hi":{"stack (bottom→top, indices)":[1]},"note":"Push index 4. Stack values from bottom to top: [4, 3], never increasing."},
+{"line":10,"ok":{"ans":[0,1,2]},"vars":{"nums[i]":null},"note":"Indices left on the stack have no greater element, so they keep -1. Answer [4, 2, 4, -1, -1] in O(n)."}]}
+</script>
+</div>
+
+<h4>BFS levels on a small grid</h4>
+<p>Fewest steps from the top-left to the bottom-right, moving up, down, left or right, avoiding walls. BFS spreads like a ripple: every cell at distance d is reached before any cell at distance d + 1.</p>
+<div class="trace" data-title="BFS: grid 3 × 4, walls marked #" data-speed="1900">
+<script type="application/json">
+{"lang":"js","code":["function shortestPath(grid) {   // 0 = open, 1 = wall","  const R = grid.length, C = grid[0].length;","  const dist = grid.map(row => row.map(() => -1));","  const q = [[0, 0]]; dist[0][0] = 0;","  while (q.length) {","    const [r, c] = q.shift();","    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {","      const nr = r + dr, nc = c + dc;","      if (nr < 0 || nc < 0 || nr >= R || nc >= C) continue;","      if (grid[nr][nc] === 1 || dist[nr][nc] !== -1) continue;","      dist[nr][nc] = dist[r][c] + 1;","      q.push([nr, nc]);","    }","  }","  return dist[R - 1][C - 1];","}"],"steps":[
+{"line":4,"grids":{"dist":[[0,"","#",""],["#","","#",""],["","","",""]]},"ok":{"dist":[[0,0]]},"bad":{"dist":[[0,2],[1,0],[1,2]]},"vars":{"queue":"(0,0)"},"note":"# cells are walls. Start at (0,0) with distance 0. The queue holds cells whose distance is final but whose neighbours are not yet explored."},
+{"line":[6,11,12],"grids":{"dist":[[0,1,"#",""],["#","","#",""],["","","",""]]},"hi":{"dist":[[0,0]]},"ok":{"dist":[[0,1]]},"bad":{"dist":[[0,2],[1,0],[1,2]]},"vars":{"queue":"(0,1)"},"note":"Pop (0,0) at distance 0. New neighbours (0,1) get distance 1: the queue is FIFO, so all distance-0 cells are handled before any distance-1 cell."},
+{"line":[6,11,12],"grids":{"dist":[[0,1,"#",""],["#",2,"#",""],["","","",""]]},"hi":{"dist":[[0,1]]},"ok":{"dist":[[1,1]]},"bad":{"dist":[[0,2],[1,0],[1,2]]},"vars":{"queue":"(1,1)"},"note":"Pop (0,1) at distance 1. New neighbours (1,1) get distance 2: the queue is FIFO, so all distance-1 cells are handled before any distance-2 cell."},
+{"line":[6,11,12],"grids":{"dist":[[0,1,"#",""],["#",2,"#",""],["",3,"",""]]},"hi":{"dist":[[1,1]]},"ok":{"dist":[[2,1]]},"bad":{"dist":[[0,2],[1,0],[1,2]]},"vars":{"queue":"(2,1)"},"note":"Pop (1,1) at distance 2. New neighbours (2,1) get distance 3: the queue is FIFO, so all distance-2 cells are handled before any distance-3 cell."},
+{"line":[6,11,12],"grids":{"dist":[[0,1,"#",""],["#",2,"#",""],[4,3,4,""]]},"hi":{"dist":[[2,1]]},"ok":{"dist":[[2,2],[2,0]]},"bad":{"dist":[[0,2],[1,0],[1,2]]},"vars":{"queue":"(2,2) (2,0)"},"note":"Pop (2,1) at distance 3. New neighbours (2,2), (2,0) get distance 4: the queue is FIFO, so all distance-3 cells are handled before any distance-4 cell."},
+{"line":[6,11,12],"grids":{"dist":[[0,1,"#",""],["#",2,"#",""],[4,3,4,5]]},"hi":{"dist":[[2,2]]},"ok":{"dist":[[2,3]]},"bad":{"dist":[[0,2],[1,0],[1,2]]},"vars":{"queue":"(2,0) (2,3)"},"note":"Pop (2,2) at distance 4. New neighbours (2,3) get distance 5: the queue is FIFO, so all distance-4 cells are handled before any distance-5 cell."},
+{"line":[6,10],"hi":{"dist":[[2,0]]},"ok":{"dist":[]},"bad":{"dist":[[0,2],[1,0],[1,2]]},"vars":{"queue":"(2,3)"},"note":"Pop (2,0) at distance 4. Every neighbour is a wall, outside, or already seen, so nothing new is added."},
+{"line":[6,11,12],"grids":{"dist":[[0,1,"#",""],["#",2,"#",6],[4,3,4,5]]},"hi":{"dist":[[2,3]]},"ok":{"dist":[[1,3]]},"bad":{"dist":[[0,2],[1,0],[1,2]]},"vars":{"queue":"(1,3)"},"note":"Pop (2,3) at distance 5. New neighbours (1,3) get distance 6: the queue is FIFO, so all distance-5 cells are handled before any distance-6 cell."},
+{"line":[6,11,12],"grids":{"dist":[[0,1,"#",7],["#",2,"#",6],[4,3,4,5]]},"hi":{"dist":[[1,3]]},"ok":{"dist":[[0,3]]},"bad":{"dist":[[0,2],[1,0],[1,2]]},"vars":{"queue":"(0,3)"},"note":"Pop (1,3) at distance 6. New neighbours (0,3) get distance 7: the queue is FIFO, so all distance-6 cells are handled before any distance-7 cell."},
+{"line":[6,10],"hi":{"dist":[[0,3]]},"ok":{"dist":[]},"bad":{"dist":[[0,2],[1,0],[1,2]]},"vars":{"queue":"empty"},"note":"Pop (0,3) at distance 7. Every neighbour is a wall, outside, or already seen, so nothing new is added."},
+{"line":15,"ok":{"dist":[[2,3]]},"bad":{"dist":[[0,2],[1,0],[1,2]]},"vars":{"queue":"empty"},"note":"The queue is empty. The bottom-right cell has distance 5: the fewest steps, because BFS reaches every cell first by a shortest path."}]}
+</script>
+</div>
+
+<h4>DP table fill</h4>
+<p>Longest common subsequence of "abcde" and "ace". Each cell is answered from cells that are already final (up, left, diagonal), so filling in row order never needs a value that is not ready yet.</p>
+<div class="trace" data-title="DP: LCS of a = &quot;abcde&quot;, b = &quot;ace&quot;" data-speed="1500">
+<script type="application/json">
+{"lang":"js","code":["function lcs(a, b) {","  const dp = Array.from({ length: a.length + 1 },","    () => new Array(b.length + 1).fill(0));","  for (let i = 1; i <= a.length; i++) {","    for (let j = 1; j <= b.length; j++) {","      if (a[i - 1] === b[j - 1]) dp[i][j] = dp[i - 1][j - 1] + 1;","      else dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);","    }","  }","  return dp[a.length][b.length];","}"],"rowLabels":{"dp":["∅","a","b","c","d","e"]},"colLabels":{"dp":["∅","a","c","e"]},"steps":[
+{"line":[2,3],"arrays":{"a":"abcde","b":"ace"},"grids":{"dp":[[0,0,0,0],[0,null,null,null],[0,null,null,null],[0,null,null,null],[0,null,null,null],[0,null,null,null]]},"note":"dp[i][j] = length of the longest common subsequence of the first i letters of a and the first j letters of b. Row 0 and column 0 are 0: an empty string has nothing in common."},
+{"line":6,"grids":{"dp":[[0,0,0,0],[0,1,null,null],[0,null,null,null],[0,null,null,null],[0,null,null,null],[0,null,null,null]]},"ptr":{"a":{"i":0},"b":{"j":0}},"hi":{"dp":[[1,1]]},"ok":{"dp":[[0,0]]},"note":"a[0] = 'a' matches b[0]. Use this letter: diagonal 0 + 1 = 1."},
+{"line":7,"grids":{"dp":[[0,0,0,0],[0,1,1,null],[0,null,null,null],[0,null,null,null],[0,null,null,null],[0,null,null,null]]},"ptr":{"a":{"i":0},"b":{"j":1}},"hi":{"dp":[[1,2]]},"ok":{"dp":[[0,2],[1,1]]},"note":"'a' ≠ 'c'. Skip one letter: max(up 0, left 1) = 1."},
+{"line":7,"grids":{"dp":[[0,0,0,0],[0,1,1,1],[0,null,null,null],[0,null,null,null],[0,null,null,null],[0,null,null,null]]},"ptr":{"a":{"i":0},"b":{"j":2}},"hi":{"dp":[[1,3]]},"ok":{"dp":[[0,3],[1,2]]},"note":"'a' ≠ 'e'. Skip one letter: max(up 0, left 1) = 1."},
+{"line":7,"grids":{"dp":[[0,0,0,0],[0,1,1,1],[0,1,null,null],[0,null,null,null],[0,null,null,null],[0,null,null,null]]},"ptr":{"a":{"i":1},"b":{"j":0}},"hi":{"dp":[[2,1]]},"ok":{"dp":[[1,1],[2,0]]},"note":"'b' ≠ 'a'. Skip one letter: max(up 1, left 0) = 1."},
+{"line":7,"grids":{"dp":[[0,0,0,0],[0,1,1,1],[0,1,1,null],[0,null,null,null],[0,null,null,null],[0,null,null,null]]},"ptr":{"a":{"i":1},"b":{"j":1}},"hi":{"dp":[[2,2]]},"ok":{"dp":[[1,2],[2,1]]},"note":"'b' ≠ 'c'. Skip one letter: max(up 1, left 1) = 1."},
+{"line":7,"grids":{"dp":[[0,0,0,0],[0,1,1,1],[0,1,1,1],[0,null,null,null],[0,null,null,null],[0,null,null,null]]},"ptr":{"a":{"i":1},"b":{"j":2}},"hi":{"dp":[[2,3]]},"ok":{"dp":[[1,3],[2,2]]},"note":"'b' ≠ 'e'. Skip one letter: max(up 1, left 1) = 1."},
+{"line":7,"grids":{"dp":[[0,0,0,0],[0,1,1,1],[0,1,1,1],[0,1,null,null],[0,null,null,null],[0,null,null,null]]},"ptr":{"a":{"i":2},"b":{"j":0}},"hi":{"dp":[[3,1]]},"ok":{"dp":[[2,1],[3,0]]},"note":"'c' ≠ 'a'. Skip one letter: max(up 1, left 0) = 1."},
+{"line":6,"grids":{"dp":[[0,0,0,0],[0,1,1,1],[0,1,1,1],[0,1,2,null],[0,null,null,null],[0,null,null,null]]},"ptr":{"a":{"i":2},"b":{"j":1}},"hi":{"dp":[[3,2]]},"ok":{"dp":[[2,1]]},"note":"a[2] = 'c' matches b[1]. Use this letter: diagonal 1 + 1 = 2."},
+{"line":7,"grids":{"dp":[[0,0,0,0],[0,1,1,1],[0,1,1,1],[0,1,2,2],[0,null,null,null],[0,null,null,null]]},"ptr":{"a":{"i":2},"b":{"j":2}},"hi":{"dp":[[3,3]]},"ok":{"dp":[[2,3],[3,2]]},"note":"'c' ≠ 'e'. Skip one letter: max(up 1, left 2) = 2."},
+{"line":7,"grids":{"dp":[[0,0,0,0],[0,1,1,1],[0,1,1,1],[0,1,2,2],[0,1,null,null],[0,null,null,null]]},"ptr":{"a":{"i":3},"b":{"j":0}},"hi":{"dp":[[4,1]]},"ok":{"dp":[[3,1],[4,0]]},"note":"'d' ≠ 'a'. Skip one letter: max(up 1, left 0) = 1."},
+{"line":7,"grids":{"dp":[[0,0,0,0],[0,1,1,1],[0,1,1,1],[0,1,2,2],[0,1,2,null],[0,null,null,null]]},"ptr":{"a":{"i":3},"b":{"j":1}},"hi":{"dp":[[4,2]]},"ok":{"dp":[[3,2],[4,1]]},"note":"'d' ≠ 'c'. Skip one letter: max(up 2, left 1) = 2."},
+{"line":7,"grids":{"dp":[[0,0,0,0],[0,1,1,1],[0,1,1,1],[0,1,2,2],[0,1,2,2],[0,null,null,null]]},"ptr":{"a":{"i":3},"b":{"j":2}},"hi":{"dp":[[4,3]]},"ok":{"dp":[[3,3],[4,2]]},"note":"'d' ≠ 'e'. Skip one letter: max(up 2, left 2) = 2."},
+{"line":7,"grids":{"dp":[[0,0,0,0],[0,1,1,1],[0,1,1,1],[0,1,2,2],[0,1,2,2],[0,1,null,null]]},"ptr":{"a":{"i":4},"b":{"j":0}},"hi":{"dp":[[5,1]]},"ok":{"dp":[[4,1],[5,0]]},"note":"'e' ≠ 'a'. Skip one letter: max(up 1, left 0) = 1."},
+{"line":7,"grids":{"dp":[[0,0,0,0],[0,1,1,1],[0,1,1,1],[0,1,2,2],[0,1,2,2],[0,1,2,null]]},"ptr":{"a":{"i":4},"b":{"j":1}},"hi":{"dp":[[5,2]]},"ok":{"dp":[[4,2],[5,1]]},"note":"'e' ≠ 'c'. Skip one letter: max(up 2, left 1) = 2."},
+{"line":6,"grids":{"dp":[[0,0,0,0],[0,1,1,1],[0,1,1,1],[0,1,2,2],[0,1,2,2],[0,1,2,3]]},"ptr":{"a":{"i":4},"b":{"j":2}},"hi":{"dp":[[5,3]]},"ok":{"dp":[[4,2]]},"note":"a[4] = 'e' matches b[2]. Use this letter: diagonal 2 + 1 = 3."},
+{"line":10,"ok":{"dp":[[5,3]]},"note":"Every cell needed only cells above and to the left, so filling row by row works. Answer dp[5][3] = 3 (\"ace\")."}]}
+</script>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>Two patterns seem to fit. How do you choose?</summary>
+  <p>Compare them on three things: does each one's precondition hold (a sliding window needs "growing never makes it better again", binary search needs a monotonic condition), what complexity each gives, and which is simpler to code correctly. Underneath, many problems allow several correct approaches, and the interviewer mostly wants you to justify the choice. Say both, pick one with a reason.</p>
+  <details class="cross">
+    <summary>Give an example where the sliding window looks right but fails.</summary>
+    <p>"Subarray sum equals k" with negative numbers. Adding a negative value makes the sum smaller, so "shrink when the sum is too big" is no longer safe: a window you skipped might become valid later. Use prefix sums with a hash map of prefix counts instead.</p>
+  </details>
+  <details class="cross">
+    <summary>And one where sorting first ruins the problem?</summary>
+    <p>Two Sum asks for the original indices. Sorting loses them (unless you sort index pairs), and costs O(n log n) when a hash map gives O(n).</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>You do not recognise any pattern. What do you do in the interview?</summary>
+  <p>Start with the brute force out loud and state its complexity. Then look at what work the brute force repeats: repeated sums suggest prefix sums, repeated "is x present" suggests a hash set, repeated subproblems suggest memoisation (DP), repeated scanning for the next bigger value suggests a monotonic stack. Removing repeated work from a brute force is how most optimal solutions are found.</p>
+  <details class="cross">
+    <summary>What if even the brute force is unclear?</summary>
+    <p>Solve two or three tiny inputs by hand (n = 1, 2, 3) and write down what you did. The steps you take by hand are usually the algorithm. Ask clarifying questions about edge cases at the same time.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Constraints first; they cut the pattern list in half.</li>
+  <li>All options → backtracking. Count/min/max with repeated choices → DP.</li>
+  <li>Grid or dependencies → graph (BFS shortest, DFS regions, topo order, union-find groups).</li>
+  <li>Sorted or "minimum x such that" → binary search. Contiguous + condition → window or prefix sums.</li>
+  <li>Next greater/smaller → monotonic stack. Top k → heap. Intervals → sort by start.</li>
+  <li>"Subarray/substring" = contiguous; "subsequence" = skips allowed, order kept.</li>
+  <li>No pattern? Write brute force, find the repeated work, remove it.</li>
+</ul></div>
+
+<h2>A 12-week practice schedule</h2>
+
+<p>This plan assumes about 1.5 to 2 hours on weekdays and a longer session at the weekend. Each week: learn the pattern from the page (template and dry runs), solve its problems in order, and on the weekend re-solve the ones you got wrong. If you have only 30 days, use the compressed column: roughly one page every 2 to 3 days, solving only the easy problems and the first half of the mediums.</p>
+
+<table>
+  <tr><th>Week</th><th>Pages</th><th>Goal for the week</th><th>30-day version</th></tr>
+  <tr><td>1</td><td><a href="00-start-here.html">Start here</a>, <a href="01-arrays-hashing-prefix.html">Arrays, Hashing &amp; Prefix Sums</a></td><td>Editor fluency, warm-ups, hash map and prefix sum templates from memory.</td><td>Days 1 to 3</td></tr>
+  <tr><td>2</td><td><a href="02-two-pointers.html">Two Pointers</a>, <a href="03-sliding-window.html">Sliding Window</a></td><td>Tell converging pointers, reader/writer pointers and windows apart.</td><td>Days 4 to 7</td></tr>
+  <tr><td>3</td><td><a href="04-binary-search.html">Binary Search</a></td><td>Write a bug-free binary search; binary search on the answer.</td><td>Days 8 to 9</td></tr>
+  <tr><td>4</td><td><a href="05-stack-monotonic.html">Stack, Queue &amp; Monotonic Stack</a></td><td>Bracket problems and next-greater problems in O(n).</td><td>Days 10 to 11</td></tr>
+  <tr><td>5</td><td><a href="06-linked-list.html">Linked List</a> + review weeks 1 to 4</td><td>Pointer rewiring without losing nodes; first mixed review.</td><td>Days 12 to 13</td></tr>
+  <tr><td>6</td><td><a href="07-trees-bst.html">Trees &amp; BST</a></td><td>Recursive DFS that returns values; BFS by level.</td><td>Days 14 to 16</td></tr>
+  <tr><td>7</td><td><a href="08-heap-intervals-greedy.html">Heap, Intervals &amp; Greedy</a></td><td>Top-k with a heap; merging and scheduling intervals.</td><td>Days 17 to 18</td></tr>
+  <tr><td>8</td><td><a href="09-graphs.html">Graphs</a></td><td>Grid BFS/DFS, topological sort, union-find.</td><td>Days 19 to 21</td></tr>
+  <tr><td>9</td><td><a href="10-backtracking.html">Recursion &amp; Backtracking</a></td><td>Subsets, permutations, combinations with one template.</td><td>Days 22 to 23</td></tr>
+  <tr><td>10</td><td><a href="11-dynamic-programming.html">Dynamic Programming</a> (1D, knapsack)</td><td>State, recurrence, base case, order. Memoisation to table.</td><td>Days 24 to 26</td></tr>
+  <tr><td>11</td><td><a href="11-dynamic-programming.html">Dynamic Programming</a> (2D), <a href="12-trie-bits-design.html">Tries, Bits, Math &amp; Design</a></td><td>2D tables (LCS, edit distance); trie and LRU cache.</td><td>Days 27 to 28</td></tr>
+  <tr><td>12</td><td>All pages: recognition drills and revision sheets</td><td>Timed mixed sets (2 problems in 45 minutes), mock interviews, re-solve every problem marked wrong.</td><td>Days 29 to 30</td></tr>
+</table>
+
+<h3>One day, step by step</h3>
+<ol class="steps">
+  <li><b>10 minutes, review:</b> re-solve one problem from 3 days ago and one from 7 days ago (see the next section), without looking.</li>
+  <li><b>20 minutes, learn:</b> read the next part of the current page (recognition section, template, a dry run).</li>
+  <li><b>60 minutes, solve:</b> 2 or 3 new problems with the solve loop. Use the timer.</li>
+  <li><b>10 minutes, log:</b> one line per problem in a notebook or spreadsheet: date, problem, pattern, result (solved / hints / solution), the one idea that unlocked it.</li>
+</ol>
+
+<div class="key"><p>Consistency beats volume. Two problems a day for 12 weeks (about 170 problems, with re-solves) beats 40 problems in one weekend and then nothing.</p></div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>12 weeks: one pattern family per week, with review weeks built in.</li>
+  <li>30-day version: a page every 2 to 3 days, easies and first mediums.</li>
+  <li>Daily: review old problems, learn, solve new ones, log.</li>
+  <li>Week 12: timed mixed sets and mock interviews.</li>
+</ul></div>
+
+<h2>How to practise so it sticks</h2>
+
+<p>Most people forget a solution within a week of reading it. The research on memory (the "testing effect" and "spacing effect") gives a simple fix: recall it yourself, several times, with growing gaps.</p>
+
+<div class="flow" data-title="Spaced re-solving of one problem">
+  <div class="step">Day 0<p>Solve it (or learn it from the solution). Log it.</p></div>
+  <div class="step">Day 3<p>Re-solve from a blank editor, no hints. If you fail, it goes back to day 0.</p></div>
+  <div class="step">Day 7<p>Re-solve again, timed. Explain the idea out loud in 30 seconds.</p></div>
+  <div class="step">Day 21+<p>Only the pattern recognition: read the statement, say the approach, move on.</p></div>
+</div>
+
+<ul>
+  <li><b>Spaced repetition:</b> the gaps (3 days, then 7, then about 3 weeks) make you recall just before you forget, which strengthens the memory most. Use your log to pick what to re-solve each day.</li>
+  <li><b>Re-solve, do not re-read:</b> re-reading a solution feels like learning but is not. Only a blank editor tells you the truth.</li>
+  <li><b>Time yourself:</b> an interview gives about 20 to 25 minutes per medium problem, including talking. Note your times: an easy in under 15 minutes and a medium in under 30 is a good target by week 12.</li>
+  <li><b>Talk aloud:</b> say your plan before coding, as if an interviewer were listening. It feels odd at first, but silence is the most common interview weakness, and talking exposes holes in your reasoning.</li>
+  <li><b>Hide the pattern tag:</b> in later weeks, cover the pattern tag on the title line and decide the pattern yourself first.</li>
+  <li><b>Mix topics:</b> from week 5, do one old-pattern problem a day. Interviews do not tell you which chapter the problem comes from.</li>
+</ul>
+
+<div class="trap"><p>"I have solved 500 problems, so I am ready." Count is not the measure. The measure is: given an unseen medium, can you name the pattern in 5 minutes and code it in 20 while talking? 150 problems re-solved properly beat 500 seen once.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>Should I memorise solutions?</summary>
+  <p>Memorise <b>templates</b> (binary search, sliding window, BFS, backtracking, the heap class), not individual solutions. A template is a short reusable skeleton; once it is automatic, your thinking goes to the part that is special in each problem. Memorised solutions break the moment the interviewer changes one detail.</p>
+  <details class="cross">
+    <summary>How do I know a template is memorised well enough?</summary>
+    <p>You can write it correctly from a blank editor in under 3 minutes and explain every line, including boundary choices like <code>lo &lt;= hi</code> vs <code>lo &lt; hi</code>.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Re-solve after 3 days and 7 days; recall, do not re-read.</li>
+  <li>Target by week 12: easy under 15 minutes, medium under 30.</li>
+  <li>Always talk aloud: plan, brute force, better idea, complexity.</li>
+  <li>Memorise templates, not solutions. Mix old topics from week 5.</li>
+</ul></div>
+
+<h2>Warm-up problems</h2>
+
+<p>Four short problems to learn the editor, the test runner and the solution format. Each one also introduces a pattern you will use all the time: a running total (prefix sums), a seen-set (hashing), a frequency count, and two pointers swapping in place. Solve each in both languages if you can: it is the fastest way to learn the other language's syntax.</p>
+
+<div class="problem" data-id="warmup-running-sum-of-1d-array" data-level="easy" data-pattern="Prefix sum (running total)"
+     data-sig="vector&lt;int&gt; runningSum(vector&lt;int&gt;&amp; nums)">
+<h3>Running Sum of 1d Array <small class="dim">(LeetCode 1480)</small></h3>
+<p>You get an array <code>nums</code>. Return an array of the same length where position <code>i</code> holds the sum of <code>nums[0]</code> through <code>nums[i]</code>, both included. Values can be negative. The length is at most 1,000 and each value is between −10<sup>6</sup> and 10<sup>6</sup>, so the sums fit in a 32-bit <code>int</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [[1,2,3,4]], "out": [1,3,6,10], "why": "1, then 1+2, then 1+2+3, then 1+2+3+4."},
+ {"in": [[3,1,2,10,1]], "out": [3,4,6,16,17]},
+ {"in": [[1,1,1,1,1]], "out": [1,2,3,4,5]},
+ {"in": [[5]], "out": [5]},
+ {"in": [[-1,2,-3,4]], "out": [-1,1,-2,2]},
+ {"in": [[0,0,0]], "out": [0,0,0]},
+ {"in": [[1000000,1000000,-500000]], "out": [1000000,2000000,1500000]},
+ {"in": [[]], "out": []}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function runningSum(nums) {
+  for (let i = 1; i < nums.length; i++) {
+    nums[i] += nums[i - 1];
+  }
+  return nums;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> runningSum(vector<int>& nums) {
+        for (int i = 1; i < (int)nums.size(); i++) {
+            nums[i] += nums[i - 1];
+        }
+        return nums;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The running sum at index <code>i</code> is the running sum at index <code>i - 1</code> plus one more number.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>You can store the running sums in the input array itself, left to right: <code>nums[i] += nums[i - 1]</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Each answer reuses the previous answer. Once you know the sum of the first three numbers, the sum of the first four is that plus the fourth number. This "carry the total forward" idea is called a <b>prefix sum</b>, and it is the base of many range-sum problems (page 1).</p>
+  <h4>Brute force first</h4><p>For every index <code>i</code>, loop from 0 to <code>i</code> and add. That is 1 + 2 + … + n additions, about n<sup>2</sup>/2, so O(n<sup>2</sup>) time. It works for n = 1,000 but wastes work: it re-adds the same prefix again and again.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Leave <code>nums[0]</code> as it is: the sum of one element is itself.</li>
+    <li>For <code>i</code> from 1 to n − 1: <code>nums[i] = nums[i] + nums[i - 1]</code>. Now <code>nums[i - 1]</code> already holds the full prefix sum, so one addition is enough.</li>
+    <li>Return <code>nums</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: nums = [1,2,3,4]" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function runningSum(nums) {","  for (let i = 1; i < nums.length; i++) {","    nums[i] += nums[i - 1];","  }","  return nums;","}"],"steps":[
+{"line":1,"arrays":{"nums":[1,2,3,4]},"ok":{"nums":[0]},"note":"nums[0] is already its own running sum, so the loop starts at i = 1. We overwrite nums in place."},
+{"line":3,"arrays":{"nums":[1,3,3,4]},"ptr":{"nums":{"i":1}},"hi":{"nums":[0]},"ok":{"nums":[0,1]},"vars":{"i":1},"note":"nums[0] already holds the sum of everything before index 1, so nums[1] = 2 + 1 = 3. One addition, not a new loop."},
+{"line":3,"arrays":{"nums":[1,3,6,4]},"ptr":{"nums":{"i":2}},"hi":{"nums":[1]},"ok":{"nums":[0,1,2]},"vars":{"i":2},"note":"nums[1] already holds the sum of everything before index 2, so nums[2] = 3 + 3 = 6. One addition, not a new loop."},
+{"line":3,"arrays":{"nums":[1,3,6,10]},"ptr":{"nums":{"i":3}},"hi":{"nums":[2]},"ok":{"nums":[0,1,2,3]},"vars":{"i":3},"note":"nums[2] already holds the sum of everything before index 3, so nums[3] = 4 + 6 = 10. One addition, not a new loop."},
+{"line":5,"ok":{"nums":[0,1,2,3]},"vars":{"i":null},"note":"Return [1, 3, 6, 10]. Each element was touched once: O(n) time."}]}
+</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): one pass with one addition per element. Extra space O(1): we write into the input. (If you must not modify the input, allocate a new array: O(n) space.)</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Empty array: the loop does not run; return the empty array.</li>
+    <li>One element: returned unchanged.</li>
+    <li>Larger values (say up to 10<sup>9</sup> with n = 10<sup>5</sup>): sums reach 10<sup>14</sup>, so C++ needs <code>vector&lt;long long&gt;</code>.</li>
+    <li>Follow-up: "Given many queries sum(i, j), answer each in O(1)." Build the prefix array once; then sum(i, j) = <code>prefix[j] - prefix[i - 1]</code> (or <code>prefix[j]</code> when i = 0).</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="warmup-contains-duplicate" data-level="easy" data-pattern="Hash set: seen before"
+     data-sig="bool containsDuplicate(vector&lt;int&gt;&amp; nums)">
+<h3>Contains Duplicate <small class="dim">(LeetCode 217)</small></h3>
+<p>You get an integer array <code>nums</code>. Return <code>true</code> if some value appears at least twice, and <code>false</code> if every value is different. The array can have up to 10<sup>5</sup> elements, and values can be any 32-bit integer, including negatives.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [[1,2,3,1]], "out": true, "why": "1 appears at index 0 and index 3."},
+ {"in": [[1,2,3,4]], "out": false},
+ {"in": [[1,1,1,3,3,4,3,2,4,2]], "out": true},
+ {"in": [[]], "out": false},
+ {"in": [[7]], "out": false},
+ {"in": [[-1,-1]], "out": true},
+ {"in": [[1000000000,-1000000000]], "out": false},
+ {"in": [[5,4,3,2,1,5]], "out": true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function containsDuplicate(nums) {
+  const seen = new Set();
+  for (const x of nums) {
+    if (seen.has(x)) return true;
+    seen.add(x);
+  }
+  return false;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool containsDuplicate(vector<int>& nums) {
+        unordered_set<int> seen;
+        for (int x : nums) {
+            if (seen.count(x)) return true;
+            seen.insert(x);
+        }
+        return false;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Checking every pair is O(n<sup>2</sup>), too slow for 10<sup>5</sup> elements. What structure answers "have I seen this value?" in O(1)?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Walk the array once with a hash set. Before adding a value, check if it is already there.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>A duplicate means "the current value was seen before". Keep every value you have passed in a hash set; the first time a value is already in the set, you have found a duplicate. This "seen set" replaces an inner loop with an O(1) lookup, which is the core idea of the hashing pattern.</p>
+  <h4>Brute force first</h4><p>Compare every pair <code>i &lt; j</code>: O(n<sup>2</sup>) time, O(1) space. For n = 10<sup>5</sup> that is about 5 × 10<sup>9</sup> comparisons, far over budget.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Create an empty hash set <code>seen</code>.</li>
+    <li>For each value <code>x</code>: if <code>x</code> is in <code>seen</code>, return <code>true</code>.</li>
+    <li>Otherwise add <code>x</code> to <code>seen</code>.</li>
+    <li>After the loop, no value repeated: return <code>false</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: nums = [1,2,3,1]" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function containsDuplicate(nums) {","  const seen = new Set();","  for (const x of nums) {","    if (seen.has(x)) return true;","    seen.add(x);","  }","  return false;","}"],"steps":[
+{"line":2,"arrays":{"nums":[1,2,3,1]},"vars":{"seen":"{}"},"note":"A Set answers \"have I seen x before?\" in O(1) on average."},
+{"line":[4,5],"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"seen":"{1}"},"note":"1 is not in seen, so it is the first time we meet it. Add it."},
+{"line":[4,5],"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"seen":"{1, 2}"},"note":"2 is not in seen, so it is the first time we meet it. Add it."},
+{"line":[4,5],"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"seen":"{1, 2, 3}"},"note":"3 is not in seen, so it is the first time we meet it. Add it."},
+{"line":4,"ptr":{"nums":{"i":3}},"bad":{"nums":[0,3]},"note":"1 is already in seen (from index 0). Return true immediately: no need to scan the rest."}]}
+</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n) on average: each set lookup and insert is O(1) on average. Space O(n): in the worst case (no duplicates) the set holds every value.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Empty array or one element: no pair exists, return <code>false</code>.</li>
+    <li>Negative numbers and extreme values: a hash set handles any integer.</li>
+    <li>Follow-up: "Use O(1) extra space." Sort the array in place (O(n log n)) and check neighbours: duplicates become adjacent. This changes the input, so ask first.</li>
+    <li>Follow-up: "Duplicates within distance k" (LeetCode 219): keep only the last k values in the set, a sliding window of a set.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="warmup-valid-anagram" data-level="easy" data-pattern="Frequency count"
+     data-sig="bool isAnagram(string s, string t)">
+<h3>Valid Anagram <small class="dim">(LeetCode 242)</small></h3>
+<p>You get two strings <code>s</code> and <code>t</code> made only of lowercase English letters. Return <code>true</code> if <code>t</code> uses exactly the same letters as <code>s</code>, each the same number of times, in any order (an anagram). Otherwise return <code>false</code>. Lengths are up to 5 × 10<sup>4</sup> and may be 0.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": ["anagram", "nagaram"], "out": true, "why": "Both have a×3, n×1, g×1, r×1, m×1."},
+ {"in": ["rat", "car"], "out": false},
+ {"in": ["a", "a"], "out": true},
+ {"in": ["ab", "a"], "out": false},
+ {"in": ["", ""], "out": true},
+ {"in": ["aacc", "ccac"], "out": false},
+ {"in": ["listen", "silent"], "out": true},
+ {"in": ["abc", "abd"], "out": false}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function isAnagram(s, t) {
+  if (s.length !== t.length) return false;
+  const count = new Array(26).fill(0);
+  for (let i = 0; i < s.length; i++) {
+    count[s.charCodeAt(i) - 97]++;
+    count[t.charCodeAt(i) - 97]--;
+  }
+  return count.every(c => c === 0);
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool isAnagram(string s, string t) {
+        if (s.size() != t.size()) return false;
+        int count[26] = {0};
+        for (size_t i = 0; i < s.size(); i++) {
+            count[s[i] - 'a']++;
+            count[t[i] - 'a']--;
+        }
+        for (int c : count) if (c != 0) return false;
+        return true;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Order does not matter, only how many times each letter appears. If the lengths differ, the answer is immediately false.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Use an array of 26 counters. Add 1 for each letter of <code>s</code>, subtract 1 for each letter of <code>t</code>. What must every counter be at the end?</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Two strings are anagrams exactly when their letter counts are equal. With only 26 possible letters, an array indexed by <code>letter - 'a'</code> is a tiny, fast hash map. Counting up for one string and down for the other means "equal" becomes "all zero".</p>
+  <h4>Brute force first</h4><p>Sort both strings and compare: O(n log n) time. It is correct and short (and a fine first answer), but counting is O(n). A worse brute force, removing each letter of <code>s</code> from <code>t</code> by searching, is O(n<sup>2</sup>).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>If the lengths differ, return <code>false</code>.</li>
+    <li>Make 26 counters set to 0.</li>
+    <li>For each position <code>i</code>: increase the counter of <code>s[i]</code>, decrease the counter of <code>t[i]</code>.</li>
+    <li>Return <code>true</code> only if every counter is 0.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: s = &quot;anagram&quot;, t = &quot;nagaram&quot;" data-speed="1500">
+<script type="application/json">
+{"lang":"js","code":["function isAnagram(s, t) {","  if (s.length !== t.length) return false;","  const count = new Array(26).fill(0);","  for (let i = 0; i < s.length; i++) {","    count[s.charCodeAt(i) - 97]++;","    count[t.charCodeAt(i) - 97]--;","  }","  return count.every(c => c === 0);","}"],"steps":[
+{"line":[2,3],"arrays":{"s":"anagram","t":"nagaram"},"vars":{"count (non-zero)":"all zero"},"note":"Same length (7), so continue. count[k] = (times letter k appears in s) minus (times in t)."},
+{"line":[5,6],"ptr":{"s":{"i":0},"t":{"i":0}},"hi":{"s":[0],"t":[0]},"vars":{"count (non-zero)":"a:1 n:-1"},"note":"+1 for 'a' from s, -1 for 'n' from t."},
+{"line":[5,6],"ptr":{"s":{"i":1},"t":{"i":1}},"hi":{"s":[1],"t":[1]},"vars":{"count (non-zero)":"all zero"},"note":"+1 for 'n' from s, -1 for 'a' from t."},
+{"line":[5,6],"ptr":{"s":{"i":2},"t":{"i":2}},"hi":{"s":[2],"t":[2]},"vars":{"count (non-zero)":"a:1 g:-1"},"note":"+1 for 'a' from s, -1 for 'g' from t."},
+{"line":[5,6],"ptr":{"s":{"i":3},"t":{"i":3}},"hi":{"s":[3],"t":[3]},"vars":{"count (non-zero)":"all zero"},"note":"+1 for 'g' from s, -1 for 'a' from t."},
+{"line":[5,6],"ptr":{"s":{"i":4},"t":{"i":4}},"hi":{"s":[4],"t":[4]},"vars":{"count (non-zero)":"all zero"},"note":"+1 for 'r' from s, -1 for 'r' from t. Same letter, so they cancel."},
+{"line":[5,6],"ptr":{"s":{"i":5},"t":{"i":5}},"hi":{"s":[5],"t":[5]},"vars":{"count (non-zero)":"all zero"},"note":"+1 for 'a' from s, -1 for 'a' from t. Same letter, so they cancel."},
+{"line":[5,6],"ptr":{"s":{"i":6},"t":{"i":6}},"hi":{"s":[6],"t":[6]},"vars":{"count (non-zero)":"all zero"},"note":"+1 for 'm' from s, -1 for 'm' from t. Same letter, so they cancel."},
+{"line":8,"vars":{"count (non-zero)":"all zero"},"note":"Every count is back to zero: both strings use exactly the same letters the same number of times. Return true."}]}
+</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): one pass plus a check of 26 counters. Space O(1): the counter array has a fixed size of 26, whatever n is.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Both empty: lengths match, all counters 0, return <code>true</code>.</li>
+    <li>Same letters, different counts (<code>"aacc"</code> vs <code>"ccac"</code>): a counter ends at non-zero, so <code>false</code>.</li>
+    <li>Different lengths: return early, which also prevents reading past the end of the shorter string.</li>
+    <li>Follow-up: "What if the strings contain any Unicode characters?" Use a hash map (<code>Map</code> / <code>unordered_map</code>) from character to count instead of a 26-array. In JavaScript, iterate with <code>for (const ch of s)</code> so characters outside the basic plane (like emoji) are not split into two halves.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="warmup-reverse-string" data-level="easy" data-pattern="Two pointers: swap from both ends"
+     data-sig="void reverseString(vector&lt;char&gt;&amp; s)">
+<h3>Reverse String <small class="dim">(LeetCode 344)</small></h3>
+<p>You get an array of characters <code>s</code>. Reverse it <b>in place</b>: change the given array directly, using only O(1) extra memory, and return nothing. The array may be empty and can hold up to 10<sup>5</sup> characters.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [["h","e","l","l","o"]], "out": ["o","l","l","e","h"], "why": "The function returns nothing; the array itself is checked after the call."},
+ {"in": [["H","a","n","n","a","h"]], "out": ["h","a","n","n","a","H"]},
+ {"in": [["a"]], "out": ["a"]},
+ {"in": [["a","b"]], "out": ["b","a"]},
+ {"in": [[]], "out": []},
+ {"in": [["1","2","3"]], "out": ["3","2","1"]},
+ {"in": [["x","y","z","w"]], "out": ["w","z","y","x"]},
+ {"in": [["a","a","b","a"]], "out": ["a","b","a","a"]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function reverseString(s) {
+  let l = 0, r = s.length - 1;
+  while (l < r) {
+    [s[l], s[r]] = [s[r], s[l]];
+    l++; r--;
+  }
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    void reverseString(vector<char>& s) {
+        int l = 0, r = (int)s.size() - 1;
+        while (l < r) {
+            swap(s[l], s[r]);
+            l++; r--;
+        }
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The first character must end up last, and the last must end up first. What about the second and the second-last?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Put one pointer at each end, swap, and move both pointers inward until they meet.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Reversing pairs up position <code>i</code> with position <code>n - 1 - i</code>. Swapping each pair once, from the outside in, puts every character in its final place without any extra array. This is the simplest form of <b>two pointers converging</b> (page 2).</p>
+  <h4>Brute force first</h4><p>Copy the array backwards into a new array, then copy it back: O(n) time but O(n) extra space, which breaks the in-place rule. In JavaScript, <code>s.reverse()</code> is allowed in real code, but interviewers want to see the pointer logic.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Set <code>l = 0</code>, <code>r = n - 1</code>.</li>
+    <li>While <code>l &lt; r</code>: swap <code>s[l]</code> and <code>s[r]</code>, then <code>l++</code> and <code>r--</code>.</li>
+    <li>Stop when they meet (odd length: the middle stays) or cross (even length).</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: s = [h,e,l,l,o]" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function reverseString(s) {","  let l = 0, r = s.length - 1;","  while (l < r) {","    [s[l], s[r]] = [s[r], s[l]];","    l++; r--;","  }","}"],"steps":[
+{"line":2,"arrays":{"s":["h","e","l","l","o"]},"ptr":{"s":{"l":0,"r":4}},"note":"Two pointers from both ends. The function returns nothing: it changes the array it was given (in place, O(1) extra space)."},
+{"line":4,"arrays":{"s":["o","e","l","l","h"]},"ptr":{"s":{"l":0,"r":4}},"ok":{"s":[0,4]},"note":"Swap s[0] and s[4]. Both cells are now in their final place."},
+{"line":5,"ptr":{"s":{"l":1,"r":3}},"ok":{"s":[0,4]},"note":"Move both pointers inward and repeat."},
+{"line":4,"arrays":{"s":["o","l","l","e","h"]},"ptr":{"s":{"l":1,"r":3}},"ok":{"s":[0,4,1,3]},"note":"Swap s[1] and s[3]. Both cells are now in their final place."},
+{"line":5,"ptr":{"s":{"l":2,"r":2}},"ok":{"s":[0,4,1,3]},"note":"l = r = 2: the middle character stays where it is. Stop."},
+{"line":7,"ok":{"s":[0,1,2,3,4]},"note":"Done. The caller's array is now [o, l, l, e, h]. Only floor(n/2) swaps were needed."}]}
+</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): n/2 swaps. Extra space O(1): two integer pointers.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Empty array: in C++, <code>s.size() - 1</code> on an empty vector is a huge unsigned number. Casting to <code>int</code> first gives −1, so the loop never runs.</li>
+    <li>One character: <code>l = r = 0</code>, the loop does not run.</li>
+    <li>Using <code>l &lt;= r</code> also works (it swaps the middle with itself), but <code>l &lt; r</code> states the intent.</li>
+    <li>Follow-up: "Reverse only the vowels" (LeetCode 345): same two pointers, but each pointer skips non-vowels before swapping.</li>
+  </ul>
+</details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Running sum: <code>nums[i] += nums[i - 1]</code>, O(n), the start of prefix sums.</li>
+  <li>Contains duplicate: hash set "seen before?", O(n) time, O(n) space; sort for O(1) space.</li>
+  <li>Valid anagram: 26 counters, +1 for s and −1 for t, all zero at the end.</li>
+  <li>Reverse string: swap from both ends, <code>l &lt; r</code>, O(1) space.</li>
+  <li>In C++, cast <code>size()</code> to <code>int</code> before subtracting 1.</li>
+</ul></div>
+
+<h2>Pattern recognition drill</h2>
+
+<p>Read each short problem and pick the pattern before you look at the answer. Aim to decide in under a minute each. The answers link the signal words to the pattern map.</p>
+
+<div class="quiz">
+  <p>1. Given an array of positive integers and a number k, find the length of the longest contiguous subarray whose sum is at most k.</p>
+  <ul><li>Binary search on index</li><li data-correct>Variable-size sliding window</li><li>Backtracking</li><li>Monotonic stack</li></ul>
+  <p class="why">"Contiguous subarray" plus "longest such that" with all positive values: growing the window only increases the sum, so shrink from the left when it gets too big. O(n).</p>
+</div>
+
+<div class="quiz">
+  <p>2. Given a list of course prerequisites as pairs [a, b] ("take b before a"), decide whether all courses can be finished.</p>
+  <ul><li>Heap</li><li>Two pointers</li><li data-correct>Topological sort / cycle detection on a graph</li><li>Prefix sums</li></ul>
+  <p class="why">"Prerequisites" means directed edges. All courses can be finished exactly when the graph has no cycle, which Kahn's algorithm (topological sort) detects.</p>
+</div>
+
+<div class="quiz">
+  <p>3. For each day's temperature, find how many days you must wait for a warmer day.</p>
+  <ul><li data-correct>Monotonic stack</li><li>Sliding window</li><li>Dynamic programming</li><li>Union-find</li></ul>
+  <p class="why">"Next warmer day" is "next greater element". Keep a stack of days still waiting; a warmer day pops them. O(n).</p>
+</div>
+
+<div class="quiz">
+  <p>4. Return all possible ways to split a string into pieces that are each palindromes.</p>
+  <ul><li>Greedy</li><li>Binary search</li><li data-correct>Backtracking</li><li>Hash set</li></ul>
+  <p class="why">"Return all possible ways" means listing every option: choose a palindromic prefix, recurse on the rest, undo. Output size can be exponential, so no polynomial pattern can list it faster.</p>
+</div>
+
+<div class="quiz">
+  <p>5. A painter must paint n boards with given lengths using k painters, each painting a contiguous block. Minimise the largest time any painter spends. (n ≤ 10<sup>5</sup>, lengths up to 10<sup>4</sup>.)</p>
+  <ul><li>Backtracking over all splits</li><li data-correct>Binary search on the answer</li><li>Heap of size k</li><li>Two pointers converging</li></ul>
+  <p class="why">"Minimise the maximum" with a yes/no check that is monotonic: if time T is enough, any bigger T is too. Binary search T and check greedily in O(n).</p>
+</div>
+
+<div class="quiz">
+  <p>6. Count the number of distinct ways to reach the top of a staircase of n steps if you climb 1 or 2 steps at a time.</p>
+  <ul><li>BFS</li><li>Backtracking listing every path</li><li data-correct>1D dynamic programming</li><li>Sliding window</li></ul>
+  <p class="why">"Count the number of ways" with repeated subproblems: ways(n) = ways(n − 1) + ways(n − 2). Listing every path would be exponential.</p>
+</div>
+
+<div class="quiz">
+  <p>7. In a grid of fresh and rotten oranges, every minute rot spreads to adjacent fresh oranges. Find the minutes until no fresh orange remains.</p>
+  <ul><li>DFS from one orange</li><li data-correct>Multi-source BFS</li><li>Dynamic programming</li><li>Sorting</li></ul>
+  <p class="why">"Every minute spreads to neighbours" is a ripple from many starting cells at once: put all rotten oranges in the queue first and count BFS levels.</p>
+</div>
+
+<div class="quiz">
+  <p>8. Find the k most frequent words in a list of 10<sup>5</sup> words.</p>
+  <ul><li>Two pointers</li><li>Trie only</li><li data-correct>Hash map counts + heap of size k</li><li>Monotonic stack</li></ul>
+  <p class="why">Count with a hash map, then keep the best k in a heap: O(n log k). "Top k" is the classic heap signal.</p>
+</div>
+
+<div class="quiz">
+  <p>9. Given an unsorted integer array (with negative numbers), count the subarrays whose sum is exactly k.</p>
+  <ul><li>Variable sliding window</li><li data-correct>Prefix sums + hash map of prefix counts</li><li>Binary search</li><li>Two pointers after sorting</li></ul>
+  <p class="why">Negatives break the sliding window (adding can shrink the sum). A subarray i..j sums to k when prefix[j] − prefix[i − 1] = k, so count earlier prefixes equal to prefix[j] − k with a hash map.</p>
+</div>
+
+<div class="quiz">
+  <p>10. Every element in an array appears twice except one. Find it in O(n) time and O(1) extra space.</p>
+  <ul><li>Hash set</li><li>Sort and scan</li><li data-correct>XOR of all elements (bit manipulation)</li><li>Binary search</li></ul>
+  <p class="why">x ^ x = 0 and x ^ 0 = x, and XOR is order-independent, so XOR-ing everything cancels the pairs and leaves the single number. A hash set works but uses O(n) space; sorting is O(n log n).</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Contiguous + positives + longest/shortest → sliding window.</li>
+  <li>Exact sum with negatives → prefix sums + hash map.</li>
+  <li>Prerequisites → topological sort. Spreading per minute → multi-source BFS.</li>
+  <li>Next warmer/greater → monotonic stack. Top k → heap.</li>
+  <li>Minimise the maximum → binary search on the answer.</li>
+  <li>All ways (list) → backtracking. Number of ways (count) → DP. Pairs cancel → XOR.</li>
+</ul></div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Solve loop: read, recognise, plan (brute force first), code, run tests, dry run, revise.</li>
+  <li>Budget about 10<sup>8</sup> operations per second: n ≤ 10 n!, ≤ 20 2<sup>n</sup>, ≤ 500 n<sup>3</sup>, ≤ 5,000 n<sup>2</sup>, ≤ 10<sup>6</sup> n log n, bigger log n.</li>
+  <li>JS: <code>Map</code>, <code>Set</code>, sort with <code>(a, b) =&gt; a - b</code>, no heap (write <code>MinHeap</code>), queue with a head index.</li>
+  <li>C++: <code>unordered_map</code>, <code>unordered_set</code>, <code>priority_queue</code> is a max-heap, pass by <code>&amp;</code>, <code>long long</code> for big sums and products.</li>
+  <li>Re-solve after 3 and 7 days; time yourself; talk aloud.</li>
+  <li>Subarray/substring = contiguous; subsequence = skips allowed.</li>
+</ul></div>
+
+<table>
+  <tr><th>Pattern</th><th>Signal in the problem</th><th>Core movement</th><th>Typical time</th><th>Page</th></tr>
+  <tr><td>Hashing</td><td>Seen before, count, group, pair with sum</td><td>One pass, O(1) lookups in a map/set</td><td>O(n)</td><td><a href="01-arrays-hashing-prefix.html">01</a></td></tr>
+  <tr><td>Prefix sums</td><td>Range sums, subarray sum equals k</td><td><code>prefix[i] = prefix[i-1] + a[i]</code></td><td>O(n)</td><td><a href="01-arrays-hashing-prefix.html">01</a></td></tr>
+  <tr><td>Two pointers</td><td>Sorted pairs, in place, palindrome</td><td>Converge from both ends, or reader/writer</td><td>O(n) (+ sort)</td><td><a href="02-two-pointers.html">02</a></td></tr>
+  <tr><td>Sliding window</td><td>Longest/shortest contiguous with a condition</td><td>Grow right, shrink left while valid</td><td>O(n)</td><td><a href="03-sliding-window.html">03</a></td></tr>
+  <tr><td>Binary search</td><td>Sorted, rotated, minimum x such that</td><td>Halve the range each step</td><td>O(log n) or O(n log V)</td><td><a href="04-binary-search.html">04</a></td></tr>
+  <tr><td>Stack / monotonic stack</td><td>Brackets, next greater/smaller</td><td>Push; pop while the new value breaks the order</td><td>O(n)</td><td><a href="05-stack-monotonic.html">05</a></td></tr>
+  <tr><td>Linked list</td><td>Reverse, merge, cycle, middle</td><td>Rewire pointers; fast/slow; dummy head</td><td>O(n)</td><td><a href="06-linked-list.html">06</a></td></tr>
+  <tr><td>Trees</td><td>Depth, paths, levels, BST order</td><td>DFS returning values; BFS per level</td><td>O(n)</td><td><a href="07-trees-bst.html">07</a></td></tr>
+  <tr><td>Heap / intervals / greedy</td><td>Top k, merge k, intervals, schedules</td><td>Heap of size k; sort by start then sweep</td><td>O(n log k), O(n log n)</td><td><a href="08-heap-intervals-greedy.html">08</a></td></tr>
+  <tr><td>Graphs</td><td>Grid, connected, prerequisites, minimum steps</td><td>BFS levels, DFS regions, topo order, union-find</td><td>O(V + E)</td><td><a href="09-graphs.html">09</a></td></tr>
+  <tr><td>Backtracking</td><td>All subsets, permutations, combinations</td><td>Choose, recurse, undo</td><td>O(2<sup>n</sup>) or O(n!)</td><td><a href="10-backtracking.html">10</a></td></tr>
+  <tr><td>Dynamic programming</td><td>Count ways, min cost, max value, two strings</td><td>Fill a table from smaller subproblems</td><td>O(states × choices)</td><td><a href="11-dynamic-programming.html">11</a></td></tr>
+  <tr><td>Trie / bits / design</td><td>Prefixes, XOR, O(1) data structure design</td><td>Walk a character tree; XOR cancels; map + list</td><td>O(L) per word, O(n)</td><td><a href="12-trie-bits-design.html">12</a></td></tr>
+</table>
+
+<table>
+  <tr><th>Warm-up problem</th><th>Key idea in one line</th><th>Time</th><th>Space</th></tr>
+  <tr><td>Running Sum of 1d Array</td><td><code>nums[i] += nums[i - 1]</code>: reuse the previous total</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Contains Duplicate</td><td>Hash set; return true at the first value already seen</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Valid Anagram</td><td>26 counters, +1 for s, −1 for t, all zero at the end</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Reverse String</td><td>Swap ends, move inward while <code>l &lt; r</code></td><td>O(n)</td><td>O(1)</td></tr>
+</table>
+
+<p>Next: <a href="01-arrays-hashing-prefix.html">Arrays, Hashing &amp; Prefix Sums</a>.</p>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

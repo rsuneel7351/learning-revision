@@ -1,0 +1,1790 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Binary Search · DSA Practice Lab · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">DSA Practice · Binary Search</span>
+  <h1>Binary Search</h1>
+  <p class="lead">Learn one binary search template you can write without bugs, understand exactly why each <code>+ 1</code> and <code>- 1</code> is there, and use it on sorted arrays, rotated arrays, matrices, peaks and "search on the answer" problems. Then solve 17 classic problems in JavaScript and C++ with real tests.</p>
+  <div class="meta"><span>⏱ 4 sessions</span><span>Level: easy → hard</span><span>Prereq: arrays, Big-O</span></div>
+</header>
+
+<p><b>What you will be able to do</b></p>
+<ul>
+  <li>Spot a binary search problem even when the input is not a sorted array.</li>
+  <li>Write the <code>while (lo &lt; hi)</code> lower-bound template and the closed <code>while (lo &lt;= hi)</code> classic from memory, and explain every boundary.</li>
+  <li>Compute <code>mid</code> without integer overflow and pick lower or upper middle so the loop always ends.</li>
+  <li>Turn "find the minimum speed / capacity / day" problems into a yes/no check plus a binary search.</li>
+  <li>Handle rotated arrays, peaks, 2D matrices, two sorted arrays and time-indexed data.</li>
+</ul>
+
+<div class="flow" data-title="Map of this page">
+  <div class="step">Recognise<p>Signals in the problem text that say "binary search", even with no sorted array in sight.</p></div>
+  <div class="step">Template<p>The lower-bound template, the closed classic, overflow-safe mid and the variants.</p></div>
+  <div class="step">Sorted arrays<p>Exact match, insert position, first bad version, first and last position, square root, 2D matrix.</p></div>
+  <div class="step">Broken order<p>Rotated arrays, peaks and pairs: half the array is still "sorted enough" to discard.</p></div>
+  <div class="step">Search the answer<p>Koko, ship capacity, bouquets, split array, kth in matrix.</p></div>
+  <div class="step">Design and hard<p>Time-based key-value store and the median of two sorted arrays.</p></div>
+</div>
+
+<h2>How to recognise this pattern</h2>
+
+<p><b>Binary search</b> is a way to find something in a range by checking the middle and throwing away the half that cannot contain the answer. Each check halves the range, so a range of size <code>n</code> needs only about <code>log2(n)</code> checks. For one million items that is 20 checks instead of one million.</p>
+
+<div class="analogy"><p>Guess a number between 1 and 100. You say 50, your friend says "higher". You never think about 1 to 50 again. Next you say 75, then 62, and so on. You win in at most 7 guesses. Binary search is this game, played on an array or on a range of possible answers.</p></div>
+
+<p>The real requirement is not "the array is sorted". It is: <b>there is a yes/no question you can ask about any position, and the answers look like <code>no, no, no, yes, yes, yes</code></b> (all the no answers come before all the yes answers). This shape is called a <b>monotonic predicate</b>. "Monotonic" means it changes in only one direction. Binary search finds the boundary, the first yes.</p>
+
+<figure class="fig">
+  <svg viewBox="0 0 640 170" width="640" role="img" aria-label="A row of cells, false false false then true true true, with the first true marked as the answer">
+    <text class="svg-txt" x="20" y="28">predicate(x):</text>
+    <rect class="svg-bad" x="20" y="45" width="60" height="44" rx="6"/><text class="svg-txt" x="50" y="73" text-anchor="middle">no</text>
+    <rect class="svg-bad" x="90" y="45" width="60" height="44" rx="6"/><text class="svg-txt" x="120" y="73" text-anchor="middle">no</text>
+    <rect class="svg-bad" x="160" y="45" width="60" height="44" rx="6"/><text class="svg-txt" x="190" y="73" text-anchor="middle">no</text>
+    <rect class="svg-bad" x="230" y="45" width="60" height="44" rx="6"/><text class="svg-txt" x="260" y="73" text-anchor="middle">no</text>
+    <rect class="svg-ok pulse" x="300" y="45" width="60" height="44" rx="6"/><text class="svg-txt" x="330" y="73" text-anchor="middle">yes</text>
+    <rect class="svg-ok" x="370" y="45" width="60" height="44" rx="6"/><text class="svg-txt" x="400" y="73" text-anchor="middle">yes</text>
+    <rect class="svg-ok" x="440" y="45" width="60" height="44" rx="6"/><text class="svg-txt" x="470" y="73" text-anchor="middle">yes</text>
+    <rect class="svg-ok" x="510" y="45" width="60" height="44" rx="6"/><text class="svg-txt" x="540" y="73" text-anchor="middle">yes</text>
+    <path class="svg-flow" d="M330 140 V95"/>
+    <text class="svg-txt" x="330" y="160" text-anchor="middle">binary search returns this boundary: the first yes</text>
+    <text class="svg-dim" x="20" y="120">sorted array: "nums[i] ≥ target"   answer space: "speed k is fast enough"</text>
+  </svg>
+  <figcaption>Every binary search in this page is "find the first yes" (or "the last no", which is one step to its left).</figcaption>
+</figure>
+
+<h3>Signals in the problem text</h3>
+<ul>
+  <li><b>"Sorted array"</b> plus "find", "insert position", "first", "last", "count of x". Classic binary search.</li>
+  <li><b>"O(log n)"</b> required in the statement. Almost always binary search.</li>
+  <li><b>"Rotated sorted array"</b>, "mountain", "peak", "bitonic". Binary search on a partly ordered array.</li>
+  <li><b>"Minimum X such that ..." or "maximum X such that ..."</b>, where a bigger X makes the task easier (or harder). Binary search on the answer: speed, capacity, days, largest sum, distance.</li>
+  <li><b>Huge numeric range</b> (answer up to 10<sup>9</sup>) with a cheap way to check one candidate. Binary search on the answer.</li>
+  <li><b>Sorted rows and columns</b> in a matrix. Either treat it as one flat array or binary search on values with a counting check.</li>
+  <li><b>Data that arrives in increasing time order</b> and queries like "value at or before time t". Binary search inside a list.</li>
+</ul>
+
+<div class="flow" data-dir="v" data-title="Decision flow: is it binary search, and which kind?">
+  <div class="step">Can I ask a yes/no question?<p>Find a question about a position or a candidate answer. If you cannot, it is not binary search.</p></div>
+  <div class="step">Is it monotonic?<p>Once the answer flips from no to yes, does it stay yes? If yes values can appear, then no again, binary search is wrong (use a scan, two pointers or a heap).</p></div>
+  <div class="step">Search an index or a value?<p>If the question is about array positions, search indexes. If it is about "the smallest speed / capacity / day", search the range of possible answers.</p></div>
+  <div class="step">Set lo and hi<p>Pick bounds that surely contain the answer. For "insert position" hi is n (one past the end). For answers, lo is the smallest possible answer and hi the largest.</p></div>
+  <div class="step">Write the check<p>For arrays it is a comparison. For answer search it is a greedy O(n) function: "can I finish with this speed?"</p></div>
+  <div class="step">Run the template<p><code>while (lo &lt; hi)</code>: yes means <code>hi = mid</code>, no means <code>lo = mid + 1</code>. Return <code>lo</code>.</p></div>
+</div>
+
+<h3>The template, visually</h3>
+<p>Step through the lower-bound template below. Watch the dimmed cells: those are indexes already proven to be wrong, and the algorithm never looks at them again. The answer is always in the bright region <code>[lo, hi]</code>.</p>
+
+<div class="trace" data-title="Template dry run: lowerBound([1,3,3,3,5,8,9], 3)" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function lowerBound(nums, target) {","  let lo = 0, hi = nums.length;        // answer is in [lo, hi]","  while (lo < hi) {","    const mid = lo + Math.floor((hi - lo) / 2);","    if (nums[mid] < target) lo = mid + 1; // mid is too small: drop it","    else hi = mid;                        // mid might be the answer: keep it","  }","  return lo;                              // first index with nums[i] >= target","}"],"steps":[{"line":2,"arrays":{"nums":[1,3,3,3,5,8,9]},"ptr":{"nums":{"lo":0,"hi":7}},"vars":{"target":3,"lo":0,"hi":7},"note":"Half-open range: <code>hi = n</code> points one past the end, because the answer may be \"insert at the end\". The answer is always inside <code>[lo, hi]</code>."},{"line":4,"ptr":{"nums":{"lo":0,"mid":3,"hi":7}},"hi":{"nums":[3]},"dim":{"nums":[]},"vars":{"lo":0,"hi":7,"mid":3,"nums[mid]":3},"note":"mid = 0 + floor((7 − 0) / 2) = 3. Writing it as <code>lo + (hi − lo) / 2</code> never overflows."},{"line":6,"ptr":{"nums":{"lo":0,"hi":3}},"hi":{"nums":[3]},"dim":{"nums":[3,4,5,6]},"vars":{"hi":3,"mid":null,"nums[mid]":null},"note":"3 ≥ 3, so index 3 could be the first one. Keep it as the new boundary: hi = 3 (not mid − 1)."},{"line":4,"ptr":{"nums":{"lo":0,"mid":1,"hi":3}},"hi":{"nums":[1]},"dim":{"nums":[3,4,5,6]},"vars":{"lo":0,"hi":3,"mid":1,"nums[mid]":3},"note":"mid = 0 + floor((3 − 0) / 2) = 1. Writing it as <code>lo + (hi − lo) / 2</code> never overflows."},{"line":6,"ptr":{"nums":{"lo":0,"hi":1}},"hi":{"nums":[1]},"dim":{"nums":[1,2,3,4,5,6]},"vars":{"hi":1,"mid":null,"nums[mid]":null},"note":"3 ≥ 3, so index 1 could be the first one. Keep it as the new boundary: hi = 1 (not mid − 1)."},{"line":4,"ptr":{"nums":{"lo":0,"mid":0,"hi":1}},"hi":{"nums":[0]},"dim":{"nums":[1,2,3,4,5,6]},"vars":{"lo":0,"hi":1,"mid":0,"nums[mid]":1},"note":"mid = 0 + floor((1 − 0) / 2) = 0. Writing it as <code>lo + (hi − lo) / 2</code> never overflows."},{"line":5,"ptr":{"nums":{"lo":1,"hi":1}},"bad":{"nums":[0]},"dim":{"nums":[0,1,2,3,4,5,6]},"vars":{"lo":1,"mid":null,"nums[mid]":null},"note":"1 &lt; 3, so index 0 and everything left of it are too small. Discard them: lo = 1."},{"line":8,"ptr":{"nums":{"lo":1,"hi":1}},"ok":{"nums":[1]},"dim":{"nums":[0,2,3,4,5,6]},"vars":{"lo":1,"hi":1},"note":"lo == hi = 1: the range has one candidate left, so the loop stops. Index 1 is the first 3."}]}</script>
+</div>
+
+<div class="key"><p>Binary search keeps one promise at every step: <b>the answer is inside the current range</b>. Every line of the code either shrinks the range or returns. If you can say the promise out loud, you can write the code without off-by-one bugs.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>Does binary search need a sorted array?</summary>
+  <p>No. It needs a monotonic yes/no question: all no answers come before all yes answers. A sorted array gives you one for free ("is nums[i] ≥ target?"). But rotated arrays, peaks and "minimum speed" problems also have such a question even though the data is not sorted. If the question is not monotonic, binary search can discard the half that holds the answer, and it fails.</p>
+  <details class="cross"><summary>How do you prove the predicate is monotonic for "minimum capacity to ship in D days"?</summary><p>Show that if capacity c works, then c + 1 also works: any packing that fits in c also fits in c + 1, so the number of days can only stay the same or drop. One direction of change is all you need.</p></details>
+  <details class="cross"><summary>What happens if you binary search an unsorted array for a value?</summary><p>It returns a wrong "not found" or a wrong index, without any error. It is a silent bug. That is why you check the precondition first, not after.</p></details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>Why is binary search O(log n)?</summary>
+  <p>Each step cuts the range in half. After k steps the range has n / 2<sup>k</sup> items. The loop stops when one item (or none) is left, so n / 2<sup>k</sup> = 1, which gives k = log2(n). Each step does O(1) work for array search, so the total is O(log n). For answer search each step runs an O(n) check, giving O(n log R) where R is the size of the answer range.</p>
+  <details class="cross"><summary>Is ternary search faster because it cuts into three parts?</summary><p>No. Ternary search makes two comparisons per step to keep 2/3 of the range, so it needs about 2 × log<sub>1.5</sub>(n) ≈ 3.4 × log2(n) comparisons. Binary search needs log2(n). Ternary search is only used for unimodal functions where you compare f(m1) and f(m2), and even there a binary search on the slope usually works.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Binary search finds the boundary of a monotonic yes/no question: no, no, yes, yes.</li>
+  <li>Sorted array is one source of monotonic questions; rotated arrays, peaks and "minimum X" problems are others.</li>
+  <li>Signals: sorted, O(log n), rotated, peak, "minimum X such that", huge answer range.</li>
+  <li>Decide: search indexes or search values (the answer space).</li>
+  <li>Invariant: the answer is always inside [lo, hi].</li>
+  <li>Cost: O(log n) checks; answer search costs O(check × log(range)).</li>
+</ul></div>
+
+<h2>The template</h2>
+
+<p>There are many ways to write binary search. Most bugs come from mixing two styles in one function. Learn <b>one main template</b> and use the second only when the problem is "find an exact match".</p>
+
+<h3>Template 1: lower bound, half-open range (use this by default)</h3>
+<p>Question: "what is the first index <code>i</code> where <code>nums[i] ≥ target</code>?" If no such index exists the answer is <code>n</code>. This is what C++ calls <code>std::lower_bound</code>.</p>
+
+<pre><code class="lang-js">function lowerBound(nums, target) {
+  let lo = 0, hi = nums.length;          // answer is in [lo, hi]; hi = n means "none"
+  while (lo &lt; hi) {                      // more than one candidate left
+    const mid = lo + Math.floor((hi - lo) / 2);  // lower middle, never equals hi
+    if (nums[mid] &lt; target) lo = mid + 1;       // mid is a "no": drop it and the left
+    else hi = mid;                               // mid is a "yes": keep it
+  }
+  return lo;                             // lo == hi: the first "yes"
+}</code></pre>
+
+<pre><code class="lang-cpp">int lowerBound(vector&lt;int&gt;&amp; nums, int target) {
+    int lo = 0, hi = nums.size();
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (nums[mid] &lt; target) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}</code></pre>
+
+<ol class="steps">
+  <li><b><code>hi = nums.length</code>, not <code>length - 1</code>:</b> the answer can be "after the last element", so <code>n</code> must be inside the range.</li>
+  <li><b><code>while (lo &lt; hi)</code>:</b> stop when one candidate is left. When <code>lo == hi</code> there is nothing more to decide, and that index is the answer.</li>
+  <li><b><code>mid = lo + (hi - lo) / 2</code>:</b> rounds down, so <code>mid &lt; hi</code> always. That means <code>nums[mid]</code> is a real element (never index n), and <code>hi = mid</code> always shrinks the range.</li>
+  <li><b><code>lo = mid + 1</code> on "no":</b> mid failed, so it can never be the answer. Skip it.</li>
+  <li><b><code>hi = mid</code> on "yes":</b> mid passed, so it might be the first yes. Do not skip it. Writing <code>hi = mid - 1</code> here is the most common bug.</li>
+  <li><b>Return <code>lo</code>:</b> no extra check needed inside the loop. The caller decides whether index <code>lo</code> is a real match.</li>
+</ol>
+
+<p><b>Complexity:</b> O(log n) time, O(1) space.</p>
+
+<p><b>Why it always terminates.</b> In every iteration <code>lo &lt; hi</code>, so <code>mid</code> is in <code>[lo, hi - 1]</code>. Then either <code>lo</code> grows to <code>mid + 1 &gt; lo</code> or <code>hi</code> shrinks to <code>mid &lt; hi</code>. The range gets strictly smaller every time, so the loop must end.</p>
+
+<h3>Template 2: the closed-interval classic (exact match)</h3>
+<p>Question: "is <code>target</code> in the array, and where?" Both ends are real candidates, the range is <code>[lo, hi]</code> with <code>hi = n - 1</code>, and the loop runs while the range is not empty.</p>
+
+<pre><code class="lang-js">function search(nums, target) {
+  let lo = 0, hi = nums.length - 1;      // closed: both ends are candidates
+  while (lo &lt;= hi) {                     // range [lo, hi] is not empty
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (nums[mid] === target) return mid;
+    if (nums[mid] &lt; target) lo = mid + 1; // mid checked: skip it
+    else hi = mid - 1;                     // mid checked: skip it
+  }
+  return -1;                              // lo == hi + 1: empty range
+}</code></pre>
+
+<pre><code class="lang-cpp">int search(vector&lt;int&gt;&amp; nums, int target) {
+    int lo = 0, hi = (int)nums.size() - 1;
+    while (lo &lt;= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (nums[mid] == target) return mid;
+        if (nums[mid] &lt; target) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    return -1;
+}</code></pre>
+
+<p>Here both moves skip <code>mid</code> because <code>mid</code> was fully checked (it is not equal to target). The loop ends when <code>lo</code> passes <code>hi</code>. Step through the "not found" case to see the pointers cross:</p>
+
+<div class="trace" data-title="Template dry run: closed search([-1,0,3,5,9,12], 2), not found" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function search(nums, target) {","  let lo = 0, hi = nums.length - 1;    // closed range [lo, hi]","  while (lo <= hi) {                    // range not empty","    const mid = lo + Math.floor((hi - lo) / 2);","    if (nums[mid] === target) return mid;","    if (nums[mid] < target) lo = mid + 1; // target is right of mid","    else hi = mid - 1;                    // target is left of mid","  }","  return -1;","}"],"steps":[{"line":2,"arrays":{"nums":[-1,0,3,5,9,12]},"ptr":{"nums":{"lo":0,"hi":5}},"vars":{"target":2,"lo":0,"hi":5},"note":"Closed range: both <code>lo</code> and <code>hi</code> are real candidates, so <code>hi = n − 1</code>."},{"line":4,"ptr":{"nums":{"lo":0,"mid":2,"hi":5}},"hi":{"nums":[2]},"dim":{"nums":[]},"vars":{"lo":0,"hi":5,"mid":2,"nums[mid]":3},"note":"Range [0, 5] is not empty. Look at the middle: mid = 2, nums[mid] = 3."},{"line":7,"ptr":{"nums":{"lo":0,"hi":1}},"bad":{"nums":[2]},"dim":{"nums":[2,3,4,5]},"vars":{"hi":1,"mid":null,"nums[mid]":null},"note":"3 > 2: the target can only be left of mid. mid is already checked, so hi = mid − 1 = 1."},{"line":4,"ptr":{"nums":{"lo":0,"mid":0,"hi":1}},"hi":{"nums":[0]},"dim":{"nums":[2,3,4,5]},"vars":{"lo":0,"hi":1,"mid":0,"nums[mid]":-1},"note":"Range [0, 1] is not empty. Look at the middle: mid = 0, nums[mid] = -1."},{"line":6,"ptr":{"nums":{"lo":1,"hi":1}},"bad":{"nums":[0]},"dim":{"nums":[0,2,3,4,5]},"vars":{"lo":1,"mid":null,"nums[mid]":null},"note":"-1 &lt; 2: the target can only be right of mid. mid itself is already checked, so lo = mid + 1 = 1."},{"line":4,"ptr":{"nums":{"lo":1,"mid":1,"hi":1}},"hi":{"nums":[1]},"dim":{"nums":[0,2,3,4,5]},"vars":{"lo":1,"hi":1,"mid":1,"nums[mid]":0},"note":"Range [1, 1] is not empty. Look at the middle: mid = 1, nums[mid] = 0."},{"line":6,"ptr":{"nums":{"lo":2,"hi":1}},"bad":{"nums":[1]},"dim":{"nums":[0,1,2,3,4,5]},"vars":{"lo":2,"mid":null,"nums[mid]":null},"note":"0 &lt; 2: the target can only be right of mid. mid itself is already checked, so lo = mid + 1 = 2."},{"line":9,"ptr":{"nums":{"hi":1,"lo":2}},"dim":{"nums":[0,1,2,3,4,5]},"vars":{"lo":2,"hi":1},"note":"lo = 2 > hi = 1: the range is empty, every index was discarded. 2 is not in the array. Notice lo is where 2 would be inserted."}]}</script>
+</div>
+
+<table>
+  <tr><th>Rule</th><th>Template 1: half-open lower bound</th><th>Template 2: closed classic</th></tr>
+  <tr><td>Start</td><td><code>lo = 0, hi = n</code></td><td><code>lo = 0, hi = n - 1</code></td></tr>
+  <tr><td>Loop</td><td><code>while (lo &lt; hi)</code></td><td><code>while (lo &lt;= hi)</code></td></tr>
+  <tr><td>Move on "yes / too big"</td><td><code>hi = mid</code></td><td><code>hi = mid - 1</code></td></tr>
+  <tr><td>Move on "no / too small"</td><td><code>lo = mid + 1</code></td><td><code>lo = mid + 1</code></td></tr>
+  <tr><td>Ends with</td><td><code>lo == hi</code>, the boundary</td><td><code>lo == hi + 1</code>, empty range</td></tr>
+  <tr><td>Best for</td><td>first / last / insert position / answer search</td><td>exact match with early return</td></tr>
+</table>
+
+<div class="trap"><p>Mixing styles: <code>while (lo &lt;= hi)</code> with <code>hi = mid</code> loops forever when <code>lo == hi</code> (mid equals both, nothing moves). <code>while (lo &lt; hi)</code> with <code>hi = n - 1</code> can never return "insert at the end". Choose a template and keep all four rules from the same column.</p></div>
+
+<h3>Overflow-safe mid</h3>
+<p>In C++, Java and C#, <code>int</code> holds values up to 2,147,483,647. If <code>lo = 1,500,000,000</code> and <code>hi = 2,000,000,000</code>, then <code>lo + hi</code> overflows to a negative number and <code>(lo + hi) / 2</code> is a negative index. This exact bug lived in the Java standard library's binary search for years. Write instead:</p>
+<pre><code class="lang-cpp">int mid = lo + (hi - lo) / 2;   // hi - lo never overflows when 0 &lt;= lo &lt;= hi</code></pre>
+<p>In JavaScript numbers are 64-bit floats, so <code>(lo + hi) / 2</code> does not overflow for array indexes, but you must floor it: <code>Math.floor((lo + hi) / 2)</code>. Using <code>(lo + hi) &gt;&gt; 1</code> is a trap in JavaScript: <code>&gt;&gt;</code> converts to a 32-bit signed integer, so it breaks above 2<sup>31</sup>. This page writes <code>lo + Math.floor((hi - lo) / 2)</code> in both languages so the habit carries over.</p>
+<p>When <code>lo</code> can be negative (searching values like -10<sup>9</sup>..10<sup>9</sup>), <code>hi - lo</code> itself can exceed <code>int</code>. Compute it in <code>long long</code> then.</p>
+
+<h3>Lower middle vs upper middle (the infinite loop rule)</h3>
+<p>Some problems want the <b>last</b> yes (for example "largest r with r × r ≤ x"). The natural moves are then <code>lo = mid</code> on yes and <code>hi = mid - 1</code> on no. With the usual lower middle, when <code>hi = lo + 1</code> we get <code>mid = lo</code>, the yes branch sets <code>lo = mid = lo</code>, and nothing changes: infinite loop. Fix: use the <b>upper middle</b> <code>mid = lo + (hi - lo + 1) / 2</code>.</p>
+<div class="key"><p>Rule of thumb: if a branch says <code>lo = mid</code>, round mid <b>up</b>. If a branch says <code>hi = mid</code>, round mid <b>down</b>. The kept side must never be the side mid rounds toward.</p></div>
+
+<h3>Variant: exact match</h3>
+<p>Use Template 2, or Template 1 followed by one check: <code>i = lowerBound(nums, t); return i &lt; n &amp;&amp; nums[i] == t ? i : -1</code>. Both are O(log n).</p>
+
+<h3>Variant: first and last occurrence (lower and upper bound)</h3>
+<p><b>Lower bound</b> = first index with <code>nums[i] ≥ t</code>. <b>Upper bound</b> = first index with <code>nums[i] &gt; t</code> (change <code>&lt;</code> to <code>≤</code> in the check). Then the occurrences of t are the indexes <code>[lowerBound, upperBound - 1]</code>, and the count of t is <code>upperBound - lowerBound</code>. For integers, <code>upperBound(t) == lowerBound(t + 1)</code>.</p>
+<pre><code class="lang-js">function upperBound(nums, target) {          // first index with nums[i] &gt; target
+  let lo = 0, hi = nums.length;
+  while (lo &lt; hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (nums[mid] &lt;= target) lo = mid + 1;   // only change: &lt;= instead of &lt;
+    else hi = mid;
+  }
+  return lo;
+}
+// last occurrence = upperBound(nums, t) - 1 (check it is really t)</code></pre>
+
+<h3>Variant: rotated sorted array</h3>
+<p>A sorted array rotated at some point, like <code>[4,5,6,7,0,1,2]</code>, is two sorted runs. Two facts make binary search work: (1) comparing <code>nums[mid]</code> with <code>nums[hi]</code> tells you which run mid is in, and (2) at any mid, at least one of the halves <code>[lo..mid]</code> or <code>[mid..hi]</code> is fully sorted, so you can test whether the target lies inside it with two comparisons.</p>
+
+<h3>Variant: binary search on the answer (monotonic predicate)</h3>
+<p>When the question is "the minimum value X such that something is possible", do not search the input. Search the range of X. Write <code>feasible(x)</code> (usually a greedy O(n) pass), make sure it is monotonic, then use Template 1 on the range <code>[smallest possible X, largest possible X]</code>.</p>
+<pre><code class="lang-js">function minFeasible(lo, hi, feasible) {   // smallest x in [lo, hi] with feasible(x)
+  while (lo &lt; hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (feasible(mid)) hi = mid;            // mid works: maybe something smaller works too
+    else lo = mid + 1;                      // mid fails: everything smaller fails
+  }
+  return lo;                                // caller ensures feasible(hi) is true
+}</code></pre>
+<pre><code class="lang-cpp">template &lt;class F&gt;
+long long minFeasible(long long lo, long long hi, F feasible) {
+    while (lo &lt; hi) {
+        long long mid = lo + (hi - lo) / 2;
+        if (feasible(mid)) hi = mid;
+        else lo = mid + 1;
+    }
+    return lo;
+}</code></pre>
+<p>For "maximum X such that ..." flip it: find the first X that is <b>not</b> feasible and subtract one, or use the upper-middle version with <code>lo = mid</code>.</p>
+
+<h3>Variant: search in a 2D matrix</h3>
+<p>If every row is sorted and each row starts after the previous row ends, the matrix is one sorted list written in rows. Map a flat index <code>k</code> to <code>(k / cols, k % cols)</code> and run a normal binary search over <code>0..rows × cols - 1</code>. If only rows and columns are sorted separately (each row and each column ascending), the flat trick fails; use the staircase walk from a corner, or binary search on values with a counting check (problem 378 below).</p>
+
+<h3>Variant: peak finding</h3>
+<p>A peak is an element bigger than its neighbours. Compare <code>nums[mid]</code> with <code>nums[mid + 1]</code>: if the slope goes up, a peak must exist to the right (you cannot climb forever, the edge counts as -∞). If it goes down, a peak is at mid or to its left. The array is not sorted, yet the slope is a monotonic-enough signal to discard half.</p>
+
+<details class="qa" data-level="mid">
+  <summary>Why does the lower-bound template use <code>hi = mid</code> but <code>lo = mid + 1</code>? It looks asymmetric.</summary>
+  <p>It is asymmetric on purpose, because the two cases carry different information. When <code>nums[mid] &lt; target</code>, mid is proven wrong, so it is excluded. When <code>nums[mid] ≥ target</code>, mid is a valid candidate and might be the first one, so it must stay in the range. The invariant "the answer is in [lo, hi]" forces these exact moves.</p>
+  <details class="cross"><summary>Then why does the loop not run forever when hi = mid?</summary><p>Because mid is computed with floor division, so mid &lt; hi whenever lo &lt; hi. Setting hi = mid therefore always shrinks the range by at least one.</p></details>
+  <details class="cross"><summary>What if you used the upper middle with hi = mid?</summary><p>When hi = lo + 1 the upper middle is hi, so hi = mid changes nothing and the loop spins forever. The rounding direction must point away from the side you keep.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>When you exit a <code>while (lo &lt;= hi)</code> search without finding the target, what do lo and hi mean?</summary>
+  <p>The loop ends with <code>lo = hi + 1</code>. Every index below lo holds a value smaller than the target and every index above hi holds a value bigger. So <code>lo</code> is the insert position (the lower bound) and <code>hi</code> is the last index with a smaller value. This is why "Search Insert Position" can be solved with either template.</p>
+  <details class="cross"><summary>How would you prove that claim during an interview?</summary><p>State the invariant: "everything left of lo is &lt; target, everything right of hi is &gt; target". It holds at the start (both sides empty). Each move preserves it: lo = mid + 1 is done only when nums[mid] &lt; target, and the array is sorted, so all of [old lo, mid] is &lt; target. At exit there is no gap between hi and lo, so lo is the first index not &lt; target.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>How would you binary search when the data does not fit in memory or is only reachable through a slow API?</summary>
+  <p>The algorithm does not change, only the cost of a probe. Each probe is a disk read, a network call or a version build (like "first bad version"), so the goal becomes fewest probes, and log2(n) is already optimal for comparison-based search. In practice you also cache probe results, pick bounds carefully (exponential search when hi is unknown: try 1, 2, 4, 8 ... until the predicate flips, then binary search inside the last gap), and make the probe idempotent so retries are safe. <code>git bisect</code> is exactly this: a binary search over commits where each probe is a build plus a test.</p>
+  <details class="cross"><summary>What if the predicate is flaky (a test fails randomly)?</summary><p>Binary search assumes a perfect oracle. One wrong answer discards the half with the answer, and the search confidently returns a wrong result. Re-run each probe a few times or use a noisy binary search that keeps a probability for each position.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Default: <code>lo = 0, hi = n, while (lo &lt; hi)</code>, no → <code>lo = mid + 1</code>, yes → <code>hi = mid</code>, return lo.</li>
+  <li>Exact match classic: <code>hi = n - 1, while (lo &lt;= hi)</code>, both moves skip mid, return -1 at the end.</li>
+  <li>Never mix the four rules of the two templates.</li>
+  <li><code>mid = lo + (hi - lo) / 2</code> avoids overflow; JS: floor it, do not use <code>&gt;&gt;</code> above 2<sup>31</sup>.</li>
+  <li>If a branch keeps mid via <code>lo = mid</code>, use the upper middle.</li>
+  <li>Upper bound: change <code>&lt;</code> to <code>&lt;=</code>. Count of t = upper − lower.</li>
+  <li>Answer search: bounds = smallest and largest possible answer, check = greedy feasibility.</li>
+</ul></div>
+
+<h2>Classic search on sorted data</h2>
+
+<p>These six problems use the two templates almost directly. The skill to build here is choosing the right question ("first index with ...") and the right bounds. Solve them in order: each adds one small idea.</p>
+
+<div class="problem" data-id="binary-search" data-level="easy" data-pattern="Closed-interval exact match"
+     data-sig="int search(vector&lt;int&gt;&amp; nums, int target)">
+<h3>Binary Search <small class="dim">(LeetCode 704)</small></h3>
+<p>You get an array <code>nums</code> of distinct integers sorted in increasing order, and an integer <code>target</code>. Return the index of <code>target</code> in <code>nums</code>, or <code>-1</code> if it is not there. Your solution must run in O(log n) time. Length is 1 to 10<sup>4</sup>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[-1,0,3,5,9,12],9],"out":4,"why":"9 is at index 4."},
+ {"in":[[-1,0,3,5,9,12],2],"out":-1},
+ {"in":[[5],5],"out":0},
+ {"in":[[5],-5],"out":-1},
+ {"in":[[1,3],3],"out":1},
+ {"in":[[1,3],0],"out":-1},
+ {"in":[[-10,-3,0,7,20,31,45],-10],"out":0},
+ {"in":[[-10,-3,0,7,20,31,45],45],"out":6},
+ {"in":[[2,4,6,8,10],7],"out":-1}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function search(nums, target) {
+  let lo = 0, hi = nums.length - 1;    // closed range [lo, hi]
+  while (lo <= hi) {                    // range not empty
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (nums[mid] === target) return mid;
+    if (nums[mid] < target) lo = mid + 1; // target is right of mid
+    else hi = mid - 1;                    // target is left of mid
+  }
+  return -1;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int search(vector<int>& nums, int target) {
+        int lo = 0, hi = (int)nums.size() - 1;     // closed range [lo, hi]
+        while (lo <= hi) {                          // range not empty
+            int mid = lo + (hi - lo) / 2;           // no overflow
+            if (nums[mid] == target) return mid;
+            if (nums[mid] < target) lo = mid + 1;   // target is right of mid
+            else hi = mid - 1;                      // target is left of mid
+        }
+        return -1;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Look at the middle element. If it is smaller than the target, which half can you ignore?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep a closed range <code>[lo, hi]</code> of indexes that may still hold the target. Stop when the range is empty (<code>lo &gt; hi</code>).</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Sorted order means one comparison with the middle tells you on which side the target must be. Throw the other side away and repeat.</p>
+  <h4>Brute force first</h4><p>Scan from left to right and return the first index equal to target. O(n) time, O(1) space. It ignores the sorted order and breaks the required O(log n).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Set <code>lo = 0</code>, <code>hi = n - 1</code>.</li>
+    <li>While <code>lo ≤ hi</code>: compute <code>mid = lo + (hi - lo) / 2</code>.</li>
+    <li>If <code>nums[mid] == target</code> return mid.</li>
+    <li>If <code>nums[mid] &lt; target</code> set <code>lo = mid + 1</code>, else set <code>hi = mid - 1</code>.</li>
+    <li>When the loop ends the range is empty: return -1.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [-1,0,3,5,9,12], target = 12" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function search(nums, target) {","  let lo = 0, hi = nums.length - 1;    // closed range [lo, hi]","  while (lo <= hi) {                    // range not empty","    const mid = lo + Math.floor((hi - lo) / 2);","    if (nums[mid] === target) return mid;","    if (nums[mid] < target) lo = mid + 1; // target is right of mid","    else hi = mid - 1;                    // target is left of mid","  }","  return -1;","}"],"steps":[{"line":2,"arrays":{"nums":[-1,0,3,5,9,12]},"ptr":{"nums":{"lo":0,"hi":5}},"vars":{"target":12,"lo":0,"hi":5},"note":"Closed range: both <code>lo</code> and <code>hi</code> are real candidates, so <code>hi = n − 1</code>."},{"line":4,"ptr":{"nums":{"lo":0,"mid":2,"hi":5}},"hi":{"nums":[2]},"dim":{"nums":[]},"vars":{"lo":0,"hi":5,"mid":2,"nums[mid]":3},"note":"Range [0, 5] is not empty. Look at the middle: mid = 2, nums[mid] = 3."},{"line":6,"ptr":{"nums":{"lo":3,"hi":5}},"bad":{"nums":[2]},"dim":{"nums":[0,1,2]},"vars":{"lo":3,"mid":null,"nums[mid]":null},"note":"3 &lt; 12: the target can only be right of mid. mid itself is already checked, so lo = mid + 1 = 3."},{"line":4,"ptr":{"nums":{"lo":3,"mid":4,"hi":5}},"hi":{"nums":[4]},"dim":{"nums":[0,1,2]},"vars":{"lo":3,"hi":5,"mid":4,"nums[mid]":9},"note":"Range [3, 5] is not empty. Look at the middle: mid = 4, nums[mid] = 9."},{"line":6,"ptr":{"nums":{"lo":5,"hi":5}},"bad":{"nums":[4]},"dim":{"nums":[0,1,2,3,4]},"vars":{"lo":5,"mid":null,"nums[mid]":null},"note":"9 &lt; 12: the target can only be right of mid. mid itself is already checked, so lo = mid + 1 = 5."},{"line":4,"ptr":{"nums":{"lo":5,"mid":5,"hi":5}},"hi":{"nums":[5]},"dim":{"nums":[0,1,2,3,4]},"vars":{"lo":5,"hi":5,"mid":5,"nums[mid]":12},"note":"Range [5, 5] is not empty. Look at the middle: mid = 5, nums[mid] = 12."},{"line":5,"ptr":{"nums":{"lo":5,"mid":5,"hi":5}},"ok":{"nums":[5]},"dim":{"nums":[0,1,2,3,4]},"vars":{},"note":"nums[5] equals 12. Return 5."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(log n): the range halves every iteration. Space O(1): three integers.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Single element, equal or not equal to target.</li>
+    <li>Target smaller than all or bigger than all: the loop ends with lo = 0 or lo = n.</li>
+    <li>Follow-up: what if there are duplicates and you need any index? The same code works. If you need the first index, use lower bound (problem 34).</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="search-insert-position" data-level="easy" data-pattern="Lower bound"
+     data-sig="int searchInsert(vector&lt;int&gt;&amp; nums, int target)">
+<h3>Search Insert Position <small class="dim">(LeetCode 35)</small></h3>
+<p>Given a sorted array of distinct integers and a <code>target</code>, return the index of target if it is present. If it is not, return the index where it would be inserted to keep the array sorted. Must be O(log n).</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,3,5,6],5],"out":2,"why":"5 is already at index 2."},
+ {"in":[[1,3,5,6],2],"out":1},
+ {"in":[[1,3,5,6],7],"out":4},
+ {"in":[[1,3,5,6],0],"out":0},
+ {"in":[[1],1],"out":0},
+ {"in":[[1],2],"out":1},
+ {"in":[[-5,-2,4,9],-3],"out":1},
+ {"in":[[2,4,6,8,10,12],12],"out":5}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function searchInsert(nums, target) {
+  let lo = 0, hi = nums.length;          // answer can be n (insert at end)
+  while (lo < hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (nums[mid] < target) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int searchInsert(vector<int>& nums, int target) {
+        int lo = 0, hi = nums.size();               // answer can be n
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (nums[mid] < target) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Both cases ask the same question: what is the first index whose value is ≥ target?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>The answer can be n (insert at the end), so start with <code>hi = n</code> and use the lower-bound template.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>"Where is target" and "where would target go" are the same answer: the first position whose value is not smaller than target. That is exactly lower bound.</p>
+  <h4>Brute force first</h4><p>Walk from the left until <code>nums[i] ≥ target</code>; return i (or n). O(n) time.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>lo = 0</code>, <code>hi = n</code>.</li>
+    <li>While <code>lo &lt; hi</code>: if <code>nums[mid] &lt; target</code> then <code>lo = mid + 1</code>, else <code>hi = mid</code>.</li>
+    <li>Return <code>lo</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [1,3,5,6], target = 2" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function searchInsert(nums, target) {","  let lo = 0, hi = nums.length;          // answer can be n (insert at end)","  while (lo < hi) {","    const mid = lo + Math.floor((hi - lo) / 2);","    if (nums[mid] < target) lo = mid + 1;","    else hi = mid;","  }","  return lo;","}"],"steps":[{"line":2,"arrays":{"nums":[1,3,5,6]},"ptr":{"nums":{"lo":0,"hi":4}},"vars":{"target":2,"lo":0,"hi":4},"note":"We want the first index whose value is ≥ 2. It may be n (past the end), so hi starts at n = 4."},{"line":4,"ptr":{"nums":{"lo":0,"mid":2,"hi":4}},"hi":{"nums":[2]},"dim":{"nums":[]},"vars":{"lo":0,"hi":4,"mid":2,"nums[mid]":5},"note":"mid = 2, nums[mid] = 5."},{"line":6,"ptr":{"nums":{"lo":0,"hi":2}},"hi":{"nums":[2]},"dim":{"nums":[2,3]},"vars":{"hi":2,"mid":null,"nums[mid]":null},"note":"5 ≥ 2: index 2 is a valid slot, maybe not the first. hi = 2."},{"line":4,"ptr":{"nums":{"lo":0,"mid":1,"hi":2}},"hi":{"nums":[1]},"dim":{"nums":[2,3]},"vars":{"lo":0,"hi":2,"mid":1,"nums[mid]":3},"note":"mid = 1, nums[mid] = 3."},{"line":6,"ptr":{"nums":{"lo":0,"hi":1}},"hi":{"nums":[1]},"dim":{"nums":[1,2,3]},"vars":{"hi":1,"mid":null,"nums[mid]":null},"note":"3 ≥ 2: index 1 is a valid slot, maybe not the first. hi = 1."},{"line":4,"ptr":{"nums":{"lo":0,"mid":0,"hi":1}},"hi":{"nums":[0]},"dim":{"nums":[1,2,3]},"vars":{"lo":0,"hi":1,"mid":0,"nums[mid]":1},"note":"mid = 0, nums[mid] = 1."},{"line":5,"ptr":{"nums":{"lo":1,"hi":1}},"bad":{"nums":[0]},"dim":{"nums":[0,1,2,3]},"vars":{"lo":1,"mid":null,"nums[mid]":null},"note":"1 &lt; 2: 2 cannot go at or before index 0. lo = 1."},{"line":8,"ptr":{"nums":{"lo":1,"hi":1}},"ok":{"nums":[1]},"vars":{"lo":1,"hi":1},"note":"lo == hi = 1. Inserting 2 at index 1 keeps the array sorted: [1, 2, 3, 5, 6]."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(log n), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Target bigger than every value: answer n. This is why hi must start at n.</li>
+    <li>Target smaller than every value: answer 0.</li>
+    <li>Follow-up: with duplicates, should a new equal value go before or after the existing ones? Before = lower bound, after = upper bound. Both keep the array sorted.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="first-bad-version" data-level="easy" data-pattern="First true of a predicate"
+     data-sig="int firstBadVersion(int n, int bad)">
+<h3>First Bad Version <small class="dim">(LeetCode 278)</small></h3>
+<p>Versions <code>1..n</code> of a product were released in order. At some version the code broke, and every version after it is also bad. You can call <code>isBadVersion(v)</code>, which returns true if version v is bad. Find the first bad version with as few calls as possible.</p>
+<p><b>Adaptation for this page:</b> on LeetCode <code>isBadVersion</code> is a hidden API. Here the function receives <code>bad</code>, the true answer, only so the test harness can build the API: your code must define <code>isBadVersion(v)</code> as <code>v &gt;= bad</code> and then find the answer <b>only by calling it</b>. Returning <code>bad</code> directly passes the tests but teaches nothing. n can be up to 2<sup>31</sup> − 1.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[5,4],"out":4,"why":"Versions 1 to 3 are good, 4 and 5 are bad."},
+ {"in":[1,1],"out":1},
+ {"in":[2,1],"out":1},
+ {"in":[2,2],"out":2},
+ {"in":[10,10],"out":10},
+ {"in":[10,1],"out":1},
+ {"in":[100,37],"out":37},
+ {"in":[2126753390,1702766719],"out":1702766719}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function firstBadVersion(n, bad) {
+  const isBadVersion = (v) => v >= bad; // stands in for the hidden API
+  let lo = 1, hi = n;                    // answer is in [lo, hi]
+  while (lo < hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (isBadVersion(mid)) hi = mid;     // mid is bad: first bad is mid or left
+    else lo = mid + 1;                   // mid is good: first bad is right
+  }
+  return lo;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+    int firstBad = 0;
+    bool isBadVersion(int v) { return v >= firstBad; }  // stands in for the hidden API
+public:
+    int firstBadVersion(int n, int bad) {
+        firstBad = bad;
+        int lo = 1, hi = n;                         // answer is in [lo, hi]
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;           // (lo + hi) / 2 overflows for n near 2^31
+            if (isBadVersion(mid)) hi = mid;        // first bad is mid or earlier
+            else lo = mid + 1;                      // first bad is after mid
+        }
+        return lo;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The answers of <code>isBadVersion</code> look like false, false, ..., true, true. You want the first true.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Use the lower-bound template on the range <code>[1, n]</code>. Watch out: <code>lo + hi</code> can overflow a 32-bit int.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>This is lower bound with an API instead of an array. "Is version mid bad?" is a monotonic yes/no question. Every call cuts the range in half.</p>
+  <h4>Brute force first</h4><p>Call <code>isBadVersion(1)</code>, <code>(2)</code>, ... until it says true. Up to n calls, which is two billion calls for the largest n. Far too slow when each call is a build plus a test.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>lo = 1</code>, <code>hi = n</code>. Version n is surely bad, so the answer is in range.</li>
+    <li>While <code>lo &lt; hi</code>: if <code>isBadVersion(mid)</code>, set <code>hi = mid</code>; otherwise <code>lo = mid + 1</code>.</li>
+    <li>Return <code>lo</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: n = 8, first bad = 6" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function firstBadVersion(n, bad) {","  const isBadVersion = (v) => v >= bad; // stands in for the hidden API","  let lo = 1, hi = n;                    // answer is in [lo, hi]","  while (lo < hi) {","    const mid = lo + Math.floor((hi - lo) / 2);","    if (isBadVersion(mid)) hi = mid;     // mid is bad: first bad is mid or left","    else lo = mid + 1;                   // mid is good: first bad is right","  }","  return lo;","}"],"steps":[{"line":3,"arrays":{"version":[1,2,3,4,5,6,7,8]},"ptr":{"version":{"lo":0,"hi":7}},"vars":{"n":8,"lo":1,"hi":8},"note":"Versions look like good, good, ..., bad, bad. We search for the first bad one. Pointers sit on version numbers (cell i holds version i + 1)."},{"line":5,"ptr":{"version":{"lo":0,"mid":3,"hi":7}},"hi":{"version":[3]},"dim":{"version":[]},"vars":{"lo":1,"hi":8,"mid":4,"isBad(mid)":false},"note":"Ask the API about version 4: good."},{"line":7,"ptr":{"version":{"lo":4,"hi":7}},"ok":{"version":[3]},"dim":{"version":[0,1,2,3]},"vars":{"lo":5,"mid":null,"isBad(mid)":null},"note":"Version 4 is good, so every version up to 4 is good. lo = 5."},{"line":5,"ptr":{"version":{"lo":4,"mid":5,"hi":7}},"hi":{"version":[5]},"dim":{"version":[0,1,2,3]},"vars":{"lo":5,"hi":8,"mid":6,"isBad(mid)":true},"note":"Ask the API about version 6: bad."},{"line":6,"ptr":{"version":{"lo":4,"hi":5}},"bad":{"version":[5]},"dim":{"version":[0,1,2,3,6,7]},"vars":{"hi":6,"mid":null,"isBad(mid)":null},"note":"Version 6 is bad, so the first bad is 6 or earlier. Keep 6: hi = 6."},{"line":5,"ptr":{"version":{"lo":4,"mid":4,"hi":5}},"hi":{"version":[4]},"dim":{"version":[0,1,2,3,6,7]},"vars":{"lo":5,"hi":6,"mid":5,"isBad(mid)":false},"note":"Ask the API about version 5: good."},{"line":7,"ptr":{"version":{"lo":5,"hi":5}},"ok":{"version":[4]},"dim":{"version":[0,1,2,3,4,6,7]},"vars":{"lo":6,"mid":null,"isBad(mid)":null},"note":"Version 5 is good, so every version up to 5 is good. lo = 6."},{"line":9,"ptr":{"version":{"lo":5,"hi":5}},"bad":{"version":[5]},"vars":{"lo":6,"hi":6},"note":"lo == hi = 6. Version 6 is the first bad one, found with only 3 API calls."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>O(log n) calls and time, O(1) space. For n = 2<sup>31</sup> − 1 that is at most 31 calls.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n = 1: the loop does not run, answer 1.</li>
+    <li>First version bad or only the last version bad: the search still ends at the boundary.</li>
+    <li>The test with n = 2,126,753,390 overflows <code>(lo + hi) / 2</code> in C++. That is the reason this problem is famous.</li>
+    <li>Follow-up: this is <code>git bisect</code>. How would you handle a flaky test? Retry probes or vote.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="find-first-and-last-position-of-element-in-sorted-array" data-level="medium" data-pattern="Lower bound + upper bound"
+     data-sig="vector&lt;int&gt; searchRange(vector&lt;int&gt;&amp; nums, int target)">
+<h3>Find First and Last Position of Element in Sorted Array <small class="dim">(LeetCode 34)</small></h3>
+<p>Given an array sorted in non-decreasing order (duplicates allowed) and a <code>target</code>, return <code>[first, last]</code>: the first and last index where target appears. If it does not appear, return <code>[-1, -1]</code>. Must be O(log n). The array may be empty.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[5,7,7,8,8,10],8],"out":[3,4],"why":"The 8s occupy indexes 3 and 4."},
+ {"in":[[5,7,7,8,8,10],6],"out":[-1,-1]},
+ {"in":[[],0],"out":[-1,-1]},
+ {"in":[[1],1],"out":[0,0]},
+ {"in":[[2,2,2,2],2],"out":[0,3]},
+ {"in":[[1,2,3],4],"out":[-1,-1]},
+ {"in":[[1,2,3],0],"out":[-1,-1]},
+ {"in":[[-3,-3,-1,0,0,0,5],0],"out":[3,5]},
+ {"in":[[1,4],4],"out":[1,1]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function searchRange(nums, target) {
+  const lowerBound = (x) => {           // first index with nums[i] >= x
+    let lo = 0, hi = nums.length;
+    while (lo < hi) {
+      const mid = lo + Math.floor((hi - lo) / 2);
+      if (nums[mid] < x) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const first = lowerBound(target);
+  if (first === nums.length || nums[first] !== target) return [-1, -1];
+  const last = lowerBound(target + 1) - 1;  // one before the first bigger value
+  return [first, last];
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+    int lowerBound(const vector<int>& nums, long long x) {   // first index with nums[i] >= x
+        int lo = 0, hi = nums.size();
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (nums[mid] < x) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo;
+    }
+public:
+    vector<int> searchRange(vector<int>& nums, int target) {
+        int first = lowerBound(nums, target);
+        if (first == (int)nums.size() || nums[first] != target) return {-1, -1};
+        int last = lowerBound(nums, (long long)target + 1) - 1;   // target + 1 may overflow int
+        return {first, last};
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Finding any 8 and then walking left and right is O(n) when all values are 8. Do two separate binary searches.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>The first 8 is lower bound of 8. The last 8 is one before the first value bigger than 8, which is lower bound of 9.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The block of equal values starts at lowerBound(target) and ends just before upperBound(target). For integers, upperBound(target) = lowerBound(target + 1), so one helper is enough.</p>
+  <h4>Brute force first</h4><p>Scan for the first and last match: O(n). A "binary search then expand" approach is also O(n) in the worst case (array of all 8s).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>first = lowerBound(target)</code>.</li>
+    <li>If <code>first == n</code> or <code>nums[first] != target</code>, the target is absent: return [-1, -1].</li>
+    <li><code>last = lowerBound(target + 1) - 1</code>. Return [first, last].</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [5,7,7,8,8,10], target = 8" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function searchRange(nums, target) {","  const lowerBound = (x) => {           // first index with nums[i] >= x","    let lo = 0, hi = nums.length;","    while (lo < hi) {","      const mid = lo + Math.floor((hi - lo) / 2);","      if (nums[mid] < x) lo = mid + 1;","      else hi = mid;","    }","    return lo;","  };","  const first = lowerBound(target);","  if (first === nums.length || nums[first] !== target) return [-1, -1];","  const last = lowerBound(target + 1) - 1;  // one before the first bigger value","  return [first, last];","}"],"steps":[{"line":11,"arrays":{"nums":[5,7,7,8,8,10]},"vars":{"target":8},"note":"Two lower-bound searches. First call: where does the first 8 start?"},{"line":5,"ptr":{"nums":{"lo":0,"mid":3,"hi":6}},"hi":{"nums":[3]},"dim":{"nums":[]},"vars":{"x":8,"lo":0,"hi":6,"mid":3,"nums[mid]":8},"note":"lowerBound(8): mid = 3, nums[mid] = 8."},{"line":7,"ptr":{"nums":{"lo":0,"hi":3}},"hi":{"nums":[3]},"dim":{"nums":[3,4,5]},"vars":{"hi":3,"mid":null,"nums[mid]":null},"note":"8 ≥ 8: index 3 may be the first such index. hi = 3."},{"line":5,"ptr":{"nums":{"lo":0,"mid":1,"hi":3}},"hi":{"nums":[1]},"dim":{"nums":[3,4,5]},"vars":{"x":8,"lo":0,"hi":3,"mid":1,"nums[mid]":7},"note":"lowerBound(8): mid = 1, nums[mid] = 7."},{"line":6,"ptr":{"nums":{"lo":2,"hi":3}},"bad":{"nums":[1]},"dim":{"nums":[0,1,3,4,5]},"vars":{"lo":2,"mid":null,"nums[mid]":null},"note":"7 &lt; 8: drop index 1 and everything left. lo = 2."},{"line":5,"ptr":{"nums":{"lo":2,"mid":2,"hi":3}},"hi":{"nums":[2]},"dim":{"nums":[0,1,3,4,5]},"vars":{"x":8,"lo":2,"hi":3,"mid":2,"nums[mid]":7},"note":"lowerBound(8): mid = 2, nums[mid] = 7."},{"line":6,"ptr":{"nums":{"lo":3,"hi":3}},"bad":{"nums":[2]},"dim":{"nums":[0,1,2,3,4,5]},"vars":{"lo":3,"mid":null,"nums[mid]":null},"note":"7 &lt; 8: drop index 2 and everything left. lo = 3."},{"line":12,"ptr":{"nums":{"first":3}},"ok":{"nums":[3]},"vars":{"x":null,"lo":null,"hi":null,"first":3},"note":"first = 3 and nums[3] is 8, so the target exists. Now find where values bigger than 8 begin: lowerBound(9)."},{"line":5,"ptr":{"nums":{"lo":0,"mid":3,"hi":6}},"hi":{"nums":[3]},"dim":{"nums":[]},"vars":{"x":9,"lo":0,"hi":6,"mid":3,"nums[mid]":8},"note":"lowerBound(9): mid = 3, nums[mid] = 8."},{"line":6,"ptr":{"nums":{"lo":4,"hi":6}},"bad":{"nums":[3]},"dim":{"nums":[0,1,2,3]},"vars":{"lo":4,"mid":null,"nums[mid]":null},"note":"8 &lt; 9: drop index 3 and everything left. lo = 4."},{"line":5,"ptr":{"nums":{"lo":4,"mid":5,"hi":6}},"hi":{"nums":[5]},"dim":{"nums":[0,1,2,3]},"vars":{"x":9,"lo":4,"hi":6,"mid":5,"nums[mid]":10},"note":"lowerBound(9): mid = 5, nums[mid] = 10."},{"line":7,"ptr":{"nums":{"lo":4,"hi":5}},"hi":{"nums":[5]},"dim":{"nums":[0,1,2,3,5]},"vars":{"hi":5,"mid":null,"nums[mid]":null},"note":"10 ≥ 9: index 5 may be the first such index. hi = 5."},{"line":5,"ptr":{"nums":{"lo":4,"mid":4,"hi":5}},"hi":{"nums":[4]},"dim":{"nums":[0,1,2,3,5]},"vars":{"x":9,"lo":4,"hi":5,"mid":4,"nums[mid]":8},"note":"lowerBound(9): mid = 4, nums[mid] = 8."},{"line":6,"ptr":{"nums":{"lo":5,"hi":5}},"bad":{"nums":[4]},"dim":{"nums":[0,1,2,3,4,5]},"vars":{"lo":5,"mid":null,"nums[mid]":null},"note":"8 &lt; 9: drop index 4 and everything left. lo = 5."},{"line":14,"ptr":{"nums":{"first":3,"last":4}},"ok":{"nums":[3,4]},"vars":{"x":null,"lo":null,"hi":null,"last":4},"note":"lowerBound(9) = 5, so the last 8 is at 5 − 1 = 4. Answer [3, 4]."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(log n): two binary searches. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Empty array: lowerBound returns 0 = n, so [-1, -1].</li>
+    <li>All elements equal to target: [0, n - 1].</li>
+    <li>Target = 2<sup>31</sup> − 1 in C++: <code>target + 1</code> overflows, so the code passes it as <code>long long</code>. Alternatively write a separate upperBound with <code>&lt;=</code>.</li>
+    <li>Follow-up: count how many times target appears in O(log n). Answer: upperBound − lowerBound.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="sqrtx" data-level="easy" data-pattern="Last true (upper middle)"
+     data-sig="int mySqrt(int x)">
+<h3>Sqrt(x) <small class="dim">(LeetCode 69)</small></h3>
+<p>Given a non-negative integer <code>x</code> (up to 2<sup>31</sup> − 1), return the square root of x rounded down: the largest integer r with r × r ≤ x. Do not use a built-in power or square root function.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[4],"out":2,"why":"2 × 2 = 4."},
+ {"in":[8],"out":2},
+ {"in":[0],"out":0},
+ {"in":[1],"out":1},
+ {"in":[2],"out":1},
+ {"in":[15],"out":3},
+ {"in":[16],"out":4},
+ {"in":[2147395599],"out":46339},
+ {"in":[2147483647],"out":46340}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function mySqrt(x) {
+  let lo = 0, hi = x;                    // answer is in [lo, hi]
+  while (lo < hi) {
+    const mid = lo + Math.floor((hi - lo + 1) / 2); // upper middle
+    if (mid * mid <= x) lo = mid;        // mid works: answer is mid or bigger
+    else hi = mid - 1;                   // mid too big
+  }
+  return lo;                             // largest r with r * r <= x
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int mySqrt(int x) {
+        int lo = 0, hi = x;                         // answer is in [lo, hi]
+        while (lo < hi) {
+            int mid = lo + (int)(((long long)hi - lo + 1) / 2);  // upper middle; hi - lo + 1 overflows int when hi = INT_MAX
+            if ((long long)mid * mid <= x) lo = mid; // mid works: answer >= mid
+            else hi = mid - 1;                       // mid too big
+        }
+        return lo;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The predicate "r × r ≤ x" is true for small r and false for large r. You want the last true. Search r in [0, x].</p></details>
+<details class="hint"><summary>Hint 2</summary><p>If the true branch is <code>lo = mid</code>, round mid up, or the loop never ends. In C++ compute <code>mid * mid</code> in <code>long long</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>We are not searching an array; we are searching the number line 0..x. Squares grow with r, so "r² ≤ x" flips from true to false exactly once. The answer is the last true.</p>
+  <h4>Brute force first</h4><p>Try r = 0, 1, 2, ... while (r + 1)² ≤ x. That is O(√x), about 46,000 steps for the largest x. Acceptable here but O(log x) is the expected answer and the idea generalises.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>lo = 0</code>, <code>hi = x</code>.</li>
+    <li>While <code>lo &lt; hi</code>: <code>mid = lo + (hi - lo + 1) / 2</code> (upper middle).</li>
+    <li>If <code>mid² ≤ x</code> keep mid: <code>lo = mid</code>. Else <code>hi = mid - 1</code>.</li>
+    <li>Return <code>lo</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: x = 8" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function mySqrt(x) {","  let lo = 0, hi = x;                    // answer is in [lo, hi]","  while (lo < hi) {","    const mid = lo + Math.floor((hi - lo + 1) / 2); // upper middle","    if (mid * mid <= x) lo = mid;        // mid works: answer is mid or bigger","    else hi = mid - 1;                   // mid too big","  }","  return lo;                             // largest r with r * r <= x","}"],"steps":[{"line":2,"arrays":{"r":[0,1,2,3,4,5,6,7,8]},"ptr":{"r":{"lo":0,"hi":8}},"vars":{"x":8,"lo":0,"hi":8},"note":"We search the answer, not an array. Candidates r = 0..8. Predicate \"r × r ≤ 8\" is true, true, true, then false forever. We want the LAST true."},{"line":4,"ptr":{"r":{"lo":0,"mid":4,"hi":8}},"hi":{"r":[4]},"dim":{"r":[]},"vars":{"lo":0,"hi":8,"mid":4,"mid*mid":16},"note":"Upper middle: mid = 0 + floor((8 − 0 + 1) / 2) = 4. 4² = 16."},{"line":6,"ptr":{"r":{"lo":0,"hi":3}},"bad":{"r":[4]},"dim":{"r":[4,5,6,7,8]},"vars":{"hi":3,"mid":null,"mid*mid":null},"note":"16 > 8: 4 and everything bigger fail. hi = 3."},{"line":4,"ptr":{"r":{"lo":0,"mid":2,"hi":3}},"hi":{"r":[2]},"dim":{"r":[4,5,6,7,8]},"vars":{"lo":0,"hi":3,"mid":2,"mid*mid":4},"note":"Upper middle: mid = 0 + floor((3 − 0 + 1) / 2) = 2. 2² = 4."},{"line":5,"ptr":{"r":{"lo":2,"hi":3}},"ok":{"r":[2]},"dim":{"r":[0,1,4,5,6,7,8]},"vars":{"lo":2,"mid":null,"mid*mid":null},"note":"4 ≤ 8: 2 works and is kept. lo = 2. With a lower middle, lo = mid could repeat forever when hi = lo + 1."},{"line":4,"ptr":{"r":{"lo":2,"mid":3,"hi":3}},"hi":{"r":[3]},"dim":{"r":[0,1,4,5,6,7,8]},"vars":{"lo":2,"hi":3,"mid":3,"mid*mid":9},"note":"Upper middle: mid = 2 + floor((3 − 2 + 1) / 2) = 3. 3² = 9."},{"line":6,"ptr":{"r":{"lo":2,"hi":2}},"bad":{"r":[3]},"dim":{"r":[0,1,3,4,5,6,7,8]},"vars":{"hi":2,"mid":null,"mid*mid":null},"note":"9 > 8: 3 and everything bigger fail. hi = 2."},{"line":8,"ptr":{"r":{"lo":2,"hi":2}},"ok":{"r":[2]},"vars":{"lo":2,"hi":2},"note":"lo == hi = 2: 2² = 4 ≤ 8 but 3² = 9 > 8. The answer is 2."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(log x), about 31 iterations. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>x = 0 and x = 1: the loop does not run or runs once; answers 0 and 1.</li>
+    <li>x = 2,147,483,647: mid × mid overflows 32-bit int. Use <code>long long</code>, or compare <code>mid &lt;= x / mid</code>. Even <code>hi − lo + 1</code> overflows on the first iteration (0 to INT_MAX + 1), so the C++ code computes the upper middle in <code>long long</code> too. The stress test on this page caught exactly that bug.</li>
+    <li>Equivalent lower-bound form: find the first r with r² &gt; x, then subtract 1.</li>
+    <li>Follow-up: return the square root to 5 decimal places. Binary search on doubles for a fixed number of iterations (for example 60), or use Newton's method.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="search-a-2d-matrix" data-level="medium" data-pattern="Flatten matrix to one index"
+     data-sig="bool searchMatrix(vector&lt;vector&lt;int&gt;&gt;&amp; matrix, int target)">
+<h3>Search a 2D Matrix <small class="dim">(LeetCode 74)</small></h3>
+<p>An <code>m × n</code> matrix has two properties: each row is sorted in increasing order, and the first value of each row is bigger than the last value of the previous row. Return true if <code>target</code> is in the matrix. Must be O(log(m × n)).</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[[1,3,5,7],[10,11,16,20],[23,30,34,60]],3],"out":true,"why":"3 is in row 0."},
+ {"in":[[[1,3,5,7],[10,11,16,20],[23,30,34,60]],13],"out":false},
+ {"in":[[[1]],1],"out":true},
+ {"in":[[[1]],2],"out":false},
+ {"in":[[[1,3]],3],"out":true},
+ {"in":[[[1],[3],[5]],4],"out":false},
+ {"in":[[[1,3,5,7],[10,11,16,20],[23,30,34,60]],60],"out":true},
+ {"in":[[[-5,-2],[0,4]],-6],"out":false}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function searchMatrix(matrix, target) {
+  const m = matrix.length, n = matrix[0].length;
+  let lo = 0, hi = m * n - 1;            // treat the matrix as one sorted list
+  while (lo <= hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    const v = matrix[Math.floor(mid / n)][mid % n]; // index -> (row, col)
+    if (v === target) return true;
+    if (v < target) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return false;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool searchMatrix(vector<vector<int>>& matrix, int target) {
+        int m = matrix.size(), n = matrix[0].size();
+        int lo = 0, hi = m * n - 1;                 // one sorted list of m*n values
+        while (lo <= hi) {
+            int mid = lo + (hi - lo) / 2;
+            int v = matrix[mid / n][mid % n];       // flat index -> (row, col)
+            if (v == target) return true;
+            if (v < target) lo = mid + 1;
+            else hi = mid - 1;
+        }
+        return false;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Read the matrix row after row. What do you get?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>A sorted list of m × n values. Index k of that list is cell <code>(k / n, k % n)</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The two properties mean the matrix is just a sorted array folded into rows. Binary search the virtual flat array and convert each index to a cell when you need the value. No copying.</p>
+  <h4>Brute force first</h4><p>Check every cell: O(m × n). A better middle step: binary search the first column to find the row, then binary search the row: O(log m + log n), which equals O(log(m n)) too, but needs two searches and more edge cases.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>lo = 0</code>, <code>hi = m × n − 1</code>.</li>
+    <li>Closed binary search. For each mid, value is <code>matrix[mid / n][mid % n]</code>.</li>
+    <li>Return true on equality, false when the range is empty.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: target = 16 in a 3 x 4 matrix" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function searchMatrix(matrix, target) {","  const m = matrix.length, n = matrix[0].length;","  let lo = 0, hi = m * n - 1;            // treat the matrix as one sorted list","  while (lo <= hi) {","    const mid = lo + Math.floor((hi - lo) / 2);","    const v = matrix[Math.floor(mid / n)][mid % n]; // index -> (row, col)","    if (v === target) return true;","    if (v < target) lo = mid + 1;","    else hi = mid - 1;","  }","  return false;","}"],"steps":[{"line":3,"grids":{"matrix":[[1,3,5,7],[10,11,16,20],[23,30,34,60]]},"arrays":{"flat":[1,3,5,7,10,11,16,20,23,30,34,60]},"ptr":{"flat":{"lo":0,"hi":11}},"vars":{"target":16,"m":3,"n":4,"lo":0,"hi":11},"note":"Rows are sorted and each row starts after the previous row ends, so reading row by row gives one sorted list of 12 values. Search index 0..11."},{"line":6,"ptr":{"flat":{"lo":0,"mid":5,"hi":11}},"hi":{"flat":[5],"matrix":[[1,1]]},"dim":{"flat":[],"matrix":[]},"vars":{"lo":0,"hi":11,"mid":5,"row":1,"col":1,"v":11},"note":"mid = 5 maps to row 5 / 4 = 1, col 5 % 4 = 1. Value 11."},{"line":8,"ptr":{"flat":{"lo":6,"hi":11}},"bad":{"flat":[5],"matrix":[[1,1]]},"dim":{"flat":[0,1,2,3,4,5],"matrix":[[0,0],[0,1],[0,2],[0,3],[1,0],[1,1]]},"vars":{"lo":6,"mid":null,"row":null,"col":null,"v":null},"note":"11 &lt; 16: discard index 5 and everything before it. lo = 6."},{"line":6,"ptr":{"flat":{"lo":6,"mid":8,"hi":11}},"hi":{"flat":[8],"matrix":[[2,0]]},"dim":{"flat":[0,1,2,3,4,5],"matrix":[[0,0],[0,1],[0,2],[0,3],[1,0],[1,1]]},"vars":{"lo":6,"hi":11,"mid":8,"row":2,"col":0,"v":23},"note":"mid = 8 maps to row 8 / 4 = 2, col 8 % 4 = 0. Value 23."},{"line":9,"ptr":{"flat":{"lo":6,"hi":7}},"bad":{"flat":[8],"matrix":[[2,0]]},"dim":{"flat":[0,1,2,3,4,5,8,9,10,11],"matrix":[[0,0],[0,1],[0,2],[0,3],[1,0],[1,1],[2,0],[2,1],[2,2],[2,3]]},"vars":{"hi":7,"mid":null,"row":null,"col":null,"v":null},"note":"23 > 16: discard index 8 and everything after it. hi = 7."},{"line":6,"ptr":{"flat":{"lo":6,"mid":6,"hi":7}},"hi":{"flat":[6],"matrix":[[1,2]]},"dim":{"flat":[0,1,2,3,4,5,8,9,10,11],"matrix":[[0,0],[0,1],[0,2],[0,3],[1,0],[1,1],[2,0],[2,1],[2,2],[2,3]]},"vars":{"lo":6,"hi":7,"mid":6,"row":1,"col":2,"v":16},"note":"mid = 6 maps to row 6 / 4 = 1, col 6 % 4 = 2. Value 16."},{"line":7,"ptr":{"flat":{"mid":6}},"ok":{"flat":[6],"matrix":[[1,2]]},"dim":{"flat":[0,1,2,3,4,5,7,8,9,10,11],"matrix":[[0,0],[0,1],[0,2],[0,3],[1,0],[1,1],[1,3],[2,0],[2,1],[2,2],[2,3]]},"vars":{},"note":"16 equals the target. Return true."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(log(m × n)). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>One row or one column: n = 1 makes <code>mid / n = mid</code>, still correct.</li>
+    <li>Use <code>n</code> (columns) for both division and modulo, not m. Mixing them is the classic bug.</li>
+    <li>Follow-up (LeetCode 240): rows and columns are sorted, but a row may start below the previous row's end. Flattening breaks. Start at the top-right corner: if the value is too big move left, if too small move down. O(m + n).</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>Why is "binary search to find the target, then expand left and right" a bad answer for First and Last Position?</summary>
+  <p>Finding one match is O(log n), but expanding visits every copy of the target. If the array is all 8s the expansion is O(n), which breaks the O(log n) requirement. Two boundary searches (lower bound and upper bound) stay O(log n) no matter how many copies exist.</p>
+  <details class="cross"><summary>Can you do it with one binary search instead of two?</summary><p>Not in general. The two boundaries are independent positions. You can reuse work (the second search can start with lo = first), which helps constants but not the O(log n) bound.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>704: closed template, return mid on equality, -1 when lo &gt; hi.</li>
+  <li>35: insert position is lower bound; hi starts at n.</li>
+  <li>278: lower bound over [1, n] with an API; mid = lo + (hi − lo) / 2 avoids overflow.</li>
+  <li>34: first = lowerBound(t); last = lowerBound(t + 1) − 1; check presence.</li>
+  <li>69: last r with r² ≤ x; upper middle; long long for mid².</li>
+  <li>74: flat index k is cell (k / n, k % n), n = number of columns.</li>
+</ul></div>
+
+<h2>Partly ordered arrays: rotation, peaks and pairs</h2>
+
+<p>Here the array is not fully sorted, but some local test still tells you which half is safe to discard. The trick in every problem is to find that test and prove it is reliable. Compare <code>mid</code> with something: <code>nums[hi]</code>, <code>nums[lo]</code>, <code>nums[mid + 1]</code>, or its pair partner.</p>
+
+<figure class="fig">
+  <svg viewBox="0 0 640 200" width="640" role="img" aria-label="Rotated sorted array drawn as two rising slopes with a drop in the middle">
+    <path class="svg-line" d="M40 170 H600"/>
+    <rect class="svg-acc" x="60" y="100" width="40" height="70"/><text class="svg-txt" x="80" y="92" text-anchor="middle">4</text>
+    <rect class="svg-acc" x="110" y="85" width="40" height="85"/><text class="svg-txt" x="130" y="77" text-anchor="middle">5</text>
+    <rect class="svg-acc" x="160" y="70" width="40" height="100"/><text class="svg-txt" x="180" y="62" text-anchor="middle">6</text>
+    <rect class="svg-acc" x="210" y="55" width="40" height="115"/><text class="svg-txt" x="230" y="47" text-anchor="middle">7</text>
+    <rect class="svg-ok pulse" x="260" y="160" width="40" height="10"/><text class="svg-txt" x="280" y="152" text-anchor="middle">0</text>
+    <rect class="svg-ok" x="310" y="145" width="40" height="25"/><text class="svg-txt" x="330" y="137" text-anchor="middle">1</text>
+    <rect class="svg-ok" x="360" y="130" width="40" height="40"/><text class="svg-txt" x="380" y="122" text-anchor="middle">2</text>
+    <text class="svg-txt" x="420" y="60">left run: every value &gt; nums[hi]</text>
+    <text class="svg-txt" x="420" y="90">right run: every value ≤ nums[hi]</text>
+    <text class="svg-dim" x="420" y="120">minimum = first index of the right run</text>
+    <text class="svg-dim" x="40" y="195">"nums[i] ≤ nums[last]" is no, no, no, no, yes, yes, yes: monotonic again</text>
+  </svg>
+  <figcaption>A rotated sorted array hides a monotonic predicate: "is this element in the lower run?"</figcaption>
+</figure>
+
+<div class="problem" data-id="find-minimum-in-rotated-sorted-array" data-level="medium" data-pattern="Compare mid with hi"
+     data-sig="int findMin(vector&lt;int&gt;&amp; nums)">
+<h3>Find Minimum in Rotated Sorted Array <small class="dim">(LeetCode 153)</small></h3>
+<p>A sorted array of distinct integers was rotated between 1 and n times (rotating once moves the last element to the front). For example <code>[0,1,2,4,5,6,7]</code> may become <code>[4,5,6,7,0,1,2]</code>. Return the minimum element in O(log n) time.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[3,4,5,1,2]],"out":1,"why":"[1,2,3,4,5] rotated 3 times."},
+ {"in":[[4,5,6,7,0,1,2]],"out":0},
+ {"in":[[11,13,15,17]],"out":11},
+ {"in":[[1]],"out":1},
+ {"in":[[2,1]],"out":1},
+ {"in":[[1,2]],"out":1},
+ {"in":[[5,1,2,3,4]],"out":1},
+ {"in":[[2,3,4,5,1]],"out":1},
+ {"in":[[-3,-1,4,-10,-7]],"out":-10}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function findMin(nums) {
+  let lo = 0, hi = nums.length - 1;
+  while (lo < hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (nums[mid] > nums[hi]) lo = mid + 1; // drop happens right of mid
+    else hi = mid;                          // mid..hi sorted: min is mid or left
+  }
+  return nums[lo];
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int findMin(vector<int>& nums) {
+        int lo = 0, hi = nums.size() - 1;
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (nums[mid] > nums[hi]) lo = mid + 1; // mid in the high run: min is right
+            else hi = mid;                          // mid..hi sorted: min is mid or left
+        }
+        return nums[lo];
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The array is two sorted runs. Every value of the first run is bigger than every value of the second run. Which element tells you the run of mid?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Compare <code>nums[mid]</code> with <code>nums[hi]</code>. If it is bigger, the drop is to the right of mid. Otherwise mid might be the minimum: keep it with <code>hi = mid</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The minimum is where the array "drops". If <code>nums[mid] &gt; nums[hi]</code>, the range [mid, hi] is not sorted, so the drop is inside (mid, hi]. If <code>nums[mid] ≤ nums[hi]</code>, the range [mid, hi] is sorted, so its smallest element is nums[mid] and the minimum is at mid or left of it.</p>
+  <h4>Brute force first</h4><p>Linear scan for the minimum, or find the index i where nums[i] &gt; nums[i + 1]. O(n).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>lo = 0</code>, <code>hi = n − 1</code>, loop while <code>lo &lt; hi</code>.</li>
+    <li>If <code>nums[mid] &gt; nums[hi]</code>: <code>lo = mid + 1</code>.</li>
+    <li>Else: <code>hi = mid</code>.</li>
+    <li>Return <code>nums[lo]</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [4,5,6,7,0,1,2]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function findMin(nums) {","  let lo = 0, hi = nums.length - 1;","  while (lo < hi) {","    const mid = lo + Math.floor((hi - lo) / 2);","    if (nums[mid] > nums[hi]) lo = mid + 1; // drop happens right of mid","    else hi = mid;                          // mid..hi sorted: min is mid or left","  }","  return nums[lo];","}"],"steps":[{"line":2,"arrays":{"nums":[4,5,6,7,0,1,2]},"ptr":{"nums":{"lo":0,"hi":6}},"vars":{"lo":0,"hi":6},"note":"A rotated sorted array is two sorted runs: [4,5,6,7] and [0,1,2]. The minimum is the start of the second run. Compare mid with nums[hi]."},{"line":4,"ptr":{"nums":{"lo":0,"mid":3,"hi":6}},"hi":{"nums":[3,6]},"dim":{"nums":[]},"vars":{"lo":0,"hi":6,"mid":3,"nums[mid]":7,"nums[hi]":2},"note":"mid = 3. Compare nums[mid] = 7 with nums[hi] = 2."},{"line":5,"ptr":{"nums":{"lo":4,"hi":6}},"bad":{"nums":[3]},"dim":{"nums":[0,1,2,3]},"vars":{"lo":4,"mid":null,"nums[mid]":null,"nums[hi]":null},"note":"7 > 2: mid is in the left (higher) run, so the drop and the minimum are right of mid. lo = 4."},{"line":4,"ptr":{"nums":{"lo":4,"mid":5,"hi":6}},"hi":{"nums":[5,6]},"dim":{"nums":[0,1,2,3]},"vars":{"lo":4,"hi":6,"mid":5,"nums[mid]":1,"nums[hi]":2},"note":"mid = 5. Compare nums[mid] = 1 with nums[hi] = 2."},{"line":6,"ptr":{"nums":{"lo":4,"hi":5}},"hi":{"nums":[5]},"dim":{"nums":[0,1,2,3,6]},"vars":{"hi":5,"mid":null,"nums[mid]":null,"nums[hi]":null},"note":"1 ≤ nums[hi]: mid..hi is sorted, so nothing right of mid is smaller than nums[mid]. Keep mid: hi = 5."},{"line":4,"ptr":{"nums":{"lo":4,"mid":4,"hi":5}},"hi":{"nums":[4,5]},"dim":{"nums":[0,1,2,3,6]},"vars":{"lo":4,"hi":5,"mid":4,"nums[mid]":0,"nums[hi]":1},"note":"mid = 4. Compare nums[mid] = 0 with nums[hi] = 1."},{"line":6,"ptr":{"nums":{"lo":4,"hi":4}},"hi":{"nums":[4]},"dim":{"nums":[0,1,2,3,5,6]},"vars":{"hi":4,"mid":null,"nums[mid]":null,"nums[hi]":null},"note":"0 ≤ nums[hi]: mid..hi is sorted, so nothing right of mid is smaller than nums[mid]. Keep mid: hi = 4."},{"line":8,"ptr":{"nums":{"lo":4,"hi":4}},"ok":{"nums":[4]},"vars":{"lo":4,"hi":4},"note":"lo == hi = 4. The minimum is 0."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(log n), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Not rotated at all (rotated n times): every mid is ≤ nums[hi], hi walks down to 0.</li>
+    <li>Why compare with <code>nums[hi]</code> and not <code>nums[lo]</code>? With nums[lo], a sorted (unrotated) range and a rotated range can give the same comparison result, so you cannot tell which side holds the minimum. nums[hi] always works.</li>
+    <li>Follow-up (LeetCode 154): duplicates allowed. When <code>nums[mid] == nums[hi]</code> you cannot decide, so do <code>hi--</code>. Worst case becomes O(n), for example [1,1,1,0,1].</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="search-in-rotated-sorted-array" data-level="medium" data-pattern="Find the sorted half"
+     data-sig="int search(vector&lt;int&gt;&amp; nums, int target)">
+<h3>Search in Rotated Sorted Array <small class="dim">(LeetCode 33)</small></h3>
+<p>A sorted array of distinct integers was rotated at an unknown pivot, like <code>[4,5,6,7,0,1,2]</code>. Given <code>target</code>, return its index, or -1 if it is absent. Must be O(log n).</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[4,5,6,7,0,1,2],0],"out":4,"why":"0 is at index 4."},
+ {"in":[[4,5,6,7,0,1,2],3],"out":-1},
+ {"in":[[1],0],"out":-1},
+ {"in":[[1],1],"out":0},
+ {"in":[[3,1],1],"out":1},
+ {"in":[[1,3],3],"out":1},
+ {"in":[[5,1,3],5],"out":0},
+ {"in":[[6,7,8,1,2,3,4,5],8],"out":2},
+ {"in":[[6,7,8,1,2,3,4,5],2],"out":4}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function search(nums, target) {
+  let lo = 0, hi = nums.length - 1;
+  while (lo <= hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (nums[mid] === target) return mid;
+    if (nums[lo] <= nums[mid]) {             // left half [lo..mid] is sorted
+      if (nums[lo] <= target && target < nums[mid]) hi = mid - 1;
+      else lo = mid + 1;
+    } else {                                 // right half [mid..hi] is sorted
+      if (nums[mid] < target && target <= nums[hi]) lo = mid + 1;
+      else hi = mid - 1;
+    }
+  }
+  return -1;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int search(vector<int>& nums, int target) {
+        int lo = 0, hi = nums.size() - 1;
+        while (lo <= hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (nums[mid] == target) return mid;
+            if (nums[lo] <= nums[mid]) {                    // left half sorted
+                if (nums[lo] <= target && target < nums[mid]) hi = mid - 1;
+                else lo = mid + 1;
+            } else {                                        // right half sorted
+                if (nums[mid] < target && target <= nums[hi]) lo = mid + 1;
+                else hi = mid - 1;
+            }
+        }
+        return -1;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Cut the array at mid. At least one of the two halves has no drop inside it, so it is sorted.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>If <code>nums[lo] ≤ nums[mid]</code>, the left half is sorted. In a sorted range you can check "is target inside?" with two comparisons. If yes, go there; if no, go to the other half.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>You cannot compare target with mid alone, because values on both sides can be bigger. But the sorted half gives you an exact range [first, last]. Either the target is inside that range (search there) or it is not (search the other half). Each step still discards half.</p>
+  <h4>Brute force first</h4><p>Linear scan: O(n). A two-pass solution also works: find the minimum index with problem 153, then binary search the correct run. O(log n) but two searches.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Closed template: <code>lo = 0</code>, <code>hi = n − 1</code>, while <code>lo ≤ hi</code>.</li>
+    <li>If <code>nums[mid] == target</code> return mid.</li>
+    <li>If <code>nums[lo] ≤ nums[mid]</code> (left sorted): go left if <code>nums[lo] ≤ target &lt; nums[mid]</code>, else go right.</li>
+    <li>Else (right sorted): go right if <code>nums[mid] &lt; target ≤ nums[hi]</code>, else go left.</li>
+    <li>Return -1 when the range is empty.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [4,5,6,7,0,1,2], target = 0" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function search(nums, target) {","  let lo = 0, hi = nums.length - 1;","  while (lo <= hi) {","    const mid = lo + Math.floor((hi - lo) / 2);","    if (nums[mid] === target) return mid;","    if (nums[lo] <= nums[mid]) {             // left half [lo..mid] is sorted","      if (nums[lo] <= target && target < nums[mid]) hi = mid - 1;","      else lo = mid + 1;","    } else {                                 // right half [mid..hi] is sorted","      if (nums[mid] < target && target <= nums[hi]) lo = mid + 1;","      else hi = mid - 1;","    }","  }","  return -1;","}"],"steps":[{"line":2,"arrays":{"nums":[4,5,6,7,0,1,2]},"ptr":{"nums":{"lo":0,"hi":6}},"vars":{"target":0,"lo":0,"hi":6},"note":"Key fact: cut a rotated array at any mid, and at least one side is fully sorted. Find the sorted side and ask \"is the target inside it?\""},{"line":4,"ptr":{"nums":{"lo":0,"mid":3,"hi":6}},"hi":{"nums":[3]},"dim":{"nums":[]},"vars":{"lo":0,"hi":6,"mid":3,"nums[mid]":7},"note":"mid = 3, nums[mid] = 7."},{"line":6,"ptr":{"nums":{"lo":0,"mid":3,"hi":6}},"ok":{"nums":[0,1,2,3]},"dim":{"nums":[]},"vars":{},"note":"nums[lo] = 4 ≤ nums[mid] = 7: the left half [0..3] is sorted. Is 0 in [4, 7)? No."},{"line":8,"ptr":{"nums":{"lo":4,"hi":6}},"dim":{"nums":[0,1,2,3]},"vars":{"lo":4,"mid":null,"nums[mid]":null},"note":"Target is not in the sorted left half, so it can only be on the right. lo = 4."},{"line":4,"ptr":{"nums":{"lo":4,"mid":5,"hi":6}},"hi":{"nums":[5]},"dim":{"nums":[0,1,2,3]},"vars":{"lo":4,"hi":6,"mid":5,"nums[mid]":1},"note":"mid = 5, nums[mid] = 1."},{"line":6,"ptr":{"nums":{"lo":4,"mid":5,"hi":6}},"ok":{"nums":[4,5]},"dim":{"nums":[0,1,2,3]},"vars":{},"note":"nums[lo] = 0 ≤ nums[mid] = 1: the left half [4..5] is sorted. Is 0 in [0, 1)? Yes."},{"line":7,"ptr":{"nums":{"lo":4,"hi":4}},"dim":{"nums":[0,1,2,3,5,6]},"vars":{"hi":4,"mid":null,"nums[mid]":null},"note":"Target is inside the sorted left half. hi = 4."},{"line":4,"ptr":{"nums":{"lo":4,"mid":4,"hi":4}},"hi":{"nums":[4]},"dim":{"nums":[0,1,2,3,5,6]},"vars":{"lo":4,"hi":4,"mid":4,"nums[mid]":0},"note":"mid = 4, nums[mid] = 0."},{"line":5,"ptr":{"nums":{"mid":4}},"ok":{"nums":[4]},"dim":{"nums":[0,1,2,3,5,6]},"vars":{},"note":"Found 0 at index 4."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(log n), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>The <code>≤</code> in <code>nums[lo] ≤ nums[mid]</code> matters: when lo == mid (two elements left) the left "half" is one element and is sorted. With <code>&lt;</code> the code picks the wrong side for inputs like [3, 1], target 1.</li>
+    <li>Size 1 and 2 arrays, target at the pivot, target at either end.</li>
+    <li>Follow-up (LeetCode 81): duplicates. If <code>nums[lo] == nums[mid] == nums[hi]</code> you cannot tell which half is sorted; shrink with <code>lo++, hi--</code>. Worst case O(n).</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="find-peak-element" data-level="medium" data-pattern="Follow the slope"
+     data-sig="int findPeakElement(vector&lt;int&gt;&amp; nums)">
+<h3>Find Peak Element <small class="dim">(LeetCode 162)</small></h3>
+<p>A peak is an element strictly bigger than its neighbours. Treat <code>nums[-1]</code> and <code>nums[n]</code> as −∞. Neighbouring elements are never equal. Return the index of a peak in O(log n) time.</p>
+<p><b>Note for this page:</b> LeetCode accepts any peak. To make the tests exact, every test here has exactly one peak, so the answer is unique. Your O(log n) solution will find it.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,2,3,1]],"out":2,"why":"3 at index 2 is bigger than both neighbours."},
+ {"in":[[1,3,5,6,4]],"out":3},
+ {"in":[[1]],"out":0},
+ {"in":[[1,2]],"out":1},
+ {"in":[[2,1]],"out":0},
+ {"in":[[5,4,3,2,1]],"out":0},
+ {"in":[[1,2,3,4,5]],"out":4},
+ {"in":[[1,4,6,9,7,3,2]],"out":3},
+ {"in":[[-3,-1,0,-2]],"out":2}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function findPeakElement(nums) {
+  let lo = 0, hi = nums.length - 1;
+  while (lo < hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (nums[mid] < nums[mid + 1]) lo = mid + 1; // uphill: a peak is to the right
+    else hi = mid;                               // downhill: peak is mid or left
+  }
+  return lo;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int findPeakElement(vector<int>& nums) {
+        int lo = 0, hi = nums.size() - 1;
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;           // mid < hi, so mid + 1 is valid
+            if (nums[mid] < nums[mid + 1]) lo = mid + 1; // uphill: peak to the right
+            else hi = mid;                               // downhill: peak at mid or left
+        }
+        return lo;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Stand at mid and look at your right neighbour. If it is higher, walking right goes uphill. Can you walk uphill forever?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>No: the end is −∞. So if <code>nums[mid] &lt; nums[mid + 1]</code> a peak exists in (mid, hi]. Otherwise a peak exists in [lo, mid].</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Think of hiking in fog. You only see one step ahead. If the ground rises, keep going that way: since the path eventually drops to −∞, you must cross a top. Binary search does this in jumps: it checks the slope at mid and keeps the half that surely contains a peak.</p>
+  <h4>Brute force first</h4><p>Return the first i with nums[i] &gt; nums[i + 1] (or n − 1). O(n).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>lo = 0</code>, <code>hi = n − 1</code>, while <code>lo &lt; hi</code>.</li>
+    <li>If <code>nums[mid] &lt; nums[mid + 1]</code>: <code>lo = mid + 1</code>.</li>
+    <li>Else: <code>hi = mid</code>.</li>
+    <li>Return <code>lo</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [1,4,6,9,7,3,2]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function findPeakElement(nums) {","  let lo = 0, hi = nums.length - 1;","  while (lo < hi) {","    const mid = lo + Math.floor((hi - lo) / 2);","    if (nums[mid] < nums[mid + 1]) lo = mid + 1; // uphill: a peak is to the right","    else hi = mid;                               // downhill: peak is mid or left","  }","  return lo;","}"],"steps":[{"line":2,"arrays":{"nums":[1,4,6,9,7,3,2]},"ptr":{"nums":{"lo":0,"hi":6}},"vars":{"lo":0,"hi":6},"note":"The array is not sorted, but the slope at mid tells us which side surely holds a peak. Imagine nums[−1] = nums[n] = −∞."},{"line":4,"ptr":{"nums":{"lo":0,"mid":3,"hi":6}},"hi":{"nums":[3,4]},"dim":{"nums":[]},"vars":{"lo":0,"hi":6,"mid":3,"nums[mid]":9,"nums[mid+1]":7},"note":"mid = 3. Compare 9 with its right neighbour 7."},{"line":6,"ptr":{"nums":{"lo":0,"hi":3}},"hi":{"nums":[3]},"dim":{"nums":[4,5,6]},"vars":{"hi":3,"mid":null,"nums[mid]":null,"nums[mid+1]":null},"note":"9 > 7: downhill to the right, so mid itself or something left of it is a peak. hi = 3."},{"line":4,"ptr":{"nums":{"lo":0,"mid":1,"hi":3}},"hi":{"nums":[1,2]},"dim":{"nums":[4,5,6]},"vars":{"lo":0,"hi":3,"mid":1,"nums[mid]":4,"nums[mid+1]":6},"note":"mid = 1. Compare 4 with its right neighbour 6."},{"line":5,"ptr":{"nums":{"lo":2,"hi":3}},"bad":{"nums":[1]},"dim":{"nums":[0,1,4,5,6]},"vars":{"lo":2,"mid":null,"nums[mid]":null,"nums[mid+1]":null},"note":"4 &lt; 6: we are walking uphill. Keep climbing right and you must hit a peak before the −∞ wall. lo = 2."},{"line":4,"ptr":{"nums":{"lo":2,"mid":2,"hi":3}},"hi":{"nums":[2,3]},"dim":{"nums":[0,1,4,5,6]},"vars":{"lo":2,"hi":3,"mid":2,"nums[mid]":6,"nums[mid+1]":9},"note":"mid = 2. Compare 6 with its right neighbour 9."},{"line":5,"ptr":{"nums":{"lo":3,"hi":3}},"bad":{"nums":[2]},"dim":{"nums":[0,1,2,4,5,6]},"vars":{"lo":3,"mid":null,"nums[mid]":null,"nums[mid+1]":null},"note":"6 &lt; 9: we are walking uphill. Keep climbing right and you must hit a peak before the −∞ wall. lo = 3."},{"line":8,"ptr":{"nums":{"lo":3,"hi":3}},"ok":{"nums":[3]},"vars":{"lo":3,"hi":3},"note":"lo == hi = 3. nums[3] = 9 is bigger than both neighbours."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(log n), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li><code>mid + 1</code> is always in range because <code>mid &lt; hi</code> inside <code>while (lo &lt; hi)</code>. With the closed template you would need an extra bound check.</li>
+    <li>Strictly increasing array: peak is the last index. Strictly decreasing: index 0.</li>
+    <li>Why the "no equal neighbours" rule matters: with plateaus like [1,2,2,2,1] the slope at mid can be flat, and you cannot tell which side has a peak.</li>
+    <li>Follow-up (LeetCode 1901): find a peak in a 2D grid. Binary search on columns: take the max of the middle column and compare with its left and right neighbours.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="single-element-in-a-sorted-array" data-level="medium" data-pattern="Binary search on pair parity"
+     data-sig="int singleNonDuplicate(vector&lt;int&gt;&amp; nums)">
+<h3>Single Element in a Sorted Array <small class="dim">(LeetCode 540)</small></h3>
+<p>A sorted array has every value exactly twice, except one value that appears once. Return that value in O(log n) time and O(1) space. The length is odd.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,1,2,3,3,4,4,8,8]],"out":2,"why":"Every value appears twice except 2."},
+ {"in":[[3,3,7,7,10,11,11]],"out":10},
+ {"in":[[1]],"out":1},
+ {"in":[[1,2,2]],"out":1},
+ {"in":[[1,1,2]],"out":2},
+ {"in":[[1,1,2,2,3]],"out":3},
+ {"in":[[-5,-5,-2,0,0]],"out":-2},
+ {"in":[[0,1,1,2,2,3,3]],"out":0}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function singleNonDuplicate(nums) {
+  let lo = 0, hi = nums.length - 1;
+  while (lo < hi) {
+    let mid = lo + Math.floor((hi - lo) / 2);
+    if (mid % 2 === 1) mid--;                  // make mid even: start of a pair
+    if (nums[mid] === nums[mid + 1]) lo = mid + 2; // pair intact: single is right
+    else hi = mid;                             // pair broken: single is mid or left
+  }
+  return nums[lo];
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int singleNonDuplicate(vector<int>& nums) {
+        int lo = 0, hi = nums.size() - 1;
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (mid % 2 == 1) mid--;                // test the pair starting at an even index
+            if (nums[mid] == nums[mid + 1]) lo = mid + 2;  // pairs intact up to mid + 1
+            else hi = mid;                                  // broken: single is mid or left
+        }
+        return nums[lo];
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Write the indexes under [1,1,2,3,3,4,4]. Before the single element, where do pairs start? After it?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Before the single, pairs start at even indexes. After it, at odd indexes. Check the pair at an even mid: if it is intact, the single is to the right.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The single element shifts every later pair by one position. So "the pair at even index i is intact" (nums[i] == nums[i + 1]) is true, true, ..., then false forever. That is a monotonic predicate over even indexes. The single element sits at the first even index where it is false.</p>
+  <h4>Brute force first</h4><p>XOR all values (pairs cancel): O(n). Or step i by 2 until nums[i] != nums[i + 1]: O(n). Correct but not logarithmic.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>lo = 0</code>, <code>hi = n − 1</code> (hi is even because n is odd).</li>
+    <li>While <code>lo &lt; hi</code>: compute mid and make it even.</li>
+    <li>If <code>nums[mid] == nums[mid + 1]</code>: <code>lo = mid + 2</code>. Else <code>hi = mid</code>.</li>
+    <li>Return <code>nums[lo]</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [1,1,2,3,3,4,4,8,8]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function singleNonDuplicate(nums) {","  let lo = 0, hi = nums.length - 1;","  while (lo < hi) {","    let mid = lo + Math.floor((hi - lo) / 2);","    if (mid % 2 === 1) mid--;                  // make mid even: start of a pair","    if (nums[mid] === nums[mid + 1]) lo = mid + 2; // pair intact: single is right","    else hi = mid;                             // pair broken: single is mid or left","  }","  return nums[lo];","}"],"steps":[{"line":2,"arrays":{"nums":[1,1,2,3,3,4,4,8,8]},"ptr":{"nums":{"lo":0,"hi":8}},"vars":{"lo":0,"hi":8},"note":"Before the single element, pairs start at even indexes (0,1), (2,3). After it, pairs start at odd indexes. Find where that pattern breaks."},{"line":4,"ptr":{"nums":{"lo":0,"mid":4,"hi":8}},"hi":{"nums":[4]},"dim":{"nums":[]},"vars":{"lo":0,"hi":8,"mid":4},"note":"mid = 4."},{"line":7,"ptr":{"nums":{"lo":0,"hi":4}},"bad":{"nums":[4,5]},"dim":{"nums":[5,6,7,8]},"vars":{"hi":4,"mid":null},"note":"nums[4] = 3 ≠ nums[5] = 4: the pattern is already broken, so the single is at 4 or left. hi = 4."},{"line":4,"ptr":{"nums":{"lo":0,"mid":2,"hi":4}},"hi":{"nums":[2]},"dim":{"nums":[5,6,7,8]},"vars":{"lo":0,"hi":4,"mid":2},"note":"mid = 2."},{"line":7,"ptr":{"nums":{"lo":0,"hi":2}},"bad":{"nums":[2,3]},"dim":{"nums":[3,4,5,6,7,8]},"vars":{"hi":2,"mid":null},"note":"nums[2] = 2 ≠ nums[3] = 3: the pattern is already broken, so the single is at 2 or left. hi = 2."},{"line":4,"ptr":{"nums":{"lo":0,"mid":1,"hi":2}},"hi":{"nums":[1]},"dim":{"nums":[3,4,5,6,7,8]},"vars":{"lo":0,"hi":2,"mid":1},"note":"mid = 1."},{"line":5,"ptr":{"nums":{"lo":0,"mid":0,"hi":2}},"hi":{"nums":[0,1]},"dim":{"nums":[3,4,5,6,7,8]},"vars":{"mid":0},"note":"1 is odd, so step back to 0: we always test a pair that should start at an even index."},{"line":6,"ptr":{"nums":{"lo":2,"hi":2}},"ok":{"nums":[0,1]},"dim":{"nums":[0,1,3,4,5,6,7,8]},"vars":{"lo":2,"mid":null},"note":"nums[0] = nums[1] = 1: the pair is intact, so everything up to 1 is paired normally. lo = 2."},{"line":9,"ptr":{"nums":{"lo":2,"hi":2}},"ok":{"nums":[2]},"vars":{"lo":2,"hi":2},"note":"lo == hi = 2. The single element is 2."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(log n), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>lo and hi stay even, so after mid-- the index mid + 1 ≤ hi is always valid.</li>
+    <li>Single at the start or at the end, and n = 1.</li>
+    <li>Alternative: compare nums[mid] with nums[mid ^ 1] (the partner index: 2 ↔ 3, 3 ↔ 2). Same idea without the decrement.</li>
+    <li>Follow-up: what if the array is not sorted? Pairs can then be far apart; use XOR in O(n). Binary search needs the pairs to be adjacent.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>In Find Minimum in Rotated Sorted Array, why does the loop use <code>lo &lt; hi</code> with <code>hi = mid</code>, while Search in Rotated Sorted Array uses <code>lo &lt;= hi</code>?</summary>
+  <p>They ask different questions. Find Minimum is a boundary search: "first index in the lower run". There is always an answer, and mid can be it, so the half-open style (keep mid) fits. Search is an exact-match question with a possible "not found", so the closed style with an early return fits. The template follows the question, not the data.</p>
+  <details class="cross"><summary>Could you solve Search in Rotated Sorted Array with the boundary template instead?</summary><p>Yes, in two steps: find the minimum index p with the boundary template, then run lower bound on [0, p − 1] or [p, n − 1] depending on target versus nums[n − 1]. It is equally O(log n) and some people find it easier to get right.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Find Peak Element is O(log n) even though the array is unsorted. Does that contradict "binary search needs sorted data"?</summary>
+  <p>No. Binary search needs a test at mid that proves one half still contains a valid answer. For peaks the proof is: if nums[mid] &lt; nums[mid + 1], the sequence starting at mid + 1 must eventually go down (it ends at −∞), so a peak exists in (mid, hi]. The problem asks for any peak, not a specific one, which is what makes discarding safe. If it asked for the highest peak, you would need O(n).</p>
+  <details class="cross"><summary>What if neighbours can be equal?</summary><p>Then on a flat stretch nums[mid] == nums[mid + 1] gives no direction, and an adversary can hide the only peak on either side. The worst case becomes O(n).</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>153: compare nums[mid] with nums[hi]; bigger → lo = mid + 1, else hi = mid.</li>
+  <li>33: one half is always sorted; test if target is inside it with two comparisons. Use <code>nums[lo] &lt;= nums[mid]</code>.</li>
+  <li>162: follow the uphill side; nums[mid] &lt; nums[mid + 1] → lo = mid + 1.</li>
+  <li>540: check the pair at an even mid; intact → lo = mid + 2, broken → hi = mid.</li>
+  <li>Duplicates (154, 81) can force O(n): shrink by one when you cannot decide.</li>
+</ul></div>
+
+<h2>Binary search on the answer</h2>
+
+<p>This is the most important idea on the page for medium and hard problems. The input is often not sorted at all. Instead, the <b>answer</b> lives in a range of numbers, and you can write a fast function <code>feasible(x)</code> that says whether x is good enough. If feasible is monotonic (once true, always true for bigger x), binary search the range.</p>
+
+<div class="flow" data-title="Recipe: binary search on the answer">
+  <div class="step">Name the answer<p>"Minimum speed", "minimum capacity", "minimum day", "minimum largest sum". It is a number.</p></div>
+  <div class="step">Bounds<p>lo = smallest value that could possibly work. hi = a value that surely works.</p></div>
+  <div class="step">feasible(x)<p>Usually a greedy O(n) pass: simulate with x and count hours, days, parts or bouquets.</p></div>
+  <div class="step">Monotonic?<p>Prove: if x works, x + 1 works. Then the answers look like no, no, yes, yes.</p></div>
+  <div class="step">Template 1<p>feasible(mid) → hi = mid, else lo = mid + 1. Return lo.</p></div>
+</div>
+
+<div class="say"><p>"The input isn't sorted, but the answer is a number between the max element and the total sum, and if a capacity works then any bigger capacity also works. So I binary search the capacity, and for each guess I run a greedy O(n) check. That's O(n log(sum))."</p></div>
+
+<div class="problem" data-id="koko-eating-bananas" data-level="medium" data-pattern="Binary search on the answer"
+     data-sig="int minEatingSpeed(vector&lt;int&gt;&amp; piles, int h)">
+<h3>Koko Eating Bananas <small class="dim">(LeetCode 875)</small></h3>
+<p>There are piles of bananas, <code>piles[i]</code> in pile i. Koko picks a speed k (bananas per hour). Each hour she chooses one pile and eats k bananas from it; if the pile has fewer than k she finishes it and waits for the rest of that hour. She has <code>h</code> hours, and <code>h ≥ piles.length</code>. Return the minimum integer k that lets her finish all piles within h hours. Piles go up to 10<sup>9</sup>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[3,6,7,11],8],"out":4,"why":"At speed 4 she needs 1 + 2 + 2 + 3 = 8 hours. Speed 3 needs 10."},
+ {"in":[[30,11,23,4,20],5],"out":30},
+ {"in":[[30,11,23,4,20],6],"out":23},
+ {"in":[[1],1],"out":1},
+ {"in":[[5,5,5],3],"out":5},
+ {"in":[[2,2],10],"out":1},
+ {"in":[[1000000000],2],"out":500000000},
+ {"in":[[312884470],312884469],"out":2}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function minEatingSpeed(piles, h) {
+  const hoursAt = (k) => piles.reduce((s, p) => s + Math.ceil(p / k), 0);
+  let lo = 1, hi = Math.max(...piles);   // speed range
+  while (lo < hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (hoursAt(mid) <= h) hi = mid;     // fast enough: try slower
+    else lo = mid + 1;                   // too slow: go faster
+  }
+  return lo;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int minEatingSpeed(vector<int>& piles, int h) {
+        int lo = 1, hi = *max_element(piles.begin(), piles.end());
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+            long long hours = 0;                    // can exceed int
+            for (int p : piles) hours += (p + (long long)mid - 1) / mid;   // ceil(p / mid)
+            if (hours <= h) hi = mid;               // fast enough: try slower
+            else lo = mid + 1;                      // too slow
+        }
+        return lo;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>For a fixed speed k, how many hours does she need? Each pile takes <code>ceil(p / k)</code> hours.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>A faster speed never needs more hours. Binary search k in [1, max(piles)]: speed max(piles) finishes each pile in one hour, so n ≤ h hours.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>We cannot compute the answer directly, but we can check any guess in O(n). Hours needed only go down as speed goes up, so "speed k is enough" is no, no, ..., yes, yes. Find the first yes.</p>
+  <h4>Brute force first</h4><p>Try k = 1, 2, 3, ... until the hours fit. Up to max(piles) = 10<sup>9</sup> tries, each O(n). Far too slow.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>lo = 1</code>, <code>hi = max(piles)</code>.</li>
+    <li>For mid, compute <code>hours = Σ ceil(p / mid)</code>.</li>
+    <li>If <code>hours ≤ h</code>: <code>hi = mid</code>. Else <code>lo = mid + 1</code>.</li>
+    <li>Return <code>lo</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: piles = [3,6,7,11], h = 8" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function minEatingSpeed(piles, h) {","  const hoursAt = (k) => piles.reduce((s, p) => s + Math.ceil(p / k), 0);","  let lo = 1, hi = Math.max(...piles);   // speed range","  while (lo < hi) {","    const mid = lo + Math.floor((hi - lo) / 2);","    if (hoursAt(mid) <= h) hi = mid;     // fast enough: try slower","    else lo = mid + 1;                   // too slow: go faster","  }","  return lo;","}"],"steps":[{"line":3,"arrays":{"piles":[3,6,7,11],"answer":[1,2,3,4,5,6,7,8,9,10,11]},"ptr":{"answer":{"lo":0,"hi":10}},"vars":{"lo":1,"hi":11},"note":"Search the speed k, not an index. Speed 1 is the slowest possible, speed 11 (the biggest pile) always finishes in 4 hours. Feasibility \"hours ≤ 8\" is false, false, ..., true, true: find the first true."},{"line":5,"ptr":{"answer":{"lo":0,"mid":5,"hi":10}},"hi":{"answer":[5]},"dim":{"answer":[]},"vars":{"lo":1,"hi":11,"mid":6,"hoursAt(mid)":6},"note":"Try speed 6: ceil(3/6) + ceil(6/6) + ceil(7/6) + ceil(11/6) = 6 hours. ≤ 8."},{"line":6,"ptr":{"answer":{"lo":0,"hi":5}},"ok":{"answer":[5]},"dim":{"answer":[6,7,8,9,10]},"vars":{"hi":6,"mid":null,"hoursAt(mid)":null},"note":"6 is feasible, so every value ≥ 6 is too. Keep 6 as the best so far and look left: hi = 6."},{"line":5,"ptr":{"answer":{"lo":0,"mid":2,"hi":5}},"hi":{"answer":[2]},"dim":{"answer":[6,7,8,9,10]},"vars":{"lo":1,"hi":6,"mid":3,"hoursAt(mid)":10},"note":"Try speed 3: ceil(3/3) + ceil(6/3) + ceil(7/3) + ceil(11/3) = 10 hours. > 8."},{"line":7,"ptr":{"answer":{"lo":3,"hi":5}},"bad":{"answer":[2]},"dim":{"answer":[0,1,2,6,7,8,9,10]},"vars":{"lo":4,"mid":null,"hoursAt(mid)":null},"note":"3 is not feasible, so no value ≤ 3 is. Discard them: lo = 4."},{"line":5,"ptr":{"answer":{"lo":3,"mid":4,"hi":5}},"hi":{"answer":[4]},"dim":{"answer":[0,1,2,6,7,8,9,10]},"vars":{"lo":4,"hi":6,"mid":5,"hoursAt(mid)":8},"note":"Try speed 5: ceil(3/5) + ceil(6/5) + ceil(7/5) + ceil(11/5) = 8 hours. ≤ 8."},{"line":6,"ptr":{"answer":{"lo":3,"hi":4}},"ok":{"answer":[4]},"dim":{"answer":[0,1,2,5,6,7,8,9,10]},"vars":{"hi":5,"mid":null,"hoursAt(mid)":null},"note":"5 is feasible, so every value ≥ 5 is too. Keep 5 as the best so far and look left: hi = 5."},{"line":5,"ptr":{"answer":{"lo":3,"mid":3,"hi":4}},"hi":{"answer":[3]},"dim":{"answer":[0,1,2,5,6,7,8,9,10]},"vars":{"lo":4,"hi":5,"mid":4,"hoursAt(mid)":8},"note":"Try speed 4: ceil(3/4) + ceil(6/4) + ceil(7/4) + ceil(11/4) = 8 hours. ≤ 8."},{"line":6,"ptr":{"answer":{"lo":3,"hi":3}},"ok":{"answer":[3]},"dim":{"answer":[0,1,2,4,5,6,7,8,9,10]},"vars":{"hi":4,"mid":null,"hoursAt(mid)":null},"note":"4 is feasible, so every value ≥ 4 is too. Keep 4 as the best so far and look left: hi = 4."},{"line":9,"ptr":{"answer":{"lo":3,"hi":3}},"ok":{"answer":[3]},"vars":{"lo":4,"hi":4},"note":"lo == hi = 4. Speed 4 finishes in 8 hours and speed 3 does not. Answer 4."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log M) with M = max(piles): about 30 checks of O(n) each. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>h equals the number of piles: the answer is max(piles).</li>
+    <li>Integer ceil without floating point: <code>(p + k − 1) / k</code>. In C++ do it in <code>long long</code> because p + k − 1 can exceed 2<sup>31</sup>. The total hours can also exceed int.</li>
+    <li>lo = 1, not 0: speed 0 divides by zero.</li>
+    <li>Follow-up: a tighter lower bound is ceil(sum / h). It saves a few iterations, not the complexity.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="capacity-to-ship-packages-within-d-days" data-level="medium" data-pattern="Binary search on the answer + greedy check"
+     data-sig="int shipWithinDays(vector&lt;int&gt;&amp; weights, int days)">
+<h3>Capacity To Ship Packages Within D Days <small class="dim">(LeetCode 1011)</small></h3>
+<p>Packages must be shipped in the given order. Each day the ship loads packages from the front of the line until the next one would exceed the ship's capacity, then sails. Return the smallest capacity that ships every package within <code>days</code> days. You cannot reorder or split packages.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,2,3,4,5,6,7,8,9,10],5],"out":15,"why":"Days: [1..5], [6,7], [8], [9], [10]. The heaviest day is 15."},
+ {"in":[[3,2,2,4,1,4],3],"out":6},
+ {"in":[[1,2,3,1,1],4],"out":3},
+ {"in":[[10],1],"out":10},
+ {"in":[[5,5,5,5],4],"out":5},
+ {"in":[[5,5,5,5],1],"out":20},
+ {"in":[[1,2,3,4,5,6,7,8,9,10],1],"out":55},
+ {"in":[[7,2,5,10,8],2],"out":18}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function shipWithinDays(weights, days) {
+  const daysNeeded = (cap) => {          // greedy: fill each day until full
+    let d = 1, load = 0;
+    for (const w of weights) {
+      if (load + w > cap) { d++; load = 0; }
+      load += w;
+    }
+    return d;
+  };
+  let lo = Math.max(...weights), hi = weights.reduce((a, b) => a + b, 0);
+  while (lo < hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (daysNeeded(mid) <= days) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+    int daysNeeded(const vector<int>& w, int cap) {     // greedy: fill a day until full
+        int d = 1, load = 0;
+        for (int x : w) {
+            if (load + x > cap) { d++; load = 0; }
+            load += x;
+        }
+        return d;
+    }
+public:
+    int shipWithinDays(vector<int>& weights, int days) {
+        int lo = *max_element(weights.begin(), weights.end());   // must fit the heaviest box
+        int hi = accumulate(weights.begin(), weights.end(), 0);  // one day ships everything
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (daysNeeded(weights, mid) <= days) hi = mid;
+            else lo = mid + 1;
+        }
+        return lo;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Given a capacity, can you count the days needed in one pass?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Greedy: keep loading until the next box overflows, then start a new day. Capacity range is [max(weights), sum(weights)]; binary search it.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>A bigger ship never needs more days, so "capacity c ships within D days" is monotonic. For a fixed c, loading greedily (as much as fits each day) is optimal: putting a box on a later day never helps finish earlier.</p>
+  <h4>Brute force first</h4><p>Try every capacity from max(weights) upward and stop at the first that fits. O(n × (sum − max)). Too slow when the sum is large.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>lo = max(weights)</code> (smaller ships cannot carry the heaviest box), <code>hi = sum(weights)</code>.</li>
+    <li>For mid, count days with the greedy pass.</li>
+    <li>If days ≤ D: <code>hi = mid</code>. Else <code>lo = mid + 1</code>.</li>
+    <li>Return <code>lo</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: weights = [3,2,2,4,1,4], days = 3" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function shipWithinDays(weights, days) {","  const daysNeeded = (cap) => {          // greedy: fill each day until full","    let d = 1, load = 0;","    for (const w of weights) {","      if (load + w > cap) { d++; load = 0; }","      load += w;","    }","    return d;","  };","  let lo = Math.max(...weights), hi = weights.reduce((a, b) => a + b, 0);","  while (lo < hi) {","    const mid = lo + Math.floor((hi - lo) / 2);","    if (daysNeeded(mid) <= days) hi = mid;","    else lo = mid + 1;","  }","  return lo;","}"],"steps":[{"line":10,"arrays":{"weights":[3,2,2,4,1,4],"answer":[4,5,6,7,8,9,10,11,12,13,14,15,16]},"ptr":{"answer":{"lo":0,"hi":12}},"vars":{"lo":4,"hi":16},"note":"Capacity must be at least the heaviest box (4), and capacity 16 (the total) ships everything in one day. Search 4..16 for the smallest capacity that needs ≤ 3 days."},{"line":12,"ptr":{"answer":{"lo":0,"mid":6,"hi":12}},"hi":{"answer":[6]},"dim":{"answer":[]},"vars":{"lo":4,"hi":16,"mid":10,"daysNeeded(mid)":2},"note":"Capacity 10: greedy packing needs 2 day(s). Fits in 3."},{"line":13,"ptr":{"answer":{"lo":0,"hi":6}},"ok":{"answer":[6]},"dim":{"answer":[7,8,9,10,11,12]},"vars":{"hi":10,"mid":null,"daysNeeded(mid)":null},"note":"10 is feasible, so every value ≥ 10 is too. Keep 10 as the best so far and look left: hi = 10."},{"line":12,"ptr":{"answer":{"lo":0,"mid":3,"hi":6}},"hi":{"answer":[3]},"dim":{"answer":[7,8,9,10,11,12]},"vars":{"lo":4,"hi":10,"mid":7,"daysNeeded(mid)":3},"note":"Capacity 7: greedy packing needs 3 day(s). Fits in 3."},{"line":13,"ptr":{"answer":{"lo":0,"hi":3}},"ok":{"answer":[3]},"dim":{"answer":[4,5,6,7,8,9,10,11,12]},"vars":{"hi":7,"mid":null,"daysNeeded(mid)":null},"note":"7 is feasible, so every value ≥ 7 is too. Keep 7 as the best so far and look left: hi = 7."},{"line":12,"ptr":{"answer":{"lo":0,"mid":1,"hi":3}},"hi":{"answer":[1]},"dim":{"answer":[4,5,6,7,8,9,10,11,12]},"vars":{"lo":4,"hi":7,"mid":5,"daysNeeded(mid)":4},"note":"Capacity 5: greedy packing needs 4 day(s). Does not fit in 3."},{"line":14,"ptr":{"answer":{"lo":2,"hi":3}},"bad":{"answer":[1]},"dim":{"answer":[0,1,4,5,6,7,8,9,10,11,12]},"vars":{"lo":6,"mid":null,"daysNeeded(mid)":null},"note":"5 is not feasible, so no value ≤ 5 is. Discard them: lo = 6."},{"line":12,"ptr":{"answer":{"lo":2,"mid":2,"hi":3}},"hi":{"answer":[2]},"dim":{"answer":[0,1,4,5,6,7,8,9,10,11,12]},"vars":{"lo":6,"hi":7,"mid":6,"daysNeeded(mid)":3},"note":"Capacity 6: greedy packing needs 3 day(s). Fits in 3."},{"line":13,"ptr":{"answer":{"lo":2,"hi":2}},"ok":{"answer":[2]},"dim":{"answer":[0,1,3,4,5,6,7,8,9,10,11,12]},"vars":{"hi":6,"mid":null,"daysNeeded(mid)":null},"note":"6 is feasible, so every value ≥ 6 is too. Keep 6 as the best so far and look left: hi = 6."},{"line":16,"ptr":{"answer":{"lo":2,"hi":2}},"ok":{"answer":[2]},"vars":{"lo":6,"hi":6},"note":"lo == hi = 6. Capacity 6 ships [3,2] [2,4] [1,4] in 3 days; capacity 5 needs 4 days."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log(sum − max)). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>days = 1: answer is the total. days ≥ n: answer is the heaviest box.</li>
+    <li>If lo started below max(weights), the greedy check would count a day for a box that does not fit, and return a wrong small capacity. Bounds are part of correctness.</li>
+    <li>Follow-up: this is the same problem as Split Array Largest Sum (410) below. Recognising "same problem, different story" is the real interview skill.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="minimum-number-of-days-to-make-m-bouquets" data-level="medium" data-pattern="Binary search on the answer (days)"
+     data-sig="int minDays(vector&lt;int&gt;&amp; bloomDay, int m, int k)">
+<h3>Minimum Number of Days to Make m Bouquets <small class="dim">(LeetCode 1482)</small></h3>
+<p>Flower i blooms on day <code>bloomDay[i]</code> and stays open. A bouquet needs <code>k</code> <b>adjacent</b> open flowers, and each flower can be used in only one bouquet. Return the minimum day on which you can make <code>m</code> bouquets, or <code>-1</code> if it is impossible.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,10,3,10,2],3,1],"out":3,"why":"By day 3 the flowers at 0, 2 and 4 are open: three bouquets of one flower."},
+ {"in":[[1,10,3,10,2],3,2],"out":-1},
+ {"in":[[7,7,7,7,12,7,7],2,3],"out":12},
+ {"in":[[1000000000,1000000000],1,1],"out":1000000000},
+ {"in":[[1,10,2,9,3,8,4,7,5,6],4,2],"out":9},
+ {"in":[[5],1,1],"out":5},
+ {"in":[[3,1,2],1,3],"out":3},
+ {"in":[[2,2,2],2,2],"out":-1}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function minDays(bloomDay, m, k) {
+  if (m * k > bloomDay.length) return -1;   // not enough flowers at all
+  const bouquetsBy = (day) => {             // count bouquets possible on this day
+    let made = 0, run = 0;
+    for (const b of bloomDay) {
+      if (b <= day) { run++; if (run === k) { made++; run = 0; } }
+      else run = 0;                         // a closed flower breaks adjacency
+    }
+    return made;
+  };
+  let lo = Math.min(...bloomDay), hi = Math.max(...bloomDay);
+  while (lo < hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (bouquetsBy(mid) >= m) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+    int bouquetsBy(const vector<int>& bloom, int k, int day) {
+        int made = 0, run = 0;
+        for (int b : bloom) {
+            if (b <= day) { if (++run == k) { made++; run = 0; } }
+            else run = 0;                           // closed flower breaks the run
+        }
+        return made;
+    }
+public:
+    int minDays(vector<int>& bloomDay, int m, int k) {
+        if ((long long)m * k > (long long)bloomDay.size()) return -1;   // m * k can overflow int
+        int lo = *min_element(bloomDay.begin(), bloomDay.end());
+        int hi = *max_element(bloomDay.begin(), bloomDay.end());
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (bouquetsBy(bloomDay, k, mid) >= m) hi = mid;
+            else lo = mid + 1;
+        }
+        return lo;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>When is it impossible no matter how long you wait? When <code>m × k</code> is more than the number of flowers.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>On a fixed day, count bouquets with one pass: track the current run of open flowers, and cut a bouquet each time the run reaches k. Waiting longer never lowers the count.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Flowers only open, never close. So the number of bouquets possible by day d never decreases as d grows: "can make m bouquets by day d" is monotonic. Binary search the day between the earliest and the latest bloom.</p>
+  <h4>Brute force first</h4><p>Try every distinct bloom day in increasing order and count bouquets: O(n × distinct days) = O(n²).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>If <code>m × k &gt; n</code> return -1.</li>
+    <li><code>lo = min(bloomDay)</code>, <code>hi = max(bloomDay)</code> (on day max every flower is open, so it surely works).</li>
+    <li>Binary search: if <code>bouquetsBy(mid) ≥ m</code> then <code>hi = mid</code>, else <code>lo = mid + 1</code>.</li>
+    <li>Return <code>lo</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: bloomDay = [7,7,7,7,12,7,7], m = 2, k = 3" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function minDays(bloomDay, m, k) {","  if (m * k > bloomDay.length) return -1;   // not enough flowers at all","  const bouquetsBy = (day) => {             // count bouquets possible on this day","    let made = 0, run = 0;","    for (const b of bloomDay) {","      if (b <= day) { run++; if (run === k) { made++; run = 0; } }","      else run = 0;                         // a closed flower breaks adjacency","    }","    return made;","  };","  let lo = Math.min(...bloomDay), hi = Math.max(...bloomDay);","  while (lo < hi) {","    const mid = lo + Math.floor((hi - lo) / 2);","    if (bouquetsBy(mid) >= m) hi = mid;","    else lo = mid + 1;","  }","  return lo;","}"],"steps":[{"line":11,"arrays":{"bloomDay":[7,7,7,7,12,7,7],"answer":[7,8,9,10,11,12]},"ptr":{"answer":{"lo":0,"hi":5}},"vars":{"lo":7,"hi":12},"note":"m × k = 6 ≤ 7 flowers, so an answer exists. Waiting longer never hurts, so \"can make 2 bouquets by day d\" is false, ..., true, true. Search days 7..12."},{"line":13,"ptr":{"answer":{"lo":0,"mid":2,"hi":5}},"hi":{"answer":[2],"bloomDay":[0,1,2,3,5,6]},"dim":{"answer":[]},"vars":{"lo":7,"hi":12,"mid":9,"bouquetsBy(mid)":1},"note":"Day 9: open flowers are highlighted. Runs of 3 adjacent open flowers give 1 bouquet(s). Need 2."},{"line":15,"ptr":{"answer":{"lo":3,"hi":5}},"bad":{"answer":[2]},"dim":{"answer":[0,1,2]},"vars":{"lo":10,"mid":null,"bouquetsBy(mid)":null},"note":"9 is not feasible, so no value ≤ 9 is. Discard them: lo = 10."},{"line":13,"ptr":{"answer":{"lo":3,"mid":4,"hi":5}},"hi":{"answer":[4],"bloomDay":[0,1,2,3,5,6]},"dim":{"answer":[0,1,2]},"vars":{"lo":10,"hi":12,"mid":11,"bouquetsBy(mid)":1},"note":"Day 11: open flowers are highlighted. Runs of 3 adjacent open flowers give 1 bouquet(s). Need 2."},{"line":15,"ptr":{"answer":{"lo":5,"hi":5}},"bad":{"answer":[4]},"dim":{"answer":[0,1,2,3,4]},"vars":{"lo":12,"mid":null,"bouquetsBy(mid)":null},"note":"11 is not feasible, so no value ≤ 11 is. Discard them: lo = 12."},{"line":17,"ptr":{"answer":{"lo":5,"hi":5}},"ok":{"answer":[5]},"vars":{"lo":12,"hi":12},"note":"lo == hi = 12. On day 12 all flowers are open: [7,7,7] and [12,7,7] make 2 bouquets. On day 11 the closed flower splits the row and only 1 bouquet fits."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log(max − min)). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Greedy cutting a bouquet as soon as k adjacent flowers are open is optimal: delaying the cut never creates more bouquets.</li>
+    <li>m × k up to 10<sup>12</sup>: compute it in 64 bits in C++.</li>
+    <li>Why the -1 check is done first: if it is impossible, the binary search would still return max(bloomDay), a wrong answer.</li>
+    <li>Follow-up: the answer is always one of the bloomDay values. You could sort the distinct days and binary search over them, same complexity.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="split-array-largest-sum" data-level="hard" data-pattern="Minimise the maximum: binary search on the answer"
+     data-sig="int splitArray(vector&lt;int&gt;&amp; nums, int k)">
+<h3>Split Array Largest Sum <small class="dim">(LeetCode 410)</small></h3>
+<p>Given non-negative integers <code>nums</code> and an integer <code>k</code> (1 ≤ k ≤ n), split nums into exactly k non-empty contiguous parts so that the largest part sum is as small as possible. Return that smallest possible largest sum.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[7,2,5,10,8],2],"out":18,"why":"Split [7,2,5] | [10,8]: sums 14 and 18. No split does better than 18."},
+ {"in":[[1,2,3,4,5],2],"out":9},
+ {"in":[[1,4,4],3],"out":4},
+ {"in":[[10],1],"out":10},
+ {"in":[[2,3,1,2,4,3],5],"out":4},
+ {"in":[[1,2,3,4,5],1],"out":15},
+ {"in":[[0,0,0],2],"out":0},
+ {"in":[[5,1,1,1,5],3],"out":5}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function splitArray(nums, k) {
+  const partsNeeded = (cap) => {         // greedy: fewest parts with sum <= cap
+    let parts = 1, sum = 0;
+    for (const x of nums) {
+      if (sum + x > cap) { parts++; sum = 0; }
+      sum += x;
+    }
+    return parts;
+  };
+  let lo = Math.max(...nums), hi = nums.reduce((a, b) => a + b, 0);
+  while (lo < hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (partsNeeded(mid) <= k) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+    int partsNeeded(const vector<int>& nums, long long cap) {   // fewest parts with sum <= cap
+        int parts = 1; long long sum = 0;
+        for (int x : nums) {
+            if (sum + x > cap) { parts++; sum = 0; }
+            sum += x;
+        }
+        return parts;
+    }
+public:
+    int splitArray(vector<int>& nums, int k) {
+        long long lo = *max_element(nums.begin(), nums.end());
+        long long hi = accumulate(nums.begin(), nums.end(), 0LL);
+        while (lo < hi) {
+            long long mid = lo + (hi - lo) / 2;
+            if (partsNeeded(nums, mid) <= k) hi = mid;
+            else lo = mid + 1;
+        }
+        return (int)lo;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Flip the question: "can I split into at most k parts so that every part sum is ≤ cap?" That is easy to answer greedily.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>A bigger cap never needs more parts. Binary search cap in [max(nums), sum(nums)]. If you can do it in fewer than k parts, you can always split a part further to get exactly k (parts stay ≤ cap).</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>"Minimise the maximum" is the strongest signal for binary search on the answer. Guess the maximum allowed part sum, cap. Greedily extend each part until adding the next number would exceed cap; this uses the fewest parts possible. If that count is ≤ k, cap is achievable.</p>
+  <h4>Brute force first</h4><p>Dynamic programming: <code>dp[p][i]</code> = best largest sum for the first i numbers in p parts, trying every last cut. O(k × n²) time, O(k × n) space. It works for n ≤ 1000 but is slower and harder to write. The binary search is O(n log(sum)).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>lo = max(nums)</code>, <code>hi = sum(nums)</code>.</li>
+    <li>For mid, count greedy parts.</li>
+    <li>If parts ≤ k: <code>hi = mid</code>. Else <code>lo = mid + 1</code>.</li>
+    <li>Return <code>lo</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums = [1,2,3,4,5], k = 2" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function splitArray(nums, k) {","  const partsNeeded = (cap) => {         // greedy: fewest parts with sum <= cap","    let parts = 1, sum = 0;","    for (const x of nums) {","      if (sum + x > cap) { parts++; sum = 0; }","      sum += x;","    }","    return parts;","  };","  let lo = Math.max(...nums), hi = nums.reduce((a, b) => a + b, 0);","  while (lo < hi) {","    const mid = lo + Math.floor((hi - lo) / 2);","    if (partsNeeded(mid) <= k) hi = mid;","    else lo = mid + 1;","  }","  return lo;","}"],"steps":[{"line":10,"arrays":{"nums":[1,2,3,4,5],"answer":[5,6,7,8,9,10,11,12,13,14,15]},"ptr":{"answer":{"lo":0,"hi":10}},"vars":{"lo":5,"hi":15},"note":"Guess the answer \"largest part sum ≤ cap\". cap must be at least max = 5 and at most total = 15. A bigger cap never needs more parts, so the check is monotonic."},{"line":12,"ptr":{"answer":{"lo":0,"mid":5,"hi":10}},"hi":{"answer":[5]},"dim":{"answer":[]},"vars":{"lo":5,"hi":15,"mid":10,"partsNeeded(mid)":2},"note":"cap = 10: greedy cutting needs 2 part(s). ≤ k = 2."},{"line":13,"ptr":{"answer":{"lo":0,"hi":5}},"ok":{"answer":[5]},"dim":{"answer":[6,7,8,9,10]},"vars":{"hi":10,"mid":null,"partsNeeded(mid)":null},"note":"10 is feasible, so every value ≥ 10 is too. Keep 10 as the best so far and look left: hi = 10."},{"line":12,"ptr":{"answer":{"lo":0,"mid":2,"hi":5}},"hi":{"answer":[2]},"dim":{"answer":[6,7,8,9,10]},"vars":{"lo":5,"hi":10,"mid":7,"partsNeeded(mid)":3},"note":"cap = 7: greedy cutting needs 3 part(s). > k = 2."},{"line":14,"ptr":{"answer":{"lo":3,"hi":5}},"bad":{"answer":[2]},"dim":{"answer":[0,1,2,6,7,8,9,10]},"vars":{"lo":8,"mid":null,"partsNeeded(mid)":null},"note":"7 is not feasible, so no value ≤ 7 is. Discard them: lo = 8."},{"line":12,"ptr":{"answer":{"lo":3,"mid":4,"hi":5}},"hi":{"answer":[4]},"dim":{"answer":[0,1,2,6,7,8,9,10]},"vars":{"lo":8,"hi":10,"mid":9,"partsNeeded(mid)":2},"note":"cap = 9: greedy cutting needs 2 part(s). ≤ k = 2."},{"line":13,"ptr":{"answer":{"lo":3,"hi":4}},"ok":{"answer":[4]},"dim":{"answer":[0,1,2,5,6,7,8,9,10]},"vars":{"hi":9,"mid":null,"partsNeeded(mid)":null},"note":"9 is feasible, so every value ≥ 9 is too. Keep 9 as the best so far and look left: hi = 9."},{"line":12,"ptr":{"answer":{"lo":3,"mid":3,"hi":4}},"hi":{"answer":[3]},"dim":{"answer":[0,1,2,5,6,7,8,9,10]},"vars":{"lo":8,"hi":9,"mid":8,"partsNeeded(mid)":3},"note":"cap = 8: greedy cutting needs 3 part(s). > k = 2."},{"line":14,"ptr":{"answer":{"lo":4,"hi":4}},"bad":{"answer":[3]},"dim":{"answer":[0,1,2,3,5,6,7,8,9,10]},"vars":{"lo":9,"mid":null,"partsNeeded(mid)":null},"note":"8 is not feasible, so no value ≤ 8 is. Discard them: lo = 9."},{"line":16,"ptr":{"answer":{"lo":4,"hi":4}},"ok":{"answer":[4]},"vars":{"lo":9,"hi":9},"note":"lo == hi = 9. cap 9 splits [1,2,3] | [4,5] with sums 6 and 9. cap 8 needs 3 parts. Answer 9."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log(sum − max)). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>k = 1: the answer is the total. k = n: the answer is max(nums).</li>
+    <li>Zeros are allowed: greedy still works because a part may have sum 0.</li>
+    <li>"Exactly k" versus "at most k": they give the same answer here, as explained in Hint 2.</li>
+    <li>Follow-up: the same skeleton solves "Painter's partition", "Allocate minimum pages", "Ship within D days" and "Minimize max distance to gas station" (that last one on real numbers).</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="kth-smallest-element-in-a-sorted-matrix" data-level="medium" data-pattern="Binary search on values + counting"
+     data-sig="int kthSmallest(vector&lt;vector&lt;int&gt;&gt;&amp; matrix, int k)">
+<h3>Kth Smallest Element in a Sorted Matrix <small class="dim">(LeetCode 378)</small></h3>
+<p>An <code>n × n</code> matrix has each row and each column sorted in increasing order. Return the kth smallest element in sorted order (counting duplicates). Values are between −10<sup>9</sup> and 10<sup>9</sup>. Aim for better than sorting all n² values.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[[1,5,9],[10,11,13],[12,13,15]],8],"out":13,"why":"Sorted: 1,5,9,10,11,12,13,13,15. The 8th is 13."},
+ {"in":[[[-5]],1],"out":-5},
+ {"in":[[[1,2],[1,3]],2],"out":1},
+ {"in":[[[1,2],[3,4]],4],"out":4},
+ {"in":[[[1,5,9],[10,11,13],[12,13,15]],1],"out":1},
+ {"in":[[[1,3,5],[6,7,12],[11,14,14]],6],"out":11},
+ {"in":[[[-1000000000,0],[0,1000000000]],4],"out":1000000000},
+ {"in":[[[2,2,2],[2,2,2],[2,2,2]],5],"out":2}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function kthSmallest(matrix, k) {
+  const n = matrix.length;
+  const countLE = (x) => {               // staircase walk from bottom-left
+    let r = n - 1, c = 0, cnt = 0;
+    while (r >= 0 && c < n) {
+      if (matrix[r][c] <= x) { cnt += r + 1; c++; } // whole column part is <= x
+      else r--;
+    }
+    return cnt;
+  };
+  let lo = matrix[0][0], hi = matrix[n - 1][n - 1];
+  while (lo < hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (countLE(mid) >= k) hi = mid;      // at least k values <= mid
+    else lo = mid + 1;
+  }
+  return lo;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+    int countLE(const vector<vector<int>>& a, int x) {   // staircase from bottom-left
+        int n = a.size(), r = n - 1, c = 0, cnt = 0;
+        while (r >= 0 && c < n) {
+            if (a[r][c] <= x) { cnt += r + 1; c++; }     // rows 0..r of column c are <= x
+            else r--;
+        }
+        return cnt;
+    }
+public:
+    int kthSmallest(vector<vector<int>>& matrix, int k) {
+        int n = matrix.size();
+        int lo = matrix[0][0], hi = matrix[n - 1][n - 1];
+        while (lo < hi) {
+            int mid = lo + (int)(((long long)hi - lo) / 2);  // hi - lo can exceed int
+            if (countLE(matrix, mid) >= k) hi = mid;
+            else lo = mid + 1;
+        }
+        return lo;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>You cannot flatten this matrix into one sorted list. But for a value x, can you count the cells ≤ x quickly?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Start at the bottom-left. If the cell is ≤ x, the whole column above it is too: add r + 1 and move right. Otherwise move up. O(n). Then binary search the smallest x with count ≥ k.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>"The kth smallest value" equals "the smallest value x such that at least k cells are ≤ x". count(x) grows with x, so this is a first-true search on the value range [matrix[0][0], matrix[n−1][n−1]].</p>
+  <h4>Brute force first</h4><p>Copy all n² values and sort: O(n² log n) time, O(n²) space. A min-heap merging the n rows gives O(k log n), fine for small k but O(n² log n) when k is near n².</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>lo = matrix[0][0]</code> (smallest), <code>hi = matrix[n−1][n−1]</code> (largest).</li>
+    <li>For mid, count cells ≤ mid with the staircase walk.</li>
+    <li>If count ≥ k: <code>hi = mid</code>. Else <code>lo = mid + 1</code>.</li>
+    <li>Return <code>lo</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: matrix = [[1,5,9],[10,11,13],[12,13,15]], k = 8" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function kthSmallest(matrix, k) {","  const n = matrix.length;","  const countLE = (x) => {               // staircase walk from bottom-left","    let r = n - 1, c = 0, cnt = 0;","    while (r >= 0 && c < n) {","      if (matrix[r][c] <= x) { cnt += r + 1; c++; } // whole column part is <= x","      else r--;","    }","    return cnt;","  };","  let lo = matrix[0][0], hi = matrix[n - 1][n - 1];","  while (lo < hi) {","    const mid = lo + Math.floor((hi - lo) / 2);","    if (countLE(mid) >= k) hi = mid;      // at least k values <= mid","    else lo = mid + 1;","  }","  return lo;","}"],"steps":[{"line":11,"arrays":{"answer":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]},"grids":{"matrix":[[1,5,9],[10,11,13],[12,13,15]]},"ptr":{"answer":{"lo":0,"hi":14}},"vars":{"lo":1,"hi":15},"note":"Search the VALUE range 1..15, not positions. For a guess x, count how many cells are ≤ x. The answer is the smallest x with count ≥ k = 8."},{"line":13,"ptr":{"answer":{"lo":0,"mid":7,"hi":14}},"hi":{"answer":[7],"matrix":[[0,0],[0,1]]},"dim":{"answer":[]},"vars":{"lo":1,"hi":15,"mid":8,"countLE(mid)":2},"note":"Guess 8: highlighted cells are ≤ 8, count = 2. &lt; 8."},{"line":15,"ptr":{"answer":{"lo":8,"hi":14}},"bad":{"answer":[7]},"dim":{"answer":[0,1,2,3,4,5,6,7]},"vars":{"lo":9,"mid":null,"countLE(mid)":null},"note":"8 is not feasible, so no value ≤ 8 is. Discard them: lo = 9."},{"line":13,"ptr":{"answer":{"lo":8,"mid":11,"hi":14}},"hi":{"answer":[11],"matrix":[[0,0],[0,1],[0,2],[1,0],[1,1],[2,0]]},"dim":{"answer":[0,1,2,3,4,5,6,7]},"vars":{"lo":9,"hi":15,"mid":12,"countLE(mid)":6},"note":"Guess 12: highlighted cells are ≤ 12, count = 6. &lt; 8."},{"line":15,"ptr":{"answer":{"lo":12,"hi":14}},"bad":{"answer":[11]},"dim":{"answer":[0,1,2,3,4,5,6,7,8,9,10,11]},"vars":{"lo":13,"mid":null,"countLE(mid)":null},"note":"12 is not feasible, so no value ≤ 12 is. Discard them: lo = 13."},{"line":13,"ptr":{"answer":{"lo":12,"mid":13,"hi":14}},"hi":{"answer":[13],"matrix":[[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1]]},"dim":{"answer":[0,1,2,3,4,5,6,7,8,9,10,11]},"vars":{"lo":13,"hi":15,"mid":14,"countLE(mid)":8},"note":"Guess 14: highlighted cells are ≤ 14, count = 8. ≥ 8."},{"line":14,"ptr":{"answer":{"lo":12,"hi":13}},"ok":{"answer":[13]},"dim":{"answer":[0,1,2,3,4,5,6,7,8,9,10,11,14]},"vars":{"hi":14,"mid":null,"countLE(mid)":null},"note":"14 is feasible, so every value ≥ 14 is too. Keep 14 as the best so far and look left: hi = 14."},{"line":13,"ptr":{"answer":{"lo":12,"mid":12,"hi":13}},"hi":{"answer":[12],"matrix":[[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1]]},"dim":{"answer":[0,1,2,3,4,5,6,7,8,9,10,11,14]},"vars":{"lo":13,"hi":14,"mid":13,"countLE(mid)":8},"note":"Guess 13: highlighted cells are ≤ 13, count = 8. ≥ 8."},{"line":14,"ptr":{"answer":{"lo":12,"hi":12}},"ok":{"answer":[12]},"dim":{"answer":[0,1,2,3,4,5,6,7,8,9,10,11,13,14]},"vars":{"hi":13,"mid":null,"countLE(mid)":null},"note":"13 is feasible, so every value ≥ 13 is too. Keep 13 as the best so far and look left: hi = 13."},{"line":17,"ptr":{"answer":{"lo":12,"hi":12}},"ok":{"answer":[12]},"vars":{"lo":13,"hi":13},"note":"lo == hi = 13. Count(≤ 13) = 8 and count(≤ 12) = 6, so 13 is the 8th smallest. The answer is always a real matrix value because it is the smallest value reaching count k."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log(max − min)): each count is O(n) (the staircase moves at most 2n times). Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Why is the answer a real matrix value? Let v be the answer. count(v) ≥ k but count(v − 1) &lt; k, so some cell equals v exactly.</li>
+    <li>Negative values: <code>hi − lo</code> can be 2 × 10<sup>9</sup>, beyond int. Compute it in 64 bits.</li>
+    <li>Duplicates are counted separately; the counting approach handles them naturally.</li>
+    <li>Follow-up (LeetCode 668): kth smallest in a multiplication table. Same idea: count(x) = Σ min(x / i, n).</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>How do you choose lo and hi for binary search on the answer?</summary>
+  <p>lo must be a value that could be the answer (or smaller), hi must be a value that surely works. Too small a lo is usually harmless if feasible() handles it, but some checks break: Koko with speed 0 divides by zero, and ship capacity below the heaviest box makes the greedy count wrong. Too small a hi is a real bug: the true answer is outside the range and the loop returns hi. A safe habit: hi = the trivial answer (max pile, total sum, latest day), then make sure feasible(hi) is true.</p>
+  <details class="cross"><summary>What if no value in the range is feasible?</summary><p>The template returns hi anyway, so check feasible(lo) after the loop or detect impossibility up front, as Bouquets does with m × k &gt; n.</p></details>
+  <details class="cross"><summary>Does a loose bound hurt performance?</summary><p>Only logarithmically. Doubling the range adds one iteration. Correctness of bounds matters far more than tightness.</p></details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Why is the greedy check correct in Split Array Largest Sum? Greedy algorithms are often wrong.</summary>
+  <p>Exchange argument: take any valid split with every part ≤ cap. Move the first cut as far right as possible while the first part stays ≤ cap. The rest of the array gets shorter, so it needs no more parts than before. Repeat for each cut. You end with the greedy split and did not increase the count, so greedy uses the minimum number of parts. The check only has to answer "is it possible", and this proof makes that answer exact.</p>
+  <details class="cross"><summary>What if numbers could be negative?</summary><p>Then a part sum is not monotonic in its length: adding a negative number lowers it. Both the greedy proof and the monotonic predicate break. You would fall back to DP.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Signal: "minimum X such that ..." or "minimise the maximum" with a cheap check.</li>
+  <li>Koko: range [1, max], hours = Σ ceil(p / k).</li>
+  <li>Ship / Split: range [max, sum], greedy parts count; they are the same problem.</li>
+  <li>Bouquets: return -1 if m × k &gt; n; range [min day, max day]; count runs of open flowers.</li>
+  <li>Kth in matrix: search values, count ≤ x with the staircase; answer is a real cell.</li>
+  <li>Use 64-bit for sums, hours, m × k and hi − lo in C++.</li>
+</ul></div>
+
+<h2>Binary search inside data structures and across two arrays</h2>
+
+<p>Two more shapes appear in interviews. First, a design problem where each key keeps a sorted history and a query asks "value at or before time t": binary search inside the history list. Second, the famous hard problem of finding the median of two sorted arrays, where you binary search a <b>cut position</b> rather than a value.</p>
+
+<div class="problem" data-id="time-based-key-value-store" data-level="medium" data-pattern="Upper bound in a per-key history"
+     data-design="TimeMap(); void set(string key, string value, int timestamp); string get(string key, int timestamp)">
+<h3>Time Based Key-Value Store <small class="dim">(LeetCode 981)</small></h3>
+<p>Design a class <code>TimeMap</code> that stores several values for the same key at different timestamps.</p>
+<ul>
+  <li><code>set(key, value, timestamp)</code> stores value for key at that time. For each key, timestamps passed to set are strictly increasing.</li>
+  <li><code>get(key, timestamp)</code> returns the value whose time is the largest one ≤ <code>timestamp</code>. If there is none (or the key is unknown), return <code>""</code>.</li>
+</ul>
+<p>Tests list the operations and their arguments; the output has <code>null</code> for the constructor and for <code>set</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"ops":["TimeMap","set","get","get","set","get","get"],"args":[[],["foo","bar",1],["foo",1],["foo",3],["foo","bar2",4],["foo",4],["foo",5]],"out":[null,null,"bar","bar",null,"bar2","bar2"],"why":"get(\"foo\", 3) returns \"bar\": the latest value set at time ≤ 3 is the one from time 1."},
+ {"ops":["TimeMap","get","set","get","get"],"args":[[],["a",1],["a","x",5],["a",4],["a",5]],"out":[null,"",null,"","x"]},
+ {"ops":["TimeMap","set","set","set","get","get","get","get"],"args":[[],["k","a",1],["k","b",3],["k","c",5],["k",0],["k",2],["k",5],["k",100]],"out":[null,null,null,null,"","a","c","c"]},
+ {"ops":["TimeMap","set","set","get","get","get"],"args":[[],["x","one",10],["y","two",20],["x",20],["y",15],["z",20]],"out":[null,null,null,"one","",""]},
+ {"ops":["TimeMap","set","set","set","set","set","get","get"],"args":[[],["k","a",1],["k","b",3],["k","c",5],["k","d",8],["k","e",10],["k",7],["k",9]],"out":[null,null,null,null,null,null,"c","d"]},
+ {"ops":["TimeMap","set","get","set","get","get"],"args":[[],["love","high",10],["love",5],["love","low",20],["love",10],["love",25]],"out":[null,null,"",null,"high","low"]},
+ {"ops":["TimeMap","set","set","get","get"],"args":[[],["a","v1",1],["b","v2",1],["a",1],["b",1]],"out":[null,null,null,"v1","v2"]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+class TimeMap {
+  constructor() { this.map = new Map(); }  // key -> [[time, value], ...]
+  set(key, value, timestamp) {
+    if (!this.map.has(key)) this.map.set(key, []);
+    this.map.get(key).push([timestamp, value]); // times arrive increasing
+  }
+  get(key, timestamp) {
+    const list = this.map.get(key);
+    if (!list) return "";
+    let lo = 0, hi = list.length;        // first index with time > timestamp
+    while (lo < hi) {
+      const mid = lo + Math.floor((hi - lo) / 2);
+      if (list[mid][0] <= timestamp) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo === 0 ? "" : list[lo - 1][1]; // the one just before it
+  }
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class TimeMap {
+    unordered_map<string, vector<pair<int, string>>> hist;   // key -> (time, value), time increasing
+public:
+    TimeMap() {}
+    void set(string key, string value, int timestamp) {
+        hist[key].push_back({timestamp, value});
+    }
+    string get(string key, int timestamp) {
+        auto it = hist.find(key);
+        if (it == hist.end()) return "";
+        const auto& v = it->second;
+        int lo = 0, hi = v.size();                  // first index with time > timestamp
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (v[mid].first <= timestamp) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo == 0 ? "" : v[lo - 1].second;    // the entry just before it
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Timestamps for one key arrive in increasing order. So if you append each set to a per-key list, the list is already sorted by time.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>"Largest time ≤ t" is one step left of "first time &gt; t", which is the upper bound. If the upper bound is index 0, nothing qualifies.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>A hash map gives O(1) access to a key's history. Inside the history we need a "floor" lookup by time, and a sorted list plus binary search gives that in O(log n) without any tree structure.</p>
+  <h4>Brute force first</h4><p>Scan the key's whole list on every get and keep the best time ≤ t: O(n) per get. With up to 2 × 10<sup>5</sup> calls that can be 10<sup>10</sup> steps in the worst case.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>set</code>: append <code>(timestamp, value)</code> to the key's list. O(1) amortised.</li>
+    <li><code>get</code>: if the key is missing return "". Else find <code>lo</code> = first index with time &gt; timestamp.</li>
+    <li>Return "" if <code>lo == 0</code>, else the value at <code>lo − 1</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: times [1,3,5,8,10], get("k", 7)" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["class TimeMap {","  constructor() { this.map = new Map(); }  // key -> [[time, value], ...]","  set(key, value, timestamp) {","    if (!this.map.has(key)) this.map.set(key, []);","    this.map.get(key).push([timestamp, value]); // times arrive increasing","  }","  get(key, timestamp) {","    const list = this.map.get(key);","    if (!list) return \"\";","    let lo = 0, hi = list.length;        // first index with time > timestamp","    while (lo < hi) {","      const mid = lo + Math.floor((hi - lo) / 2);","      if (list[mid][0] <= timestamp) lo = mid + 1;","      else hi = mid;","    }","    return lo === 0 ? \"\" : list[lo - 1][1]; // the one just before it","  }","}"],"steps":[{"line":8,"arrays":{"time":[1,3,5,8,10],"value":["a","b","c","d","e"]},"vars":{"key":"\"k\"","timestamp":7},"note":"After five set calls, key \"k\" holds a list sorted by time (set is called with increasing timestamps). get(\"k\", 7) wants the latest entry with time ≤ 7."},{"line":10,"ptr":{"time":{"lo":0,"hi":5}},"vars":{"lo":0,"hi":5},"note":"Find the first index whose time is > 7 (an upper bound). The entry just before it is the answer."},{"line":12,"ptr":{"time":{"lo":0,"mid":2,"hi":5}},"hi":{"time":[2]},"dim":{"time":[],"value":[]},"vars":{"lo":0,"hi":5,"mid":2,"time[mid]":5},"note":"mid = 2, time 5."},{"line":13,"ptr":{"time":{"lo":3,"hi":5}},"ok":{"time":[2]},"dim":{"time":[0,1,2],"value":[0,1,2]},"vars":{"lo":3,"mid":null,"time[mid]":null},"note":"5 ≤ 7: this entry is visible at time 7, but a later one may be too. lo = 3."},{"line":12,"ptr":{"time":{"lo":3,"mid":4,"hi":5}},"hi":{"time":[4]},"dim":{"time":[0,1,2],"value":[0,1,2]},"vars":{"lo":3,"hi":5,"mid":4,"time[mid]":10},"note":"mid = 4, time 10."},{"line":14,"ptr":{"time":{"lo":3,"hi":4}},"bad":{"time":[4]},"dim":{"time":[0,1,2,4],"value":[0,1,2,4]},"vars":{"hi":4,"mid":null,"time[mid]":null},"note":"10 > 7: this entry is in the future for the query. hi = 4."},{"line":12,"ptr":{"time":{"lo":3,"mid":3,"hi":4}},"hi":{"time":[3]},"dim":{"time":[0,1,2,4],"value":[0,1,2,4]},"vars":{"lo":3,"hi":4,"mid":3,"time[mid]":8},"note":"mid = 3, time 8."},{"line":14,"ptr":{"time":{"lo":3,"hi":3}},"bad":{"time":[3]},"dim":{"time":[0,1,2,3,4],"value":[0,1,2,3,4]},"vars":{"hi":3,"mid":null,"time[mid]":null},"note":"8 > 7: this entry is in the future for the query. hi = 3."},{"line":16,"ptr":{"time":{"lo-1":2,"lo":3}},"ok":{"time":[2],"value":[2]},"vars":{"lo":3,"hi":3},"note":"First time > 7 is at index 3, so the answer is entry 2: time 5, value \"c\"."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>set O(1) amortised, get O(log m) where m is the number of entries for that key. Space O(total sets).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Query time before the first set: "" (lo = 0).</li>
+    <li>Query time exactly equal to a stored time: that entry is returned, because the check is <code>≤</code>.</li>
+    <li>Follow-up: what if set timestamps can arrive out of order? Appending breaks the sort. Use a balanced tree per key (C++ <code>map&lt;int,string&gt;</code> with <code>upper_bound</code>, Java <code>TreeMap.floorEntry</code>), O(log m) for both operations.</li>
+    <li>Follow-up: this is how multi-version databases (MVCC) answer "read the row as of time t".</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="median-of-two-sorted-arrays" data-level="hard" data-pattern="Binary search on a partition"
+     data-sig="double findMedianSortedArrays(vector&lt;int&gt;&amp; nums1, vector&lt;int&gt;&amp; nums2)" data-compare="float">
+<h3>Median of Two Sorted Arrays <small class="dim">(LeetCode 4)</small></h3>
+<p>Given two sorted arrays <code>nums1</code> (size m) and <code>nums2</code> (size n), return the median of all m + n values together. If the total count is even, the median is the average of the two middle values. Required time: O(log(m + n)). One array may be empty, but not both.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,3],[2]],"out":2,"why":"Merged: [1,2,3], median 2."},
+ {"in":[[1,2],[3,4]],"out":2.5},
+ {"in":[[],[1]],"out":1},
+ {"in":[[2],[]],"out":2},
+ {"in":[[1,3,8,9,15],[7,11,18,19,21,25]],"out":11},
+ {"in":[[0,0],[0,0]],"out":0},
+ {"in":[[1,2,3,4,5],[6,7,8,9,10]],"out":5.5},
+ {"in":[[-5,3,6,12,15],[-12,-10,-6,-3,4,10]],"out":3},
+ {"in":[[100],[1,2,3,4]],"out":3}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function findMedianSortedArrays(nums1, nums2) {
+  if (nums1.length > nums2.length) return findMedianSortedArrays(nums2, nums1);
+  const m = nums1.length, n = nums2.length, half = Math.floor((m + n + 1) / 2);
+  let lo = 0, hi = m;                    // how many items to take from nums1
+  while (lo <= hi) {
+    const i = lo + Math.floor((hi - lo) / 2);
+    const j = half - i;                  // the rest of the left half from nums2
+    const L1 = i > 0 ? nums1[i - 1] : -Infinity, R1 = i < m ? nums1[i] : Infinity;
+    const L2 = j > 0 ? nums2[j - 1] : -Infinity, R2 = j < n ? nums2[j] : Infinity;
+    if (L1 <= R2 && L2 <= R1) {          // every left item <= every right item
+      if ((m + n) % 2 === 1) return Math.max(L1, L2);
+      return (Math.max(L1, L2) + Math.min(R1, R2)) / 2;
+    }
+    if (L1 > R2) hi = i - 1;             // took too many from nums1
+    else lo = i + 1;                     // took too few from nums1
+  }
+  return 0;                              // not reached for valid input
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    double findMedianSortedArrays(vector<int>& nums1, vector<int>& nums2) {
+        if (nums1.size() > nums2.size()) return findMedianSortedArrays(nums2, nums1);
+        int m = nums1.size(), n = nums2.size(), half = (m + n + 1) / 2;
+        int lo = 0, hi = m;                         // items taken from nums1
+        while (lo <= hi) {
+            int i = lo + (hi - lo) / 2, j = half - i;
+            int L1 = i > 0 ? nums1[i - 1] : INT_MIN, R1 = i < m ? nums1[i] : INT_MAX;
+            int L2 = j > 0 ? nums2[j - 1] : INT_MIN, R2 = j < n ? nums2[j] : INT_MAX;
+            if (L1 <= R2 && L2 <= R1) {             // valid split
+                if ((m + n) % 2 == 1) return max(L1, L2);
+                return (max(L1, L2) + (double)min(R1, R2)) / 2.0;
+            }
+            if (L1 > R2) hi = i - 1;                // too many from nums1
+            else lo = i + 1;                        // too few from nums1
+        }
+        return 0.0;                                 // not reached for valid input
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The median splits the merged array into a left half and a right half where every left value ≤ every right value. If you take i items from nums1 for the left half, how many must come from nums2?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>j = half − i. The split is valid when <code>nums1[i−1] ≤ nums2[j]</code> and <code>nums2[j−1] ≤ nums1[i]</code>. If the first fails, i is too big; if the second fails, i is too small. Binary search i over the shorter array.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>We never merge. We guess how many of the left-half items come from nums1 (call it i); the rest, j = half − i, come from nums2. Because both arrays are sorted, the only things that can go wrong are at the four border values. "L1 &gt; R2" means i is too big; "L2 &gt; R1" means i is too small. That is a monotonic signal over i, so binary search it.</p>
+  <h4>Brute force first</h4><p>Merge the two arrays like merge sort and pick the middle: O(m + n) time, O(m + n) space (or O(1) space if you only walk to the middle). Correct, but not logarithmic.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Make nums1 the shorter array (so j never goes negative and the search is O(log min(m, n))).</li>
+    <li><code>half = (m + n + 1) / 2</code>; search i in [0, m].</li>
+    <li>j = half − i. Border values L1, R1, L2, R2, using −∞ / +∞ past the ends.</li>
+    <li>If <code>L1 ≤ R2</code> and <code>L2 ≤ R1</code>: odd total → max(L1, L2); even → (max(L1, L2) + min(R1, R2)) / 2.</li>
+    <li>Else if <code>L1 &gt; R2</code>: hi = i − 1. Else lo = i + 1.</li>
+  </ol>
+  <h4>Dry run</h4>
+<div class="trace" data-title="Dry run: nums1 = [1,3,8,9,15], nums2 = [7,11,18,19,21,25]" data-speed="1700">
+<script type="application/json">{"lang":"js","code":["function findMedianSortedArrays(nums1, nums2) {","  if (nums1.length > nums2.length) return findMedianSortedArrays(nums2, nums1);","  const m = nums1.length, n = nums2.length, half = Math.floor((m + n + 1) / 2);","  let lo = 0, hi = m;                    // how many items to take from nums1","  while (lo <= hi) {","    const i = lo + Math.floor((hi - lo) / 2);","    const j = half - i;                  // the rest of the left half from nums2","    const L1 = i > 0 ? nums1[i - 1] : -Infinity, R1 = i < m ? nums1[i] : Infinity;","    const L2 = j > 0 ? nums2[j - 1] : -Infinity, R2 = j < n ? nums2[j] : Infinity;","    if (L1 <= R2 && L2 <= R1) {          // every left item <= every right item","      if ((m + n) % 2 === 1) return Math.max(L1, L2);","      return (Math.max(L1, L2) + Math.min(R1, R2)) / 2;","    }","    if (L1 > R2) hi = i - 1;             // took too many from nums1","    else lo = i + 1;                     // took too few from nums1","  }","  return 0;                              // not reached for valid input","}"],"steps":[{"line":3,"arrays":{"nums1":[1,3,8,9,15],"nums2":[7,11,18,19,21,25]},"vars":{"m":5,"n":6,"half":6},"note":"nums1 is the shorter array. The left half of the merged array has half = 6 items. If we take i items from nums1 we must take j = 6 − i from nums2."},{"line":4,"vars":{"lo":0,"hi":5},"note":"Binary search i in [0, m]. Only the shorter array is searched, so time is O(log(min(m, n)))."},{"line":[6,7],"ptr":{"nums1":{"i":2},"nums2":{"j":4}},"ok":{"nums1":[0,1],"nums2":[0,1,2,3]},"dim":{"nums1":[]},"vars":{"lo":0,"hi":5,"i":2,"j":4},"note":"Try i = 2, j = 4. Green items form the left half. The pointer marks the first item on the right side."},{"line":[8,9],"ptr":{"nums1":{"i":2},"nums2":{"j":4}},"ok":{"nums1":[0,1],"nums2":[0,1,2,3]},"hi":{"nums1":[1,2],"nums2":[3,4]},"vars":{"L1":3,"R1":8,"L2":19,"R2":21},"note":"Border values: L1 = 3, R1 = 8, L2 = 19, R2 = 21. Each array is sorted, so only the cross pairs L1 ≤ R2 and L2 ≤ R1 need checking."},{"line":15,"ptr":{"nums1":{"i":2},"nums2":{"j":4}},"bad":{"nums1":[2],"nums2":[3]},"dim":{"nums1":[0,1,2]},"vars":{"lo":3},"note":"L2 = 19 > R1 = 8: nums2 gives a value bigger than something we left out of nums1, so take more from nums1. lo = 3."},{"line":[6,7],"ptr":{"nums1":{"i":4},"nums2":{"j":2}},"ok":{"nums1":[0,1,2,3],"nums2":[0,1]},"dim":{"nums1":[0,1,2]},"vars":{"lo":3,"hi":5,"i":4,"j":2},"note":"Try i = 4, j = 2. Green items form the left half. The pointer marks the first item on the right side."},{"line":[8,9],"ptr":{"nums1":{"i":4},"nums2":{"j":2}},"ok":{"nums1":[0,1,2,3],"nums2":[0,1]},"hi":{"nums1":[3,4],"nums2":[1,2]},"vars":{"L1":9,"R1":15,"L2":11,"R2":18},"note":"Border values: L1 = 9, R1 = 15, L2 = 11, R2 = 18. Each array is sorted, so only the cross pairs L1 ≤ R2 and L2 ≤ R1 need checking."},{"line":11,"ptr":{"nums1":{"i":4},"nums2":{"j":2}},"ok":{"nums1":[0,1,2,3],"nums2":[0,1]},"vars":{"median":11},"note":"9 ≤ 18 and 11 ≤ 15: a valid split. 11 items is odd, so the median is the biggest left item, max(9, 11) = 11."}]}</script>
+</div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(log min(m, n)). Space O(1) (the swap is one extra call frame).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>One empty array: m = 0, so i = 0 and the answer comes from nums2 alone.</li>
+    <li>Why <code>half = (m + n + 1) / 2</code>: for an odd total the left half gets the extra item, so the median is max(L1, L2).</li>
+    <li>In C++ add as double: <code>max(L1, L2) + min(R1, R2)</code> in int can overflow for values near 2<sup>31</sup>.</li>
+    <li>Follow-up: kth smallest of two sorted arrays. Same partition idea with half replaced by k, or a recursive "drop k/2 items" approach.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="senior">
+  <summary>In Median of Two Sorted Arrays, why must you binary search the shorter array?</summary>
+  <p>Two reasons. Correctness: j = half − i must stay in [0, n]. If m ≤ n, then for every i in [0, m], j = half − i is between half − m ≥ 0 and half ≤ n, so it is always valid. If you searched the longer array, some i values give a negative j or j &gt; n, and you would need extra guards. Speed: the search range is [0, m], so the time is O(log min(m, n)).</p>
+  <details class="cross"><summary>What do the −∞ and +∞ sentinels mean when i = 0 or i = m?</summary><p>i = 0 means nums1 gives nothing to the left half, so there is no L1; using −∞ makes "L1 ≤ R2" automatically true. i = m means nums1 gives everything, so there is no R1; +∞ makes "L2 ≤ R1" true. The sentinels turn four special cases into the normal comparison.</p></details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>For TimeMap, why use a sorted vector and binary search rather than a balanced tree?</summary>
+  <p>Because the problem guarantees increasing timestamps per key, appending keeps the vector sorted for free. A vector is contiguous in memory, so binary search is cache-friendly and has a small constant. A tree (TreeMap, std::map) would also give O(log m) gets but uses more memory per entry and slower pointer chasing. The tree is only needed when sets can arrive out of order or entries must be deleted.</p>
+  <details class="cross"><summary>How would you cap memory if a key gets millions of versions?</summary><p>Keep only versions newer than a retention window (drop a prefix of the vector, or use a deque), or compact old versions into snapshots. Databases with MVCC do the same with vacuum or garbage collection of old row versions.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>TimeMap: hash map of key → list of (time, value); appends stay sorted.</li>
+  <li>get = upper bound of t, then step back one; lo = 0 means "".</li>
+  <li>Median: binary search how many items i come from the shorter array; j = half − i.</li>
+  <li>Valid split: L1 ≤ R2 and L2 ≤ R1. L1 &gt; R2 → fewer from nums1; else more.</li>
+  <li>Sentinels −∞ / +∞ remove edge cases; odd total → max(L1, L2).</li>
+</ul></div>
+
+<h2>Pattern recognition drill</h2>
+
+<p>Read each description and pick the approach before looking at the answer. The skill being trained is to see the monotonic question.</p>
+
+<div class="quiz">
+  <p>You get the travel time of n trucks and must find the minimum time T so that the trucks can make at least M trips in total (truck i makes T / time[i] trips). Which approach?</p>
+  <ul><li>Sort and two pointers</li><li data-correct>Binary search on T with a counting check</li><li>Sliding window over the times</li><li>Dynamic programming over trucks</li></ul>
+  <p class="why">More time never means fewer trips, so "M trips are possible in T" is monotonic. Search T in [1, min(time) × M], check Σ floor(T / time[i]) ≥ M. This is LeetCode 2187.</p>
+</div>
+
+<div class="quiz">
+  <p>A sorted array of integers; count how many values lie in the range [a, b].</p>
+  <ul><li>Linear scan with a counter</li><li>One binary search for a</li><li data-correct>upperBound(b) − lowerBound(a)</li><li>A hash set of values</li></ul>
+  <p class="why">The values in [a, b] form a contiguous block starting at lowerBound(a) and ending before upperBound(b). Two O(log n) searches.</p>
+</div>
+
+<div class="quiz">
+  <p>An array first strictly increases, then strictly decreases (a mountain). Find the index of the maximum.</p>
+  <ul><li>Search in rotated array logic</li><li data-correct>Peak finding: compare nums[mid] with nums[mid + 1]</li><li>Lower bound of the maximum value</li><li>Two pointers from both ends</li></ul>
+  <p class="why">Uphill at mid → the top is to the right; downhill → at mid or left. This is LeetCode 852, a special case of Find Peak Element.</p>
+</div>
+
+<div class="quiz">
+  <p>Place C cows in stalls at given positions so the minimum distance between any two cows is as large as possible.</p>
+  <ul><li>Greedy only, no search</li><li>Binary search for a stall position</li><li data-correct>Sort positions, binary search the distance d, greedily place cows at least d apart</li><li>Heap of gaps</li></ul>
+  <p class="why">"Maximise the minimum" with a monotonic check: if distance d is possible, any smaller d is too. Find the last feasible d (LeetCode 1552, "Aggressive cows").</p>
+</div>
+
+<div class="quiz">
+  <p>Find the length of the longest subarray with sum ≤ K, where all numbers are positive.</p>
+  <ul><li data-correct>Sliding window (or prefix sums + binary search)</li><li>Binary search on the answer is the only way</li><li>Search in rotated array</li><li>Median of two arrays</li></ul>
+  <p class="why">Positive numbers make prefix sums increasing, so either a sliding window in O(n) or, for each start, a binary search on prefix sums in O(n log n). The window is simpler; binary search is the fallback when the window does not fit.</p>
+</div>
+
+<div class="quiz">
+  <p>An unsorted array; find whether a value appears more than n / 2 times.</p>
+  <ul><li>Binary search on the value</li><li data-correct>Not binary search: Boyer-Moore voting or a hash map</li><li>Lower bound after no sorting</li><li>Peak finding</li></ul>
+  <p class="why">There is no monotonic question over positions in an unsorted array. Sorting first then checking nums[n/2] works in O(n log n), but O(n) voting is the expected answer.</p>
+</div>
+
+<div class="quiz">
+  <p>A list of version releases sorted by date, and queries "which version was live on date d?"</p>
+  <ul><li>Lower bound of d</li><li data-correct>Upper bound of d, then step back one (floor lookup)</li><li>Exact match search</li><li>Binary search on the answer</li></ul>
+  <p class="why">"Last item with date ≤ d" is one step left of "first item with date &gt; d", exactly like TimeMap.get.</p>
+</div>
+
+<div class="quiz">
+  <p>An infinite (or unknown-length) sorted stream accessible only by index; find the target.</p>
+  <ul><li>Binary search with hi = Infinity</li><li data-correct>Exponential search: double hi until nums[hi] ≥ target, then binary search</li><li>Linear scan</li><li>Two pointers</li></ul>
+  <p class="why">Doubling finds a valid hi in O(log p) probes, where p is the target's position, then a normal binary search finishes in O(log p). LeetCode 702.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>"Minimum X such that" or "maximise the minimum" → binary search on the answer.</li>
+  <li>Counting in a range of sorted values → upper bound minus lower bound.</li>
+  <li>Mountain / peak → compare with the neighbour.</li>
+  <li>Floor lookup by time → upper bound minus one.</li>
+  <li>Unknown length → exponential search, then binary search.</li>
+  <li>No monotonic question → not binary search.</li>
+</ul></div>
+
+<h2>Common mistakes and edge cases</h2>
+
+<div class="trap"><p><b>Infinite loop from <code>lo = mid</code> with lower middle.</b> When hi = lo + 1, mid = lo, and lo = mid changes nothing. Fix: round up (<code>lo + (hi − lo + 1) / 2</code>) whenever a branch keeps mid on the left side, or rewrite to the "first true" form.</p></div>
+
+<div class="trap"><p><b><code>hi = mid − 1</code> in the lower-bound template.</b> If mid was a valid answer you just threw it away. In the half-open template, the "yes" branch keeps mid: <code>hi = mid</code>.</p></div>
+
+<div class="trap"><p><b><code>hi = n − 1</code> when the answer can be n.</b> Search Insert Position with a target bigger than everything returns n − 1. Ask: "can the answer be past the end?" If yes, hi = n.</p></div>
+
+<div class="trap"><p><b>Overflow in <code>(lo + hi) / 2</code> and in the check.</b> In C++: mid = lo + (hi − lo) / 2; use <code>long long</code> for mid × mid, Σ hours, m × k, and hi − lo when values can be negative. In JS: never <code>(lo + hi) &gt;&gt; 1</code> on numbers above 2<sup>31</sup>.</p></div>
+
+<div class="trap"><p><b>Forgetting to verify after a boundary search.</b> lowerBound returns a position, not a match. Check <code>i &lt; n &amp;&amp; nums[i] == target</code> before claiming the target exists.</p></div>
+
+<div class="trap"><p><b>A non-monotonic check.</b> Split Array with negative numbers, or Koko where you count "piles finished" incorrectly, makes feasible() jump between true and false. Binary search then returns a wrong answer silently. Prove "x works ⇒ x + 1 works" before coding.</p></div>
+
+<div class="trap"><p><b>Rotated array with <code>&lt;</code> instead of <code>&lt;=</code>.</b> In Search in Rotated Sorted Array, <code>nums[lo] &lt;= nums[mid]</code> must include equality for the two-element case (lo == mid).</p></div>
+
+<div class="warn"><p><b>Edge cases to test every time:</b> empty array, one element, two elements (lo and mid collide), target smaller than all, bigger than all, all elements equal, answer at index 0 and at n − 1, values near 2<sup>31</sup> − 1, negative values.</p></div>
+
+<details class="qa" data-level="basic">
+  <summary>How do you test a binary search quickly in an interview?</summary>
+  <p>Run it by hand on three tiny inputs: one element, two elements with the answer on each side, and "not present, bigger than all". Two-element arrays catch most infinite loops and off-by-one errors because lo and mid are equal there. Then say the invariant out loud and point at each line that preserves it.</p>
+  <details class="cross"><summary>And outside an interview?</summary><p>Compare against a brute-force linear search on thousands of random small arrays (a "stress test"). Any mismatch gives you a tiny failing input. That is how the tests on this page were produced.</p></details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Keep mid → round away from the kept side.</li>
+  <li>Answer may be n → hi = n.</li>
+  <li>64-bit for products, sums and value ranges in C++.</li>
+  <li>Boundary search returns a position: verify it.</li>
+  <li>Prove monotonicity before coding an answer search.</li>
+  <li>Test with sizes 0, 1, 2 and extreme values.</li>
+</ul></div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="revise"><h4>Binary search in 60 seconds</h4><ul>
+  <li>Binary search finds the boundary of a monotonic yes/no question in O(log n) checks.</li>
+  <li>Template: <code>lo = 0, hi = n; while (lo &lt; hi) { mid = lo + (hi − lo) / 2; if (yes(mid)) hi = mid; else lo = mid + 1; } return lo;</code></li>
+  <li>Exact match: closed range, <code>while (lo &lt;= hi)</code>, <code>mid ± 1</code> both sides.</li>
+  <li>Last true: upper middle with <code>lo = mid</code>, or first false minus one.</li>
+  <li>Partly ordered data: compare mid with nums[hi], nums[lo], nums[mid + 1] or its pair partner.</li>
+  <li>Answer search: bounds = trivial answers; check = greedy O(n); total O(n log range).</li>
+  <li>Floor lookup (TimeMap): upper bound − 1. Median: binary search the partition of the shorter array.</li>
+</ul></div>
+
+<table>
+  <tr><th>Problem</th><th>Key idea in one line</th><th>Time</th><th>Space</th></tr>
+  <tr><td>704 Binary Search</td><td>Closed range, return on equality</td><td>O(log n)</td><td>O(1)</td></tr>
+  <tr><td>35 Search Insert Position</td><td>Lower bound with hi = n</td><td>O(log n)</td><td>O(1)</td></tr>
+  <tr><td>278 First Bad Version</td><td>First true of isBad over [1, n], overflow-safe mid</td><td>O(log n)</td><td>O(1)</td></tr>
+  <tr><td>34 First and Last Position</td><td>lowerBound(t) and lowerBound(t + 1) − 1</td><td>O(log n)</td><td>O(1)</td></tr>
+  <tr><td>69 Sqrt(x)</td><td>Last r with r² ≤ x, upper middle, 64-bit square</td><td>O(log x)</td><td>O(1)</td></tr>
+  <tr><td>74 Search a 2D Matrix</td><td>Flat index k → (k / n, k % n)</td><td>O(log mn)</td><td>O(1)</td></tr>
+  <tr><td>153 Min in Rotated Array</td><td>nums[mid] &gt; nums[hi] → go right, else hi = mid</td><td>O(log n)</td><td>O(1)</td></tr>
+  <tr><td>33 Search in Rotated Array</td><td>One half is sorted; is target inside it?</td><td>O(log n)</td><td>O(1)</td></tr>
+  <tr><td>162 Find Peak Element</td><td>Follow the uphill slope</td><td>O(log n)</td><td>O(1)</td></tr>
+  <tr><td>540 Single Element</td><td>Pair at even mid intact → go right</td><td>O(log n)</td><td>O(1)</td></tr>
+  <tr><td>875 Koko Eating Bananas</td><td>Speed in [1, max], hours = Σ ceil(p / k)</td><td>O(n log max)</td><td>O(1)</td></tr>
+  <tr><td>1011 Ship Within D Days</td><td>Capacity in [max, sum], greedy day count</td><td>O(n log sum)</td><td>O(1)</td></tr>
+  <tr><td>1482 m Bouquets</td><td>Day in [min, max], count runs of k open flowers</td><td>O(n log max)</td><td>O(1)</td></tr>
+  <tr><td>410 Split Array Largest Sum</td><td>Minimise the max: cap in [max, sum], greedy parts</td><td>O(n log sum)</td><td>O(1)</td></tr>
+  <tr><td>378 Kth Smallest in Matrix</td><td>Search values, staircase count ≤ x</td><td>O(n log range)</td><td>O(1)</td></tr>
+  <tr><td>981 Time Based Key-Value Store</td><td>Per-key sorted list, upper bound − 1</td><td>set O(1), get O(log m)</td><td>O(total)</td></tr>
+  <tr><td>4 Median of Two Sorted Arrays</td><td>Binary search the cut i in the shorter array</td><td>O(log min(m, n))</td><td>O(1)</td></tr>
+</table>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

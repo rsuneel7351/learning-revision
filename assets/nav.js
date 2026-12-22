@@ -95,12 +95,37 @@ window.DC_NAV = [
       { f: 'agents/02-frameworks-mcp.html', t: 'Frameworks, MCP & Multi-Agent' },
       { f: 'agents/03-production-interview.html', t: 'Production Agents & Interview Prep' }
     ] },
+  { id: 'logic', title: 'Logic Building from Zero', mono: 'LB', color: '#f472b6',
+    blurb: 'Rebuild your problem-solving brain without AI: think on paper, trace by hand, then code. Start here before DSA.',
+    pages: [
+      { f: 'logic/01-how-to-think.html', t: 'How to Think: the 6-step method & 30-day plan' },
+      { f: 'logic/02-conditions-loops.html', t: 'Conditions, Loops & Number Logic' },
+      { f: 'logic/03-patterns-arrays.html', t: 'Pattern Printing & Array Logic' },
+      { f: 'logic/04-strings-2d-simulation.html', t: 'Strings, 2D Grids & Simulation' }
+    ] },
   { id: 'dsa', title: 'DSA in JavaScript', mono: 'DS', color: '#34d399',
     blurb: 'The patterns that solve most coding rounds, with solved problems.',
     pages: [
       { f: 'dsa/01-complexity-arrays-strings.html', t: 'Big-O, Arrays, Hashing & Strings' },
       { f: 'dsa/02-stack-list-tree-graph.html', t: 'Stacks, Lists, Trees & Graphs' },
       { f: 'dsa/03-recursion-dp-top-problems.html', t: 'Recursion, DP & Top Problems' }
+    ] },
+  { id: 'practice', title: 'DSA Practice Lab (JS + C++)', mono: 'PL', color: '#22d3ee',
+    blurb: 'Pattern-wise LeetCode easy/medium problems with a built-in JS and C++ editor, tests, animated dry runs.',
+    pages: [
+      { f: 'practice/00-start-here.html', t: 'Start Here: Playground & Pattern Map' },
+      { f: 'practice/01-arrays-hashing-prefix.html', t: 'Arrays, Hashing & Prefix Sums' },
+      { f: 'practice/02-two-pointers.html', t: 'Two Pointers' },
+      { f: 'practice/03-sliding-window.html', t: 'Sliding Window' },
+      { f: 'practice/04-binary-search.html', t: 'Binary Search' },
+      { f: 'practice/05-stack-monotonic.html', t: 'Stack, Queue & Monotonic Stack' },
+      { f: 'practice/06-linked-list.html', t: 'Linked List' },
+      { f: 'practice/07-trees-bst.html', t: 'Trees & BST' },
+      { f: 'practice/08-heap-intervals-greedy.html', t: 'Heap, Intervals & Greedy' },
+      { f: 'practice/09-graphs.html', t: 'Graphs: BFS, DFS, Topological Sort, Union-Find' },
+      { f: 'practice/10-backtracking.html', t: 'Recursion & Backtracking' },
+      { f: 'practice/11-dynamic-programming.html', t: 'Dynamic Programming' },
+      { f: 'practice/12-trie-bits-design.html', t: 'Tries, Bits, Math & Design' }
     ] },
   { id: 'interview', title: 'Interview Playbook', mono: 'IV', color: '#fbbf24',
     blurb: 'Behavioral answers, project deep-dives, scenarios, final revision.',

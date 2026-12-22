@@ -1,0 +1,2557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Heap, Intervals and Greedy · DSA Practice Lab · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">DSA Practice · Heap, Intervals and Greedy</span>
+  <h1>Heap, Intervals and Greedy</h1>
+  <p class="lead">Three families that share one habit: put things in the right order first (by size, by start, by end), then make one cheap decision per item. After this page you can spot a top K, k-way merge, median, scheduling, interval or greedy problem from its wording and write the solution in JavaScript or C++.</p>
+  <div class="meta"><span>⏱ 4 sessions</span><span>Level: easy → medium (one hard)</span><span>Prereq: sorting, arrays, hash maps</span></div>
+</header>
+
+<h2>How to recognise this pattern</h2>
+<p>This page covers three tools. They often appear together in one problem, so we learn them together.</p>
+<ul>
+  <li>A <b>heap</b> (also called a <b>priority queue</b>) is a structure that always gives you the smallest (or largest) item in O(1), and lets you add or remove an item in O(log n). It does <i>not</i> keep everything sorted: it only keeps the best item on top.</li>
+  <li>An <b>interval</b> is a pair <code>[start, end]</code>, like a meeting from 9 to 11. Interval problems ask about overlaps: merge them, count them, remove them.</li>
+  <li>A <b>greedy</b> algorithm makes the choice that looks best right now and never takes it back. It is correct only when you can argue that the local best choice never hurts the final answer.</li>
+</ul>
+
+<h3>Signals in the problem text</h3>
+<table>
+  <tr><th>The problem says</th><th>Think of</th><th>Why</th></tr>
+  <tr><td>"k-th largest", "top k", "k closest", "k most frequent"</td><td>Heap of size k</td><td>You only need the best k, not a full sort. O(n log k).</td></tr>
+  <tr><td>"stream", "add numbers one at a time", "after each insertion"</td><td>Heap kept between calls</td><td>Sorting again after every insert is too slow.</td></tr>
+  <tr><td>"median" of a changing set</td><td>Two heaps</td><td>A max-heap for the low half, a min-heap for the high half.</td></tr>
+  <tr><td>"merge k sorted lists/arrays"</td><td>Heap of k heads (k-way merge)</td><td>The next output is the smallest of k candidates.</td></tr>
+  <tr><td>"always take the largest/smallest", "repeatedly", "cooldown", "schedule"</td><td>Heap simulation, or a counting formula</td><td>Each step needs the current best item.</td></tr>
+  <tr><td>Pairs <code>[start, end]</code>, "overlap", "merge", "meeting", "booking"</td><td>Sort intervals</td><td>After sorting, overlaps sit next to each other.</td></tr>
+  <tr><td>"how many at the same time", "minimum rooms/platforms"</td><td>Sweep line or min-heap of end times</td><td>Count open intervals at each event.</td></tr>
+  <tr><td>"minimum number of ...", "maximum number of ...", and a local rule looks obvious</td><td>Greedy, then try to break it</td><td>If a counterexample exists, switch to DP.</td></tr>
+</table>
+
+<div class="flow" data-title="Decision flow: which tool?" data-dir="v">
+  <div class="step">Read the input<p>Is it a list of numbers, a list of <code>[start, end]</code> pairs, or a stream of operations?</p></div>
+  <div class="step">Need the best k?<p>"Top k", "k-th", "k closest": a heap of size k. Pop when the heap grows past k.</p></div>
+  <div class="step">Need the best item again and again?<p>The set changes after each choice (stones smash, tasks run, numbers arrive): keep a heap.</p></div>
+  <div class="step">Pairs with start and end?<p>Sort them. By start to merge or insert. By end to keep the most intervals or shoot the fewest arrows.</p></div>
+  <div class="step">Count overlaps at a time?<p>Sweep line: sort starts and ends, walk through events, track the open count. Or a min-heap of end times.</p></div>
+  <div class="step">A simple "take the best now" rule?<p>Try greedy. Prove it with an exchange argument, or find a counterexample and use dynamic programming.</p></div>
+</div>
+
+<div class="analogy"><p>A <b>heap</b> is a hospital waiting room with triage. Nobody keeps the whole queue sorted, but the nurse always knows who is most urgent, and a new patient finds their place quickly. <b>Intervals</b> are a calendar: once meetings are sorted by start time, clashes are always between neighbours. <b>Greedy</b> is paying with the fewest banknotes: always hand over the largest note that fits. That works for normal currency, but you will see a coin system where it fails.</p></div>
+
+<h3>How a heap is stored</h3>
+<p>A binary heap is a complete binary tree (every level full except maybe the last, which fills left to right) stored in a plain array. No pointers are needed:</p>
+<ul>
+  <li>The root is at index 0.</li>
+  <li>The children of index <code>i</code> are at <code>2i + 1</code> and <code>2i + 2</code>.</li>
+  <li>The parent of index <code>i</code> is at <code>(i - 1) &gt;&gt; 1</code> (integer division by 2).</li>
+  <li><b>Heap rule</b> (min-heap): every parent is ≤ its children. So the minimum is at index 0. Siblings are in no particular order.</li>
+</ul>
+
+<figure class="fig">
+  <svg viewBox="0 0 640 230" width="640" role="img" aria-label="Min-heap 1,3,8,5,4 drawn as a tree and as an array">
+    <line class="svg-line" x1="160" y1="40" x2="90" y2="100"/>
+    <line class="svg-line" x1="160" y1="40" x2="230" y2="100"/>
+    <line class="svg-line" x1="90" y1="100" x2="50" y2="165"/>
+    <line class="svg-line" x1="90" y1="100" x2="130" y2="165"/>
+    <circle class="svg-acc" cx="160" cy="40" r="20"/><text class="svg-txt" x="160" y="45" text-anchor="middle">1</text>
+    <circle class="svg-box" cx="90" cy="100" r="20"/><text class="svg-txt" x="90" y="105" text-anchor="middle">3</text>
+    <circle class="svg-box" cx="230" cy="100" r="20"/><text class="svg-txt" x="230" y="105" text-anchor="middle">8</text>
+    <circle class="svg-box" cx="50" cy="165" r="20"/><text class="svg-txt" x="50" y="170" text-anchor="middle">5</text>
+    <circle class="svg-box" cx="130" cy="165" r="20"/><text class="svg-txt" x="130" y="170" text-anchor="middle">4</text>
+    <text class="svg-dim" x="186" y="30">i=0</text><text class="svg-dim" x="40" y="96">i=1</text><text class="svg-dim" x="256" y="96">i=2</text>
+    <text class="svg-dim" x="20" y="205">i=3</text><text class="svg-dim" x="140" y="205">i=4</text>
+    <rect class="svg-acc" x="340" y="90" width="50" height="40" rx="6"/><text class="svg-txt" x="365" y="115" text-anchor="middle">1</text>
+    <rect class="svg-box" x="395" y="90" width="50" height="40" rx="6"/><text class="svg-txt" x="420" y="115" text-anchor="middle">3</text>
+    <rect class="svg-box" x="450" y="90" width="50" height="40" rx="6"/><text class="svg-txt" x="475" y="115" text-anchor="middle">8</text>
+    <rect class="svg-box" x="505" y="90" width="50" height="40" rx="6"/><text class="svg-txt" x="530" y="115" text-anchor="middle">5</text>
+    <rect class="svg-box" x="560" y="90" width="50" height="40" rx="6"/><text class="svg-txt" x="585" y="115" text-anchor="middle">4</text>
+    <text class="svg-dim" x="365" y="150" text-anchor="middle">0</text><text class="svg-dim" x="420" y="150" text-anchor="middle">1</text><text class="svg-dim" x="475" y="150" text-anchor="middle">2</text><text class="svg-dim" x="530" y="150" text-anchor="middle">3</text><text class="svg-dim" x="585" y="150" text-anchor="middle">4</text>
+    <path class="svg-flow" d="M420 88 C 450 50, 500 50, 530 88"/>
+    <path class="svg-flow" d="M420 88 C 470 30, 560 30, 585 88"/>
+    <text class="svg-dim" x="475" y="40" text-anchor="middle">children of 1: 3 and 4</text>
+  </svg>
+  <figcaption>The same min-heap as a tree and as an array. Index 1 has children at 2·1+1 = 3 and 2·1+2 = 4.</figcaption>
+</figure>
+
+<p>Two operations keep the heap rule true:</p>
+<ul>
+  <li><b>Sift up</b> (after push): put the new item at the end, then swap it with its parent while it is smaller than the parent.</li>
+  <li><b>Sift down</b> (after pop): move the last item to the root, then swap it with its <i>smaller</i> child while a child is smaller.</li>
+</ul>
+<p>The tree has about log₂ n levels, and each swap moves one level, so both are O(log n). Step through it:</p>
+
+<div class="trace" data-title="Dry run of the heap itself: push 5, 3, 8, 1, 4, then pop" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["push(x) {","  h.push(x); let i = h.length - 1;","  while (i > 0 && h[i] < h[(i - 1) >> 1]) {","    const p = (i - 1) >> 1;","    [h[i], h[p]] = [h[p], h[i]]; i = p;   // sift up","  }","}","pop() {","  const top = h[0], last = h.pop();","  if (h.length) { h[0] = last; let i = 0;","    while (true) {                       // sift down","      let m = i, l = 2 * i + 1, r = l + 1;","      if (l < h.length && h[l] < h[m]) m = l;","      if (r < h.length && h[r] < h[m]) m = r;","      if (m === i) break;","      [h[i], h[m]] = [h[m], h[i]]; i = m;","    }","  }","  return top;","}"],
+  "steps": [
+    {"line":2,"arrays":{"heap":[5]},"ptr":{"heap":{"i":0}},"hi":{"heap":[0]},"vars":{"x":5,"popped":null},"note":"push(5): put it at the end (index 0). The shape stays a complete tree, but the order rule may now be broken between index 0 and its parent."},
+    {"line":2,"arrays":{"heap":[5,3]},"ptr":{"heap":{"i":1}},"hi":{"heap":[1]},"vars":{"x":3,"popped":null},"note":"push(3): put it at the end (index 1). The shape stays a complete tree, but the order rule may now be broken between index 1 and its parent."},
+    {"line":5,"arrays":{"heap":[3,5]},"ptr":{"heap":{"i":0,"was":1}},"hi":{"heap":[0,1]},"note":"Parent h[0] was bigger than 3, so swap them. 3 moves up to index 0. Each swap climbs one level: at most log n swaps."},
+    {"line":3,"arrays":{"heap":[3,5]},"ptr":{"heap":{"i":0}},"ok":{"heap":[0]},"note":"i = 0 is the root. 3 is now the smallest value and sits at h[0]."},
+    {"line":2,"arrays":{"heap":[3,5,8]},"ptr":{"heap":{"i":2}},"hi":{"heap":[2]},"vars":{"x":8,"popped":null},"note":"push(8): put it at the end (index 2). The shape stays a complete tree, but the order rule may now be broken between index 2 and its parent."},
+    {"line":3,"arrays":{"heap":[3,5,8]},"ptr":{"heap":{"i":2,"parent":0}},"ok":{"heap":[2,0]},"note":"Parent of 2 is (2 − 1) >> 1 = 0. h[0] = 3 ≤ 8, so the order rule holds. Stop."},
+    {"line":2,"arrays":{"heap":[3,5,8,1]},"ptr":{"heap":{"i":3}},"hi":{"heap":[3]},"vars":{"x":1,"popped":null},"note":"push(1): put it at the end (index 3). The shape stays a complete tree, but the order rule may now be broken between index 3 and its parent."},
+    {"line":5,"arrays":{"heap":[3,1,8,5]},"ptr":{"heap":{"i":1,"was":3}},"hi":{"heap":[1,3]},"note":"Parent h[1] was bigger than 1, so swap them. 1 moves up to index 1. Each swap climbs one level: at most log n swaps."},
+    {"line":5,"arrays":{"heap":[1,3,8,5]},"ptr":{"heap":{"i":0,"was":1}},"hi":{"heap":[0,1]},"note":"Parent h[0] was bigger than 1, so swap them. 1 moves up to index 0. Each swap climbs one level: at most log n swaps."},
+    {"line":3,"arrays":{"heap":[1,3,8,5]},"ptr":{"heap":{"i":0}},"ok":{"heap":[0]},"note":"i = 0 is the root. 1 is now the smallest value and sits at h[0]."},
+    {"line":2,"arrays":{"heap":[1,3,8,5,4]},"ptr":{"heap":{"i":4}},"hi":{"heap":[4]},"vars":{"x":4,"popped":null},"note":"push(4): put it at the end (index 4). The shape stays a complete tree, but the order rule may now be broken between index 4 and its parent."},
+    {"line":3,"arrays":{"heap":[1,3,8,5,4]},"ptr":{"heap":{"i":4,"parent":1}},"ok":{"heap":[4,1]},"note":"Parent of 4 is (4 − 1) >> 1 = 1. h[1] = 3 ≤ 4, so the order rule holds. Stop."},
+    {"line":9,"arrays":{"heap":[1,3,8,5]},"vars":{"top":1,"last":4},"note":"pop(): remember the root (1) and remove the last element (4). Removing the last cell keeps the tree complete."},
+    {"line":10,"arrays":{"heap":[4,3,8,5]},"ptr":{"heap":{"i":0}},"hi":{"heap":[0]},"note":"Put 4 at the root. It is probably too big for the top, so it must sift down."},
+    {"line":[12,13,14],"arrays":{"heap":[4,3,8,5]},"ptr":{"heap":{"i":0,"l":1,"r":2}},"hi":{"heap":[1]},"note":"Children of 0 are at 1 and 2. The smaller child is h[1] = 3, smaller than 4. Swap with the <b>smaller</b> child so the new parent is smaller than both children."},
+    {"line":16,"arrays":{"heap":[3,4,8,5]},"ptr":{"heap":{"i":1}},"hi":{"heap":[1]},"note":"Swapped. 4 is now at index 1. Continue one level lower."},
+    {"line":15,"arrays":{"heap":[3,4,8,5]},"ptr":{"heap":{"i":1}},"ok":{"heap":[1,3]},"note":"Children of 1 are not smaller than 4. Order rule holds. Stop."},
+    {"line":19,"arrays":{"heap":[3,4,8,5]},"ok":{"heap":[0]},"vars":{"returned":1},"note":"Return 1. The new smallest value 3 is at the root. Push and pop are both O(log n)."}
+  ]
+}</script>
+</div>
+
+<details class="qa" data-level="basic">
+  <summary>Is a heap array sorted?</summary>
+  <p>No. A heap only promises that every parent is ≤ its children (min-heap). The array <code>[1, 3, 8, 5, 4]</code> is a valid min-heap but not sorted: 8 comes before 5. Underneath, this weaker rule is what makes it cheap: push and pop fix only one root-to-leaf path, O(log n), while keeping a sorted array would cost O(n) per insert because items must shift. The trade-off: you can only read the minimum quickly; finding any other item is O(n).</p>
+  <details class="cross">
+    <summary>Then how do you get all items in sorted order from a heap?</summary>
+    <p>Pop n times. Each pop returns the current minimum, so the outputs come out sorted. That is heap sort: O(n log n) time.</p>
+  </details>
+  <details class="cross">
+    <summary>Why swap with the smaller child during sift down, not any child?</summary>
+    <p>The item that moves up becomes the parent of the other child. If you moved up the larger child, it would be bigger than its new sibling-child and the rule would break. The smaller child is ≤ both, so it is safe as the parent.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="mid">
+  <summary>How fast can you build a heap from an array of n items?</summary>
+  <p>O(n), using "heapify": run sift down on every non-leaf index from <code>n/2 - 1</code> down to 0. Pushing items one by one costs O(n log n). Heapify is cheaper because most nodes are near the bottom and sift down only a short distance. In practice, for interview problems, pushing one by one is fine and simpler to explain.</p>
+  <details class="cross">
+    <summary>Does C++ give you heapify?</summary>
+    <p>Yes. <code>priority_queue</code> has a constructor that takes a range, for example <code>priority_queue&lt;int&gt; pq(v.begin(), v.end());</code>, and it builds the heap in O(n). <code>std::make_heap</code> does the same on a vector in place.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Top k, k-th, stream, median, merge k: heap. Pairs with start and end: sort the intervals.</li>
+  <li>Heap = complete binary tree in an array. Children 2i+1, 2i+2. Parent (i−1)&gt;&gt;1.</li>
+  <li>Min-heap rule: parent ≤ children. Root is the minimum. Siblings unordered.</li>
+  <li>Push: append + sift up. Pop: move last to root + sift down with the smaller child. Both O(log n).</li>
+  <li>Greedy needs a reason (exchange argument). No reason and a counterexample: use DP.</li>
+</ul></div>
+
+<h2>The template</h2>
+<p>JavaScript has <b>no built-in heap</b>. In an interview you either write a short one or say "assume a priority queue with push, pop and peek". On this page every JavaScript solution that needs a heap contains this small class, so each solution runs on its own. Learn it once; it is about 30 lines.</p>
+
+<h3>MinHeap in JavaScript (with a comparator)</h3>
+<pre><code class="lang-js">// A binary heap stored in an array. cmp(a, b) &lt; 0 means "a goes nearer the top".
+// Default comparator: min-heap. new MinHeap((a, b) => b - a) is a max-heap.
+class MinHeap {
+  constructor(cmp = (a, b) => a - b) { this.h = []; this.cmp = cmp; }
+  size() { return this.h.length; }
+  peek() { return this.h[0]; }
+  push(x) {
+    const h = this.h;
+    h.push(x);
+    let i = h.length - 1;
+    while (i > 0) {                          // sift up
+      const p = (i - 1) >> 1;
+      if (this.cmp(h[i], h[p]) >= 0) break;
+      [h[i], h[p]] = [h[p], h[i]];
+      i = p;
+    }
+  }
+  pop() {
+    const h = this.h, top = h[0], last = h.pop();
+    if (h.length) {
+      h[0] = last;
+      let i = 0;
+      while (true) {                         // sift down
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l &lt; h.length &amp;&amp; this.cmp(h[l], h[m]) &lt; 0) m = l;
+        if (r &lt; h.length &amp;&amp; this.cmp(h[r], h[m]) &lt; 0) m = r;
+        if (m === i) break;
+        [h[i], h[m]] = [h[m], h[i]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}</code></pre>
+<ol class="steps">
+  <li><b>Comparator:</b> <code>cmp(a, b) &lt; 0</code> means "a should be closer to the top than b". The default <code>(a, b) =&gt; a - b</code> gives a min-heap. Pass <code>(a, b) =&gt; b - a</code> for a max-heap. For arrays like <code>[dist, x, y]</code> compare the field you need.</li>
+  <li><b>push:</b> append at the end, then sift up: while the new item beats its parent, swap them.</li>
+  <li><b>pop:</b> save the root, move the last item to the root, then sift down: swap with the better child while that child beats it.</li>
+  <li><b>peek and size:</b> O(1). Always check <code>size()</code> before <code>peek()</code> or <code>pop()</code> on an empty heap.</li>
+</ol>
+<p>Complexity: push and pop O(log n), peek O(1), memory O(n).</p>
+
+<div class="tip"><p>Use a comparator, not two classes. A max-heap is just <code>new MinHeap((a, b) =&gt; b - a)</code>. For strings do not subtract: return <code>-1</code>, <code>1</code> or <code>0</code> with <code>&lt;</code> and <code>&gt;</code>.</p></div>
+
+<h3>priority_queue in C++</h3>
+<p><code>std::priority_queue</code> (header <code>&lt;queue&gt;</code>) is a heap with <code>push</code>, <code>pop</code>, <code>top</code>, <code>size</code>, <code>empty</code>. Its default is a <b>max-heap</b>.</p>
+<pre><code class="lang-cpp">priority_queue&lt;int&gt; maxH;                                  // largest on top
+priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; minH;       // smallest on top
+
+// pairs compare by first, then second: handy for (distance, index)
+priority_queue&lt;pair&lt;int,int&gt;&gt; byDist;                     // largest distance on top
+
+// custom order with a lambda. RULE: cmp(a, b) == true means "a has LOWER priority",
+// so b is closer to the top. It is the opposite of what most people expect.
+auto cmp = [](const vector&lt;int&gt;&amp; a, const vector&lt;int&gt;&amp; b) { return a[0] &gt; b[0]; };
+priority_queue&lt;vector&lt;int&gt;, vector&lt;vector&lt;int&gt;&gt;, decltype(cmp)&gt; pq(cmp); // min by a[0]
+
+// same thing with a struct comparator
+struct ByEnd {
+    bool operator()(const vector&lt;int&gt;&amp; a, const vector&lt;int&gt;&amp; b) const { return a[1] &gt; b[1]; }
+};
+priority_queue&lt;vector&lt;int&gt;, vector&lt;vector&lt;int&gt;&gt;, ByEnd&gt; byEnd;   // smallest end on top</code></pre>
+<div class="trap"><p>The interviewer asks: "with <code>greater&lt;int&gt;</code>, which element is on top?" Many say the greatest. Wrong: <code>greater</code> gives a <b>min</b>-heap. The comparator says which element is "less important"; the top is the element that is not less than any other. With <code>greater</code>, big numbers count as "less important", so the smallest number is on top.</p></div>
+
+<h3>Template: top K with a heap of size k</h3>
+<pre><code class="lang-js">// k largest values: keep a MIN-heap of size k (its root is the weakest of the k)
+const heap = new MinHeap();
+for (const x of nums) {
+  heap.push(x);
+  if (heap.size() &gt; k) heap.pop();   // throw away the smallest
+}
+// heap.peek() is the k-th largest; heap.h holds the k largest (unordered)</code></pre>
+<pre><code class="lang-cpp">priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; heap;   // min-heap
+for (int x : nums) {
+    heap.push(x);
+    if ((int)heap.size() &gt; k) heap.pop();
+}
+int kthLargest = heap.top();</code></pre>
+<div class="key"><p>The heap type is the <b>opposite</b> of the word in the question. k <b>largest</b> → <b>min</b>-heap (so the smallest of them can be thrown out). k <b>smallest</b> or k <b>closest</b> → <b>max</b>-heap. Time O(n log k), space O(k).</p></div>
+
+<h3>Template: k-way merge</h3>
+<p>To merge k sorted lists, put the first element of each list in a min-heap, as <code>[value, listIndex, position]</code>. Pop the smallest, output it, and push the next element from the same list. Each element enters and leaves the heap once, so time is O(N log k) for N total elements.</p>
+<pre><code class="lang-js">function mergeK(lists) {                       // lists: array of sorted arrays
+  const heap = new MinHeap((a, b) =&gt; a[0] - b[0]);
+  lists.forEach((l, i) =&gt; { if (l.length) heap.push([l[0], i, 0]); });
+  const out = [];
+  while (heap.size()) {
+    const [v, i, j] = heap.pop();
+    out.push(v);
+    if (j + 1 &lt; lists[i].length) heap.push([lists[i][j + 1], i, j + 1]);
+  }
+  return out;
+}</code></pre>
+
+<h3>Template: two heaps</h3>
+<p>Keep the smaller half of the numbers in a max-heap <code>lo</code> and the larger half in a min-heap <code>hi</code>, with <code>lo.size() == hi.size()</code> or one more. The median is <code>lo</code>'s top, or the average of both tops. Each insert is O(log n) and each median query is O(1). The full code is in "Find Median from Data Stream" below.</p>
+
+<h3>Template: intervals (sort, then one pass)</h3>
+<p>Two closed intervals <code>[a, b]</code> and <code>[c, d]</code> overlap when <code>a ≤ d</code> and <code>c ≤ b</code>. Once the list is sorted by start, you only need to compare each interval with the last one you kept.</p>
+<pre><code class="lang-js">intervals.sort((a, b) =&gt; a[0] - b[0]);           // by start (merge, insert, can-attend)
+// intervals.sort((a, b) =&gt; a[1] - b[1]);        // by end (keep most / fewest arrows)
+const out = [];
+for (const [s, e] of intervals) {
+  const last = out[out.length - 1];
+  if (last &amp;&amp; s &lt;= last[1]) last[1] = Math.max(last[1], e);   // overlap
+  else out.push([s, e]);                                        // gap
+}</code></pre>
+<pre><code class="lang-cpp">sort(intervals.begin(), intervals.end());     // vector&lt;int&gt; compares by [0] then [1]
+// by end: sort(v.begin(), v.end(), [](const vector&lt;int&gt;&amp; a, const vector&lt;int&gt;&amp; b) { return a[1] &lt; b[1]; });
+vector&lt;vector&lt;int&gt;&gt; out;
+for (auto&amp; iv : intervals) {
+    if (!out.empty() &amp;&amp; iv[0] &lt;= out.back()[1]) out.back()[1] = max(out.back()[1], iv[1]);
+    else out.push_back(iv);
+}</code></pre>
+<div class="warn"><p>In JavaScript, <code>arr.sort()</code> with no comparator sorts as strings: <code>[10, 9, 1]</code> becomes <code>[1, 10, 9]</code>. Always pass <code>(a, b) =&gt; a - b</code>. In C++ never write a comparator with subtraction (<code>a[1] - b[1] &lt; 0</code>) when values can be near ±2³¹: it overflows. Compare with <code>&lt;</code>.</p></div>
+
+<h3>Template: sweep line (counting overlaps)</h3>
+<p>To find the maximum number of intervals open at the same time, split every interval into a start event and an end event. Sort starts and ends separately. Walk the starts in order; before opening a meeting, close every meeting whose end is ≤ this start. The largest open count is the answer. The same answer comes from a min-heap of end times (see Meeting Rooms II).</p>
+<div class="trace" data-title="Sweep line on [[0,30],[5,10],[15,20],[10,15]]" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function minRooms(intervals) {","  const starts = intervals.map(x => x[0]).sort((a, b) => a - b);","  const ends = intervals.map(x => x[1]).sort((a, b) => a - b);","  let rooms = 0, best = 0, e = 0;","  for (let i = 0; i < starts.length; i++) {","    while (ends[e] <= starts[i]) { rooms--; e++; } // meetings that ended","    rooms++; best = Math.max(best, rooms);","  }","  return best;","}"],
+  "steps": [
+    {"line":[2,3],"arrays":{"starts":[0,5,10,15],"ends":[10,15,20,30]},"vars":{"intervals":"[[0,30],[5,10],[15,20],[10,15]]","rooms":0,"best":0},"note":"Split every interval into two events and sort each list. We no longer care which start belongs to which end: we only count how many meetings are open."},
+    {"line":7,"ptr":{"starts":{"i":0},"ends":{"e":0}},"dim":{"ends":[]},"hi":{"starts":[0]},"vars":{"rooms":1,"best":1},"note":"Meeting starting at 0 opens: rooms = 1. Earliest unfinished end is 10, which is after 0, so no room frees up first. best = 1."},
+    {"line":7,"ptr":{"starts":{"i":1},"ends":{"e":0}},"dim":{"ends":[]},"hi":{"starts":[1]},"vars":{"rooms":2,"best":2},"note":"Meeting starting at 5 opens: rooms = 2. Earliest unfinished end is 10, which is after 5, so no room frees up first. best = 2."},
+    {"line":6,"ptr":{"starts":{"i":2},"ends":{"e":1}},"dim":{"ends":[0]},"hi":{"starts":[2],"ends":[0]},"vars":{"rooms":1},"note":"ends[0] = 10 ≤ starts[2] = 10: some meeting finished before this one starts, so its room is free again. rooms = 1."},
+    {"line":7,"ptr":{"starts":{"i":2},"ends":{"e":1}},"dim":{"ends":[0]},"hi":{"starts":[2]},"vars":{"rooms":2,"best":2},"note":"Meeting starting at 10 opens: rooms = 2. Earliest unfinished end is 15, which is after 10, so no room frees up first. best = 2."},
+    {"line":6,"ptr":{"starts":{"i":3},"ends":{"e":2}},"dim":{"ends":[0,1]},"hi":{"starts":[3],"ends":[1]},"vars":{"rooms":1},"note":"ends[1] = 15 ≤ starts[3] = 15: some meeting finished before this one starts, so its room is free again. rooms = 1."},
+    {"line":7,"ptr":{"starts":{"i":3},"ends":{"e":2}},"dim":{"ends":[0,1]},"hi":{"starts":[3]},"vars":{"rooms":2,"best":2},"note":"Meeting starting at 15 opens: rooms = 2. Earliest unfinished end is 20, which is after 15, so no room frees up first. best = 2."},
+    {"line":9,"ptr":{"starts":{"i":4}},"vars":{"best":2},"note":"All starts processed. The peak number of open meetings was 2, so 2 rooms are needed."}
+  ]
+}</script>
+</div>
+
+<h3>Greedy and the exchange argument</h3>
+<p>A greedy algorithm picks the locally best option at each step. To trust it you need a short proof. The most common one is the <b>exchange argument</b>, said in plain words:</p>
+<ol class="steps">
+  <li><b>Take any optimal answer.</b> Suppose it differs from the greedy answer at the first choice.</li>
+  <li><b>Swap</b> the optimal answer's choice for the greedy choice.</li>
+  <li><b>Show the result is still valid and not worse.</b> Example: in "keep the most non-overlapping intervals", swap the first kept interval for the one that ends earliest. It ends no later, so it cannot clash with anything the old one did not clash with.</li>
+  <li><b>Repeat</b> for the next choice. The optimal answer turns into the greedy answer without getting worse, so greedy is optimal.</li>
+</ol>
+<p>Greedy fails when an early choice can block a better later combination. Classic counterexample: coins <code>[1, 3, 4]</code>, amount 6. Greedy takes 4, then 1, then 1 (3 coins). The best is 3 + 3 (2 coins). The exchange step breaks: you cannot swap a 3 for a 4 and stay at the same total. When that happens, use <b>dynamic programming</b> (try every choice and reuse sub-results), covered on the DP page.</p>
+<table>
+  <tr><th>Problem shape</th><th>Greedy works?</th><th>Why</th></tr>
+  <tr><td>Keep max non-overlapping intervals</td><td>Yes, by earliest end</td><td>Exchange argument: earliest end leaves the most room.</td></tr>
+  <tr><td>Fewest coins, normal currency (1, 2, 5, 10...)</td><td>Yes</td><td>Each coin divides or dominates the smaller ones.</td></tr>
+  <tr><td>Fewest coins, any coin set</td><td>No</td><td>Counterexample [1,3,4], 6. Use DP.</td></tr>
+  <tr><td>Weighted interval scheduling (each interval has a value)</td><td>No</td><td>One long valuable interval can beat many short ones. Use DP + binary search.</td></tr>
+  <tr><td>Fractional knapsack</td><td>Yes, by value per weight</td><td>You can take parts of items.</td></tr>
+  <tr><td>0/1 knapsack</td><td>No</td><td>Items cannot be split. Use DP.</td></tr>
+</table>
+
+<details class="qa" data-level="mid">
+  <summary>Why sort intervals by end, not by start, to keep the most non-overlapping ones?</summary>
+  <p>The interval that ends first leaves the most free time for the rest. Underneath it is the exchange argument: any optimal set can swap its first interval for the earliest-ending one without creating a clash. Sorting by start fails: <code>[[1,100],[2,3],[4,5]]</code> by start keeps <code>[1,100]</code> first and blocks the two short ones.</p>
+  <details class="cross">
+    <summary>Then why does Merge Intervals sort by start?</summary>
+    <p>Merge does not choose which intervals to keep: it keeps all of them and joins overlapping ones. Sorting by start guarantees that everything overlapping the current block comes right after it. Choosing (keep or drop) wants end order; joining wants start order.</p>
+  </details>
+  <details class="cross">
+    <summary>Does the greedy still work if each interval has a weight?</summary>
+    <p>No. With weights, one long interval worth 100 beats two short ones worth 1 each, but earliest-end picks the short ones. That version needs DP: sort by end, and for each interval choose max(skip it, take it + best answer among intervals ending before its start), finding that predecessor with binary search. O(n log n).</p>
+  </details>
+</details>
+
+<details class="qa" data-level="basic">
+  <summary>When should you use a heap instead of sorting?</summary>
+  <p>Sort when all data is known up front and you need everything in order: O(n log n). Use a heap when you need only the best k items (O(n log k)), or when items arrive over time and you need the current best after each change. Sorting again after each insert would cost O(n log n) every time; a heap costs O(log n).</p>
+  <details class="cross">
+    <summary>Is there something faster than a heap for the k-th largest in a fixed array?</summary>
+    <p>Quickselect: partition like quicksort but recurse into one side only. Average O(n), worst case O(n²) unless you pick pivots randomly (or use median of medians for a guaranteed O(n)). It changes the array order, and it does not work for a stream.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Your service must return the top 10 search terms of the last hour from millions of events. How do you apply this pattern?</summary>
+  <p>Count terms in a hash map (bucketed by minute so old minutes can be dropped), then run a size-10 min-heap over the counts: O(m log 10) for m distinct terms. Underneath, the heap avoids sorting millions of entries. At larger scale you shard counting by term, compute a top 10 per shard, and merge the shard results with another small heap (a k-way merge). The trade-off: exact counts need memory per distinct term; if memory is tight, an approximate sketch (like Count-Min sketch) plus a heap trades accuracy for memory.</p>
+  <details class="cross">
+    <summary>Why is merging per-shard top 10 lists correct if a term is sharded by term?</summary>
+    <p>Because each term lives on exactly one shard, its full count is on that shard. The global top 10 terms must each be in their own shard's top 10. If shards were split by time or randomly instead, a term could be 11th everywhere but first overall, and the merge would be wrong.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>JS: write MinHeap with a comparator; max-heap = <code>(a, b) =&gt; b - a</code>.</li>
+  <li>C++: <code>priority_queue&lt;int&gt;</code> is max; <code>greater&lt;int&gt;</code> makes it min. Comparator true = lower priority.</li>
+  <li>Top k largest: min-heap of size k. k smallest/closest: max-heap of size k. O(n log k).</li>
+  <li>k-way merge: heap of k heads, O(N log k). Median: two heaps.</li>
+  <li>Intervals: sort by start to merge; by end to keep the most or shoot the fewest arrows.</li>
+  <li>Sweep line: sorted starts and ends, track open count. Greedy needs an exchange argument.</li>
+</ul></div>
+
+<h2>Heap: top K and selection</h2>
+<p>These problems ask for the best item, or the best k items, from a collection. The trick is always the same: keep a heap that holds only what you might still need, and throw out the rest as soon as you know it cannot be in the answer.</p>
+
+<div class="problem" data-id="last-stone-weight" data-level="easy" data-pattern="Max-heap simulation"
+     data-sig="int lastStoneWeight(vector&lt;int&gt;&amp; stones)">
+<h3>Last Stone Weight <small class="dim">(LeetCode 1046)</small></h3>
+<p>You have stones with positive integer weights. Each turn, take the two heaviest stones, with weights <code>y ≥ x</code>. If they are equal, both are destroyed. Otherwise the lighter one is destroyed and the heavier one becomes <code>y - x</code>. Repeat until at most one stone is left. Return its weight, or 0 if none is left. 1 ≤ stones.length ≤ 30, weights up to 1000.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[2,7,4,1,8,1]],"out":1,"why":"Smash 8 and 7 → 1, then 4 and 2 → 2, then 2 and 1 → 1, then 1 and 1 → nothing. One stone of weight 1 remains."},
+ {"in":[[1]],"out":1},
+ {"in":[[3,3]],"out":0},
+ {"in":[[10,4,2,10]],"out":2},
+ {"in":[[1,1,1]],"out":1},
+ {"in":[[9,3,2,10]],"out":0},
+ {"in":[[5,5,5,5]],"out":0},
+ {"in":[[1000,1]],"out":999}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+class MinHeap {
+  constructor(cmp = (a, b) => a - b) { this.h = []; this.cmp = cmp; }
+  size() { return this.h.length; }
+  peek() { return this.h[0]; }
+  push(x) {
+    const h = this.h;
+    h.push(x);
+    let i = h.length - 1;
+    while (i > 0) {                          // sift up
+      const p = (i - 1) >> 1;
+      if (this.cmp(h[i], h[p]) >= 0) break;
+      [h[i], h[p]] = [h[p], h[i]];
+      i = p;
+    }
+  }
+  pop() {
+    const h = this.h, top = h[0], last = h.pop();
+    if (h.length) {
+      h[0] = last;
+      let i = 0;
+      while (true) {                         // sift down
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < h.length && this.cmp(h[l], h[m]) < 0) m = l;
+        if (r < h.length && this.cmp(h[r], h[m]) < 0) m = r;
+        if (m === i) break;
+        [h[i], h[m]] = [h[m], h[i]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+function lastStoneWeight(stones) {
+  const heap = new MinHeap((a, b) => b - a);   // max-heap
+  for (const s of stones) heap.push(s);
+  while (heap.size() > 1) {
+    const y = heap.pop(), x = heap.pop();        // y >= x
+    if (y !== x) heap.push(y - x);
+  }
+  return heap.size() ? heap.peek() : 0;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int lastStoneWeight(vector<int>& stones) {
+        priority_queue<int> heap(stones.begin(), stones.end());   // max-heap, O(n) build
+        while (heap.size() > 1) {
+            int y = heap.top(); heap.pop();
+            int x = heap.top(); heap.pop();
+            if (y != x) heap.push(y - x);
+        }
+        return heap.empty() ? 0 : heap.top();
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Each turn you need the two largest values of a set that keeps changing. Which structure gives the largest quickly?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>A max-heap: pop twice, push the difference back if it is not zero.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The rule always talks about "the two heaviest". The set changes after every smash (a new stone may appear), so a sorted array would need re-sorting. A max-heap hands us the heaviest in O(log n) each time.</p>
+  <h4>Brute force first</h4><p>Sort the array every turn, take the last two, and insert the difference. Each turn costs O(n log n) and there are up to n turns: O(n² log n). Fine for 30 stones, but the heap version is the one the interviewer wants to see.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Push all stones into a max-heap.</li>
+    <li>While the heap has 2 or more stones: pop <code>y</code>, pop <code>x</code>. If they differ, push <code>y - x</code>.</li>
+    <li>Return the top if one stone is left, else 0.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: stones = [2,7,4,1,8,1]" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function lastStoneWeight(stones) {","  const heap = new MinHeap((a, b) => b - a);   // max-heap","  for (const s of stones) heap.push(s);","  while (heap.size() > 1) {","    const y = heap.pop(), x = heap.pop();        // y >= x","    if (y !== x) heap.push(y - x);","  }","  return heap.size() ? heap.peek() : 0;","}"],
+  "steps": [
+    {"line":3,"arrays":{"stones":[2,7,4,1,8,1],"heap":[8,7,4,1,2,1]},"hi":{"heap":[0]},"note":"Push all stones into a max-heap. The comparator (a, b) =&gt; b − a puts the biggest value at the root, so h[0] = 8."},
+    {"line":5,"arrays":{"heap":[4,2,1,1]},"vars":{"y":8,"x":7},"note":"Take the two heaviest: y = 8, x = 7."},
+    {"line":6,"arrays":{"heap":[4,2,1,1,1]},"vars":{"pushed":1},"note":"They differ, so a stone of 8 − 7 = 1 survives and goes back into the heap."},
+    {"line":5,"arrays":{"heap":[1,1,1]},"vars":{"y":4,"x":2},"note":"Take the two heaviest: y = 4, x = 2."},
+    {"line":6,"arrays":{"heap":[2,1,1,1]},"vars":{"pushed":2},"note":"They differ, so a stone of 4 − 2 = 2 survives and goes back into the heap."},
+    {"line":5,"arrays":{"heap":[1,1]},"vars":{"y":2,"x":1},"note":"Take the two heaviest: y = 2, x = 1."},
+    {"line":6,"arrays":{"heap":[1,1,1]},"vars":{"pushed":1},"note":"They differ, so a stone of 2 − 1 = 1 survives and goes back into the heap."},
+    {"line":5,"arrays":{"heap":[1]},"vars":{"y":1,"x":1},"note":"Take the two heaviest: y = 1, x = 1."},
+    {"line":6,"arrays":{"heap":[1]},"vars":{"pushed":"none"},"note":"Equal weights: both stones are destroyed. Nothing goes back."},
+    {"line":8,"ok":{"heap":[0]},"vars":{"answer":1},"note":"Only 1 stone left. Return 1."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log n): each turn removes at least one stone, so at most n − 1 turns, each O(log n). Space O(n) for the heap.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>One stone: the loop never runs; return it.</li>
+    <li>All stones equal in pairs (<code>[5,5,5,5]</code>): everything is destroyed, return 0. Check <code>size()</code> before <code>peek()</code>.</li>
+    <li>Follow-up: "Last Stone Weight II" lets you smash any two stones. Then the answer is the smallest possible difference between two groups, a subset-sum DP, not a heap. A good example of a small wording change that kills the greedy.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="kth-largest-element-in-a-stream" data-level="easy" data-pattern="Heap of size k (design)"
+     data-design="KthLargest(int k, vector&lt;int&gt;&amp; nums); int add(int val)">
+<h3>Kth Largest Element in a Stream <small class="dim">(LeetCode 703)</small></h3>
+<p>Design a class. The constructor gets an integer <code>k</code> and an initial list <code>nums</code>. Then <code>add(val)</code> is called many times: it adds <code>val</code> to the collection and returns the k-th largest value of everything added so far (counting duplicates). It is guaranteed that when <code>add</code> returns, there are at least k values. Up to 10⁴ calls.</p>
+<script type="application/json" data-kind="tests">[
+ {"ops":["KthLargest","add","add","add","add","add"],"args":[[3,[4,5,8,2]],[3],[5],[10],[9],[4]],"out":[null,4,5,5,8,8],"why":"After add(3) the values are 2,3,4,5,8: the 3rd largest is 4. After add(5): 5. After add(10): 5. After add(9): 8. After add(4): 8."},
+ {"ops":["KthLargest","add","add","add","add"],"args":[[4,[7,7,7,7,8,3]],[2],[10],[9],[9]],"out":[null,7,7,7,8]},
+ {"ops":["KthLargest","add","add","add","add","add"],"args":[[1,[]],[-3],[-2],[-4],[0],[4]],"out":[null,-3,-2,-2,0,4]},
+ {"ops":["KthLargest","add","add"],"args":[[2,[0]],[-1],[1]],"out":[null,-1,0]},
+ {"ops":["KthLargest","add","add","add"],"args":[[1,[5]],[1],[10],[3]],"out":[null,5,10,10]},
+ {"ops":["KthLargest","add","add","add"],"args":[[3,[1,1]],[1],[1],[1]],"out":[null,1,1,1]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+class MinHeap {
+  constructor(cmp = (a, b) => a - b) { this.h = []; this.cmp = cmp; }
+  size() { return this.h.length; }
+  peek() { return this.h[0]; }
+  push(x) {
+    const h = this.h;
+    h.push(x);
+    let i = h.length - 1;
+    while (i > 0) {                          // sift up
+      const p = (i - 1) >> 1;
+      if (this.cmp(h[i], h[p]) >= 0) break;
+      [h[i], h[p]] = [h[p], h[i]];
+      i = p;
+    }
+  }
+  pop() {
+    const h = this.h, top = h[0], last = h.pop();
+    if (h.length) {
+      h[0] = last;
+      let i = 0;
+      while (true) {                         // sift down
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < h.length && this.cmp(h[l], h[m]) < 0) m = l;
+        if (r < h.length && this.cmp(h[r], h[m]) < 0) m = r;
+        if (m === i) break;
+        [h[i], h[m]] = [h[m], h[i]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+class KthLargest {
+  constructor(k, nums) {
+    this.k = k;
+    this.heap = new MinHeap();          // holds the k largest values so far
+    for (const x of nums) this.add(x);
+  }
+  add(val) {
+    this.heap.push(val);
+    if (this.heap.size() > this.k) this.heap.pop();
+    return this.heap.peek();
+  }
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class KthLargest {
+    int k;
+    priority_queue<int, vector<int>, greater<int>> heap;   // min-heap of the k largest
+public:
+    KthLargest(int k, vector<int>& nums) : k(k) {
+        for (int x : nums) add(x);
+    }
+    int add(int val) {
+        heap.push(val);
+        if ((int)heap.size() > k) heap.pop();
+        return heap.top();
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>You never need values smaller than the current k-th largest again. Why keep them?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep exactly the k largest values in a min-heap. Its root is the answer.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Once a value falls out of the top k, new values can only push it further down, never back up. So it can be forgotten forever. The k values we keep need one fast operation: "which is the smallest of you?", because that one is the k-th largest. That is a min-heap of size k.</p>
+  <h4>Brute force first</h4><p>Keep all values in an array and sort after each <code>add</code>: O(n log n) per call. Or keep a sorted array and insert with binary search: O(n) per call because of shifting. With 10⁴ calls both work but scale badly.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Constructor: store k and call <code>add</code> on every initial value.</li>
+    <li><code>add(val)</code>: push val. If the heap now has k + 1 items, pop the smallest.</li>
+    <li>Return the root.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: KthLargest(3, [4,5,8,2]), add 3, 5, 10, 9, 4" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["class KthLargest {","  constructor(k, nums) {","    this.k = k; this.heap = new MinHeap();","    for (const x of nums) this.add(x);","  }","  add(val) {","    this.heap.push(val);","    if (this.heap.size() > this.k) this.heap.pop();","    return this.heap.peek();","  }","}"],
+  "steps": [
+    {"line":3,"arrays":{"heap":[]},"vars":{"k":3},"note":"KthLargest(3, [4,5,8,2]). The heap will hold at most 3 values: the 3 largest seen so far."},
+    {"line":4,"arrays":{"heap":[4]},"hi":{"heap":[0]},"vars":{"op":"add(4)","returns":null},"note":"add(4): push. (Called from the constructor; the return value is ignored.)"},
+    {"line":4,"arrays":{"heap":[4,5]},"hi":{"heap":[0]},"vars":{"op":"add(5)","returns":null},"note":"add(5): push. (Called from the constructor; the return value is ignored.)"},
+    {"line":4,"arrays":{"heap":[4,5,8]},"hi":{"heap":[0]},"vars":{"op":"add(8)","returns":null},"note":"add(8): push. (Called from the constructor; the return value is ignored.)"},
+    {"line":4,"arrays":{"heap":[4,5,8]},"hi":{"heap":[0]},"vars":{"op":"add(2)","returns":null},"note":"add(2): push. Size 4 &gt; 3, pop the smallest (2). (Called from the constructor; the return value is ignored.)"},
+    {"line":[7,8,9],"arrays":{"heap":[4,5,8]},"hi":{"heap":[0]},"vars":{"op":"add(3)","returns":4},"note":"add(3): push. Size 4 &gt; 3, pop the smallest (3). Return root 4."},
+    {"line":[7,8,9],"arrays":{"heap":[5,5,8]},"hi":{"heap":[0]},"vars":{"op":"add(5)","returns":5},"note":"add(5): push. Size 4 &gt; 3, pop the smallest (4). Return root 5."},
+    {"line":[7,8,9],"arrays":{"heap":[5,10,8]},"hi":{"heap":[0]},"vars":{"op":"add(10)","returns":5},"note":"add(10): push. Size 4 &gt; 3, pop the smallest (5). Return root 5."},
+    {"line":[7,8,9],"arrays":{"heap":[8,9,10]},"hi":{"heap":[0]},"vars":{"op":"add(9)","returns":8},"note":"add(9): push. Size 4 &gt; 3, pop the smallest (5). Return root 8."},
+    {"line":[7,8,9],"arrays":{"heap":[8,9,10]},"hi":{"heap":[0]},"vars":{"op":"add(4)","returns":8},"note":"add(4): push. Size 4 &gt; 3, pop the smallest (4). Return root 8."},
+    {"line":9,"ok":{"heap":[0]},"note":"Outputs: [null, 4, 5, 5, 8, 8]. Each add is O(log k), and memory stays O(k) however long the stream is."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Constructor O(n log k). Each <code>add</code> O(log k). Space O(k), no matter how long the stream is.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Initial <code>nums</code> shorter than k (even empty): the heap simply has fewer than k items until enough adds arrive.</li>
+    <li>Duplicates count separately: k = 3 over <code>[1,1,1]</code> gives 1.</li>
+    <li>Follow-up: "what if we also need to remove values?" A binary heap cannot delete an arbitrary value cheaply. Use a balanced tree (C++ <code>multiset</code>) or lazy deletion (mark removed values and discard them when they reach the top).</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="kth-largest-element-in-an-array" data-level="medium" data-pattern="Heap of size k (top K)"
+     data-sig="int findKthLargest(vector&lt;int&gt;&amp; nums, int k)">
+<h3>Kth Largest Element in an Array <small class="dim">(LeetCode 215)</small></h3>
+<p>Given an integer array <code>nums</code> and an integer <code>k</code>, return the k-th largest element in sorted order (duplicates count: in <code>[3,3,1]</code> the 2nd largest is 3). 1 ≤ k ≤ nums.length ≤ 10⁵. Values can be negative. Try to beat a full sort.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[3,2,1,5,6,4],2],"out":5,"why":"Sorted descending: 6, 5, 4, 3, 2, 1. The 2nd is 5."},
+ {"in":[[3,2,3,1,2,4,5,5,6],4],"out":4},
+ {"in":[[1],1],"out":1},
+ {"in":[[7,7,7,7],2],"out":7},
+ {"in":[[-1,-5,-3],1],"out":-1},
+ {"in":[[-1,-5,-3],3],"out":-5},
+ {"in":[[10,9,8,7,6,5],6],"out":5},
+ {"in":[[2,1],2],"out":1}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+class MinHeap {
+  constructor(cmp = (a, b) => a - b) { this.h = []; this.cmp = cmp; }
+  size() { return this.h.length; }
+  peek() { return this.h[0]; }
+  push(x) {
+    const h = this.h;
+    h.push(x);
+    let i = h.length - 1;
+    while (i > 0) {                          // sift up
+      const p = (i - 1) >> 1;
+      if (this.cmp(h[i], h[p]) >= 0) break;
+      [h[i], h[p]] = [h[p], h[i]];
+      i = p;
+    }
+  }
+  pop() {
+    const h = this.h, top = h[0], last = h.pop();
+    if (h.length) {
+      h[0] = last;
+      let i = 0;
+      while (true) {                         // sift down
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < h.length && this.cmp(h[l], h[m]) < 0) m = l;
+        if (r < h.length && this.cmp(h[r], h[m]) < 0) m = r;
+        if (m === i) break;
+        [h[i], h[m]] = [h[m], h[i]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+function findKthLargest(nums, k) {
+  const heap = new MinHeap();          // the k largest values seen so far
+  for (const x of nums) {
+    heap.push(x);
+    if (heap.size() > k) heap.pop();   // drop the smallest of them
+  }
+  return heap.peek();                  // smallest of the k largest
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int findKthLargest(vector<int>& nums, int k) {
+        priority_queue<int, vector<int>, greater<int>> heap;   // min-heap
+        for (int x : nums) {
+            heap.push(x);
+            if ((int)heap.size() > k) heap.pop();
+        }
+        return heap.top();
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Sorting works in O(n log n). Can you avoid ordering the elements you will never need?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep a min-heap with at most k elements. After the whole pass, what is at its root?</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Picture a club with k seats for the largest numbers. When a new number arrives, it takes a seat. If the club is over capacity, the smallest member leaves. At the end, the smallest member of the club is the k-th largest number. A min-heap finds that smallest member in O(1) and removes it in O(log k).</p>
+  <h4>Brute force first</h4><p>Sort descending and return index k − 1: O(n log n) time. It is a fine first answer to say out loud; then improve to O(n log k) with the heap, and mention quickselect for O(n) average.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Create an empty min-heap.</li>
+    <li>For each x: push x; if size &gt; k, pop.</li>
+    <li>Return the root.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: nums = [3,2,1,5,6,4], k = 2" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function findKthLargest(nums, k) {","  const heap = new MinHeap();      // keeps the k largest so far","  for (const x of nums) {","    heap.push(x);","    if (heap.size() > k) heap.pop(); // drop the smallest of them","  }","  return heap.peek();               // smallest of the k largest","}"],
+  "steps": [
+    {"line":2,"arrays":{"nums":[3,2,1,5,6,4],"heap":[]},"vars":{"k":2},"note":"Idea: keep only the k largest values seen so far in a min-heap. Its root is the smallest of those k, which is exactly the k-th largest."},
+    {"line":4,"arrays":{"heap":[3]},"ptr":{"nums":{"x":0}},"hi":{"nums":[0]},"vars":{"x":3,"size":1},"note":"Push 3. Heap root is the smallest kept value, 3."},
+    {"line":4,"arrays":{"heap":[2,3]},"ptr":{"nums":{"x":1}},"hi":{"nums":[1]},"vars":{"x":2,"size":2},"note":"Push 2. Heap root is the smallest kept value, 2."},
+    {"line":4,"arrays":{"heap":[1,3,2]},"ptr":{"nums":{"x":2}},"hi":{"nums":[2]},"vars":{"x":1,"size":3},"note":"Push 1. Heap root is the smallest kept value, 1."},
+    {"line":5,"arrays":{"heap":[2,3]},"ptr":{"nums":{"x":2}},"dim":{"nums":[]},"vars":{"size":2,"dropped":1},"note":"Size 3 &gt; k, so pop the root 1. 1 is smaller than 2 other values, so it can never be the 2-th largest."},
+    {"line":4,"arrays":{"heap":[2,3,5]},"ptr":{"nums":{"x":3}},"hi":{"nums":[3]},"vars":{"x":5,"size":3},"note":"Push 5. Heap root is the smallest kept value, 2."},
+    {"line":5,"arrays":{"heap":[3,5]},"ptr":{"nums":{"x":3}},"dim":{"nums":[]},"vars":{"size":2,"dropped":2},"note":"Size 3 &gt; k, so pop the root 2. 2 is smaller than 2 other values, so it can never be the 2-th largest."},
+    {"line":4,"arrays":{"heap":[3,5,6]},"ptr":{"nums":{"x":4}},"hi":{"nums":[4]},"vars":{"x":6,"size":3},"note":"Push 6. Heap root is the smallest kept value, 3."},
+    {"line":5,"arrays":{"heap":[5,6]},"ptr":{"nums":{"x":4}},"dim":{"nums":[]},"vars":{"size":2,"dropped":3},"note":"Size 3 &gt; k, so pop the root 3. 3 is smaller than 2 other values, so it can never be the 2-th largest."},
+    {"line":4,"arrays":{"heap":[4,6,5]},"ptr":{"nums":{"x":5}},"hi":{"nums":[5]},"vars":{"x":4,"size":3},"note":"Push 4. Heap root is the smallest kept value, 4."},
+    {"line":5,"arrays":{"heap":[5,6]},"ptr":{"nums":{"x":5}},"dim":{"nums":[]},"vars":{"size":2,"dropped":4},"note":"Size 3 &gt; k, so pop the root 4. 4 is smaller than 2 other values, so it can never be the 2-th largest."},
+    {"line":7,"arrays":{"heap":[5,6]},"ok":{"heap":[0]},"vars":{"dropped":null,"answer":5},"note":"Done. The heap holds the 2 largest values [5,6]; its root 5 is the answer."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log k): n pushes and at most n pops on a heap of size ≤ k + 1. Space O(k). When k is close to n, flip it: the k-th largest is the (n − k + 1)-th smallest, so use a max-heap of size n − k + 1.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>k = n: the answer is the minimum. k = 1: the maximum.</li>
+    <li>Duplicates and negatives need no special code.</li>
+    <li>Follow-up: "Can you do O(n) on average?" Quickselect: pick a random pivot, partition into larger / equal / smaller, and recurse only into the part that contains position k. Average O(n), worst O(n²), O(1) extra space, but it reorders the input.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="k-closest-points-to-origin" data-level="medium" data-pattern="Max-heap of size k (k smallest)"
+     data-sig="vector&lt;vector&lt;int&gt;&gt; kClosest(vector&lt;vector&lt;int&gt;&gt;&amp; points, int k)" data-compare="unordered">
+<h3>K Closest Points to Origin <small class="dim">(LeetCode 973)</small></h3>
+<p>Given points <code>[x, y]</code> on a plane and an integer <code>k</code>, return the k points closest to <code>(0, 0)</code> by straight-line distance. The answer is unique (no ties at the k-th place in the tests). Return the points in any order. Coordinates are between −10⁴ and 10⁴.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[[1,3],[-2,2]],1],"out":[[-2,2]],"why":"(1,3) has squared distance 10, (−2,2) has 8. The closest one is [−2,2]."},
+ {"in":[[[3,3],[5,-1],[-2,4]],2],"out":[[3,3],[-2,4]]},
+ {"in":[[[0,0]],1],"out":[[0,0]]},
+ {"in":[[[1,1],[2,2],[3,3]],3],"out":[[1,1],[2,2],[3,3]]},
+ {"in":[[[-5,4],[4,6],[2,-2],[0,1]],2],"out":[[0,1],[2,-2]]},
+ {"in":[[[10,0],[0,-9],[3,3]],1],"out":[[3,3]]},
+ {"in":[[[1,0],[0,2],[-3,0],[0,-4]],3],"out":[[1,0],[0,2],[-3,0]]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+class MinHeap {
+  constructor(cmp = (a, b) => a - b) { this.h = []; this.cmp = cmp; }
+  size() { return this.h.length; }
+  peek() { return this.h[0]; }
+  push(x) {
+    const h = this.h;
+    h.push(x);
+    let i = h.length - 1;
+    while (i > 0) {                          // sift up
+      const p = (i - 1) >> 1;
+      if (this.cmp(h[i], h[p]) >= 0) break;
+      [h[i], h[p]] = [h[p], h[i]];
+      i = p;
+    }
+  }
+  pop() {
+    const h = this.h, top = h[0], last = h.pop();
+    if (h.length) {
+      h[0] = last;
+      let i = 0;
+      while (true) {                         // sift down
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < h.length && this.cmp(h[l], h[m]) < 0) m = l;
+        if (r < h.length && this.cmp(h[r], h[m]) < 0) m = r;
+        if (m === i) break;
+        [h[i], h[m]] = [h[m], h[i]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+function kClosest(points, k) {
+  const d = p => p[0] * p[0] + p[1] * p[1];            // squared distance
+  const heap = new MinHeap((a, b) => d(b) - d(a));     // farthest on top
+  for (const p of points) {
+    heap.push(p);
+    if (heap.size() > k) heap.pop();                   // drop the farthest
+  }
+  const out = [];
+  while (heap.size()) out.push(heap.pop());
+  return out;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<vector<int>> kClosest(vector<vector<int>>& points, int k) {
+        priority_queue<pair<int, int>> heap;           // (squared distance, index), farthest on top
+        for (int i = 0; i < (int)points.size(); i++) {
+            int d = points[i][0] * points[i][0] + points[i][1] * points[i][1];
+            heap.push({d, i});
+            if ((int)heap.size() > k) heap.pop();
+        }
+        vector<vector<int>> out;
+        while (!heap.empty()) { out.push_back(points[heap.top().second]); heap.pop(); }
+        return out;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Do you need the actual distance, or is it enough to compare distances? Square roots are slow and inexact.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>"k closest" means k smallest distances, so keep a <b>max</b>-heap of size k and evict the farthest.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Same shape as Kth Largest, mirrored. We want the k smallest distances, so the heap must make the <i>largest</i> kept distance easy to throw away: a max-heap. Compare <code>x² + y²</code> instead of the real distance, because the square root does not change which is bigger.</p>
+  <h4>Brute force first</h4><p>Sort all points by squared distance and take the first k: O(n log n). Simple and acceptable; the heap improves it to O(n log k), which matters when n is huge and k is small (or when points arrive as a stream).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Max-heap keyed by squared distance.</li>
+    <li>For each point: push; if size &gt; k, pop the farthest.</li>
+    <li>Return everything left in the heap.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: points = [[3,3],[5,-1],[-2,4]], k = 2" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function kClosest(points, k) {","  const d = p => p[0] * p[0] + p[1] * p[1];","  const heap = new MinHeap((a, b) => d(b) - d(a)); // farthest on top","  for (const p of points) {","    heap.push(p);","    if (heap.size() > k) heap.pop();             // drop the farthest","  }","  const out = [];","  while (heap.size()) out.push(heap.pop());","  return out;","}"],
+  "steps": [
+    {"line":3,"arrays":{"points":["[3,3] d=18","[5,-1] d=26","[-2,4] d=20"],"heap":[]},"vars":{"k":2},"note":"Compare squared distances (no square root needed: it keeps the order). Keep the k closest in a <b>max</b>-heap so the farthest of them is on top and easy to throw away."},
+    {"line":5,"arrays":{"heap":["[3,3] d=18"]},"ptr":{"points":{"p":0}},"hi":{"points":[0]},"note":"Push [3,3] with d = 18. Top is now the farthest kept point, d = 18."},
+    {"line":5,"arrays":{"heap":["[5,-1] d=26","[3,3] d=18"]},"ptr":{"points":{"p":1}},"hi":{"points":[1]},"note":"Push [5,-1] with d = 26. Top is now the farthest kept point, d = 26."},
+    {"line":5,"arrays":{"heap":["[5,-1] d=26","[3,3] d=18","[-2,4] d=20"]},"ptr":{"points":{"p":2}},"hi":{"points":[2]},"note":"Push [-2,4] with d = 20. Top is now the farthest kept point, d = 26."},
+    {"line":6,"arrays":{"heap":["[-2,4] d=20","[3,3] d=18"]},"ptr":{"points":{"p":2}},"bad":{"points":[1]},"note":"Size 3 &gt; k = 2: pop the farthest, [5,-1] with d = 26. At least 2 points are closer, so it cannot be in the answer."},
+    {"line":[9,10],"arrays":{"heap":[]},"ok":{"points":[0,2]},"vars":{"out":"[[-2,4],[3,3]]"},"note":"Return [[-2,4],[3,3]]. Any order is accepted."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log k), space O(k). In C++, storing <code>(distance, index)</code> pairs avoids copying vectors and uses the default pair ordering.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>k = n: return all points.</li>
+    <li>Squared distance is at most 2 × 10⁸, which fits in a 32-bit int. With coordinates up to 10⁵ you would need <code>long long</code>.</li>
+    <li>Follow-up: "Average O(n)?" Quickselect on squared distances, as in Kth Largest.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="top-k-frequent-words" data-level="medium" data-pattern="Count + heap with tie-break comparator"
+     data-sig="vector&lt;string&gt; topKFrequent(vector&lt;string&gt;&amp; words, int k)">
+<h3>Top K Frequent Words <small class="dim">(LeetCode 692)</small></h3>
+<p>Given a list of lowercase words and an integer <code>k</code>, return the k most frequent words. Order the result by frequency from high to low; words with the same frequency are ordered alphabetically. k is at most the number of distinct words. The order of the output matters here.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[["i","love","leetcode","i","love","coding"],2],"out":["i","love"],"why":"\"i\" and \"love\" both appear twice; \"i\" comes first alphabetically."},
+ {"in":[["the","day","is","sunny","the","the","the","sunny","is","is"],4],"out":["the","is","sunny","day"]},
+ {"in":[["a"],1],"out":["a"]},
+ {"in":[["b","a","c"],2],"out":["a","b"]},
+ {"in":[["x","y","x","y","z"],2],"out":["x","y"]},
+ {"in":[["aaa","aa","a"],3],"out":["a","aa","aaa"]},
+ {"in":[["go","go","js","js","js","c"],1],"out":["js"]},
+ {"in":[["k","k","a","a","m"],3],"out":["a","k","m"]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+class MinHeap {
+  constructor(cmp = (a, b) => a - b) { this.h = []; this.cmp = cmp; }
+  size() { return this.h.length; }
+  peek() { return this.h[0]; }
+  push(x) {
+    const h = this.h;
+    h.push(x);
+    let i = h.length - 1;
+    while (i > 0) {                          // sift up
+      const p = (i - 1) >> 1;
+      if (this.cmp(h[i], h[p]) >= 0) break;
+      [h[i], h[p]] = [h[p], h[i]];
+      i = p;
+    }
+  }
+  pop() {
+    const h = this.h, top = h[0], last = h.pop();
+    if (h.length) {
+      h[0] = last;
+      let i = 0;
+      while (true) {                         // sift down
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < h.length && this.cmp(h[l], h[m]) < 0) m = l;
+        if (r < h.length && this.cmp(h[r], h[m]) < 0) m = r;
+        if (m === i) break;
+        [h[i], h[m]] = [h[m], h[i]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+function topKFrequent(words, k) {
+  const cnt = new Map();
+  for (const w of words) cnt.set(w, (cnt.get(w) || 0) + 1);
+  // "worse" entry: lower count, or same count and later in the alphabet
+  const worse = (a, b) => a[1] !== b[1] ? a[1] - b[1] : (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0);
+  const heap = new MinHeap(worse);          // worst kept entry on top
+  for (const e of cnt) {
+    heap.push(e);                           // e = [word, count]
+    if (heap.size() > k) heap.pop();
+  }
+  const out = [];
+  while (heap.size()) out.push(heap.pop()[0]);   // worst first
+  return out.reverse();                          // best first
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<string> topKFrequent(vector<string>& words, int k) {
+        unordered_map<string, int> cnt;
+        for (auto& w : words) cnt[w]++;
+        // cmp(a, b) true means a is BETTER than b, so a sits lower; the top is the worst entry
+        auto cmp = [](const pair<int, string>& a, const pair<int, string>& b) {
+            if (a.first != b.first) return a.first > b.first;
+            return a.second < b.second;
+        };
+        priority_queue<pair<int, string>, vector<pair<int, string>>, decltype(cmp)> heap(cmp);
+        for (auto& [w, c] : cnt) {
+            heap.push({c, w});
+            if ((int)heap.size() > k) heap.pop();
+        }
+        vector<string> out;
+        while (!heap.empty()) { out.push_back(heap.top().second); heap.pop(); }
+        reverse(out.begin(), out.end());
+        return out;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>First count. Then it is a top-k problem on (word, count) pairs, but with a two-level order.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep a heap of size k whose top is the <i>worst</i> kept entry: lowest count, and among equal counts the alphabetically largest word. Pop everything and reverse.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>"Best" means: higher count, then smaller word. To keep the best k, the heap must expose the <i>worst</i> of them so we can evict it. So the comparator is exactly the reverse of the final order. Popping gives worst to best, and a reverse gives the answer.</p>
+  <h4>Brute force first</h4><p>Count, then sort all distinct words with the comparator "count descending, then word ascending", and take k: O(m log m) for m distinct words. Correct and short. The heap gives O(m log k).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Count words in a hash map.</li>
+    <li>Push each (word, count) into a heap ordered "worst on top"; pop when size &gt; k.</li>
+    <li>Pop all into a list (worst first) and reverse it.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: words = [i, love, leetcode, i, love, coding], k = 2" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function topKFrequent(words, k) {","  const cnt = new Map();","  for (const w of words) cnt.set(w, (cnt.get(w) || 0) + 1);","  // worse = lower count, or same count and later in the alphabet","  const worse = (a, b) => a[1] !== b[1] ? a[1] - b[1] : (a[0] < b[0] ? 1 : -1);","  const heap = new MinHeap(worse);             // worst kept entry on top","  for (const e of cnt) { heap.push(e); if (heap.size() > k) heap.pop(); }","  const out = [];","  while (heap.size()) out.push(heap.pop()[0]); // worst first","  return out.reverse();                        // best first","}"],
+  "steps": [
+    {"line":3,"arrays":{"words":["i","love","leetcode","i","love","coding"],"heap":[]},"vars":{"cnt":"i→2, love→2, leetcode→1, coding→1","k":2},"note":"Count each word. Now we need the k \"best\" entries: higher count first, and for equal counts the alphabetically smaller word first."},
+    {"line":7,"arrays":{"heap":["i:2"]},"hi":{"heap":[0]},"note":"Push i:2. The root is the worst kept entry: i:2."},
+    {"line":7,"arrays":{"heap":["love:2","i:2"]},"hi":{"heap":[0]},"note":"Push love:2. The root is the worst kept entry: love:2."},
+    {"line":7,"arrays":{"heap":["leetcode:1","i:2","love:2"]},"hi":{"heap":[0]},"note":"Push leetcode:1. The root is the worst kept entry: leetcode:1."},
+    {"line":7,"arrays":{"heap":["love:2","i:2"]},"vars":{"dropped":"leetcode:1"},"note":"Size &gt; 2: pop the worst, leetcode:1. Count 1 loses to the two words with count 2."},
+    {"line":7,"arrays":{"heap":["coding:1","i:2","love:2"]},"hi":{"heap":[0]},"note":"Push coding:1. The root is the worst kept entry: coding:1."},
+    {"line":7,"arrays":{"heap":["love:2","i:2"]},"vars":{"dropped":"coding:1"},"note":"Size &gt; 2: pop the worst, coding:1. Count 1 loses to the two words with count 2."},
+    {"line":9,"arrays":{"heap":[]},"vars":{"dropped":null,"out":"[\"love\",\"i\"]"},"note":"Popping gives worst first: [\"love\",\"i\"]."},
+    {"line":10,"vars":{"out":"[\"i\",\"love\"]"},"note":"Reverse to get best first: [\"i\",\"love\"]. \"i\" and \"love\" both have count 2, and \"i\" &lt; \"love\" alphabetically, so \"i\" comes first."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Counting O(n). Heap work O(m log k) for m distinct words. Space O(m) for the map. Word comparisons cost up to the word length, which is small.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Ties are the whole difficulty: <code>["b","a","c"]</code>, k = 2 gives <code>["a","b"]</code>.</li>
+    <li>Prefix words: "a" &lt; "aa" &lt; "aaa" alphabetically. Use string comparison, never subtraction.</li>
+    <li>Follow-up: "O(n) time?" Bucket sort by count (bucket i holds words with count i), walk buckets from high to low, and sort each bucket alphabetically. Buckets are small in practice.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>For "k largest" you use a min-heap. Why not a max-heap with all n elements, popping k times?</summary>
+  <p>That also works: heapify in O(n), then k pops in O(k log n), total O(n + k log n). It uses O(n) memory, while the size-k min-heap uses O(k) and runs in O(n log k). Underneath, the size-k heap is the only one that works on a stream, because you never hold all elements. Choose the size-k heap when n is huge or unbounded; the full heap is fine when everything is in memory and k is small.</p>
+  <details class="cross">
+    <summary>Which is faster when k = n / 2?</summary>
+    <p>Both are O(n log n) then. The full heapify version does n/2 pops of O(log n). In practice either is fine; sorting is just as good and simpler.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Repeatedly need the largest of a changing set: max-heap simulation (Last Stone Weight).</li>
+  <li>k-th largest: min-heap of size k, answer at the root. Works for streams (KthLargest class).</li>
+  <li>k closest: max-heap of size k on squared distance. No square roots.</li>
+  <li>Top k words: comparator = reverse of the final order; pop all, then reverse.</li>
+  <li>Alternatives to mention: sort O(n log n), quickselect O(n) average, bucket sort for counts.</li>
+</ul></div>
+
+<h2>Heap: scheduling and two heaps</h2>
+<p>Scheduling problems place items one at a time and always want the item that is "most urgent" right now: the most frequent task, the letter most at risk of clumping. Two-heap problems split the data into a low half and a high half so the middle is always at the tops.</p>
+
+<div class="problem" data-id="task-scheduler" data-level="medium" data-pattern="Greedy counting (most frequent first)"
+     data-sig="int leastInterval(vector&lt;char&gt;&amp; tasks, int n)">
+<h3>Task Scheduler <small class="dim">(LeetCode 621)</small></h3>
+<p>A CPU runs tasks named by capital letters <code>A</code> to <code>Z</code>. Each task takes one time slot, and in each slot the CPU either runs one task or stays idle. Two runs of the <b>same</b> letter must be separated by at least <code>n</code> slots. Tasks can run in any order. Return the minimum number of slots needed to finish all tasks. 1 ≤ tasks.length ≤ 10⁴, 0 ≤ n ≤ 100.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[["A","A","A","B","B","B"],2],"out":8,"why":"One valid order: A B idle A B idle A B, which is 8 slots."},
+ {"in":[["A","C","A","B","D","B"],1],"out":6},
+ {"in":[["A","A","A","B","B","B"],0],"out":6},
+ {"in":[["A"],5],"out":1},
+ {"in":[["A","A","A"],2],"out":7},
+ {"in":[["A","A","A","A","A","A","B","C","D","E","F","G"],2],"out":16},
+ {"in":[["A","B","C","D"],3],"out":4},
+ {"in":[["A","A","B","B","C","C"],3],"out":7}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function leastInterval(tasks, n) {
+  const cnt = new Array(26).fill(0);
+  for (const t of tasks) cnt[t.charCodeAt(0) - 65]++;
+  const maxF = Math.max(...cnt);                          // highest frequency
+  const numMax = cnt.filter(c => c === maxF).length;      // letters with that frequency
+  return Math.max(tasks.length, (maxF - 1) * (n + 1) + numMax);
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int leastInterval(vector<char>& tasks, int n) {
+        int cnt[26] = {0};
+        for (char t : tasks) cnt[t - 'A']++;
+        int maxF = *max_element(cnt, cnt + 26);
+        int numMax = count(cnt, cnt + 26, maxF);
+        return max((int)tasks.size(), (maxF - 1) * (n + 1) + numMax);
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Only the counts matter, not the letters. Which letter forces idle time?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Lay out the most frequent letter with n gaps between copies: <code>A _ _ A _ _ A</code>. Count the slots of this frame, and remember the answer is never less than the number of tasks.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The most frequent letter, with count <code>maxF</code>, needs <code>maxF − 1</code> blocks of length <code>n + 1</code> (the letter plus n cooldown slots), then one final copy. Every other letter with the same count adds one slot to the final block. All other tasks fit into the gaps. If there are so many tasks that the gaps overflow, no idle time is needed at all and the answer is just <code>tasks.length</code>.</p>
+  <h4>Brute force first</h4><p>Simulate time slot by slot with a max-heap of remaining counts and a cooldown queue: at each slot, run the available task with the most copies left (greedy), and put it in a queue until it may run again. Time O(T) slots × O(log 26). This simulation is also a correct answer and generalises better (for example to "return the order"); the formula is the O(n) shortcut.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Count each letter.</li>
+    <li><code>maxF</code> = highest count, <code>numMax</code> = how many letters have it.</li>
+    <li>Return <code>max(tasks.length, (maxF − 1) × (n + 1) + numMax)</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: tasks = [A,A,A,B,B,B], n = 2" data-speed="1800">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function leastInterval(tasks, n) {","  const cnt = new Array(26).fill(0);","  for (const t of tasks) cnt[t.charCodeAt(0) - 65]++;","  const maxF = Math.max(...cnt);","  const numMax = cnt.filter(c => c === maxF).length;","  return Math.max(tasks.length, (maxF - 1) * (n + 1) + numMax);","}"],
+  "steps": [
+    {"line":1,"arrays":{"tasks":["A","A","A","B","B","B"]},"vars":{"n":2},"note":"Two equal tasks must be at least n = 2 slots apart. The most frequent task decides the shape of the schedule."},
+    {"line":3,"arrays":{"count (A..)":[3,3]},"vars":{"A":3,"B":3},"note":"Count each letter: A appears 3 times, B appears 3 times."},
+    {"line":4,"vars":{"maxF":3},"note":"maxF = 3. The A tasks need 3 slots with at least 2 slots between them: A _ _ A _ _ A."},
+    {"line":5,"vars":{"numMax":2},"note":"Two letters (A and B) share the max count, so the last \"row\" holds both: A B _ A B _ A B."},
+    {"line":6,"arrays":{"schedule":["A","B","idle","A","B","idle","A","B"]},"hi":{"schedule":[2,5]},"vars":{"frame":"(3 − 1) × (2 + 1) + 2 = 8"},"note":"Frame formula: (maxF − 1) full blocks of size n + 1, plus one last block with numMax tasks: (3 − 1) × 3 + 2 = 8. Idle slots are shown in blue."},
+    {"line":6,"ok":{"schedule":[0,1,2,3,4,5,6,7]},"vars":{"answer":8},"note":"max(6 tasks, 8) = 8. If there were many other tasks, they would fill the idle slots and the answer would just be tasks.length."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(T) for T tasks (counting), space O(1) (26 counters).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n = 0: no cooldown, answer is the number of tasks. The formula gives <code>maxF − 1 + numMax ≤ T</code>, so the max picks T.</li>
+    <li>Many distinct letters (<code>[A,B,C,D]</code>, n = 3): maxF = 1 and numMax = 4, so the frame is <code>0 × 4 + 4 = 4</code> = T. No idle slot.</li>
+    <li>Follow-up: "Return an actual schedule." Use the heap + cooldown queue simulation and record what runs in each slot.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="reorganize-string" data-level="medium" data-pattern="Max-heap greedy with a held item"
+     data-sig="bool canReorganize(string s)">
+<h3>Reorganize String <small class="dim">(LeetCode 767, checkable version)</small></h3>
+<p>Given a string <code>s</code> of lowercase letters, decide whether its letters can be rearranged so that no two neighbours are the same letter. LeetCode asks you to return one such arrangement (or <code>""</code>). Many arrangements are valid, so a fixed expected output cannot check them; here the function returns <code>true</code> if an arrangement exists and <code>false</code> otherwise. The reference solution still builds the arrangement with a heap, because that is what the interview wants to see. 1 ≤ s.length ≤ 500.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":["aab"],"out":true,"why":"\"aba\" works, so it is possible."},
+ {"in":["aaab"],"out":false},
+ {"in":["a"],"out":true},
+ {"in":["aa"],"out":false},
+ {"in":["vvvlo"],"out":true},
+ {"in":["aaabbc"],"out":true},
+ {"in":["aaaabc"],"out":false},
+ {"in":["abcabc"],"out":true},
+ {"in":["zzzzzyyyy"],"out":true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+class MinHeap {
+  constructor(cmp = (a, b) => a - b) { this.h = []; this.cmp = cmp; }
+  size() { return this.h.length; }
+  peek() { return this.h[0]; }
+  push(x) {
+    const h = this.h;
+    h.push(x);
+    let i = h.length - 1;
+    while (i > 0) {                          // sift up
+      const p = (i - 1) >> 1;
+      if (this.cmp(h[i], h[p]) >= 0) break;
+      [h[i], h[p]] = [h[p], h[i]];
+      i = p;
+    }
+  }
+  pop() {
+    const h = this.h, top = h[0], last = h.pop();
+    if (h.length) {
+      h[0] = last;
+      let i = 0;
+      while (true) {                         // sift down
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < h.length && this.cmp(h[l], h[m]) < 0) m = l;
+        if (r < h.length && this.cmp(h[r], h[m]) < 0) m = r;
+        if (m === i) break;
+        [h[i], h[m]] = [h[m], h[i]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+function canReorganize(s) {
+  const cnt = new Map();
+  for (const c of s) cnt.set(c, (cnt.get(c) || 0) + 1);
+  // max-heap by count; ties broken by letter so the result is deterministic
+  const heap = new MinHeap((a, b) => b[0] - a[0] || (a[1] < b[1] ? -1 : 1));
+  for (const [c, f] of cnt) heap.push([f, c]);
+  let out = '', held = null;        // the letter used last turn waits one turn
+  while (heap.size()) {
+    const [f, c] = heap.pop();
+    out += c;
+    if (held) heap.push(held);
+    held = f > 1 ? [f - 1, c] : null;
+  }
+  return out.length === s.length;   // when true, out is a valid arrangement
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool canReorganize(string s) {
+        int cnt[26] = {0};
+        for (char c : s) cnt[c - 'a']++;
+        priority_queue<pair<int, char>> heap;            // (count, letter), most frequent on top
+        for (int i = 0; i < 26; i++) if (cnt[i]) heap.push({cnt[i], char('a' + i)});
+        string out;
+        pair<int, char> held = {0, ' '};                 // count 0 means nothing held
+        while (!heap.empty()) {
+            auto [f, c] = heap.top(); heap.pop();
+            out += c;
+            if (held.first > 0) heap.push(held);
+            held = {f - 1, c};
+        }
+        return out.size() == s.size();                   // out is a valid arrangement when true
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Which letter is the danger? The most frequent one. Place it as early and as often as you are allowed.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Max-heap of (count, letter). Each turn pop the top, append it, and keep it out of the heap for exactly one turn so it cannot be placed twice in a row.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The letter with the most copies left is the one most likely to get stuck with no partner to separate it, so always place it first. The only thing that stops us is "it was just used". Holding the last-used letter outside the heap for one turn solves that: the heap then offers the best <i>different</i> letter. If the heap empties while a letter is still held with copies left, those copies would have to sit next to each other, so it is impossible.</p>
+  <p>There is also an O(n) test: it is possible exactly when the highest count is at most <code>⌈n / 2⌉</code> (that is, <code>(n + 1) / 2</code> in integer division). Fill the even indexes 0, 2, 4, ... with the most frequent letter first, then the rest, and then the odd indexes.</p>
+  <h4>Brute force first</h4><p>Try every permutation and check neighbours: O(n! × n). Only usable for tiny strings; it is what produced the expected outputs for the tests here.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Count letters; push (count, letter) into a max-heap.</li>
+    <li>Loop: pop the top, append it. Push back the letter held from the previous turn. Hold the current letter with count − 1 (if anything is left).</li>
+    <li>Possible exactly when the built string uses every letter.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: s = &quot;aaabc&quot;" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function canReorganize(s) {","  const cnt = new Map();","  for (const c of s) cnt.set(c, (cnt.get(c) || 0) + 1);","  const heap = new MinHeap((a, b) => b[0] - a[0] || (a[1] < b[1] ? -1 : 1));","  for (const [c, f] of cnt) heap.push([f, c]);","  let out = '', held = null;   // char used last turn waits one turn","  while (heap.size()) {","    const [f, c] = heap.pop();","    out += c;","    if (held) heap.push(held);","    held = f > 1 ? [f - 1, c] : null;","  }","  return out.length === s.length;","}"],
+  "steps": [
+    {"line":5,"arrays":{"s":"aaabc","heap":["a:3","b:1","c:1"],"out":[]},"vars":{"held":"none"},"note":"Counts: a:3, b:1, c:1. Max-heap by count, so the most frequent letter is always placed first. That is the letter most at risk of being left with no gap."},
+    {"line":[8,9],"arrays":{"heap":["b:1","c:1"],"out":["a"]},"hi":{"out":[0]},"note":"Pop the most frequent available letter: a (count 3). Append it. It cannot be the same as the previous letter because that one is \"held\" outside the heap."},
+    {"line":[10,11],"arrays":{"heap":["b:1","c:1"]},"vars":{"held":"a:2"},"note":"Hold a with count 2 for one turn."},
+    {"line":[8,9],"arrays":{"heap":["c:1"],"out":["a","b"]},"hi":{"out":[1]},"note":"Pop the most frequent available letter: b (count 1). Append it. It cannot be the same as the previous letter because that one is \"held\" outside the heap."},
+    {"line":[10,11],"arrays":{"heap":["a:2","c:1"]},"vars":{"held":"none"},"note":"Return the held a:2 to the heap (it waited one turn). b is used up; nothing to hold."},
+    {"line":[8,9],"arrays":{"heap":["c:1"],"out":["a","b","a"]},"hi":{"out":[2]},"note":"Pop the most frequent available letter: a (count 2). Append it. It cannot be the same as the previous letter because that one is \"held\" outside the heap."},
+    {"line":[10,11],"arrays":{"heap":["c:1"]},"vars":{"held":"a:1"},"note":"Hold a with count 1 for one turn."},
+    {"line":[8,9],"arrays":{"heap":[],"out":["a","b","a","c"]},"hi":{"out":[3]},"note":"Pop the most frequent available letter: c (count 1). Append it. It cannot be the same as the previous letter because that one is \"held\" outside the heap."},
+    {"line":[10,11],"arrays":{"heap":["a:1"]},"vars":{"held":"none"},"note":"Return the held a:1 to the heap (it waited one turn). c is used up; nothing to hold."},
+    {"line":[8,9],"arrays":{"heap":[],"out":["a","b","a","c","a"]},"hi":{"out":[4]},"note":"Pop the most frequent available letter: a (count 1). Append it. It cannot be the same as the previous letter because that one is \"held\" outside the heap."},
+    {"line":[10,11],"arrays":{"heap":[]},"vars":{"held":"none"},"note":"a is used up; nothing to hold."},
+    {"line":13,"arrays":{"out":["a","b","a","c","a"]},"ok":{"out":[0,1,2,3,4]},"note":"Heap empty and nothing left over: out = \"abaca\" has length 5 = s.length, so return true."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log k) where k ≤ 26 distinct letters, so effectively O(n). Space O(k) for the heap plus O(n) for the output.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>One letter: always possible. <code>"aa"</code>: impossible.</li>
+    <li><code>"aaab"</code>: count 3 &gt; (4 + 1) / 2 = 2, impossible.</li>
+    <li>Follow-up: "Rearrange String k Distance Apart" (equal letters at least k apart). Same idea, but hold used letters in a queue of length k instead of a single slot.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="find-median-from-data-stream" data-level="hard" data-pattern="Two heaps (low max-heap, high min-heap)"
+     data-design="MedianFinder(); void addNum(int num); double findMedian()" data-compare="float">
+<h3>Find Median from Data Stream <small class="dim">(LeetCode 295)</small></h3>
+<p>Design a class that receives integers one at a time. <code>addNum(num)</code> adds a number. <code>findMedian()</code> returns the median of all numbers added so far: the middle value if the count is odd, or the average of the two middle values if it is even. <code>findMedian</code> is only called after at least one number was added. Up to 5 × 10⁴ calls; values between −10⁵ and 10⁵.</p>
+<script type="application/json" data-kind="tests">[
+ {"ops":["MedianFinder","addNum","addNum","findMedian","addNum","findMedian"],"args":[[],[1],[2],[],[3],[]],"out":[null,null,null,1.5,null,2],"why":"After 1 and 2 the median is (1 + 2) / 2 = 1.5. After 3 it is 2."},
+ {"ops":["MedianFinder","addNum","findMedian","addNum","findMedian","addNum","findMedian","addNum","findMedian"],"args":[[],[5],[],[15],[],[1],[],[3],[]],"out":[null,null,5,null,10,null,5,null,4]},
+ {"ops":["MedianFinder","addNum","findMedian"],"args":[[],[-7],[]],"out":[null,null,-7]},
+ {"ops":["MedianFinder","addNum","addNum","addNum","addNum","findMedian"],"args":[[],[4],[4],[4],[4],[]],"out":[null,null,null,null,null,4]},
+ {"ops":["MedianFinder","addNum","addNum","findMedian","addNum","addNum","findMedian"],"args":[[],[-1],[-2],[],[-3],[-4],[]],"out":[null,null,null,-1.5,null,null,-2.5]},
+ {"ops":["MedianFinder","addNum","addNum","addNum","findMedian","addNum","findMedian"],"args":[[],[10],[1],[6],[],[2],[]],"out":[null,null,null,null,6,null,4]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+class MinHeap {
+  constructor(cmp = (a, b) => a - b) { this.h = []; this.cmp = cmp; }
+  size() { return this.h.length; }
+  peek() { return this.h[0]; }
+  push(x) {
+    const h = this.h;
+    h.push(x);
+    let i = h.length - 1;
+    while (i > 0) {                          // sift up
+      const p = (i - 1) >> 1;
+      if (this.cmp(h[i], h[p]) >= 0) break;
+      [h[i], h[p]] = [h[p], h[i]];
+      i = p;
+    }
+  }
+  pop() {
+    const h = this.h, top = h[0], last = h.pop();
+    if (h.length) {
+      h[0] = last;
+      let i = 0;
+      while (true) {                         // sift down
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < h.length && this.cmp(h[l], h[m]) < 0) m = l;
+        if (r < h.length && this.cmp(h[r], h[m]) < 0) m = r;
+        if (m === i) break;
+        [h[i], h[m]] = [h[m], h[i]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+class MedianFinder {
+  constructor() {
+    this.lo = new MinHeap((a, b) => b - a);   // max-heap: smaller half
+    this.hi = new MinHeap();                  // min-heap: larger half
+  }
+  addNum(num) {
+    this.lo.push(num);
+    this.hi.push(this.lo.pop());              // largest of lo moves to hi
+    if (this.hi.size() > this.lo.size()) this.lo.push(this.hi.pop());
+  }
+  findMedian() {
+    if (this.lo.size() > this.hi.size()) return this.lo.peek();
+    return (this.lo.peek() + this.hi.peek()) / 2;
+  }
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class MedianFinder {
+    priority_queue<int> lo;                               // max-heap: smaller half
+    priority_queue<int, vector<int>, greater<int>> hi;    // min-heap: larger half
+public:
+    MedianFinder() {}
+    void addNum(int num) {
+        lo.push(num);
+        hi.push(lo.top()); lo.pop();
+        if (hi.size() > lo.size()) { lo.push(hi.top()); hi.pop(); }
+    }
+    double findMedian() {
+        if (lo.size() > hi.size()) return lo.top();
+        return (lo.top() + (double)hi.top()) / 2.0;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The median only depends on the one or two values in the middle. Can you keep the middle at the top of something?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Max-heap for the smaller half, min-heap for the larger half. Keep their sizes equal or the low half one bigger.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Cut the sorted numbers in half. The median sits at the cut: the largest number of the left half and the smallest number of the right half. A max-heap gives the largest of the left half, a min-heap gives the smallest of the right half. Two invariants: (1) every value in <code>lo</code> ≤ every value in <code>hi</code>; (2) <code>lo</code> has the same size as <code>hi</code> or one more.</p>
+  <p>The three-line <code>addNum</code> keeps both invariants without any if-else on the value: push into <code>lo</code>, move <code>lo</code>'s largest into <code>hi</code> (this fixes the ordering), then if <code>hi</code> got bigger move its smallest back (this fixes the sizes).</p>
+  <h4>Brute force first</h4><p>Keep a sorted array and insert each number with binary search: O(log n) to find the spot but O(n) to shift elements, and O(1) median. Or keep an unsorted list and sort on every query: O(n log n) per query. Both are too slow for 5 × 10⁴ mixed calls in the worst case.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>addNum</code>: <code>lo.push(num)</code>; <code>hi.push(lo.pop())</code>; if <code>hi.size() &gt; lo.size()</code>, <code>lo.push(hi.pop())</code>.</li>
+    <li><code>findMedian</code>: odd count → <code>lo.peek()</code>; even → average of both tops.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: addNum 5, 15, 1, 3 with findMedian after each" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["class MedianFinder {","  constructor() {","    this.lo = new MinHeap((a, b) => b - a); // max-heap: smaller half","    this.hi = new MinHeap();                // min-heap: larger half","  }","  addNum(num) {","    this.lo.push(num);","    this.hi.push(this.lo.pop());            // biggest of lo moves to hi","    if (this.hi.size() > this.lo.size()) this.lo.push(this.hi.pop());","  }","  findMedian() {","    if (this.lo.size() > this.hi.size()) return this.lo.peek();","    return (this.lo.peek() + this.hi.peek()) / 2;","  }","}"],
+  "steps": [
+    {"line":[3,4],"arrays":{"lo (max-heap)":[],"hi (min-heap)":[]},"note":"lo holds the smaller half (largest on top), hi holds the larger half (smallest on top). Rule: lo has the same size as hi, or one more."},
+    {"line":7,"arrays":{"lo (max-heap)":[5],"hi (min-heap)":[]},"hi":{"lo (max-heap)":[0]},"vars":{"num":5},"note":"addNum(5): push into lo first."},
+    {"line":8,"arrays":{"lo (max-heap)":[],"hi (min-heap)":[5]},"hi":{"hi (min-heap)":[0]},"note":"Move lo's largest (5) to hi. This guarantees every value in lo ≤ every value in hi."},
+    {"line":9,"arrays":{"lo (max-heap)":[5],"hi (min-heap)":[]},"note":"hi is now bigger than lo, so move hi's smallest (5) back to lo. Sizes: lo 1, hi 0."},
+    {"line":12,"arrays":{"lo (max-heap)":[5],"hi (min-heap)":[]},"ok":{"lo (max-heap)":[0]},"vars":{"median":5},"note":"Odd count: median is lo's top, 5."},
+    {"line":7,"arrays":{"lo (max-heap)":[15,5],"hi (min-heap)":[]},"hi":{"lo (max-heap)":[0]},"vars":{"num":15},"note":"addNum(15): push into lo first."},
+    {"line":8,"arrays":{"lo (max-heap)":[5],"hi (min-heap)":[15]},"hi":{"hi (min-heap)":[0]},"note":"Move lo's largest (15) to hi. This guarantees every value in lo ≤ every value in hi."},
+    {"line":13,"arrays":{"lo (max-heap)":[5],"hi (min-heap)":[15]},"ok":{"lo (max-heap)":[0],"hi (min-heap)":[0]},"vars":{"median":10},"note":"Even count: median is (5 + 15) / 2 = 10."},
+    {"line":7,"arrays":{"lo (max-heap)":[5,1],"hi (min-heap)":[15]},"hi":{"lo (max-heap)":[0]},"vars":{"num":1},"note":"addNum(1): push into lo first."},
+    {"line":8,"arrays":{"lo (max-heap)":[1],"hi (min-heap)":[5,15]},"hi":{"hi (min-heap)":[0]},"note":"Move lo's largest (5) to hi. This guarantees every value in lo ≤ every value in hi."},
+    {"line":9,"arrays":{"lo (max-heap)":[5,1],"hi (min-heap)":[15]},"note":"hi is now bigger than lo, so move hi's smallest (5) back to lo. Sizes: lo 2, hi 1."},
+    {"line":12,"arrays":{"lo (max-heap)":[5,1],"hi (min-heap)":[15]},"ok":{"lo (max-heap)":[0]},"vars":{"median":5},"note":"Odd count: median is lo's top, 5."},
+    {"line":7,"arrays":{"lo (max-heap)":[5,1,3],"hi (min-heap)":[15]},"hi":{"lo (max-heap)":[0]},"vars":{"num":3},"note":"addNum(3): push into lo first."},
+    {"line":8,"arrays":{"lo (max-heap)":[3,1],"hi (min-heap)":[5,15]},"hi":{"hi (min-heap)":[0]},"note":"Move lo's largest (5) to hi. This guarantees every value in lo ≤ every value in hi."},
+    {"line":13,"arrays":{"lo (max-heap)":[3,1],"hi (min-heap)":[5,15]},"ok":{"lo (max-heap)":[0],"hi (min-heap)":[0]},"vars":{"median":4},"note":"Even count: median is (3 + 5) / 2 = 4."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p><code>addNum</code> O(log n) (three heap operations). <code>findMedian</code> O(1). Space O(n).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Negative numbers and duplicates work unchanged.</li>
+    <li>In C++, <code>(lo.top() + hi.top()) / 2</code> is integer division and loses the .5; also the sum can overflow for values near 2³¹. Convert to <code>double</code> first.</li>
+    <li>Follow-up: "All numbers are in 0..100." Keep 101 counters and walk them to find the middle: O(100) per query, O(1) per add.</li>
+    <li>Follow-up: "Sliding window median" needs deletions too: two heaps with lazy deletion, or a C++ <code>multiset</code> with an iterator at the middle.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="senior">
+  <summary>Why does Find Median push into lo and then immediately move lo's top into hi? Isn't that wasted work?</summary>
+  <p>It is one extra O(log n) step, and it removes all value comparisons from the code. Underneath: after the move, the number that went to <code>hi</code> is the largest of <code>lo</code> plus the new value, so every value left in <code>lo</code> is ≤ it, and invariant 1 holds automatically. Then a size check fixes invariant 2. The trade-off is three heap operations per add instead of the one or two an if-else version uses. Same O(log n), and far fewer ways to get it wrong in an interview.</p>
+  <details class="cross">
+    <summary>Show the if-else version.</summary>
+    <p>If <code>lo</code> is empty or <code>num ≤ lo.peek()</code>, push into <code>lo</code>, else into <code>hi</code>. Then rebalance: if <code>lo.size() &gt; hi.size() + 1</code>, move lo's top to hi; if <code>hi.size() &gt; lo.size()</code>, move hi's top to lo.</p>
+  </details>
+  <details class="cross">
+    <summary>What breaks if you allow hi to be the bigger heap sometimes?</summary>
+    <p>Nothing breaks if <code>findMedian</code> also checks that case, but every branch must agree on which heap holds the extra element. Fixing "lo is equal or one bigger" keeps <code>findMedian</code> to two cases.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Task Scheduler: <code>max(T, (maxF − 1)(n + 1) + numMax)</code>. Heap + cooldown queue if an order is needed.</li>
+  <li>Reorganize String: max-heap, hold the last letter one turn. Possible iff maxCount ≤ (n + 1) / 2.</li>
+  <li>Median: lo = max-heap (small half), hi = min-heap (large half); lo.size() = hi.size() or + 1.</li>
+  <li>Add: push lo, move lo.top to hi, move back if hi is bigger. Median O(1).</li>
+  <li>C++ median: divide as double, avoid int overflow.</li>
+</ul></div>
+
+<h2>Intervals: sort, merge, insert, count overlaps</h2>
+<p>Every interval problem starts with one question: <b>sort by start or by end?</b> Sort by start when you keep all intervals and join or check neighbours (merge, insert, can-attend, rooms). Sort by end when you choose a subset or place points (keep the most, fewest arrows). Also check the problem's rule for touching ends: do <code>[1,2]</code> and <code>[2,3]</code> overlap? In meeting problems they do not (one ends as the other starts); in Merge Intervals they do; for balloons an arrow at 2 hits both.</p>
+
+<div class="cards">
+  <div class="card"><h4>Merge / insert</h4><p>Sort by start. Compare with the last merged block. O(n log n), insert is O(n) because the input is already sorted.</p></div>
+  <div class="card"><h4>Keep most / fewest arrows</h4><p>Sort by end. Greedy: keep the earliest-ending interval, or shoot at the earliest end.</p></div>
+  <div class="card"><h4>Max overlap at once</h4><p>Sweep line on sorted starts and ends, or a min-heap of end times.</p></div>
+</div>
+
+<div class="problem" data-id="meeting-rooms" data-level="easy" data-pattern="Sort by start, check neighbours"
+     data-sig="bool canAttendMeetings(vector&lt;vector&lt;int&gt;&gt;&amp; intervals)">
+<h3>Meeting Rooms <small class="dim">(LeetCode 252)</small></h3>
+<p>Given meeting times <code>[start, end]</code>, decide whether one person can attend all of them. A meeting that ends at time t and another that starts at time t do not clash. The list may be empty. Return <code>true</code> or <code>false</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[[0,30],[5,10],[15,20]]],"out":false,"why":"[5,10] starts while [0,30] is still running."},
+ {"in":[[[7,10],[2,4]]],"out":true},
+ {"in":[[]],"out":true},
+ {"in":[[[1,5]]],"out":true},
+ {"in":[[[1,5],[5,9]]],"out":true},
+ {"in":[[[5,8],[1,6]]],"out":false},
+ {"in":[[[1,2],[3,4],[2,3]]],"out":true},
+ {"in":[[[0,10],[10,20],[19,25]]],"out":false}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function canAttendMeetings(intervals) {
+  intervals.sort((a, b) => a[0] - b[0]);
+  for (let i = 1; i < intervals.length; i++) {
+    if (intervals[i][0] < intervals[i - 1][1]) return false;   // starts before the previous ends
+  }
+  return true;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool canAttendMeetings(vector<vector<int>>& intervals) {
+        sort(intervals.begin(), intervals.end());
+        for (int i = 1; i < (int)intervals.size(); i++) {
+            if (intervals[i][0] < intervals[i - 1][1]) return false;
+        }
+        return true;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Checking every pair is O(n²). What order makes clashes easy to see?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>After sorting by start, a clash exists if and only if some meeting starts before the previous one ends.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Lay the meetings on a timeline in order of start. If meeting B starts before meeting A (the one just before it) ends, the person is in two rooms at once. If no neighbour pair clashes, no pair at all clashes, because later meetings start even later.</p>
+  <h4>Brute force first</h4><p>Compare every pair with the overlap test <code>a[0] &lt; b[1] &amp;&amp; b[0] &lt; a[1]</code>: O(n²). Correct but slow for large n.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Sort by start.</li>
+    <li>For each i ≥ 1: if <code>start[i] &lt; end[i − 1]</code>, return false.</li>
+    <li>Return true.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: [[9,12],[2,4],[11,14],[4,7],[7,9]]" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function canAttendMeetings(intervals) {","  intervals.sort((a, b) => a[0] - b[0]);","  for (let i = 1; i < intervals.length; i++)","    if (intervals[i][0] < intervals[i - 1][1]) return false;","  return true;","}"],
+  "steps": [
+    {"line":1,"arrays":{"intervals":[[9,12],[2,4],[11,14],[4,7],[7,9]]},"note":"Example [[9,12],[2,4],[11,14],[4,7],[7,9]]. One person, so no two meetings may overlap."},
+    {"line":2,"arrays":{"intervals":[[2,4],[4,7],[7,9],[9,12],[11,14]]},"note":"Sort by start. After sorting, if any two meetings overlap, then some neighbouring pair overlaps too. So only compare neighbours."},
+    {"line":4,"ptr":{"intervals":{"prev":0,"i":1}},"ok":{"intervals":[0,1]},"note":"[4,7] starts at 4 ≥ 4, the end of the previous meeting. Touching ends are fine."},
+    {"line":4,"ptr":{"intervals":{"prev":1,"i":2}},"ok":{"intervals":[1,2]},"note":"[7,9] starts at 7 ≥ 7, the end of the previous meeting. Touching ends are fine."},
+    {"line":4,"ptr":{"intervals":{"prev":2,"i":3}},"ok":{"intervals":[2,3]},"note":"[9,12] starts at 9 ≥ 9, the end of the previous meeting. Touching ends are fine."},
+    {"line":4,"ptr":{"intervals":{"prev":3,"i":4}},"bad":{"intervals":[3,4]},"vars":{"answer":false},"note":"Meeting [11,14] starts at 11, before [9,12] ends at 12. Clash: return false."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log n) for the sort, then O(n). Space O(1) extra (O(log n) for the sort's recursion).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Empty list or one meeting: true.</li>
+    <li>Touching meetings <code>[1,5],[5,9]</code>: true, because we use strict <code>&lt;</code>.</li>
+    <li>Follow-up: "How many rooms are needed?" That is Meeting Rooms II, below.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="merge-intervals" data-level="medium" data-pattern="Sort by start, merge with last"
+     data-sig="vector&lt;vector&lt;int&gt;&gt; merge(vector&lt;vector&lt;int&gt;&gt;&amp; intervals)">
+<h3>Merge Intervals <small class="dim">(LeetCode 56)</small></h3>
+<p>Given a list of intervals <code>[start, end]</code> (not sorted), merge every group of overlapping intervals into one and return the result sorted by start. Intervals that touch, like <code>[1,4]</code> and <code>[4,5]</code>, count as overlapping. 1 ≤ n ≤ 10⁴.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[[1,3],[2,6],[8,10],[15,18]]],"out":[[1,6],[8,10],[15,18]],"why":"[1,3] and [2,6] overlap, so they become [1,6]."},
+ {"in":[[[1,4],[4,5]]],"out":[[1,5]]},
+ {"in":[[[1,4]]],"out":[[1,4]]},
+ {"in":[[[4,7],[1,4]]],"out":[[1,7]]},
+ {"in":[[[1,10],[2,3],[4,5]]],"out":[[1,10]]},
+ {"in":[[[5,6],[1,2],[3,4]]],"out":[[1,2],[3,4],[5,6]]},
+ {"in":[[[1,4],[0,0]]],"out":[[0,0],[1,4]]},
+ {"in":[[[2,3],[4,6],[1,10]]],"out":[[1,10]]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function merge(intervals) {
+  intervals.sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (const [s, e] of intervals) {
+    const last = out[out.length - 1];
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e);   // overlap: extend
+    else out.push([s, e]);                                      // gap: new block
+  }
+  return out;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<vector<int>> merge(vector<vector<int>>& intervals) {
+        sort(intervals.begin(), intervals.end());
+        vector<vector<int>> out;
+        for (auto& iv : intervals) {
+            if (!out.empty() && iv[0] <= out.back()[1]) out.back()[1] = max(out.back()[1], iv[1]);
+            else out.push_back(iv);
+        }
+        return out;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>If the intervals were sorted by start, where would the intervals that overlap the current one be?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Walk the sorted list keeping the last merged block. Overlap: extend its end with <code>max</code>. Otherwise start a new block.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>After sorting by start, the current block can only be extended by the intervals right after it. As soon as one starts after the block's end, no later interval can reach back (they start even later), so the block is final.</p>
+  <h4>Brute force first</h4><p>Repeatedly find any overlapping pair, replace both with their union, and start over until nothing changes: O(n³) in the worst case. Or build a graph of overlaps and find connected components: O(n²).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Sort by start.</li>
+    <li>For each interval: if it starts at or before the last block's end, set the end to the larger of the two ends; else push it as a new block.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: [[1,3],[8,10],[2,6],[15,18]]" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function merge(intervals) {","  intervals.sort((a, b) => a[0] - b[0]);","  const out = [];","  for (const [s, e] of intervals) {","    const last = out[out.length - 1];","    if (last && s <= last[1]) last[1] = Math.max(last[1], e); // overlap: extend","    else out.push([s, e]);                                      // gap: new block","  }","  return out;","}"],
+  "steps": [
+    {"line":1,"arrays":{"intervals":[[1,3],[8,10],[2,6],[15,18]],"out":[]},"note":"Input is not sorted. Overlapping intervals can be far apart in the array, like [1,3] and [2,6] here."},
+    {"line":2,"arrays":{"intervals":[[1,3],[2,6],[8,10],[15,18]]},"note":"Sort by start. Now any interval that overlaps the current merged block must come right after it, so one left-to-right pass is enough."},
+    {"line":7,"arrays":{"out":[[1,3]]},"ptr":{"intervals":{"i":0}},"hi":{"intervals":[0]},"ok":{"out":[0]},"note":"out is empty: start the first block with [1,3]."},
+    {"line":6,"arrays":{"out":[[1,6]]},"ptr":{"intervals":{"i":1}},"hi":{"intervals":[1],"out":[0]},"note":"[2,6] starts at 2 ≤ last end 3: it overlaps. Extend the end to max(3, 6) = 6."},
+    {"line":7,"arrays":{"out":[[1,6],[8,10]]},"ptr":{"intervals":{"i":2}},"hi":{"intervals":[2]},"ok":{"out":[1]},"note":"[8,10] starts at 8 &gt; last end 6: there is a gap. Start a new block."},
+    {"line":7,"arrays":{"out":[[1,6],[8,10],[15,18]]},"ptr":{"intervals":{"i":3}},"hi":{"intervals":[3]},"ok":{"out":[2]},"note":"[15,18] starts at 15 &gt; last end 10: there is a gap. Start a new block."},
+    {"line":9,"ok":{"out":[0,1,2]},"note":"Return [[1,6],[8,10],[15,18]]. Sorting cost O(n log n) dominates the O(n) pass."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log n) for the sort plus O(n) for the pass. Space O(n) for the output.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>An interval inside another (<code>[1,10]</code>, <code>[2,3]</code>): the <code>max</code> keeps 10. Writing <code>last[1] = e</code> is the classic bug.</li>
+    <li>Touching ends merge because of <code>&lt;=</code>.</li>
+    <li>Follow-up: "Intervals arrive one by one and you must keep them merged." Use a balanced tree keyed by start (C++ <code>map</code>), find neighbours with <code>lower_bound</code>, and merge locally: O(log n) per insert plus the merged ones.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="insert-interval" data-level="medium" data-pattern="Three phases on a sorted list"
+     data-sig="vector&lt;vector&lt;int&gt;&gt; insert(vector&lt;vector&lt;int&gt;&gt;&amp; intervals, vector&lt;int&gt;&amp; newInterval)">
+<h3>Insert Interval <small class="dim">(LeetCode 57)</small></h3>
+<p>You get a list of non-overlapping intervals sorted by start, and one new interval. Insert the new interval, merging where needed, so the result is still sorted and non-overlapping. Touching ends merge. The list may be empty. Aim for O(n) without sorting.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[[1,3],[6,9]],[2,5]],"out":[[1,5],[6,9]],"why":"[2,5] overlaps [1,3], giving [1,5]. [6,9] does not touch it."},
+ {"in":[[[1,2],[3,5],[6,7],[8,10],[12,16]],[4,8]],"out":[[1,2],[3,10],[12,16]]},
+ {"in":[[],[5,7]],"out":[[5,7]]},
+ {"in":[[[1,5]],[6,8]],"out":[[1,5],[6,8]]},
+ {"in":[[[3,5]],[1,2]],"out":[[1,2],[3,5]]},
+ {"in":[[[1,5]],[2,3]],"out":[[1,5]]},
+ {"in":[[[1,2],[5,6]],[3,4]],"out":[[1,2],[3,4],[5,6]]},
+ {"in":[[[1,2],[5,6]],[0,10]],"out":[[0,10]]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function insert(intervals, newInterval) {
+  const out = [];
+  let [s, e] = newInterval, i = 0;
+  const n = intervals.length;
+  while (i < n && intervals[i][1] < s) out.push(intervals[i++]);   // fully to the left
+  while (i < n && intervals[i][0] <= e) {                          // overlaps: absorb
+    s = Math.min(s, intervals[i][0]);
+    e = Math.max(e, intervals[i][1]);
+    i++;
+  }
+  out.push([s, e]);
+  while (i < n) out.push(intervals[i++]);                           // fully to the right
+  return out;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<vector<int>> insert(vector<vector<int>>& intervals, vector<int>& newInterval) {
+        vector<vector<int>> out;
+        int s = newInterval[0], e = newInterval[1], i = 0, n = intervals.size();
+        while (i < n && intervals[i][1] < s) out.push_back(intervals[i++]);
+        while (i < n && intervals[i][0] <= e) {
+            s = min(s, intervals[i][0]);
+            e = max(e, intervals[i][1]);
+            i++;
+        }
+        out.push_back({s, e});
+        while (i < n) out.push_back(intervals[i++]);
+        return out;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The list is already sorted. You could append and run Merge Intervals, but that sorts again. Can you do one pass?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Three phases: copy intervals that end before the new one starts; absorb those that start before it ends; copy the rest.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Because the list is sorted and disjoint, it splits into three runs relative to the new interval: completely left, overlapping, completely right. Only the middle run needs work, and its union with the new interval is a single interval.</p>
+  <h4>Brute force first</h4><p>Append the new interval and run Merge Intervals: O(n log n). Correct, and a fine fallback if you blank, but it ignores the sorted input.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>While <code>intervals[i].end &lt; s</code>: copy it.</li>
+    <li>While <code>intervals[i].start ≤ e</code>: grow <code>[s, e]</code> to cover it.</li>
+    <li>Push <code>[s, e]</code>, then copy the rest.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: [[1,2],[3,5],[6,7],[8,10],[12,16]], new [4,8]" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function insert(intervals, newInterval) {","  const out = []; let [s, e] = newInterval, i = 0, n = intervals.length;","  while (i < n && intervals[i][1] < s) out.push(intervals[i++]);  // fully left","  while (i < n && intervals[i][0] <= e) {                          // overlapping","    s = Math.min(s, intervals[i][0]); e = Math.max(e, intervals[i][1]); i++;","  }","  out.push([s, e]);","  while (i < n) out.push(intervals[i++]);                           // fully right","  return out;","}"],
+  "steps": [
+    {"line":2,"arrays":{"intervals":[[1,2],[3,5],[6,7],[8,10],[12,16]],"out":[]},"vars":{"s":4,"e":8},"note":"The list is already sorted and non-overlapping. Three phases: intervals fully left of [4,8], intervals that touch it, intervals fully right."},
+    {"line":3,"arrays":{"out":[[1,2]]},"ptr":{"intervals":{"i":0}},"ok":{"intervals":[0]},"note":"[1,2] ends at 2 &lt; s = 4: completely to the left. Copy it."},
+    {"line":5,"ptr":{"intervals":{"i":1}},"hi":{"intervals":[1]},"vars":{"s":3,"e":8},"note":"[3,5] starts at 3 ≤ e: it overlaps. Grow the new interval to [3,8]."},
+    {"line":5,"ptr":{"intervals":{"i":2}},"hi":{"intervals":[2]},"vars":{"s":3,"e":8},"note":"[6,7] starts at 6 ≤ e: it overlaps. Grow the new interval to [3,8]."},
+    {"line":5,"ptr":{"intervals":{"i":3}},"hi":{"intervals":[3]},"vars":{"s":3,"e":10},"note":"[8,10] starts at 8 ≤ e: it overlaps. Grow the new interval to [3,10]."},
+    {"line":4,"ptr":{"intervals":{"i":4}},"bad":{"intervals":[4]},"note":"[12,16] starts at 12 &gt; e = 10: no more overlaps."},
+    {"line":7,"arrays":{"out":[[1,2],[3,10]]},"ok":{"out":[1]},"note":"Push the merged interval [3,10]."},
+    {"line":[8,9],"arrays":{"out":[[1,2],[3,10],[12,16]]},"ok":{"out":[0,1,2]},"note":"Copy the rest. Result [[1,2],[3,10],[12,16]]. One pass, O(n), no sort needed."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), one pass. Space O(n) for the output.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Empty list: return just the new interval.</li>
+    <li>New interval before everything, after everything, or covering everything: the phases handle each with no special code.</li>
+    <li>Follow-up: "Many inserts on a huge list?" Binary search the boundaries of the middle run (first interval with end ≥ s, last with start ≤ e) to skip copying in a tree-based structure.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="non-overlapping-intervals" data-level="medium" data-pattern="Greedy: sort by end, keep earliest end"
+     data-sig="int eraseOverlapIntervals(vector&lt;vector&lt;int&gt;&gt;&amp; intervals)">
+<h3>Non-overlapping Intervals <small class="dim">(LeetCode 435)</small></h3>
+<p>Given intervals <code>[start, end]</code>, return the minimum number of intervals to remove so that the rest do not overlap. Intervals that only touch (<code>[1,2]</code> and <code>[2,3]</code>) do not overlap. Values can be negative.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[[1,2],[2,3],[3,4],[1,3]]],"out":1,"why":"Remove [1,3]; the other three only touch at their ends."},
+ {"in":[[[1,2],[1,2],[1,2]]],"out":2},
+ {"in":[[[1,2],[2,3]]],"out":0},
+ {"in":[[[1,100],[11,22],[1,11],[2,12]]],"out":2},
+ {"in":[[[0,5]]],"out":0},
+ {"in":[[[1,5],[2,3],[3,4],[4,6]]],"out":1},
+ {"in":[[[-3,0],[-1,2],[1,4],[3,6]]],"out":2}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function eraseOverlapIntervals(intervals) {
+  intervals.sort((a, b) => a[1] - b[1]);   // by END
+  let kept = 0, end = -Infinity;
+  for (const [s, e] of intervals) {
+    if (s >= end) { kept++; end = e; }     // fits after the last kept interval
+  }
+  return intervals.length - kept;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int eraseOverlapIntervals(vector<vector<int>>& intervals) {
+        sort(intervals.begin(), intervals.end(),
+             [](const vector<int>& a, const vector<int>& b) { return a[1] < b[1]; });
+        int kept = 0;
+        long long end = LLONG_MIN;
+        for (auto& iv : intervals) {
+            if (iv[0] >= end) { kept++; end = iv[1]; }
+        }
+        return (int)intervals.size() - kept;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Removing the fewest is the same as keeping the most. Which interval would you keep first?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep the one that <b>ends</b> earliest; it leaves the most room. Sort by end and keep every interval that starts at or after the last kept end.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>This is the classic activity selection problem. Among all intervals, the one that finishes first is never a bad first pick: swap it into any optimal solution in place of that solution's first interval. It ends no later, so it clashes with nothing new (exchange argument). Repeat on what is left.</p>
+  <h4>Brute force first</h4><p>Try every subset and keep the largest one with no overlaps: O(2ⁿ × n²). Only for tiny inputs (it generated these tests). A DP over intervals sorted by end is O(n²) and correct, but greedy is O(n log n).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Sort by end.</li>
+    <li><code>end = −∞</code>. For each interval: if <code>start ≥ end</code>, keep it and set <code>end</code> to its end.</li>
+    <li>Answer = n − kept.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: [[1,2],[2,3],[3,4],[1,3]]" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function eraseOverlapIntervals(intervals) {","  intervals.sort((a, b) => a[1] - b[1]);   // by END","  let kept = 0, end = -Infinity;","  for (const [s, e] of intervals) {","    if (s >= end) { kept++; end = e; }     // fits after the last kept one","  }","  return intervals.length - kept;","}"],
+  "steps": [
+    {"line":1,"arrays":{"intervals":[[1,2],[2,3],[3,4],[1,3]]},"note":"Removing the fewest is the same as keeping the most non-overlapping intervals."},
+    {"line":2,"arrays":{"intervals":[[1,2],[2,3],[1,3],[3,4]]},"vars":{"kept":0,"end":"-∞"},"note":"Sort by end time. Greedy rule: always keep the interval that finishes first, because it leaves the most room for the rest."},
+    {"line":5,"ptr":{"intervals":{"i":0}},"ok":{"intervals":[0]},"bad":{"intervals":[]},"vars":{"kept":1,"end":2},"note":"[1,2] starts at 1 ≥ end -∞: no clash. Keep it; end = 2."},
+    {"line":5,"ptr":{"intervals":{"i":1}},"ok":{"intervals":[0,1]},"bad":{"intervals":[]},"vars":{"kept":2,"end":3},"note":"[2,3] starts at 2 ≥ end 2: no clash. Keep it; end = 3."},
+    {"line":5,"ptr":{"intervals":{"i":2}},"ok":{"intervals":[0,1]},"bad":{"intervals":[2]},"note":"[1,3] starts at 1 &lt; end 3: it overlaps a kept interval that ends no later. Remove it."},
+    {"line":5,"ptr":{"intervals":{"i":3}},"ok":{"intervals":[0,1,3]},"bad":{"intervals":[2]},"vars":{"kept":3,"end":4},"note":"[3,4] starts at 3 ≥ end 3: no clash. Keep it; end = 4."},
+    {"line":7,"ok":{"intervals":[0,1,3]},"bad":{"intervals":[2]},"vars":{"answer":1},"note":"Kept 3 of 4, so remove 1."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log n), space O(1) extra.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>All identical intervals <code>[[1,2],[1,2],[1,2]]</code>: keep one, remove 2.</li>
+    <li>Use <code>&gt;=</code> because touching is allowed here. Using <code>&gt;</code> is a common off-by-one bug.</li>
+    <li>Follow-up: "Sort by start instead?" It also works if, on overlap, you keep the interval with the smaller end (drop the other). Sorting by start and always keeping the first is wrong: <code>[[1,100],[2,3],[4,5]]</code>.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="minimum-number-of-arrows-to-burst-balloons" data-level="medium" data-pattern="Greedy: sort by end, shoot at the end"
+     data-sig="int findMinArrowShots(vector&lt;vector&lt;int&gt;&gt;&amp; points)">
+<h3>Minimum Number of Arrows to Burst Balloons <small class="dim">(LeetCode 452)</small></h3>
+<p>Each balloon covers a horizontal range <code>[start, end]</code>. An arrow shot straight up at position x bursts every balloon with <code>start ≤ x ≤ end</code> (touching counts). Return the minimum number of arrows to burst all balloons. Values can be anywhere in the 32-bit signed range.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[[10,16],[2,8],[1,6],[7,12]]],"out":2,"why":"An arrow at x = 6 bursts [2,8] and [1,6]; one at x = 12 bursts [10,16] and [7,12]."},
+ {"in":[[[1,2],[3,4],[5,6],[7,8]]],"out":4},
+ {"in":[[[1,2],[2,3],[3,4],[4,5]]],"out":2},
+ {"in":[[[1,5]]],"out":1},
+ {"in":[[[-2147483648,2147483647]]],"out":1},
+ {"in":[[[1,10],[2,3],[4,5],[6,7]]],"out":3},
+ {"in":[[[3,9],[7,12],[3,8],[6,8],[9,10],[2,9],[0,9],[3,9],[0,6],[2,8]]],"out":2}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function findMinArrowShots(points) {
+  points.sort((a, b) => a[1] - b[1]);     // by END
+  let arrows = 0, pos = -Infinity;
+  for (const [s, e] of points) {
+    if (s > pos) { arrows++; pos = e; }   // not hit yet: shoot at its end
+  }
+  return arrows;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int findMinArrowShots(vector<vector<int>>& points) {
+        // compare with <, never with subtraction: values reach +-2^31
+        sort(points.begin(), points.end(),
+             [](const vector<int>& a, const vector<int>& b) { return a[1] < b[1]; });
+        int arrows = 0;
+        long long pos = LLONG_MIN;
+        for (auto& p : points) {
+            if (p[0] > pos) { arrows++; pos = p[1]; }
+        }
+        return arrows;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Look at the balloon that ends first. Some arrow must hit it. Where is the best place for that arrow?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>At its end: every balloon that the arrow could hit from further left, it also hits there. Sort by end and only shoot when a balloon starts after the last arrow.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The balloon that ends first must be hit at some x ≤ its end. Moving that arrow right, up to its end, never loses a balloon it already hits (they all end at or after this end), and may gain more. So shoot exactly at the first end, skip every balloon that covers that point, and repeat. This is the same greedy as Non-overlapping Intervals; the number of arrows equals the maximum number of pairwise non-overlapping balloons.</p>
+  <h4>Brute force first</h4><p>Only endpoints are useful arrow positions. Try every set of 1, 2, 3, ... endpoints until one covers all balloons: exponential. Fine for 4 balloons, hopeless for 10⁵.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Sort by end.</li>
+    <li><code>pos = −∞</code>. For each balloon: if <code>start &gt; pos</code>, shoot a new arrow at its end.</li>
+    <li>Return the arrow count.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: [[10,16],[2,8],[1,6],[7,12]]" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function findMinArrowShots(points) {","  points.sort((a, b) => a[1] - b[1]);     // by END","  let arrows = 0, pos = -Infinity;","  for (const [s, e] of points) {","    if (s > pos) { arrows++; pos = e; }   // not hit: shoot at its end","  }","  return arrows;","}"],
+  "steps": [
+    {"line":1,"arrays":{"points":[[10,16],[2,8],[1,6],[7,12]]},"note":"An arrow at x bursts every balloon with start ≤ x ≤ end. We want the fewest x values."},
+    {"line":2,"arrays":{"points":[[1,6],[2,8],[7,12],[10,16]]},"vars":{"arrows":0,"pos":"-∞"},"note":"Sort by end. The balloon that ends first must be hit somewhere at or before its end, and shooting exactly at its end hits the most other balloons."},
+    {"line":5,"ptr":{"points":{"i":0}},"hi":{"points":[0]},"ok":{"points":[0]},"vars":{"arrows":1,"pos":6},"note":"[1,6] starts at 1 &gt; last arrow. Not burst yet: shoot a new arrow at x = 6."},
+    {"line":5,"ptr":{"points":{"i":1}},"ok":{"points":[0]},"hi":{"points":[1]},"note":"[2,8] contains x = 6 (2 ≤ 6). Already burst by the current arrow."},
+    {"line":5,"ptr":{"points":{"i":2}},"hi":{"points":[2]},"ok":{"points":[0,2]},"vars":{"arrows":2,"pos":12},"note":"[7,12] starts at 7 &gt; last arrow. Not burst yet: shoot a new arrow at x = 12."},
+    {"line":5,"ptr":{"points":{"i":3}},"ok":{"points":[0,2]},"hi":{"points":[3]},"note":"[10,16] contains x = 12 (10 ≤ 12). Already burst by the current arrow."},
+    {"line":7,"vars":{"answer":2},"note":"2 arrows. Note the test is s &gt; pos (strict): touching at one point still counts as a hit."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log n), space O(1) extra.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li><code>[[-2147483648, 2147483647]]</code>: one arrow. Starting <code>pos</code> at <code>INT_MIN</code> in C++ would wrongly treat a balloon starting at INT_MIN as hit; that is why <code>pos</code> is a <code>long long</code> set to <code>LLONG_MIN</code>.</li>
+    <li>Strict <code>&gt;</code>: <code>[[1,2],[2,3]]</code> needs one arrow at 2.</li>
+    <li>Follow-up: "Return the arrow positions." Record <code>pos</code> each time you shoot.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="meeting-rooms-ii" data-level="medium" data-pattern="Min-heap of end times (or sweep line)"
+     data-sig="int minMeetingRooms(vector&lt;vector&lt;int&gt;&gt;&amp; intervals)">
+<h3>Meeting Rooms II <small class="dim">(LeetCode 253)</small></h3>
+<p>Given meeting times <code>[start, end]</code>, return the minimum number of rooms needed so that every meeting has a room. A room freed at time t can be used by a meeting starting at t. 1 ≤ n ≤ 10⁴.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[[0,30],[5,10],[15,20]]],"out":2,"why":"[0,30] overlaps both others, but [5,10] and [15,20] can share a room."},
+ {"in":[[[7,10],[2,4]]],"out":1},
+ {"in":[[[1,5]]],"out":1},
+ {"in":[[[1,5],[5,9]]],"out":1},
+ {"in":[[[1,10],[2,9],[3,8],[4,7]]],"out":4},
+ {"in":[[[1,3],[2,4],[3,5],[4,6]]],"out":2},
+ {"in":[[[9,10],[4,9],[4,17]]],"out":2},
+ {"in":[[[0,5],[0,5],[5,10],[5,10],[5,10]]],"out":3}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+class MinHeap {
+  constructor(cmp = (a, b) => a - b) { this.h = []; this.cmp = cmp; }
+  size() { return this.h.length; }
+  peek() { return this.h[0]; }
+  push(x) {
+    const h = this.h;
+    h.push(x);
+    let i = h.length - 1;
+    while (i > 0) {                          // sift up
+      const p = (i - 1) >> 1;
+      if (this.cmp(h[i], h[p]) >= 0) break;
+      [h[i], h[p]] = [h[p], h[i]];
+      i = p;
+    }
+  }
+  pop() {
+    const h = this.h, top = h[0], last = h.pop();
+    if (h.length) {
+      h[0] = last;
+      let i = 0;
+      while (true) {                         // sift down
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < h.length && this.cmp(h[l], h[m]) < 0) m = l;
+        if (r < h.length && this.cmp(h[r], h[m]) < 0) m = r;
+        if (m === i) break;
+        [h[i], h[m]] = [h[m], h[i]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+function minMeetingRooms(intervals) {
+  intervals.sort((a, b) => a[0] - b[0]);
+  const ends = new MinHeap();                 // end times of rooms in use
+  for (const [s, e] of intervals) {
+    if (ends.size() && ends.peek() <= s) ends.pop();   // reuse the room that frees first
+    ends.push(e);
+  }
+  return ends.size();
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int minMeetingRooms(vector<vector<int>>& intervals) {
+        sort(intervals.begin(), intervals.end());
+        priority_queue<int, vector<int>, greater<int>> ends;   // min-heap of end times
+        for (auto& iv : intervals) {
+            if (!ends.empty() && ends.top() <= iv[0]) ends.pop();
+            ends.push(iv[1]);
+        }
+        return ends.size();
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Process meetings in order of start. When a meeting starts, which existing room is the best one to try?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>The room that frees up earliest. Keep room end times in a min-heap. Or: the answer is the largest number of meetings open at one moment (sweep line).</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Walk meetings by start time. For a new meeting, if any room is already free, it is enough to check the room that frees earliest: if even that one is busy, all are. A min-heap of end times gives that room in O(1). Reusing a room = pop its old end, push the new end. Otherwise push a new end (open a room). The heap size is the number of rooms ever needed, because we only grow it when every room is busy.</p>
+  <p>The sweep line in the template section gives the same answer with two sorted arrays: it counts the maximum number of meetings open at once, and that many rooms are clearly needed and also enough.</p>
+  <h4>Brute force first</h4><p>For each meeting's start time, count how many meetings contain that moment (<code>s ≤ t &lt; e</code>); the maximum is the answer. O(n²). The peak always happens at some start time, so checking only starts is enough.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Sort by start.</li>
+    <li>For each meeting: if the heap's smallest end ≤ start, pop it (reuse the room). Push this meeting's end.</li>
+    <li>Return the heap size.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: [[0,30],[5,10],[15,20],[10,25]]" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function minMeetingRooms(intervals) {","  intervals.sort((a, b) => a[0] - b[0]);","  const ends = new MinHeap();          // end times of rooms in use","  for (const [s, e] of intervals) {","    if (ends.size() && ends.peek() <= s) ends.pop(); // a room is free: reuse","    ends.push(e);","  }","  return ends.size();","}"],
+  "steps": [
+    {"line":[2,3],"arrays":{"intervals":[[0,30],[5,10],[10,25],[15,20]],"ends (min-heap)":[]},"note":"Sort meetings by start. The heap holds the end time of every room in use; its root is the room that frees up first."},
+    {"line":5,"ptr":{"intervals":{"i":0}},"hi":{"intervals":[0]},"note":"Meeting [0,30]: no rooms yet."},
+    {"line":6,"arrays":{"ends (min-heap)":[30]},"ptr":{"intervals":{"i":0}},"ok":{"ends (min-heap)":[0]},"vars":{"rooms":1},"note":"Push end 30. Rooms in use: 1."},
+    {"line":5,"ptr":{"intervals":{"i":1}},"hi":{"intervals":[1]},"note":"Meeting [5,10]: the earliest room frees at 30 &gt; 5. Every room is busy, so a new room is needed."},
+    {"line":6,"arrays":{"ends (min-heap)":[10,30]},"ptr":{"intervals":{"i":1}},"ok":{"ends (min-heap)":[0]},"vars":{"rooms":2},"note":"Push end 10. Rooms in use: 2."},
+    {"line":5,"arrays":{"ends (min-heap)":[30]},"ptr":{"intervals":{"i":2}},"hi":{"intervals":[2]},"note":"Meeting [10,25]: the earliest room frees at 10 ≤ 10. Reuse it: pop 10."},
+    {"line":6,"arrays":{"ends (min-heap)":[25,30]},"ptr":{"intervals":{"i":2}},"ok":{"ends (min-heap)":[0]},"vars":{"rooms":2},"note":"Push end 25. Rooms in use: 2."},
+    {"line":5,"ptr":{"intervals":{"i":3}},"hi":{"intervals":[3]},"note":"Meeting [15,20]: the earliest room frees at 25 &gt; 15. Every room is busy, so a new room is needed."},
+    {"line":6,"arrays":{"ends (min-heap)":[20,30,25]},"ptr":{"intervals":{"i":3}},"ok":{"ends (min-heap)":[0]},"vars":{"rooms":3},"note":"Push end 20. Rooms in use: 3."},
+    {"line":8,"vars":{"answer":3},"note":"The heap never shrinks below the peak, so its final size (3) is the number of rooms needed."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log n) for the sort and the heap. Space O(n) for the heap in the worst case (all meetings overlap).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Back-to-back meetings share a room: the test is <code>≤</code>.</li>
+    <li>Many meetings with the same start: each one checks the heap; the sort order among equal starts does not change the count.</li>
+    <li>Follow-up: "Which room does each meeting get?" Store <code>[end, roomId]</code> in the heap and keep a second min-heap of free room ids (that is LeetCode 2402, Meeting Rooms III).</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="mid">
+  <summary>Merge Intervals uses &lt;= to detect overlap, but Meeting Rooms uses strict &lt;. Why the difference?</summary>
+  <p>It comes from each problem's definition of "touching". In Merge Intervals, <code>[1,4]</code> and <code>[4,5]</code> share the point 4, so they merge. In meeting problems a meeting ending at 4 frees the room at 4, so the intervals are half-open <code>[start, end)</code> and touching is not a clash. Underneath, the code is the same; only the comparison changes. Always ask the interviewer, or read the examples, before writing the comparison.</p>
+  <details class="cross">
+    <summary>And the balloons problem?</summary>
+    <p>Closed ranges: an arrow at x = 2 bursts <code>[1,2]</code> and <code>[2,3]</code>. So a new arrow is needed only if <code>start &gt; pos</code>, strictly.</p>
+  </details>
+</details>
+
+<details class="qa" data-level="senior">
+  <summary>Meeting Rooms II: heap or two sorted arrays? Which do you present?</summary>
+  <p>Both are O(n log n). The two-array sweep is shorter, uses no heap (nice in JavaScript), and makes the "max overlap" meaning obvious. The heap version models the real process (rooms and their end times), so it extends to follow-ups such as "assign room ids" or "rooms with different capacities". Underneath, both count open meetings at each start time. I present the heap first if follow-ups about assignment seem likely, and mention the sweep as the simpler alternative.</p>
+  <details class="cross">
+    <summary>Times are integers from 0 to 10⁶. Can you avoid sorting?</summary>
+    <p>Yes, a difference array: <code>diff[start]++</code>, <code>diff[end]--</code>, then a prefix sum; the maximum prefix value is the answer. O(n + T) for time range T. Good when T is small.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Can attend all: sort by start, any <code>start[i] &lt; end[i−1]</code> means false.</li>
+  <li>Merge: sort by start, extend with <code>max</code> (contained intervals!).</li>
+  <li>Insert: three phases (left, overlap, right), O(n), no sort.</li>
+  <li>Keep most / remove fewest, and fewest arrows: sort by end, greedy on earliest end.</li>
+  <li>Rooms: min-heap of end times or sorted starts and ends; difference array for small time ranges.</li>
+  <li>Decide &lt; vs &lt;= from the touching rule. In C++ compare with &lt;, not subtraction.</li>
+</ul></div>
+
+<h2>Greedy: one pass, one local rule</h2>
+<p>Greedy problems usually end up as a sort plus a loop, or just a loop with one or two running variables. The hard part is not the code; it is trusting the rule. For each problem below, notice the sentence that justifies the greedy choice. If you cannot say that sentence, test the rule on small cases before coding.</p>
+
+<div class="flow" data-title="How to check a greedy idea in an interview">
+  <div class="step">State the rule<p>"Always give the smallest cookie that works", "always extend the farthest reach".</p></div>
+  <div class="step">Try to break it<p>Make 3 or 4 tiny inputs, including ties and extreme values. Compare with a brute force in your head.</p></div>
+  <div class="step">Exchange argument<p>Show that swapping an optimal solution's choice for the greedy choice keeps it valid and not worse.</p></div>
+  <div class="step">Or switch to DP<p>If a small counterexample exists, the problem needs dynamic programming.</p></div>
+</div>
+
+<div class="problem" data-id="assign-cookies" data-level="easy" data-pattern="Greedy: sort both, two pointers"
+     data-sig="int findContentChildren(vector&lt;int&gt;&amp; g, vector&lt;int&gt;&amp; s)">
+<h3>Assign Cookies <small class="dim">(LeetCode 455)</small></h3>
+<p>Child i is content if given one cookie of size at least <code>g[i]</code> (their greed). Cookie j has size <code>s[j]</code>. Each child gets at most one cookie and each cookie goes to at most one child. Return the maximum number of content children. Either list may be empty.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,2,3],[1,1]],"out":1,"why":"Both cookies have size 1, so only the child with greed 1 is content."},
+ {"in":[[1,2],[1,2,3]],"out":2},
+ {"in":[[],[1,2]],"out":0},
+ {"in":[[1,2],[]],"out":0},
+ {"in":[[5],[1,2,3]],"out":0},
+ {"in":[[10,9,8,7],[5,6,7,8]],"out":2},
+ {"in":[[1,1,1],[1,1,1]],"out":3},
+ {"in":[[2,3,1],[3]],"out":1}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function findContentChildren(g, s) {
+  g.sort((a, b) => a - b);
+  s.sort((a, b) => a - b);
+  let child = 0;
+  for (let j = 0; j < s.length && child < g.length; j++) {
+    if (s[j] >= g[child]) child++;   // smallest cookie that satisfies the least greedy child
+  }
+  return child;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int findContentChildren(vector<int>& g, vector<int>& s) {
+        sort(g.begin(), g.end());
+        sort(s.begin(), s.end());
+        int child = 0;
+        for (int j = 0; j < (int)s.size() && child < (int)g.size(); j++) {
+            if (s[j] >= g[child]) child++;
+        }
+        return child;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Which child is easiest to satisfy? Which cookie is least valuable?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Sort both. Walk cookies from small to large; give a cookie to the least greedy unsatisfied child if it is big enough, otherwise throw the cookie away.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>A small cookie that cannot satisfy the least greedy child cannot satisfy anyone, so discard it. If it can, giving it to that child is safe: any optimal plan that feeds this child with a bigger cookie can swap the cookies, and the bigger one is still at least as useful to whoever had the small one.</p>
+  <h4>Brute force first</h4><p>Try every way to match cookies to children (backtracking): exponential. It is how the expected outputs here were produced.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Sort <code>g</code> and <code>s</code>.</li>
+    <li>For each cookie in increasing size: if it is ≥ the current child's greed, feed that child and move to the next child.</li>
+    <li>Return the number of fed children.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: g = [1,2,3,4], s = [3,1,2,1]" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function findContentChildren(g, s) {","  g.sort((a, b) => a - b); s.sort((a, b) => a - b);","  let child = 0;","  for (let j = 0; j < s.length && child < g.length; j++) {","    if (s[j] >= g[child]) child++;   // cookie j feeds the least greedy child","  }","  return child;","}"],
+  "steps": [
+    {"line":2,"arrays":{"g":[1,2,3,4],"s":[1,1,2,3]},"vars":{"child":0},"note":"g = [1,2,3,4] (greed), s = [3,1,2,1] (cookie sizes). Sort both. Smallest cookie first: if it cannot feed the least greedy child, it can feed nobody."},
+    {"line":5,"ptr":{"g":{"child":0},"s":{"j":0}},"ok":{"g":[0],"s":[0]},"vars":{"child":1},"note":"Cookie 1 ≥ greed 1: feed child 0. Using the smallest cookie that works saves bigger cookies for greedier children."},
+    {"line":5,"ptr":{"g":{"child":1},"s":{"j":1}},"bad":{"s":[1]},"ok":{"g":[0]},"note":"Cookie 1 &lt; greed 2: too small for the least greedy child left, so it is useless. Skip it."},
+    {"line":5,"ptr":{"g":{"child":1},"s":{"j":2}},"ok":{"g":[0,1],"s":[2]},"vars":{"child":2},"note":"Cookie 2 ≥ greed 2: feed child 1. Using the smallest cookie that works saves bigger cookies for greedier children."},
+    {"line":5,"ptr":{"g":{"child":2},"s":{"j":3}},"ok":{"g":[0,1,2],"s":[3]},"vars":{"child":3},"note":"Cookie 3 ≥ greed 3: feed child 2. Using the smallest cookie that works saves bigger cookies for greedier children."},
+    {"line":7,"ok":{"g":[0,1,2]},"vars":{"answer":3},"note":"Out of cookies. 3 children are content."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log n + m log m) for the sorts, O(n + m) for the walk. Space O(1) extra.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>No cookies or no children: 0.</li>
+    <li>Big cookies, greedy children <code>g = [10,9,8,7]</code>, <code>s = [5,6,7,8]</code>: only 7 and 8 can be fed, answer 2.</li>
+    <li>Follow-up: "A child may eat several cookies whose sizes add up to the greed." Now it is a bin-packing style problem and greedy is no longer optimal.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="lemonade-change" data-level="easy" data-pattern="Greedy: give the largest bill first"
+     data-sig="bool lemonadeChange(vector&lt;int&gt;&amp; bills)">
+<h3>Lemonade Change <small class="dim">(LeetCode 860)</small></h3>
+<p>Lemonade costs 5. Customers pay in order with a single 5, 10 or 20 bill. You start with no money and must give exact change to each customer using the bills you have collected so far. Return <code>true</code> if you can serve everyone.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[5,5,5,10,20]],"out":true,"why":"Collect three 5s, give one 5 for the 10, then give 10 + 5 for the 20."},
+ {"in":[[5,5,10,10,20]],"out":false},
+ {"in":[[5]],"out":true},
+ {"in":[[10]],"out":false},
+ {"in":[[5,10,20]],"out":false},
+ {"in":[[5,5,10,20,5,5,5,5,5,5,5,5,5,10,5,5,20,5,20,5]],"out":true},
+ {"in":[[5,5,5,5,20,20]],"out":false},
+ {"in":[[5,5,20]],"out":false}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function lemonadeChange(bills) {
+  let five = 0, ten = 0;
+  for (const b of bills) {
+    if (b === 5) five++;
+    else if (b === 10) {
+      if (five === 0) return false;
+      five--; ten++;
+    } else if (ten > 0 && five > 0) {   // 20: prefer 10 + 5, it keeps 5s
+      ten--; five--;
+    } else if (five >= 3) {
+      five -= 3;
+    } else return false;
+  }
+  return true;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool lemonadeChange(vector<int>& bills) {
+        int five = 0, ten = 0;
+        for (int b : bills) {
+            if (b == 5) five++;
+            else if (b == 10) {
+                if (five == 0) return false;
+                five--; ten++;
+            } else if (ten > 0 && five > 0) {
+                ten--; five--;
+            } else if (five >= 3) {
+                five -= 3;
+            } else return false;
+        }
+        return true;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>You only need to know how many 5 and 10 bills you hold. A 20 is never useful as change.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>For a 20 you can give 10 + 5 or 5 + 5 + 5. Which one keeps you safer for later customers?</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>A 5 is the most flexible bill: it is needed for both a 10 and a 20. A 10 is only useful for a 20. So when a 20 arrives, spend the 10 first (10 + 5) and keep the 5s. Giving 5 + 5 + 5 when a 10 is available can only leave you worse off.</p>
+  <h4>Brute force first</h4><p>Try both change options for every 20 (DFS): O(2ⁿ). The greedy choice removes the branching.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>5: count it. 10: need a 5.</li>
+    <li>20: give 10 + 5 if possible, else 5 + 5 + 5, else fail.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: bills = [5,5,10,10,20]" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function lemonadeChange(bills) {","  let five = 0, ten = 0;","  for (const b of bills) {","    if (b === 5) five++;","    else if (b === 10) { if (!five) return false; five--; ten++; }","    else if (ten && five) { ten--; five--; }   // prefer 10 + 5","    else if (five >= 3) five -= 3;","    else return false;","  }","  return true;","}"],
+  "steps": [
+    {"line":2,"arrays":{"bills":[5,5,10,10,20]},"vars":{"five":0,"ten":0},"note":"Second example [5,5,10,10,20]. Lemonade costs 5. We only track how many 5 and 10 bills we hold (20s are never given back as change)."},
+    {"line":4,"ptr":{"bills":{"i":0}},"ok":{"bills":[0]},"vars":{"five":1,"ten":0},"note":"Paid exactly 5: keep it."},
+    {"line":4,"ptr":{"bills":{"i":1}},"ok":{"bills":[1]},"vars":{"five":2,"ten":0},"note":"Paid exactly 5: keep it."},
+    {"line":5,"ptr":{"bills":{"i":2}},"ok":{"bills":[2]},"vars":{"five":1,"ten":1},"note":"Paid 10: give back one 5."},
+    {"line":5,"ptr":{"bills":{"i":3}},"ok":{"bills":[3]},"vars":{"five":0,"ten":2},"note":"Paid 10: give back one 5."},
+    {"line":8,"ptr":{"bills":{"i":4}},"bad":{"bills":[4]},"vars":{"five":0,"ten":2},"note":"Paid 20, need 15 back. We hold five = 0, ten = 2: no 10 + 5 and not three 5s. Return false."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>First customer pays 10 or 20: fail immediately.</li>
+    <li><code>[5,5,5,5,20,20]</code>: the first 20 takes three 5s, leaving one 5: the second 20 fails.</li>
+    <li>Follow-up: "Arbitrary bill values and prices?" Greedy change-making can fail for strange denominations; you would need a search or DP over the bills held.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="jump-game" data-level="medium" data-pattern="Greedy: track farthest reach"
+     data-sig="bool canJump(vector&lt;int&gt;&amp; nums)">
+<h3>Jump Game <small class="dim">(LeetCode 55)</small></h3>
+<p>You start at index 0 of <code>nums</code>. From index i you may jump forward by any number of steps from 0 up to <code>nums[i]</code>. Return <code>true</code> if you can reach the last index. 1 ≤ n ≤ 10⁴, 0 ≤ nums[i] ≤ 10⁵.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[2,3,1,1,4]],"out":true,"why":"Jump 1 step to index 1, then 3 steps to the last index."},
+ {"in":[[3,2,1,0,4]],"out":false},
+ {"in":[[0]],"out":true},
+ {"in":[[0,1]],"out":false},
+ {"in":[[1,0,1]],"out":false},
+ {"in":[[2,0,0]],"out":true},
+ {"in":[[1,1,1,1]],"out":true},
+ {"in":[[5,0,0,0,0,0]],"out":true},
+ {"in":[[2,5,0,0]],"out":true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function canJump(nums) {
+  let reach = 0;                         // farthest index reachable so far
+  for (let i = 0; i < nums.length; i++) {
+    if (i > reach) return false;         // index i cannot be reached
+    reach = Math.max(reach, i + nums[i]);
+  }
+  return true;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool canJump(vector<int>& nums) {
+        int reach = 0;
+        for (int i = 0; i < (int)nums.size(); i++) {
+            if (i > reach) return false;
+            reach = max(reach, i + nums[i]);
+        }
+        return true;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>If you can reach index 5, can you reach index 3? So the reachable indexes always form a prefix.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep one number: the farthest reachable index. Walk left to right; if you ever stand beyond it, you are stuck.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Jumps can be shorter than the maximum, so if index r is reachable, every index before r is reachable too. The reachable set is always <code>0..reach</code>. Scan i from left to right while <code>i ≤ reach</code>, extending <code>reach</code> with <code>i + nums[i]</code>. If i passes <code>reach</code>, there is a gap no jump crosses.</p>
+  <h4>Brute force first</h4><p>DFS or BFS from index 0 trying every jump length: O(n²) in the worst case. A DP "can I reach the end from i" filled from the right is also O(n²).</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>reach = 0</code>.</li>
+    <li>For each i: if <code>i &gt; reach</code> return false; else <code>reach = max(reach, i + nums[i])</code>.</li>
+    <li>Return true.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: nums = [3,2,1,0,4]" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function canJump(nums) {","  let reach = 0;                     // farthest index reachable so far","  for (let i = 0; i < nums.length; i++) {","    if (i > reach) return false;     // i itself cannot be reached","    reach = Math.max(reach, i + nums[i]);","  }","  return true;","}"],
+  "steps": [
+    {"line":2,"arrays":{"nums":[3,2,1,0,4]},"vars":{"reach":0},"note":"Second example: [3,2,1,0,4]. Track only the farthest index we could ever reach."},
+    {"line":5,"ptr":{"nums":{"i":0,"reach":3}},"hi":{"nums":[0]},"ok":{"nums":[0,1,2,3]},"vars":{"reach":3},"note":"From i = 0 we can reach 0 + 3 = 3. reach = max(0, 3) = 3."},
+    {"line":5,"ptr":{"nums":{"i":1,"reach":3}},"hi":{"nums":[1]},"ok":{"nums":[0,1,2,3]},"vars":{"reach":3},"note":"From i = 1 we can reach 1 + 2 = 3. reach = max(3, 3) = 3."},
+    {"line":5,"ptr":{"nums":{"i":2,"reach":3}},"hi":{"nums":[2]},"ok":{"nums":[0,1,2,3]},"vars":{"reach":3},"note":"From i = 2 we can reach 2 + 1 = 3. reach = max(3, 3) = 3."},
+    {"line":5,"ptr":{"nums":{"i":3,"reach":3}},"hi":{"nums":[3]},"ok":{"nums":[0,1,2,3]},"vars":{"reach":3},"note":"From i = 3 we can reach 3 + 0 = 3. reach = max(3, 3) = 3. A zero is a trap only if nothing jumps past it."},
+    {"line":4,"ptr":{"nums":{"i":4,"reach":3}},"bad":{"nums":[4]},"dim":{"nums":[]},"note":"i = 4 &gt; reach = 3. No earlier index can jump this far, so the end is unreachable. Return false."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Single element: already at the end, true even if it is 0.</li>
+    <li><code>[0, 1]</code>: stuck at index 0, false.</li>
+    <li>You may return early when <code>reach ≥ n − 1</code>.</li>
+    <li>Follow-up: "Minimum number of jumps?" That is Jump Game II, next.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="jump-game-ii" data-level="medium" data-pattern="Greedy BFS by levels"
+     data-sig="int jump(vector&lt;int&gt;&amp; nums)">
+<h3>Jump Game II <small class="dim">(LeetCode 45)</small></h3>
+<p>Same jumping rules as Jump Game. This time the last index is always reachable. Return the minimum number of jumps to reach it from index 0. A one-element array needs 0 jumps.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[2,3,1,1,4]],"out":2,"why":"Index 0 → 1 (one jump), then 1 → 4 (second jump)."},
+ {"in":[[2,3,0,1,4]],"out":2},
+ {"in":[[0]],"out":0},
+ {"in":[[1,1,1,1]],"out":3},
+ {"in":[[5,1,1,1,1]],"out":1},
+ {"in":[[1,2]],"out":1},
+ {"in":[[2,1,1,1,1]],"out":3},
+ {"in":[[1,2,3,1,1,1,1]],"out":4}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function jump(nums) {
+  let jumps = 0, end = 0, far = 0;
+  for (let i = 0; i < nums.length - 1; i++) {
+    far = Math.max(far, i + nums[i]);   // best reach using one more jump
+    if (i === end) {                    // finished the current level
+      jumps++;
+      end = far;
+    }
+  }
+  return jumps;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int jump(vector<int>& nums) {
+        int jumps = 0, end = 0, far = 0;
+        for (int i = 0; i + 1 < (int)nums.size(); i++) {
+            far = max(far, i + nums[i]);
+            if (i == end) {
+                jumps++;
+                end = far;
+            }
+        }
+        return jumps;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Think BFS: all indexes reachable with 0 jumps, then with 1 jump, then 2. What do those groups look like?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Each group is a contiguous range. While scanning the current range, track the farthest index the next jump can reach; when you reach the end of the range, count a jump.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>BFS from index 0 finds the minimum jumps, and here every BFS level is a contiguous range of indexes (same prefix argument as Jump Game). So we do not need a queue: <code>end</code> marks the last index of the current level, and <code>far</code> is the farthest index any index in this level can reach, which is the end of the next level. When <code>i</code> reaches <code>end</code>, we must jump once more.</p>
+  <h4>Brute force first</h4><p>DP: <code>dp[j] = min(dp[i] + 1)</code> over every i that can reach j. O(n²) time. Or a plain BFS with a queue, also O(n²) edges in the worst case.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li><code>jumps = 0, end = 0, far = 0</code>.</li>
+    <li>For i from 0 to n − 2: <code>far = max(far, i + nums[i])</code>; if <code>i == end</code>, jumps++, <code>end = far</code>.</li>
+    <li>Return jumps.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: nums = [2,3,1,1,4]" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function jump(nums) {","  let jumps = 0, end = 0, far = 0;","  for (let i = 0; i < nums.length - 1; i++) {","    far = Math.max(far, i + nums[i]);   // best reach from this \"level\"","    if (i === end) { jumps++; end = far; } // level finished: jump","  }","  return jumps;","}"],
+  "steps": [
+    {"line":2,"arrays":{"nums":[2,3,1,1,4]},"vars":{"jumps":0,"end":0,"far":0},"note":"Think of BFS levels: level 0 is index 0, level 1 is every index reachable with 1 jump, and so on. end marks the last index of the current level."},
+    {"line":4,"ptr":{"nums":{"i":0,"end":0,"far":2}},"hi":{"nums":[0]},"vars":{"far":2},"note":"From 0 we can reach 2. far = 2."},
+    {"line":5,"ptr":{"nums":{"i":0,"end":2}},"ok":{"nums":[0,1,2]},"vars":{"jumps":1,"end":2},"note":"i reached the end of the current level, so one more jump is required. The next level extends to far = 2. jumps = 1."},
+    {"line":4,"ptr":{"nums":{"i":1,"end":2,"far":4}},"hi":{"nums":[1]},"vars":{"far":4},"note":"From 1 we can reach 4. far = 4."},
+    {"line":4,"ptr":{"nums":{"i":2,"end":2,"far":4}},"hi":{"nums":[2]},"vars":{"far":4},"note":"From 2 we can reach 3. far = 4."},
+    {"line":5,"ptr":{"nums":{"i":2,"end":4}},"ok":{"nums":[0,1,2,3,4]},"vars":{"jumps":2,"end":4},"note":"i reached the end of the current level, so one more jump is required. The next level extends to far = 4. jumps = 2."},
+    {"line":4,"ptr":{"nums":{"i":3,"end":4,"far":4}},"hi":{"nums":[3]},"vars":{"far":4},"note":"From 3 we can reach 4. far = 4."},
+    {"line":7,"vars":{"answer":2},"note":"The loop stops before the last index (we never need to jump from it). Answer 2: 0 → 1 → 4."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>The loop stops at n − 2. Looping to n − 1 would count an extra jump when <code>end</code> lands exactly on the last index.</li>
+    <li>One element: the loop does not run, answer 0.</li>
+    <li>Follow-up: "Return the path." Remember, for each level, which index produced <code>far</code>.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="gas-station" data-level="medium" data-pattern="Greedy: reset start when the tank goes negative"
+     data-sig="int canCompleteCircuit(vector&lt;int&gt;&amp; gas, vector&lt;int&gt;&amp; cost)">
+<h3>Gas Station <small class="dim">(LeetCode 134)</small></h3>
+<p>There are n gas stations on a circle. Station i gives <code>gas[i]</code> fuel, and driving from station i to station i + 1 (wrapping around) costs <code>cost[i]</code> fuel. You start with an empty tank at some station. Return the index of the station from which you can drive around the whole circle once, or −1 if no start works. If an answer exists, it is unique.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,2,3,4,5],[3,4,5,1,2]],"out":3,"why":"Start at 3 with 4 gas: tank 4−1+5 = 8 at station 4, then 8−2+1 = 7, 7−3+2 = 6, 6−4+3 = 5, 5−5 = 0 back at 3."},
+ {"in":[[2,3,4],[3,4,3]],"out":-1},
+ {"in":[[5],[4]],"out":0},
+ {"in":[[1],[2]],"out":-1},
+ {"in":[[3,1,1],[1,2,2]],"out":0},
+ {"in":[[5,1,2,3,4],[4,4,1,5,1]],"out":4},
+ {"in":[[0,0,7],[1,1,1]],"out":2},
+ {"in":[[4,4,4],[4,4,4]],"out":0}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function canCompleteCircuit(gas, cost) {
+  let total = 0, tank = 0, start = 0;
+  for (let i = 0; i < gas.length; i++) {
+    const diff = gas[i] - cost[i];
+    total += diff;
+    tank += diff;
+    if (tank < 0) {        // no start in [start, i] can get past i
+      start = i + 1;
+      tank = 0;
+    }
+  }
+  return total < 0 ? -1 : start;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int canCompleteCircuit(vector<int>& gas, vector<int>& cost) {
+        int total = 0, tank = 0, start = 0;
+        for (int i = 0; i < (int)gas.size(); i++) {
+            int diff = gas[i] - cost[i];
+            total += diff;
+            tank += diff;
+            if (tank < 0) { start = i + 1; tank = 0; }
+        }
+        return total < 0 ? -1 : start;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>If total gas &lt; total cost, no start works. Otherwise, one start does. How to find it without trying all n?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Drive from a candidate start. If the tank goes negative at station i, every station between the start and i is also a bad start. Jump the candidate to i + 1.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Two facts. (1) If the sum of all <code>gas[i] − cost[i]</code> is negative, the trip is impossible. If it is ≥ 0, some start works. (2) If you start at s and run dry right after station i, then starting at any k between s and i is also hopeless: you reach k from s with a tank ≥ 0, so starting fresh at k gives you less or equal fuel on the same road, and you still run dry by i. So the next candidate is i + 1. The last candidate standing is the answer.</p>
+  <h4>Brute force first</h4><p>Simulate a full lap from every start: O(n²). Correct (it generated the tests), too slow for n = 10⁵.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Walk i from 0 to n − 1 accumulating <code>diff = gas[i] − cost[i]</code> into <code>total</code> and <code>tank</code>.</li>
+    <li>If <code>tank &lt; 0</code>: <code>start = i + 1</code>, <code>tank = 0</code>.</li>
+    <li>Return <code>total &lt; 0 ? −1 : start</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: gas = [1,2,3,4,5], cost = [3,4,5,1,2]" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function canCompleteCircuit(gas, cost) {","  let total = 0, tank = 0, start = 0;","  for (let i = 0; i < gas.length; i++) {","    const diff = gas[i] - cost[i];","    total += diff; tank += diff;","    if (tank < 0) { start = i + 1; tank = 0; }  // cannot start at or before i","  }","  return total < 0 ? -1 : start;","}"],
+  "steps": [
+    {"line":2,"arrays":{"gas":[1,2,3,4,5],"cost":[3,4,5,1,2],"diff":[-2,-2,-2,3,3]},"vars":{"total":0,"tank":0,"start":0},"note":"diff[i] = gas[i] − cost[i] is the net fuel change when leaving station i."},
+    {"line":6,"ptr":{"diff":{"i":0,"start":1}},"bad":{"diff":[0]},"vars":{"total":-2,"tank":0,"start":1},"note":"tank = -2 &lt; 0 at station 0. Starting anywhere from the old start up to 0 fails here too (each of them arrives with less or equal fuel). Restart at 1."},
+    {"line":6,"ptr":{"diff":{"i":1,"start":2}},"bad":{"diff":[0,1]},"vars":{"total":-4,"tank":0,"start":2},"note":"tank = -2 &lt; 0 at station 1. Starting anywhere from the old start up to 1 fails here too (each of them arrives with less or equal fuel). Restart at 2."},
+    {"line":6,"ptr":{"diff":{"i":2,"start":3}},"bad":{"diff":[0,1,2]},"vars":{"total":-6,"tank":0,"start":3},"note":"tank = -2 &lt; 0 at station 2. Starting anywhere from the old start up to 2 fails here too (each of them arrives with less or equal fuel). Restart at 3."},
+    {"line":5,"ptr":{"diff":{"i":3,"start":3}},"ok":{"diff":[3]},"vars":{"total":-3,"tank":3,"start":3},"note":"diff = 3. tank = 3 ≥ 0, keep going from start 3."},
+    {"line":5,"ptr":{"diff":{"i":4,"start":3}},"ok":{"diff":[3,4]},"vars":{"total":0,"tank":6,"start":3},"note":"diff = 3. tank = 6 ≥ 0, keep going from start 3."},
+    {"line":8,"vars":{"answer":3},"note":"total = 0 ≥ 0 means enough gas exists overall, and the only candidate left is start = 3. Return 3."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), one pass. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>One station: answer 0 if <code>gas[0] ≥ cost[0]</code>, else −1.</li>
+    <li>Why no second lap is needed: the part after <code>start</code> has tank ≥ 0, and since total ≥ 0, the part before <code>start</code> is covered by that surplus.</li>
+    <li>Follow-up: "Return every valid start if answers are not unique." Use prefix sums: start s is valid exactly when the prefix sum at s − 1 is the minimum prefix sum.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="partition-labels" data-level="medium" data-pattern="Greedy: extend to the last occurrence"
+     data-sig="vector&lt;int&gt; partitionLabels(string s)">
+<h3>Partition Labels <small class="dim">(LeetCode 763)</small></h3>
+<p>Split a lowercase string into as many consecutive parts as possible so that each letter appears in at most one part. Return the sizes of the parts in order. 1 ≤ s.length ≤ 500.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":["ababcbacadefegdehijhklij"],"out":[9,7,8],"why":"Parts \"ababcbaca\", \"defegde\", \"hijhklij\". Each letter lives in only one part."},
+ {"in":["eccbbbbdec"],"out":[10]},
+ {"in":["a"],"out":[1]},
+ {"in":["abc"],"out":[1,1,1]},
+ {"in":["aaaa"],"out":[4]},
+ {"in":["abac"],"out":[3,1]},
+ {"in":["caedbdedda"],"out":[1,9]},
+ {"in":["qiejxqfnqceocmy"],"out":[13,1,1]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function partitionLabels(s) {
+  const last = {};
+  for (let i = 0; i < s.length; i++) last[s[i]] = i;   // last index of each letter
+  const out = [];
+  let start = 0, end = 0;
+  for (let i = 0; i < s.length; i++) {
+    end = Math.max(end, last[s[i]]);                    // this part must reach here
+    if (i === end) {                                    // nothing inside goes further
+      out.push(end - start + 1);
+      start = i + 1;
+    }
+  }
+  return out;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> partitionLabels(string s) {
+        int last[26];
+        for (int i = 0; i < (int)s.size(); i++) last[s[i] - 'a'] = i;
+        vector<int> out;
+        int start = 0, end = 0;
+        for (int i = 0; i < (int)s.size(); i++) {
+            end = max(end, last[s[i] - 'a']);
+            if (i == end) {
+                out.push_back(end - start + 1);
+                start = i + 1;
+            }
+        }
+        return out;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>If the first part contains the letter 'a', it must reach the last 'a' in the string.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Record each letter's last index. Walk the string extending the current part's end to the last index of each letter you see; cut when i reaches that end.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>This is Merge Intervals in disguise: each letter is an interval from its first to its last index, and the parts are the merged blocks. The one-pass version tracks the end of the current block. Cutting as soon as possible gives the most parts, because any valid cut must be at a point where every letter seen so far is finished, and we take the first such point every time.</p>
+  <h4>Brute force first</h4><p>For each possible cut position, check that no letter appears on both sides: O(n²) (or O(26n) with counts). Or build the letter intervals and merge them: O(26 log 26 + n). Both are fine; the one-pass is the cleanest.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>Store <code>last[c]</code> for each letter.</li>
+    <li>Walk i: <code>end = max(end, last[s[i]])</code>. If <code>i == end</code>, record <code>end − start + 1</code> and set <code>start = i + 1</code>.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: s = &quot;abacbdeed&quot;" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function partitionLabels(s) {","  const last = {};","  for (let i = 0; i < s.length; i++) last[s[i]] = i;","  const out = []; let start = 0, end = 0;","  for (let i = 0; i < s.length; i++) {","    end = Math.max(end, last[s[i]]);  // this part must reach here","    if (i === end) { out.push(end - start + 1); start = i + 1; }","  }","  return out;","}"],
+  "steps": [
+    {"line":3,"arrays":{"s":"abacbdeed"},"vars":{"last":"a→2, b→4, c→3, d→8, e→7"},"note":"Small example \"abacbdeed\". First record the last index of every letter."},
+    {"line":6,"ptr":{"s":{"i":0,"end":2}},"hi":{"s":[0,1,2]},"dim":{"s":[]},"vars":{"start":0,"end":2},"note":"'a' appears last at 2. The current part must stretch to at least 2."},
+    {"line":6,"ptr":{"s":{"i":1,"end":4}},"hi":{"s":[0,1,2,3,4]},"dim":{"s":[]},"vars":{"start":0,"end":4},"note":"'b' appears last at 4. The current part must stretch to at least 4."},
+    {"line":6,"ptr":{"s":{"i":2,"end":4}},"hi":{"s":[0,1,2,3,4]},"dim":{"s":[]},"vars":{"start":0,"end":4},"note":"'a' appears last at 2. The current part must stretch to at least 4."},
+    {"line":6,"ptr":{"s":{"i":3,"end":4}},"hi":{"s":[0,1,2,3,4]},"dim":{"s":[]},"vars":{"start":0,"end":4},"note":"'c' appears last at 3. The current part must stretch to at least 4."},
+    {"line":6,"ptr":{"s":{"i":4,"end":4}},"hi":{"s":[0,1,2,3,4]},"dim":{"s":[]},"vars":{"start":0,"end":4},"note":"'b' appears last at 4. The current part must stretch to at least 4."},
+    {"line":7,"ptr":{"s":{"i":4}},"ok":{"s":[0,1,2,3,4]},"vars":{"out":"[5]"},"note":"i = end = 4: every letter seen in this part has its last copy inside it. Cut here. Part size 5."},
+    {"line":6,"ptr":{"s":{"i":5,"end":8}},"hi":{"s":[5,6,7,8]},"dim":{"s":[0,1,2,3,4]},"vars":{"start":5,"end":8},"note":"'d' appears last at 8. The current part must stretch to at least 8."},
+    {"line":6,"ptr":{"s":{"i":6,"end":8}},"hi":{"s":[5,6,7,8]},"dim":{"s":[0,1,2,3,4]},"vars":{"start":5,"end":8},"note":"'e' appears last at 7. The current part must stretch to at least 8."},
+    {"line":6,"ptr":{"s":{"i":7,"end":8}},"hi":{"s":[5,6,7,8]},"dim":{"s":[0,1,2,3,4]},"vars":{"start":5,"end":8},"note":"'e' appears last at 7. The current part must stretch to at least 8."},
+    {"line":6,"ptr":{"s":{"i":8,"end":8}},"hi":{"s":[5,6,7,8]},"dim":{"s":[0,1,2,3,4]},"vars":{"start":5,"end":8},"note":"'d' appears last at 8. The current part must stretch to at least 8."},
+    {"line":7,"ptr":{"s":{"i":8}},"ok":{"s":[5,6,7,8]},"vars":{"out":"[5,4]"},"note":"i = end = 8: every letter seen in this part has its last copy inside it. Cut here. Part size 4."},
+    {"line":9,"note":"Return [5,4]. Cutting as early as possible gives the most parts."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n), two passes. Space O(1): 26 entries.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>All distinct letters: every letter is its own part.</li>
+    <li>First and last letters equal (<code>"abca"</code>-like): one part for everything.</li>
+    <li>Follow-up: "Return the parts as strings." Slice <code>s</code> between <code>start</code> and <code>end</code> instead of storing sizes.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="hand-of-straights" data-level="medium" data-pattern="Greedy: smallest card starts a group"
+     data-sig="bool isNStraightHand(vector&lt;int&gt;&amp; hand, int groupSize)">
+<h3>Hand of Straights <small class="dim">(LeetCode 846)</small></h3>
+<p>Given card values <code>hand</code> and an integer <code>groupSize</code>, decide whether the cards can be split into groups of exactly <code>groupSize</code> cards, where each group is a run of consecutive values (like 3, 4, 5). Every card must be used. Return <code>true</code> or <code>false</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in":[[1,2,3,6,2,3,4,7,8],3],"out":true,"why":"Groups [1,2,3], [2,3,4], [6,7,8]."},
+ {"in":[[1,2,3,4,5],4],"out":false},
+ {"in":[[1],1],"out":true},
+ {"in":[[1,1,2,2,3,3],3],"out":true},
+ {"in":[[1,2,4,5,6,7],2],"out":true},
+ {"in":[[8,10,12],3],"out":false},
+ {"in":[[5,1],2],"out":false},
+ {"in":[[3,2,1,2,3,4,3,4,5,9,10,11],3],"out":true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function isNStraightHand(hand, groupSize) {
+  if (hand.length % groupSize !== 0) return false;
+  const cnt = new Map();
+  for (const x of hand) cnt.set(x, (cnt.get(x) || 0) + 1);
+  const keys = [...cnt.keys()].sort((a, b) => a - b);
+  for (const x of keys) {
+    const c = cnt.get(x);               // copies of x left: each must START a group
+    if (c === 0) continue;
+    for (let v = x; v < x + groupSize; v++) {
+      if ((cnt.get(v) || 0) < c) return false;
+      cnt.set(v, cnt.get(v) - c);
+    }
+  }
+  return true;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool isNStraightHand(vector<int>& hand, int groupSize) {
+        if (hand.size() % groupSize != 0) return false;
+        map<int, int> cnt;                       // sorted by value
+        for (int x : hand) cnt[x]++;
+        for (auto it = cnt.begin(); it != cnt.end(); ++it) {
+            int x = it->first, c = it->second;
+            if (c == 0) continue;
+            for (int v = x; v < x + groupSize; v++) {
+                auto f = cnt.find(v);
+                if (f == cnt.end() || f->second < c) return false;
+                f->second -= c;
+            }
+        }
+        return true;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Look at the smallest card. Which group can it belong to?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Nothing smaller exists, so it must be the first card of a run x, x+1, ..., x+groupSize−1. Use counts and handle all copies of x at once.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The smallest remaining card has no smaller card to follow, so it is forced to start a group. There is no choice at all, which is why greedy is correct. With counts, if the smallest value x has c copies, then c groups start at x, and each of x+1, ..., x+groupSize−1 must have at least c copies.</p>
+  <h4>Brute force first</h4><p>Repeatedly sort, take the smallest card, and remove one copy of each value in its run by searching the array: O(n²). Correct; the counted version avoids the repeated searching.</p>
+  <h4>Algorithm</h4><ol class="steps">
+    <li>If n is not divisible by groupSize, return false.</li>
+    <li>Count values; walk distinct values in increasing order.</li>
+    <li>For value x with c &gt; 0 copies: for each of the next groupSize values, require count ≥ c and subtract c.</li>
+  </ol>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: hand = [1,2,3,6,2,3,4,7,8], groupSize = 3" data-speed="1600">
+<script type="application/json">{
+  "lang": "js",
+  "code": ["function isNStraightHand(hand, groupSize) {","  if (hand.length % groupSize) return false;","  const cnt = new Map();","  for (const x of hand) cnt.set(x, (cnt.get(x) || 0) + 1);","  const keys = [...cnt.keys()].sort((a, b) => a - b);","  for (const x of keys) {","    const c = cnt.get(x);                 // x must START c groups","    if (c === 0) continue;","    for (let v = x; v < x + groupSize; v++) {","      if ((cnt.get(v) || 0) < c) return false;","      cnt.set(v, cnt.get(v) - c);","    }","  }","  return true;","}"],
+  "steps": [
+    {"line":5,"arrays":{"keys":[1,2,3,4,6,7,8],"count":[1,2,2,1,1,1,1]},"vars":{"groupSize":3},"note":"9 cards, groups of 3: length check passes. Count each value and walk the values in increasing order."},
+    {"line":[7,9,11],"arrays":{"count":[0,1,1,1,1,1,1]},"ptr":{"keys":{"x":0}},"hi":{"keys":[0,1,2],"count":[0,1,2]},"note":"The smallest remaining card 1 can only be the <b>start</b> of a group (nothing smaller is left). Its 1 copy starts 1 group 1..3: subtract 1 from each."},
+    {"line":[7,9,11],"arrays":{"count":[0,0,0,0,1,1,1]},"ptr":{"keys":{"x":1}},"hi":{"keys":[1,2,3],"count":[1,2,3]},"note":"The smallest remaining card 2 can only be the <b>start</b> of a group (nothing smaller is left). Its 1 copy starts 1 group 2..4: subtract 1 from each."},
+    {"line":8,"ptr":{"keys":{"x":2}},"dim":{"count":[2]},"note":"3 has count 0: all copies were already used by earlier groups. Skip."},
+    {"line":8,"ptr":{"keys":{"x":3}},"dim":{"count":[3]},"note":"4 has count 0: all copies were already used by earlier groups. Skip."},
+    {"line":[7,9,11],"arrays":{"count":[0,0,0,0,0,0,0]},"ptr":{"keys":{"x":4}},"hi":{"keys":[4,5,6],"count":[4,5,6]},"note":"The smallest remaining card 6 can only be the <b>start</b> of a group (nothing smaller is left). Its 1 copy starts 1 group 6..8: subtract 1 from each."},
+    {"line":8,"ptr":{"keys":{"x":5}},"dim":{"count":[5]},"note":"7 has count 0: all copies were already used by earlier groups. Skip."},
+    {"line":8,"ptr":{"keys":{"x":6}},"dim":{"count":[6]},"note":"8 has count 0: all copies were already used by earlier groups. Skip."},
+    {"line":14,"ok":{"count":[0,1,2,3,4,5,6]},"note":"Every count reached 0 without a shortage. Groups: [1,2,3], [2,3,4], [6,7,8]. Return true."}
+  ]
+}</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n log n) for sorting distinct values (or the ordered map), plus O(n × groupSize) worst case for the subtraction loops (often written as O(n log n)). Space O(n).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>groupSize = 1: always true.</li>
+    <li>A gap in values (<code>[8,10,12]</code>, 3): the run from 8 needs 9, fail.</li>
+    <li>Follow-up: a min-heap version pops the smallest value as the group start; it is the same idea with a heap instead of sorted keys. LeetCode 1296 (Divide Array in Sets of K Consecutive Numbers) is the identical problem.</li>
+  </ul>
+</details>
+</div>
+
+<details class="qa" data-level="basic">
+  <summary>What makes a problem "greedy" rather than "dynamic programming"?</summary>
+  <p>Greedy commits to one choice per step and never revisits it; DP considers all choices and keeps the best result of each subproblem. Underneath, greedy is correct only when the problem has the "greedy choice property": some optimal answer begins with the locally best choice, so committing loses nothing. You show this with an exchange argument. When a tiny counterexample exists (coins <code>[1,3,4]</code> for 6), DP is needed.</p>
+  <details class="cross">
+    <summary>Jump Game can be solved with DP too. Why is greedy allowed there?</summary>
+    <p>Because the reachable indexes are always a prefix <code>0..reach</code>. Knowing the single number <code>reach</code> captures everything the DP table would tell you, so one pass suffices.</p>
+  </details>
+  <details class="cross">
+    <summary>How do you convince yourself quickly in an interview?</summary>
+    <p>Write a brute force for tiny inputs (all subsets or all orders) mentally or on paper, try 3 or 4 adversarial cases, and say the exchange argument in one sentence. If you cannot find the sentence, say so and offer DP.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Cookies: sort both; smallest cookie to least greedy child.</li>
+  <li>Lemonade: give 10 + 5 before 5 + 5 + 5 (5s are the flexible bill).</li>
+  <li>Jump Game: keep <code>reach</code>; fail when <code>i &gt; reach</code>. Jump Game II: BFS levels with <code>end</code> and <code>far</code>, loop to n − 2.</li>
+  <li>Gas Station: total &lt; 0 → −1; tank &lt; 0 → start = i + 1.</li>
+  <li>Partition Labels: extend to last occurrence, cut when <code>i == end</code>.</li>
+  <li>Hand of Straights: smallest card must start a group; use counts.</li>
+</ul></div>
+
+<h2>Pattern recognition drill</h2>
+<p>Read each short problem and pick the pattern before looking at the answer. The goal is to make the choice in under 30 seconds.</p>
+
+<div class="quiz">
+  <p>Return the 3 numbers in an array of 10⁶ integers that are closest to a given value x.</p>
+  <ul><li>Sort by start and merge</li><li data-correct>Max-heap of size 3 keyed by |value − x|</li><li>Two heaps</li><li>Sweep line</li></ul>
+  <p class="why">"k closest" = k smallest distances, so a max-heap of size k evicts the farthest. O(n log k). (If the array were sorted, binary search + two pointers would be even better.)</p>
+</div>
+
+<div class="quiz">
+  <p>Numbers arrive one per second. After each one, report the middle value of everything so far.</p>
+  <ul><li>Min-heap of size k</li><li>Sort after every insert</li><li data-correct>Two heaps: max-heap for the low half, min-heap for the high half</li><li>Greedy with a running maximum</li></ul>
+  <p class="why">Running median is the textbook two-heap problem: O(log n) per insert, O(1) per query.</p>
+</div>
+
+<div class="quiz">
+  <p>Given train arrival and departure times, find the minimum number of platforms so that no train waits.</p>
+  <ul><li>Merge intervals</li><li data-correct>Sweep line (sorted arrivals and departures) or a min-heap of departure times</li><li>Top K heap</li><li>Jump Game greedy</li></ul>
+  <p class="why">It is Meeting Rooms II with trains: the answer is the maximum number of trains present at once.</p>
+</div>
+
+<div class="quiz">
+  <p>You have a list of TV shows with start and end times. Watch as many complete shows as possible (one at a time).</p>
+  <ul><li>Sort by start, keep the first</li><li data-correct>Sort by end, keep each show that starts after the last kept one ends</li><li>Max-heap by duration</li><li>Dynamic programming is required</li></ul>
+  <p class="why">Activity selection, the same as Non-overlapping Intervals. Earliest end first is optimal by the exchange argument.</p>
+</div>
+
+<div class="quiz">
+  <p>Same TV shows, but each show has a different rating. Maximise the total rating of shows watched.</p>
+  <ul><li>Sort by end, greedy</li><li>Max-heap by rating, greedy</li><li data-correct>Dynamic programming over shows sorted by end, with binary search for the previous compatible show</li><li>Sweep line</li></ul>
+  <p class="why">Weights break the greedy: one great long show can beat several short ones. This is weighted interval scheduling: DP in O(n log n).</p>
+</div>
+
+<div class="quiz">
+  <p>Combine k sorted log files into one sorted stream, using little memory.</p>
+  <ul><li>Concatenate and sort</li><li data-correct>K-way merge with a min-heap of the k current heads</li><li>Two heaps</li><li>Merge intervals</li></ul>
+  <p class="why">The next output is the smallest of k heads. The heap holds only k items: O(N log k) time, O(k) memory.</p>
+</div>
+
+<div class="quiz">
+  <p>An array of non-negative integers; each value is the maximum jump from that index. Can you reach the end?</p>
+  <ul><li>BFS with a queue is required</li><li data-correct>Greedy: track the farthest reachable index</li><li>Min-heap of positions</li><li>Two pointers from both ends</li></ul>
+  <p class="why">Reachable indexes form a prefix, so one number (<code>reach</code>) is enough. O(n).</p>
+</div>
+
+<div class="quiz">
+  <p>Given a list of booked time ranges, add a new booking and return the list with overlaps combined. The list is already sorted and disjoint.</p>
+  <ul><li>Append and sort again</li><li data-correct>Insert Interval: copy left, absorb overlaps, copy right in one pass</li><li>Min-heap of end times</li><li>Two heaps</li></ul>
+  <p class="why">The input is sorted, so O(n) is possible. Re-sorting works but wastes the given order.</p>
+</div>
+
+<div class="quiz">
+  <p>Pay an amount with the fewest coins from the set [1, 7, 10]. Amount 14.</p>
+  <ul><li>Greedy: largest coin first</li><li data-correct>Dynamic programming</li><li>Heap of coins</li><li>Sort by end</li></ul>
+  <p class="why">Greedy takes 10 + 1 + 1 + 1 + 1 (5 coins); the best is 7 + 7 (2 coins). Arbitrary coin sets need DP.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>k closest / k largest / top k: heap of size k (opposite type).</li>
+  <li>Median of a stream: two heaps. Merge k sorted: heap of heads.</li>
+  <li>Platforms / rooms: sweep line or min-heap of ends.</li>
+  <li>Max count of non-overlapping: sort by end. With weights: DP.</li>
+  <li>Coin systems and 0/1 choices: suspect greedy, check for counterexamples.</li>
+</ul></div>
+
+<h2>Common mistakes and edge cases</h2>
+
+<div class="trap"><p><b>Wrong heap type.</b> For the k <i>largest</i> you need a <i>min</i>-heap of size k, not a max-heap. The heap must expose the element you want to throw away.</p></div>
+<div class="trap"><p><b>C++ comparator direction.</b> <code>priority_queue</code> puts on top the element that is "largest" by the comparator. <code>greater&lt;int&gt;</code> therefore gives a min-heap. A lambda <code>return a.first &gt; b.first;</code> gives the <i>smallest</i> first on top.</p></div>
+<div class="trap"><p><b>JavaScript default sort.</b> <code>[10, 9, 1].sort()</code> is <code>[1, 10, 9]</code> (string order). Always pass a comparator for numbers and for interval arrays.</p></div>
+<div class="trap"><p><b>Overflow in comparators.</b> <code>a[1] - b[1]</code> overflows in C++ when values are near ±2³¹ (balloons). Use <code>a[1] &lt; b[1]</code>. In JavaScript subtraction is safe for these sizes because numbers are doubles.</p></div>
+<div class="trap"><p><b>Merging without max.</b> <code>last[1] = e</code> breaks on contained intervals like <code>[1,10]</code>, <code>[2,3]</code>. Write <code>last[1] = Math.max(last[1], e)</code>.</p></div>
+<div class="trap"><p><b>Touching ends.</b> Decide from the problem whether <code>[1,2]</code> and <code>[2,3]</code> overlap: they merge in Merge Intervals, do not clash in meeting problems, and share an arrow in the balloon problem. The comparison (<code>&lt;</code> vs <code>&lt;=</code>) is the only difference.</p></div>
+<div class="trap"><p><b>Peek or pop on an empty heap.</b> In C++ <code>top()</code> on an empty <code>priority_queue</code> is undefined behaviour; in the JavaScript class it returns <code>undefined</code> and silently breaks later math. Check the size first (Last Stone Weight can end with 0 stones).</p></div>
+<div class="trap"><p><b>Integer division in medians.</b> <code>(a + b) / 2</code> on ints in C++ drops the .5. Cast to <code>double</code>.</p></div>
+<div class="trap"><p><b>Trusting greedy without a reason.</b> If you cannot state the exchange argument, test small cases. Coins <code>[1,3,4]</code> and weighted intervals are the two classic traps.</p></div>
+<div class="trap"><p><b>Off-by-one in Jump Game II.</b> Loop while <code>i &lt; n − 1</code>. Including the last index counts one jump too many when a level ends exactly there.</p></div>
+
+<details class="qa" data-level="mid">
+  <summary>You wrote Merge Intervals and it fails on [[1,4],[2,3]]. How do you debug it?</summary>
+  <p>Shrink the input to the smallest failing case and trace by hand: after sorting, <code>[1,4]</code> is the block, <code>[2,3]</code> overlaps, and the end becomes 3 instead of 4. The bug is assigning the new end instead of taking the max. Underneath, the general habit is: for every interval problem, test a contained interval, touching ends, a single interval, and an unsorted input.</p>
+  <details class="cross">
+    <summary>What other test would you add after fixing it?</summary>
+    <p>An input where the containing interval comes second before sorting, like <code>[[2,3],[1,4]]</code>, to make sure the sort is by start and numeric, not by string.</p>
+  </details>
+</details>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Heap type is the opposite of the word ("largest" → min-heap).</li>
+  <li><code>greater&lt;int&gt;</code> = min-heap. Comparator true means lower priority.</li>
+  <li>Always numeric comparators in JS; no subtraction comparators in C++ near int limits.</li>
+  <li>Merge with <code>max</code>; decide <code>&lt;</code> vs <code>&lt;=</code> from the touching rule.</li>
+  <li>Check heap size before top/peek/pop. Median as double.</li>
+</ul></div>
+
+<h2>One-page revision sheet</h2>
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Heap: array tree, children 2i+1 and 2i+2, push and pop O(log n), peek O(1), heapify O(n).</li>
+  <li>Top k: size-k heap of the opposite type, O(n log k). Quickselect O(n) average for a fixed array.</li>
+  <li>Two heaps for running median; k-way merge with a heap of heads.</li>
+  <li>Intervals: sort by start to merge/insert/check; by end to keep most / fewest arrows.</li>
+  <li>Max simultaneous intervals: sweep line or min-heap of end times.</li>
+  <li>Greedy: one local rule + exchange argument. Counterexample → DP.</li>
+</ul></div>
+
+<table>
+  <tr><th>Problem</th><th>Key idea in one line</th><th>Time</th><th>Space</th></tr>
+  <tr><td>Last Stone Weight (1046)</td><td>Max-heap; pop two, push the difference</td><td>O(n log n)</td><td>O(n)</td></tr>
+  <tr><td>Kth Largest in a Stream (703)</td><td>Min-heap of size k; root is the answer</td><td>O(log k) per add</td><td>O(k)</td></tr>
+  <tr><td>Kth Largest in an Array (215)</td><td>Min-heap of size k (or quickselect)</td><td>O(n log k)</td><td>O(k)</td></tr>
+  <tr><td>K Closest Points (973)</td><td>Max-heap of size k on x² + y²</td><td>O(n log k)</td><td>O(k)</td></tr>
+  <tr><td>Top K Frequent Words (692)</td><td>Count, heap with "worst on top" comparator, reverse</td><td>O(n + m log k)</td><td>O(m)</td></tr>
+  <tr><td>Task Scheduler (621)</td><td>max(T, (maxF − 1)(n + 1) + numMax)</td><td>O(T)</td><td>O(1)</td></tr>
+  <tr><td>Reorganize String (767)</td><td>Max-heap, hold last letter one turn; maxCount ≤ (n + 1) / 2</td><td>O(n log 26)</td><td>O(26)</td></tr>
+  <tr><td>Find Median from Data Stream (295)</td><td>lo max-heap + hi min-heap, balanced sizes</td><td>O(log n) add, O(1) median</td><td>O(n)</td></tr>
+  <tr><td>Meeting Rooms (252)</td><td>Sort by start; neighbour clash → false</td><td>O(n log n)</td><td>O(1)</td></tr>
+  <tr><td>Merge Intervals (56)</td><td>Sort by start; extend last with max</td><td>O(n log n)</td><td>O(n)</td></tr>
+  <tr><td>Insert Interval (57)</td><td>Left, absorb overlaps, right</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Non-overlapping Intervals (435)</td><td>Sort by end; keep if start ≥ last end; answer n − kept</td><td>O(n log n)</td><td>O(1)</td></tr>
+  <tr><td>Min Arrows (452)</td><td>Sort by end; new arrow when start &gt; pos</td><td>O(n log n)</td><td>O(1)</td></tr>
+  <tr><td>Meeting Rooms II (253)</td><td>Min-heap of end times (or sweep line)</td><td>O(n log n)</td><td>O(n)</td></tr>
+  <tr><td>Assign Cookies (455)</td><td>Sort both; smallest fitting cookie</td><td>O(n log n)</td><td>O(1)</td></tr>
+  <tr><td>Lemonade Change (860)</td><td>Give 10 + 5 before 5 + 5 + 5</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Jump Game (55)</td><td>Track farthest reach; fail if i &gt; reach</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Jump Game II (45)</td><td>BFS levels with end and far</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Gas Station (134)</td><td>total &lt; 0 → −1; reset start when tank &lt; 0</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Partition Labels (763)</td><td>Extend to last occurrence; cut at i == end</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Hand of Straights (846)</td><td>Smallest card starts a group; counts</td><td>O(n log n)</td><td>O(n)</td></tr>
+</table>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

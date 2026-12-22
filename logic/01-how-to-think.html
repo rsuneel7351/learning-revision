@@ -1,0 +1,1404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How to Think: Rebuilding Problem-Solving From Zero · Logic Building from Zero · CrackStack</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main class="doc">
+
+<header class="page-head">
+  <span class="kicker">Logic Building · Start here</span>
+  <h1>How to Think: Rebuilding Problem-Solving From Zero</h1>
+  <p class="lead">If you feel you have "no logic", or that years of asking AI for code have made your own thinking rusty, this page is for you. You will learn a simple 6-step method, how to run code in your head with a table, ten tiny warm-up problems, and a 30-day plan that rebuilds the skill one small rep at a time.</p>
+  <div class="meta"><span>⏱ 3 sessions (days 1 to 3 of the plan)</span><span>Level: absolute zero → confident beginner</span><span>Prereq: you can write a variable, an if and a loop in JS or C++ (even slowly)</span></div>
+</header>
+
+<p>What you will be able to do after this page:</p>
+<ul>
+  <li>Explain, honestly and without shame, why problem-solving feels hard right now, and why it will come back.</li>
+  <li>Follow fixed rules when you are stuck, instead of panicking or opening an AI chat.</li>
+  <li>Use the same 6 steps on every problem: understand, examples by hand, plain English, pseudocode, code, dry run.</li>
+  <li>Run a small program in your head with a <b>trace table</b> (a table of variable values, one row per step), and predict its output.</li>
+  <li>Use eight thinking tools (break it down, find the repeating step, work backwards, and more) when you have no idea where to start.</li>
+  <li>Solve ten warm-up problems end to end in JavaScript or C++.</li>
+  <li>Follow a 30-day plan of 45 to 60 minutes a day, and check every week that you are really improving.</li>
+</ul>
+
+<div class="flow" data-title="Map of this page">
+  <div class="step">Why it is hard<p>Logic is a trained skill. Here is what skipping practice did, and why it comes back.</p></div>
+  <div class="step">The rules<p>No AI, 20 minutes before any peeking, paper first, and a ladder for when you are stuck.</p></div>
+  <div class="step">6-step method<p>One fixed process, shown on one problem from start to finish.</p></div>
+  <div class="step">How a computer thinks<p>Boxes, repeats and forks. Trace tables for running code by hand.</p></div>
+  <div class="step">Thinking tools<p>Eight moves for when you have no idea where to start.</p></div>
+  <div class="step">Drills and warm-ups<p>Predict-the-output drills, then ten tiny problems in the full format.</p></div>
+  <div class="step">30-day plan<p>A day-by-day plan, weekly self-checks, signs of progress and a revision sheet.</p></div>
+</div>
+
+<h2>Why it feels hard now</h2>
+
+<div class="analogy"><p>Think of someone who used a car for every trip for five years, even to the shop next door. One day the car is gone and a 2 km walk leaves them out of breath. Their legs are not broken. They are just untrained. A few weeks of daily walking and the 2 km is easy again. Problem-solving works the same way.</p></div>
+
+<p>Let us start with the most important fact on this page: <b>logic is a skill, not a talent.</b> "Logic building" just means the ability to take a problem, break it into small steps, and describe those steps so exactly that a computer can follow them. Nobody is born with that. People who seem "naturally logical" have simply done many thousands of small reps, often without noticing: puzzles as a child, maths homework, years of debugging.</p>
+
+<p>A skill grows through one loop, repeated many times:</p>
+<ol class="steps">
+  <li><b>Try:</b> you attempt something a little beyond what you can do easily.</li>
+  <li><b>Struggle:</b> you get stuck, try ideas, and most of them fail. This feels bad. It is also the part that does the work: your brain is building the connections it will use next time.</li>
+  <li><b>Feedback:</b> you find out what was right and wrong (tests fail, a dry run shows the bug, a hint points somewhere new).</li>
+  <li><b>Fix:</b> you correct the attempt yourself, so the right way gets stored next to the memory of the wrong one.</li>
+</ol>
+
+<figure class="fig">
+  <svg viewBox="0 0 660 250" width="660" role="img" aria-label="The skill loop: try, struggle, feedback, fix. An AI shortcut jumps from the problem to the answer and skips the struggle.">
+    <defs><marker id="lb1arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="svg-head" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+    <rect class="svg-box" x="20" y="110" width="110" height="50" rx="10"/>
+    <text class="svg-txt" x="75" y="140" text-anchor="middle">Problem</text>
+    <rect class="svg-acc" x="160" y="110" width="100" height="50" rx="10"/>
+    <text class="svg-txt" x="210" y="140" text-anchor="middle">Try</text>
+    <rect class="svg-warn pulse" x="290" y="110" width="110" height="50" rx="10"/>
+    <text class="svg-txt" x="345" y="140" text-anchor="middle">Struggle</text>
+    <rect class="svg-acc" x="430" y="110" width="100" height="50" rx="10"/>
+    <text class="svg-txt" x="480" y="140" text-anchor="middle">Feedback</text>
+    <rect class="svg-ok" x="560" y="110" width="80" height="50" rx="10"/>
+    <text class="svg-txt" x="600" y="140" text-anchor="middle">Fix</text>
+    <path class="svg-line" d="M130 135 H158" marker-end="url(#lb1arrow)"/>
+    <path class="svg-line" d="M260 135 H288" marker-end="url(#lb1arrow)"/>
+    <path class="svg-line" d="M400 135 H428" marker-end="url(#lb1arrow)"/>
+    <path class="svg-line" d="M530 135 H558" marker-end="url(#lb1arrow)"/>
+    <path class="svg-flow" d="M600 160 C600 225 210 225 210 162" marker-end="url(#lb1arrow)"/>
+    <text class="svg-dim" x="405" y="240" text-anchor="middle">each full loop = one rep: the skill gets a little stronger</text>
+    <path class="svg-flow" d="M75 110 C75 30 600 30 600 108" marker-end="url(#lb1arrow)"/>
+    <text class="svg-txt" x="340" y="44" text-anchor="middle">AI shortcut: problem → finished answer</text>
+    <text class="svg-dim" x="340" y="64" text-anchor="middle">no try, no struggle, so no rep: the task is done, the skill is not built</text>
+  </svg>
+  <figcaption>The struggle box is where skill is built. A shortcut that skips it gets the task done but adds nothing to you.</figcaption>
+</figure>
+
+<h3>What leaning on AI did (and did not do)</h3>
+<p>Using AI at work is not a moral failure. It is a tool, and you used it to ship. But look at the loop above. When the AI writes the code, you skip "try" and "struggle", and the feedback goes to the AI's answer, not to your own attempt. You did the task, but you did not do the rep. After months of this, two things happen:</p>
+<ul>
+  <li><b>The "first move" muscle weakens.</b> Facing a blank editor, you feel a kind of fog. You know what the code should do, but not how to start. This is the most common symptom, and it is the first thing to come back.</li>
+  <li><b>Your tolerance for being stuck drops.</b> Being stuck for 2 minutes starts to feel unbearable, because you got used to answers in 10 seconds. This feels like "I can't think", but it is really "I am not used to waiting for my own thinking".</li>
+</ul>
+<p>What it did <b>not</b> do: it did not delete your knowledge. You still know what a loop is, how arrays work, what your programs need to do. You still read code every day. The pieces are all there. What is missing is the practice of putting them together yourself, under a little pressure.</p>
+
+<div class="key"><p>You have not lost the ability. You have lost the reps. Reps come back with daily practice, usually much faster than they were first built, because the underlying knowledge is still in your head.</p></div>
+
+<h3>The good news, and what to expect</h3>
+<p>Skills you once had return faster than they were first learned. Most people who follow a plan like the one on this page notice a clear change in 2 to 3 weeks: the fog at the start of a problem gets shorter, and simple loops start to "write themselves". It does not feel like a sudden jump. It feels like a problem that took 40 minutes last week now takes 15.</p>
+<p>Expect the first week to be uncomfortable. You will feel slow. You may feel embarrassed that a "simple" problem takes you 30 minutes. That feeling is not evidence that you lack logic. It is the feeling of the struggle box doing its job. Every engineer you admire has sat with that feeling thousands of times.</p>
+
+<div class="note"><p>A useful way to talk to yourself: replace "I am bad at this" with "I have not practised this yet". The second sentence is both kinder and more accurate, and it points at what to do next.</p></div>
+
+<div class="trap"><p>The trap: "I will watch some videos and read solutions first, and start solving when I feel ready." Reading feels like learning because everything makes sense while you read it. But recognising a solution is a much easier skill than producing one. You only build the producing skill by producing. Start solving on day 1, while it still feels too early.</p></div>
+
+<div class="quiz">
+  <p>You spent 25 minutes on a small problem, failed, then understood the solution in 3 minutes. What happened to your skill?</p>
+  <ul><li>Nothing: the 25 minutes were wasted, you should have read the solution first</li><li data-correct>The 25 minutes of struggle prepared your brain, so the solution "stuck" much better than if you had read it straight away</li><li>It proves you lack logic, because the solution was simple</li><li>It only helps if you eventually solve it without the solution</li></ul>
+  <p class="why">Struggling first and then getting feedback is one of the most reliable ways people learn. The struggle creates "hooks" (questions you now care about), and the solution hangs on those hooks. Re-typing it from memory the next day finishes the job.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Logic is a trained skill: break a problem into steps exact enough for a computer.</li>
+  <li>Skill grows through a loop: try, struggle, feedback, fix. The struggle is the workout.</li>
+  <li>AI answers skip the try and struggle, so the task gets done but the rep does not happen.</li>
+  <li>Your knowledge is still there; the reps are missing. Lost skills come back faster than they were first built.</li>
+  <li>Expect a slow, uncomfortable first week, and visible change in 2 to 3 weeks of daily practice.</li>
+  <li>Reading solutions trains recognising; only solving trains producing.</li>
+</ul></div>
+
+<h2>The rules for this track</h2>
+
+<p>These rules exist to protect the struggle box. Each one removes a way to skip the rep. They will feel strict. That is the point: a gym is useful only if you lift the weight yourself.</p>
+
+<div class="cards">
+  <div class="card"><h4>1. No AI</h4><p>No chat assistant, no code completion that writes whole lines, during practice. Turn off editor AI suggestions for this track. You can use AI at work; this hour is your gym.</p></div>
+  <div class="card"><h4>2. 20 minutes before peeking</h4><p>Do not open a hint or solution for the first 20 minutes, even if you feel blank. Use the "when stuck" ladder below instead.</p></div>
+  <div class="card"><h4>3. Pen and paper first</h4><p>Work examples and write the steps on paper before you touch the keyboard. Paper slows you down in a good way: you cannot "try random code" on paper.</p></div>
+  <div class="card"><h4>4. Say it out loud</h4><p>Explain what you are doing, quietly, as if to a friend. If you cannot say a step in words, you do not understand it yet. That is useful to know.</p></div>
+  <div class="card"><h4>5. Struggle is the workout</h4><p>Feeling stuck is not a sign to stop. It is the sign that the session is working. Stuck for 20 minutes, then a hint, is a great session.</p></div>
+  <div class="card"><h4>6. Small and daily beats big and rare</h4><p>45 minutes every day beats 5 hours on Sunday. The brain consolidates (stores) skills between sessions, mostly during sleep.</p></div>
+</div>
+
+<h3>The "when stuck" ladder</h3>
+<p>Being stuck is normal. What matters is what you do next. Climb this ladder one rung at a time. Spend a few minutes on each rung before going to the next. Most of the time you will get unstuck on rungs 1 to 4, without any help.</p>
+
+<div class="flow" data-dir="v" data-title="When stuck: climb one rung at a time">
+  <div class="step">1. Re-read the problem<p>Read it again slowly, word by word. Underline the input, the output, and every condition. Half of all "stuck" moments are a misread sentence.</p></div>
+  <div class="step">2. Do 3 examples by hand<p>Make up three small inputs and work out the answers on paper, without thinking about code. Your hand knows how to do it before your head knows the algorithm.</p></div>
+  <div class="step">3. Solve the tiny case<p>Make the input as small as possible: one item, zero items, the number 1. Solve that. Then two items. Then three. Watch what changes as it grows.</p></div>
+  <div class="step">4. Brute force in words<p>Write the slowest, dumbest method that would work, in plain English: "try every number from 1 to n and check each one". A slow correct idea is a real start.</p></div>
+  <div class="step">5. Read hint 1<p>Only after about 20 minutes. Read it, close it, and go back to paper for another 5 to 10 minutes.</p></div>
+  <div class="step">6. Read hint 2<p>Same again: read, close, think, try.</p></div>
+  <div class="step">7. Read the solution, then rebuild it<p>Read it until you understand every line. Close it. Write it yourself from memory. Tomorrow, re-type it from a blank page again. That re-type is the rep that counts.</p></div>
+</div>
+
+<div class="tip"><p>Keep a timer on the desk. Knowing that hint 1 is allowed at minute 20 makes being stuck at minute 8 much easier to bear: you are not stuck forever, you are stuck for 12 more minutes.</p></div>
+
+<div class="key"><p>Reading the solution is not failure. Reading the solution and moving on is. Always close it and rebuild from memory, and again the next day.</p></div>
+
+<div class="say"><p>A sentence to say out loud when you feel the urge to open AI or the solution: "I am stuck, which means I am training. What is the next rung on the ladder?" It sounds silly. It works, because it turns a feeling into a next action.</p></div>
+
+<div class="trap"><p>"I'll just peek at the first line of the solution." One line is often the whole insight, and once you have seen it you cannot un-see it. Use the hints, which are written to give a nudge without the answer.</p></div>
+
+<div class="quiz">
+  <p>You have been stuck on a problem for 6 minutes and your mind is blank. Following the ladder, what should you do next?</p>
+  <ul><li>Open hint 1</li><li>Ask an AI to explain the approach, but not write code</li><li data-correct>Re-read the problem, then work three small examples by hand on paper</li><li>Skip it and come back next week</li></ul>
+  <p class="why">Hints are for minute 20 onward. At minute 6 you are on the first rungs: re-read, then examples by hand. Most blank moments end there.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>No AI during practice. No hints or solutions for the first 20 minutes.</li>
+  <li>Pen and paper first. Say each step out loud.</li>
+  <li>Stuck ladder: re-read, 3 examples by hand, tiny case, brute force in words, hint 1, hint 2, solution.</li>
+  <li>After reading a solution: close it, rebuild from memory now, and again tomorrow.</li>
+  <li>45 to 60 minutes every day beats one long session a week.</li>
+</ul></div>
+
+<h2>The 6-step method</h2>
+
+<div class="analogy"><p>A recipe does not say "make a cake". It says "heat the oven to 180 degrees, mix 200 g of flour with 2 eggs, bake for 30 minutes". Programming is writing recipes for a very literal cook who does exactly what you say, nothing more. The 6 steps below move you from "make a cake" to an exact recipe, one small move at a time.</p></div>
+
+<p>Most beginners (and most rusty engineers) jump straight from reading the problem to typing code. That is like writing a recipe for a dish you have never cooked. The 6-step method puts four thinking steps before any code. Use it on every problem in this track, even the ones that feel too easy. The easy ones are where you build the habit.</p>
+
+<div class="flow" data-dir="v" data-title="The 6-step method: use it on every problem">
+  <div class="step">1. Understand<p>Say the problem in your own words. What goes in (input)? What comes out (output)? Any rules, limits or special cases? If you cannot explain it to a friend in two sentences, you are not ready to solve it.</p></div>
+  <div class="step">2. Examples by hand<p>Make 2 or 3 small examples and solve them on paper, with no code in mind. Include one weird case: empty, one item, negative, all the same.</p></div>
+  <div class="step">3. Steps in plain English<p>Watch what your hand did in step 2 and write it as numbered sentences. "Look at each number. If it is bigger than the one I am holding, hold it instead."</p></div>
+  <div class="step">4. Pseudocode<p>Turn the sentences into code-shaped English: variables, "for each", "if", "return". No syntax worries: no semicolons, no types.</p></div>
+  <div class="step">5. Code<p>Now translate the pseudocode line by line into JavaScript or C++. Because the thinking is done, this is mostly typing.</p></div>
+  <div class="step">6. Dry run and test<p>Run the code in your head with a trace table on one of your examples. Then run the tests. If something fails, the trace table shows you which line is wrong.</p></div>
+</div>
+
+<div class="key"><p>Steps 1 to 4 are the thinking. Step 5 is typing. Step 6 is checking. When you feel stuck at step 5, the problem is almost always in step 2 or 3: go back to paper.</p></div>
+
+<h3>All 6 steps on one problem: find the largest number</h3>
+<p>Problem: you are given a list of numbers. Return the largest one. (You may know <code>Math.max</code> exists. Pretend it does not: the point is to rebuild the thinking.)</p>
+
+<h4>Step 1: Understand</h4>
+<ul>
+  <li><b>Input:</b> a list of numbers, for example <code>[3, 8, 2, 9, 4]</code>. Can it be empty? Let us decide: the list has at least one number (we would ask about this in an interview).</li>
+  <li><b>Output:</b> one number, the biggest in the list.</li>
+  <li><b>In my own words:</b> "Look through all the numbers and tell me which one is the biggest."</li>
+</ul>
+
+<h4>Step 2: Examples by hand</h4>
+<p>Do these on paper. Do not think about code. Notice <b>how</b> you do them.</p>
+<table>
+  <tr><th>Input</th><th>Answer</th><th>What I noticed while doing it</th></tr>
+  <tr><td><code>[3, 8, 2, 9, 4]</code></td><td>9</td><td>My eye went left to right, and I kept "the biggest so far" in my head: 3, then 8, then 8 (2 is smaller), then 9, then 9.</td></tr>
+  <tr><td><code>[5]</code></td><td>5</td><td>Only one number, so it is the biggest. Nothing to compare.</td></tr>
+  <tr><td><code>[-4, -1, -7]</code></td><td>-1</td><td>All negative. The biggest is the one closest to zero. Careful: if I had started "the biggest so far" at 0, I would wrongly answer 0.</td></tr>
+  <tr><td><code>[6, 6, 6]</code></td><td>6</td><td>All the same. Any of them is the answer.</td></tr>
+</table>
+
+<div class="tip"><p>The third example found a real bug before any code existed: starting with 0 fails when all numbers are negative. This is why step 2 always includes a weird case.</p></div>
+
+<h4>Step 3: Steps in plain English</h4>
+<p>Write down what your hand did:</p>
+<ol class="steps">
+  <li>Hold the first number. It is the biggest I have seen so far.</li>
+  <li>Look at each of the other numbers, one at a time, left to right.</li>
+  <li>If the number I am looking at is bigger than the one I am holding, drop mine and hold this one instead.</li>
+  <li>When there are no numbers left, the one I am holding is the answer.</li>
+</ol>
+
+<h4>Step 4: Pseudocode</h4>
+<pre><code class="lang-text">best = first number in the list
+for each remaining number x in the list:
+    if x &gt; best:
+        best = x
+return best</code></pre>
+<p>Notice: each English sentence became one or two pseudocode lines. "Hold" became a variable. "Look at each" became a loop. "If bigger" became an if.</p>
+
+<h4>Step 5: Code</h4>
+<pre><code class="lang-js">function largest(nums) {
+  let best = nums[0];
+  for (let i = 1; i &lt; nums.length; i++) {
+    if (nums[i] &gt; best) {
+      best = nums[i];
+    }
+  }
+  return best;
+}</code></pre>
+<pre><code class="lang-cpp">int largest(vector&lt;int&gt;&amp; nums) {
+    int best = nums[0];
+    for (int i = 1; i &lt; (int)nums.size(); i++) {
+        if (nums[i] &gt; best) {
+            best = nums[i];
+        }
+    }
+    return best;
+}</code></pre>
+
+<h4>Step 6: Dry run</h4>
+<p>Step through the animation below, and try to say what happens on each step before you press Next. The highlighted cell is the number being looked at; the green cell is the one we are "holding".</p>
+<div class="trace" data-title="Dry run: largest([3, 8, 2, 9, 4])" data-speed="1800">
+<script type="application/json">
+{"lang":"js","code":["function largest(nums) {","  let best = nums[0];","  for (let i = 1; i < nums.length; i++) {","    if (nums[i] > best) {","      best = nums[i];","    }","  }","  return best;","}"],"steps":[{"line":2,"arrays":{"nums":[3,8,2,9,4]},"ok":{"nums":[0]},"vars":{"best":3},"note":"Like picking up the first card: before we compare anything, the first number is the biggest we have seen. So best = 3."},{"line":4,"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"i":1,"best":3,"nums[i] > best":"8 > 3 is true"},"note":"Compare the new number 8 with the best so far (3). It is bigger, so the best must change."},{"line":5,"ptr":{"nums":{"i":1}},"ok":{"nums":[1]},"vars":{"best":8},"note":"best = 8. Our hand drops the old card and holds the new, bigger one."},{"line":4,"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"i":2,"best":8,"nums[i] > best":"2 > 8 is false"},"note":"Compare the new number 2 with the best so far (8). It is not bigger, so we skip it and keep 8."},{"line":4,"ptr":{"nums":{"i":3}},"hi":{"nums":[3]},"vars":{"i":3,"best":8,"nums[i] > best":"9 > 8 is true"},"note":"Compare the new number 9 with the best so far (8). It is bigger, so the best must change."},{"line":5,"ptr":{"nums":{"i":3}},"ok":{"nums":[3]},"vars":{"best":9},"note":"best = 9. Our hand drops the old card and holds the new, bigger one."},{"line":4,"ptr":{"nums":{"i":4}},"hi":{"nums":[4]},"vars":{"i":4,"best":9,"nums[i] > best":"4 > 9 is false"},"note":"Compare the new number 4 with the best so far (9). It is not bigger, so we skip it and keep 9."},{"line":8,"vars":{"i":null,"nums[i] > best":null,"best":9},"ok":{"nums":[3]},"note":"The loop looked at every number once. Nothing beat 9, so return 9."}]}
+</script>
+</div>
+
+<p>The same dry run as a <b>trace table</b> (we will practise these a lot in the next section). One row per time through the loop:</p>
+<table>
+  <tr><th>i</th><th>nums[i]</th><th>nums[i] &gt; best?</th><th>best after this step</th></tr>
+  <tr><td>start</td><td>-</td><td>-</td><td>3</td></tr>
+  <tr><td>1</td><td>8</td><td>8 &gt; 3 yes</td><td>8</td></tr>
+  <tr><td>2</td><td>2</td><td>2 &gt; 8 no</td><td>8</td></tr>
+  <tr><td>3</td><td>9</td><td>9 &gt; 8 yes</td><td>9</td></tr>
+  <tr><td>4</td><td>4</td><td>4 &gt; 9 no</td><td>9</td></tr>
+</table>
+<p>Then test the weird cases from step 2: <code>[5]</code> (the loop never runs, return 5), <code>[-4, -1, -7]</code> (best starts at -4, becomes -1), <code>[6, 6, 6]</code> (never strictly bigger, best stays 6). All correct.</p>
+
+<div class="trap"><p>Starting with <code>let best = 0</code> is the most common bug in this problem. It passes every test with positive numbers and fails silently on all-negative input. Starting from the first element (or from <code>-Infinity</code> in JS, <code>INT_MIN</code> in C++) is always safe.</p></div>
+
+<div class="say"><p>How to talk through it out loud: "I'll keep the largest value seen so far, starting with the first element so negatives work. Then I scan the rest once; whenever I see something bigger, I replace it. One pass, so time is O(n), and I only store one extra number, so space is O(1)." (O(n) means "the work grows in step with the length of the list".)</p></div>
+
+<div class="quiz">
+  <p>Your code fails on one test and you have no idea why. Using the 6-step method, what is the best next move?</p>
+  <ul><li>Rewrite the code from scratch in a different way</li><li data-correct>Take the failing input and dry run your code on it with a trace table, line by line</li><li>Add random +1 and -1 to the loop limits until it passes</li><li>Look at the solution</li></ul>
+  <p class="why">Step 6 is how you find bugs: the trace table shows the exact line where your expectation and the code disagree. Random changes ("guess and check") teach nothing and often add new bugs.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Understand → Examples by hand → Plain English → Pseudocode → Code → Dry run and test.</li>
+  <li>Steps 1 to 4 are the thinking; code is step 5 of 6.</li>
+  <li>Always include a weird example (empty, one item, negatives, all the same).</li>
+  <li>Plain English comes from watching what your hand did on the examples.</li>
+  <li>"Best so far" pattern: start with the first element, not 0.</li>
+  <li>Stuck while coding? Go back to paper, not to random edits.</li>
+</ul></div>
+
+<h2>How a computer "thinks"</h2>
+
+<p>A computer does not think the way you do. It cannot "see" that 9 is the biggest number in a list. It can only do tiny things, one at a time, very fast. Almost every program is made of just three ideas. Once you see them clearly, any code becomes something you can follow with a pencil.</p>
+
+<div class="cards">
+  <div class="card"><h4>Variables are boxes</h4><p>A variable is a box with a name on it and one value inside. Putting a new value in throws the old one away. <code>let total = 0</code> makes a box called total holding 0.</p></div>
+  <div class="card"><h4>A loop is repeating one small step</h4><p>A loop does the same small step again and again, with something changing each time (usually a counter like <code>i</code>). The skill is finding the one small step.</p></div>
+  <div class="card"><h4>A condition is a fork</h4><p>An <code>if</code> is a fork in the road. The computer checks a yes/no question and takes exactly one path. <code>else</code> is the other path.</p></div>
+</div>
+
+<figure class="fig">
+  <svg viewBox="0 0 660 260" width="660" role="img" aria-label="Three boxes labelled a, b and total holding values; a loop arrow repeating a step; a fork with yes and no branches.">
+    <defs><marker id="lb2arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="svg-head" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+    <text class="svg-txt" x="110" y="24" text-anchor="middle">Variables = boxes</text>
+    <rect class="svg-box" x="20" y="50" width="70" height="50" rx="6"/><text class="svg-txt" x="55" y="81" text-anchor="middle">5</text><text class="svg-dim" x="55" y="118" text-anchor="middle">a</text>
+    <rect class="svg-box" x="110" y="50" width="70" height="50" rx="6"/><text class="svg-txt" x="145" y="81" text-anchor="middle">9</text><text class="svg-dim" x="145" y="118" text-anchor="middle">b</text>
+    <rect class="svg-acc" x="65" y="150" width="90" height="50" rx="6"/><text class="svg-txt" x="110" y="181" text-anchor="middle">0 → 10</text><text class="svg-dim" x="110" y="218" text-anchor="middle">total (new value replaces old)</text>
+    <text class="svg-txt" x="340" y="24" text-anchor="middle">Loop = repeat one step</text>
+    <rect class="svg-acc" x="280" y="90" width="120" height="50" rx="10"/><text class="svg-txt" x="340" y="120" text-anchor="middle">total += i</text>
+    <path class="svg-flow" d="M400 115 C460 115 460 50 340 50 C230 50 220 115 278 115" marker-end="url(#lb2arrow)"/>
+    <text class="svg-dim" x="340" y="44" text-anchor="middle">i = 1, 2, 3, 4 …</text>
+    <path class="svg-line" d="M340 140 V190" marker-end="url(#lb2arrow)"/>
+    <text class="svg-dim" x="340" y="210" text-anchor="middle">until the check fails</text>
+    <text class="svg-txt" x="560" y="24" text-anchor="middle">Condition = fork</text>
+    <rect class="svg-warn" x="500" y="50" width="120" height="44" rx="10"/><text class="svg-txt" x="560" y="77" text-anchor="middle">n % 2 === 0 ?</text>
+    <path class="svg-line" d="M530 94 L495 160" marker-end="url(#lb2arrow)"/>
+    <path class="svg-line" d="M590 94 L625 160" marker-end="url(#lb2arrow)"/>
+    <rect class="svg-ok" x="455" y="162" width="80" height="40" rx="8"/><text class="svg-txt" x="495" y="187" text-anchor="middle">yes: even</text>
+    <rect class="svg-bad" x="585" y="162" width="70" height="40" rx="8"/><text class="svg-txt" x="620" y="187" text-anchor="middle">no: odd</text>
+    <text class="svg-dim" x="560" y="235" text-anchor="middle">exactly one path is taken</text>
+  </svg>
+  <figcaption>Boxes, repeats and forks: almost every program you will write in this track is built from only these three ideas.</figcaption>
+</figure>
+
+<h3>How a loop actually runs</h3>
+<p>A <code>for</code> loop has three parts in its brackets: where to start, when to keep going, and how to change after each round. The order the computer follows is always the same:</p>
+<div class="flow" data-title="for (let i = 1; i &lt;= 3; i++) { body }">
+  <div class="step">Start<p><code>i = 1</code> runs once, before anything else.</p></div>
+  <div class="step">Check<p>Is <code>i &lt;= 3</code>? If no, the loop is over: jump past it.</p></div>
+  <div class="step">Body<p>If yes, run the body once with the current value of <code>i</code>.</p></div>
+  <div class="step">Change<p><code>i++</code> adds 1 to i. Then go back to Check.</p></div>
+  <div class="step">Exit<p>When Check says no (here when i is 4), continue with the code after the loop. The body ran for i = 1, 2, 3.</p></div>
+</div>
+
+<div class="note"><p>A <code>while (condition) { body }</code> loop is the same with only the Check and Body parts. You write the start before the loop and the change inside the body yourself. Forgetting the change is how infinite loops happen.</p></div>
+
+<h3>Trace tables: running code by hand</h3>
+<p>A trace table is the single most useful tool on this page. It is how you read code without running it, find bugs without guessing, and check your own solutions. How to build one:</p>
+<ol class="steps">
+  <li><b>Make one column per variable</b> (and one for the line number, and one for output if the code prints).</li>
+  <li><b>Go line by line,</b> exactly as the computer would. Do not skip ahead because you "know" what happens.</li>
+  <li><b>Every time a variable changes, write a new row</b> (or a new value in its column). Cross out nothing; the history is useful.</li>
+  <li><b>For a condition,</b> write the actual check with numbers, like "7 &gt; 5 true". This is where most mistakes are caught.</li>
+  <li><b>Stop when the program ends</b> and read the output column.</li>
+</ol>
+
+<p>Here are four small programs, each traced. Try to fill the table on paper first, then step through the animation to check.</p>
+
+<h4>Trace 1: swapping two boxes</h4>
+<pre><code class="lang-js">let a = 5;
+let b = 9;
+let temp = a;
+a = b;
+b = temp;
+console.log(a, b);</code></pre>
+<table>
+  <tr><th>Line</th><th>a</th><th>b</th><th>temp</th><th>Output</th></tr>
+  <tr><td>1</td><td>5</td><td></td><td></td><td></td></tr>
+  <tr><td>2</td><td>5</td><td>9</td><td></td><td></td></tr>
+  <tr><td>3</td><td>5</td><td>9</td><td>5</td><td></td></tr>
+  <tr><td>4</td><td>9</td><td>9</td><td>5</td><td></td></tr>
+  <tr><td>5</td><td>9</td><td>5</td><td>5</td><td></td></tr>
+  <tr><td>6</td><td>9</td><td>5</td><td>5</td><td>9 5</td></tr>
+</table>
+<div class="trace" data-title="Trace 1: swap with a temp box" data-speed="1800">
+<script type="application/json">
+{"lang":"js","code":["let a = 5;","let b = 9;","let temp = a;","a = b;","b = temp;","console.log(a, b);"],"steps":[{"line":1,"vars":{"a":5},"note":"A box named a is created and 5 is put inside."},{"line":2,"vars":{"b":9},"note":"A second box, b, holds 9."},{"line":3,"vars":{"temp":5},"note":"Copy a into a spare box. Without this, the 5 would be lost on the next line."},{"line":4,"vars":{"a":9},"note":"Put the 9 from b into a. The old 5 in a is overwritten, but temp still remembers it."},{"line":5,"vars":{"b":5},"note":"Put the saved 5 into b. The swap is done."},{"line":6,"vars":{},"note":"Prints <code>9 5</code>. A box holds one value at a time: writing into it erases what was there."}]}
+</script>
+</div>
+
+<h4>Trace 2: adding in a loop</h4>
+<pre><code class="lang-js">let total = 0;
+for (let i = 1; i &lt;= 4; i++) {
+  total = total + i;
+}
+console.log(total);</code></pre>
+<table>
+  <tr><th>i</th><th>i &lt;= 4?</th><th>total after body</th></tr>
+  <tr><td>1</td><td>true</td><td>0 + 1 = 1</td></tr>
+  <tr><td>2</td><td>true</td><td>1 + 2 = 3</td></tr>
+  <tr><td>3</td><td>true</td><td>3 + 3 = 6</td></tr>
+  <tr><td>4</td><td>true</td><td>6 + 4 = 10</td></tr>
+  <tr><td>5</td><td>false (stop)</td><td>10</td></tr>
+</table>
+<div class="trace" data-title="Trace 2: total of 1 to 4" data-speed="1500">
+<script type="application/json">
+{"lang":"js","code":["let total = 0;","for (let i = 1; i <= 4; i++) {","  total = total + i;","}","console.log(total);"],"steps":[{"line":1,"vars":{"total":0},"note":"Start the total at 0: nothing has been added yet."},{"line":2,"vars":{"i":1,"i <= 4":"true"},"note":"Check: 1 &lt;= 4 is true, so the body runs again."},{"line":3,"vars":{"total":1},"note":"The same small step every time: total = 0 + 1 = 1."},{"line":2,"vars":{"i":2,"i <= 4":"true"},"note":"Check: 2 &lt;= 4 is true, so the body runs again."},{"line":3,"vars":{"total":3},"note":"The same small step every time: total = 1 + 2 = 3."},{"line":2,"vars":{"i":3,"i <= 4":"true"},"note":"Check: 3 &lt;= 4 is true, so the body runs again."},{"line":3,"vars":{"total":6},"note":"The same small step every time: total = 3 + 3 = 6."},{"line":2,"vars":{"i":4,"i <= 4":"true"},"note":"Check: 4 &lt;= 4 is true, so the body runs again."},{"line":3,"vars":{"total":10},"note":"The same small step every time: total = 6 + 4 = 10."},{"line":2,"vars":{"i":5,"i <= 4":"false"},"note":"Check: 5 &lt;= 4 is false, so the loop stops."},{"line":5,"vars":{"i <= 4":null},"note":"Prints <code>10</code>. The loop repeated one tiny step four times."}]}
+</script>
+</div>
+
+<h4>Trace 3: a loop with a fork inside</h4>
+<pre><code class="lang-js">const nums = [4, 7, 10, 3];
+let count = 0;
+for (let i = 0; i &lt; nums.length; i++) {
+  if (nums[i] % 2 === 0) {
+    count = count + 1;
+  }
+}
+console.log(count);</code></pre>
+<p><code>%</code> is the remainder operator: <code>7 % 2</code> is 1 because 7 = 3 × 2 + 1. A number is even when its remainder after dividing by 2 is 0.</p>
+<table>
+  <tr><th>i</th><th>nums[i]</th><th>nums[i] % 2</th><th>Fork</th><th>count</th></tr>
+  <tr><td>0</td><td>4</td><td>0</td><td>yes</td><td>1</td></tr>
+  <tr><td>1</td><td>7</td><td>1</td><td>no</td><td>1</td></tr>
+  <tr><td>2</td><td>10</td><td>0</td><td>yes</td><td>2</td></tr>
+  <tr><td>3</td><td>3</td><td>1</td><td>no</td><td>2</td></tr>
+</table>
+<div class="trace" data-title="Trace 3: count the even numbers" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["const nums = [4, 7, 10, 3];","let count = 0;","for (let i = 0; i < nums.length; i++) {","  if (nums[i] % 2 === 0) {","    count = count + 1;","  }","}","console.log(count);"],"steps":[{"line":1,"arrays":{"nums":[4,7,10,3]},"vars":{},"note":"A list of four numbers. Index (position) starts at 0."},{"line":2,"vars":{"count":0},"note":"No even numbers counted yet."},{"line":4,"ptr":{"nums":{"i":0}},"hi":{"nums":[0]},"vars":{"i":0,"nums[i] % 2":0},"note":"4 % 2 is 0, so the fork goes left: the condition is true."},{"line":5,"ptr":{"nums":{"i":0}},"ok":{"nums":[0]},"vars":{"count":1},"note":"count goes up to 1."},{"line":4,"ptr":{"nums":{"i":1}},"hi":{"nums":[1]},"vars":{"i":1,"nums[i] % 2":1},"note":"7 % 2 is 1, so the fork goes right: the condition is false and line 5 is skipped."},{"line":4,"ptr":{"nums":{"i":2}},"hi":{"nums":[2]},"vars":{"i":2,"nums[i] % 2":0},"note":"10 % 2 is 0, so the fork goes left: the condition is true."},{"line":5,"ptr":{"nums":{"i":2}},"ok":{"nums":[2]},"vars":{"count":2},"note":"count goes up to 2."},{"line":4,"ptr":{"nums":{"i":3}},"hi":{"nums":[3]},"vars":{"i":3,"nums[i] % 2":1},"note":"3 % 2 is 1, so the fork goes right: the condition is false and line 5 is skipped."},{"line":8,"vars":{"i":null,"nums[i] % 2":null},"ok":{"nums":[0,2]},"note":"Prints <code>2</code>: 4 and 10 are even."}]}
+</script>
+</div>
+
+<h4>Trace 4: a while loop on digits</h4>
+<pre><code class="lang-js">let n = 123;
+let rev = 0;
+while (n &gt; 0) {
+  const d = n % 10;
+  rev = rev * 10 + d;
+  n = Math.floor(n / 10);
+}
+console.log(rev);</code></pre>
+<p>Two digit tricks you will use constantly: <code>n % 10</code> is the last digit of n, and <code>Math.floor(n / 10)</code> (in C++ just <code>n / 10</code> for integers) removes the last digit.</p>
+<table>
+  <tr><th>n (start of round)</th><th>d = n % 10</th><th>rev = rev × 10 + d</th><th>n after</th></tr>
+  <tr><td>123</td><td>3</td><td>0 × 10 + 3 = 3</td><td>12</td></tr>
+  <tr><td>12</td><td>2</td><td>3 × 10 + 2 = 32</td><td>1</td></tr>
+  <tr><td>1</td><td>1</td><td>32 × 10 + 1 = 321</td><td>0</td></tr>
+  <tr><td>0</td><td colspan="3">n &gt; 0 is false: stop. Output 321.</td></tr>
+</table>
+<div class="trace" data-title="Trace 4: reverse the digits of 123" data-speed="1500">
+<script type="application/json">
+{"lang":"js","code":["let n = 123;","let rev = 0;","while (n > 0) {","  const d = n % 10;","  rev = rev * 10 + d;","  n = Math.floor(n / 10);","}","console.log(rev);"],"steps":[{"line":1,"vars":{"n":123},"note":"We want to reverse the digits of 123."},{"line":2,"vars":{"rev":0},"note":"rev will build the reversed number, one digit at a time."},{"line":3,"vars":{"n > 0":"true"},"note":"n = 123 is still above 0, so there are digits left."},{"line":4,"vars":{"d":3},"note":"n % 10 is the last digit of 123: 3."},{"line":5,"vars":{"rev":3},"note":"Shift rev left one place and add the digit: 0 × 10 + 3 = 3."},{"line":6,"vars":{"n":12},"note":"Chop the last digit off: floor(123 / 10) = 12."},{"line":3,"vars":{"n > 0":"true"},"note":"n = 12 is still above 0, so there are digits left."},{"line":4,"vars":{"d":2},"note":"n % 10 is the last digit of 12: 2."},{"line":5,"vars":{"rev":32},"note":"Shift rev left one place and add the digit: 3 × 10 + 2 = 32."},{"line":6,"vars":{"n":1},"note":"Chop the last digit off: floor(12 / 10) = 1."},{"line":3,"vars":{"n > 0":"true"},"note":"n = 1 is still above 0, so there are digits left."},{"line":4,"vars":{"d":1},"note":"n % 10 is the last digit of 1: 1."},{"line":5,"vars":{"rev":321},"note":"Shift rev left one place and add the digit: 32 × 10 + 1 = 321."},{"line":6,"vars":{"n":0},"note":"Chop the last digit off: floor(1 / 10) = 0."},{"line":3,"vars":{"n > 0":"false"},"note":"n is 0: every digit has been used. Stop."},{"line":8,"vars":{"n > 0":null,"d":null},"note":"Prints <code>321</code>."}]}
+</script>
+</div>
+
+<div class="key"><p>If you can fill a trace table, you can read any code. If you can read code, you can find your own bugs. Trace tables are the bridge from "I don't get it" to "I see exactly what happens".</p></div>
+
+<div class="trap"><p>The trap is tracing what you <b>meant</b> instead of what you <b>wrote</b>. If the code says <code>i &lt; nums.length - 1</code>, trace exactly that, even if you meant to visit every element. The difference between the two is where the bug lives.</p></div>
+
+<div class="quiz">
+  <p>In Trace 4, what would the output be if the starting value were <code>n = 450</code>?</p>
+  <ul><li>054</li><li data-correct>54</li><li>450</li><li>45</li></ul>
+  <p class="why">Round 1: d = 0, rev = 0, n = 45. Round 2: d = 5, rev = 5, n = 4. Round 3: d = 4, rev = 54, n = 0. A number has no leading zeros, so the reversed value is 54. Tracing reveals this edge case that "just reverse it" in your head would miss.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Variable = named box with one value; writing a new value erases the old.</li>
+  <li>Loop = one small step repeated. for: start, check, body, change, back to check.</li>
+  <li>Condition = fork; exactly one path runs.</li>
+  <li>Trace table: one column per variable, go line by line, write each check with real numbers.</li>
+  <li><code>n % 10</code> = last digit; <code>Math.floor(n / 10)</code> = drop the last digit; <code>n % 2 === 0</code> = even.</li>
+  <li>Trace what you wrote, not what you meant.</li>
+</ul></div>
+
+<h2>Thinking tools</h2>
+
+<div class="analogy"><p>A carpenter does not have one tool. When a nail will not go in, they reach for pliers, a drill, a different angle. When the 6 steps stall, you need a toolbox of small "moves" to try. Each tool below is a question you can ask yourself.</p></div>
+
+<p>You do not need all eight on every problem. When you are stuck on rung 2, 3 or 4 of the ladder, pick a tool and try it for 3 minutes. If it does not help, pick another. Each comes with a mini-example so you can see it work.</p>
+
+<h3>1. Break it into sub-problems</h3>
+<p>Ask: "What smaller problems, if solved, would make this easy?" Then solve each one alone.</p>
+<div class="note"><p><b>Mini-example:</b> "Print whether a number is a perfect number (equal to the sum of its divisors, excluding itself, like 6 = 1 + 2 + 3)." Sub-problem A: is <code>d</code> a divisor of <code>n</code>? (<code>n % d === 0</code>). Sub-problem B: add up all divisors from 1 to n − 1. Sub-problem C: compare the sum with n. Each piece is one line or one loop.</p></div>
+
+<h3>2. Find the repeating step</h3>
+<p>Ask: "What is the one small thing I do again and again?" That small thing is your loop body.</p>
+<div class="note"><p><b>Mini-example:</b> "Count how many digits a number has." By hand on 4096: chop a digit (409), chop (40), chop (4), chop (0). The repeating step is "chop the last digit and add 1 to the count", which is <code>n = Math.floor(n / 10); count++</code> while <code>n &gt; 0</code>.</p></div>
+
+<h3>3. Solve by hand and watch what your hand does</h3>
+<p>Ask: "If I had to do this with a pencil, what would I actually do?" Then write down your hand's moves, not your guesses about the algorithm.</p>
+<div class="note"><p><b>Mini-example:</b> "Is this word a palindrome (same forwards and backwards)?" With "level" on paper, your fingers go to the first and last letter, compare, then move both fingers inward. That is the algorithm: two positions, compare, move inward, stop when they meet.</p></div>
+
+<h3>4. Work backwards</h3>
+<p>Ask: "What must be true right before the answer?" Then what must be true right before that?</p>
+<div class="note"><p><b>Mini-example:</b> "Return the second largest number." Right before returning, I need two values: the largest and the second largest. So while scanning, I must keep both up to date. When a new number beats the largest, the old largest becomes the second. Working back from the answer told me which variables I need.</p></div>
+
+<h3>5. Use a smaller input</h3>
+<p>Ask: "What if the input had only 1 item? 2 items? 3?" Small inputs are easy to solve and often reveal the pattern.</p>
+<div class="note"><p><b>Mini-example:</b> "How many handshakes if n people each shake hands with everyone once?" n = 1: 0. n = 2: 1. n = 3: 3. n = 4: 6. The new person shakes hands with everyone already there, so each step adds n − 1. The answer is 0 + 1 + 2 + … + (n − 1).</p></div>
+
+<h3>6. Draw it</h3>
+<p>Ask: "Can I draw boxes for the array, arrows for pointers, a grid for rows and columns?" Pictures make positions and movements visible.</p>
+<div class="note"><p><b>Mini-example:</b> "Rotate the array <code>[1, 2, 3, 4, 5]</code> right by 1." Draw five boxes. The last box's value moves to the front; every other value shifts one box right. The drawing shows you must save the last value before shifting, or it gets overwritten.</p></div>
+
+<h3>7. Count it</h3>
+<p>Ask: "How many times does this happen? How many items of each kind?" Counting often replaces complicated logic.</p>
+<div class="note"><p><b>Mini-example:</b> "Can the letters of 'aabb' be rearranged into a palindrome?" Instead of trying arrangements, count each letter: a = 2, b = 2. A palindrome can have at most one letter with an odd count (the middle). Zero odd counts here, so yes.</p></div>
+
+<h3>8. Think of the edge cases</h3>
+<p>Ask: "What are the strange inputs?" Go through this checklist every time:</p>
+<table>
+  <tr><th>Edge case</th><th>Example input</th><th>What often breaks</th></tr>
+  <tr><td>Empty</td><td><code>[]</code>, <code>""</code>, n = 0</td><td>Reading <code>nums[0]</code> when there is no element; loops that assume at least one round.</td></tr>
+  <tr><td>One item</td><td><code>[7]</code>, <code>"a"</code>, n = 1</td><td>Loops that start at index 1 never run; is the answer still correct?</td></tr>
+  <tr><td>All the same</td><td><code>[4, 4, 4]</code></td><td>"Second largest" logic, <code>&gt;</code> vs <code>&gt;=</code>, counting distinct values.</td></tr>
+  <tr><td>Negative</td><td><code>[-3, -1]</code>, n = -47</td><td>Starting "best" at 0; <code>%</code> giving negative remainders; digit loops with <code>while (n &gt; 0)</code> never running.</td></tr>
+  <tr><td>Very large</td><td>n = 100000, values near 2 × 10<sup>9</sup></td><td>Integer overflow in C++ <code>int</code>; slow nested loops.</td></tr>
+  <tr><td>Boundaries</td><td>marks = 90 exactly, year = 2000</td><td><code>&gt;</code> where you needed <code>&gt;=</code>; rules that have exceptions.</td></tr>
+</table>
+
+<div class="key"><p>When you have no idea where to start, you do not need a brilliant idea. You need a tool. Pick one of the eight and do it for 3 minutes with a pencil.</p></div>
+
+<div class="trap"><p>The trap: thinking edge cases are "extra" work for after the solution. In practice, thinking about the empty or negative case first often changes how you write the main loop (for example, where "best" starts). Do it in step 2 of the method, not at the end.</p></div>
+
+<div class="quiz">
+  <p>You must "print the sum of digits of a number". Which thinking tool gets you to the loop body fastest?</p>
+  <ul><li>Work backwards</li><li data-correct>Find the repeating step (take the last digit, add it, chop it off)</li><li>Count it</li><li>Draw a grid</li></ul>
+  <p class="why">By hand on 382 you take 2, then 8, then 3. The repeating step is "add n % 10 to the sum, then n = floor(n / 10)", repeated while n &gt; 0. That is the whole loop.</p>
+</div>
+
+<div class="quiz">
+  <p>Which input is the best first test for "return the second largest distinct number"?</p>
+  <ul><li><code>[1, 2, 3, 4, 5]</code></li><li><code>[10, 20]</code></li><li data-correct><code>[5, 5, 5]</code></li><li><code>[3, 9, 1]</code></li></ul>
+  <p class="why">All-the-same input has no second largest distinct value, so it forces you to decide what to return (and exposes <code>&gt;</code> vs <code>&gt;=</code> bugs). The others are normal cases that most first drafts already pass.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Break it into sub-problems. Find the repeating step: that is the loop body.</li>
+  <li>Solve by hand and write down what your hand did.</li>
+  <li>Work backwards from the answer to find which variables you need.</li>
+  <li>Use a smaller input (1, 2, 3 items) to see the pattern.</li>
+  <li>Draw it. Count it.</li>
+  <li>Edge cases: empty, one item, all the same, negative, very large, exact boundaries.</li>
+</ul></div>
+
+<h2>Trace-by-hand drills</h2>
+
+<p>Each drill is a short piece of code. Before opening the answer, trace it on paper with a small table and write the exact output. Then check. If you got one wrong, do not just read the explanation: redo the trace and find the exact line where your table went wrong. That line is the lesson.</p>
+
+<div class="predict">
+  <pre><code class="lang-js">let x = 5;
+x = x + 2;
+x = x * 3;
+console.log(x);</code></pre>
+  <details><summary>Show output and why</summary><p><code>21</code>. The box x holds 5, then 5 + 2 = 7 (the 5 is replaced), then 7 × 3 = 21. Each line uses the value in the box <b>at that moment</b>, not the original 5.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">let a = 3;
+let b = a;
+a = 10;
+console.log(a, b);</code></pre>
+  <details><summary>Show output and why</summary><p><code>10 3</code>. <code>b = a</code> copies the value 3 into b at that moment. Later changing a does not reach back into b. Boxes are independent once the copy is made. (Arrays and objects in JavaScript behave differently: two names can point to the same array. You will meet that later.)</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">for (let i = 0; i &lt; 3; i++) {
+  console.log(i);
+}</code></pre>
+  <details><summary>Show output and why</summary><p><code>0</code>, <code>1</code>, <code>2</code> on three lines. The loop starts at 0, and when i becomes 3 the check <code>3 &lt; 3</code> is false, so 3 is never printed. "Start at 0, stop before n" runs exactly n times; this is the most common loop in all programming.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">let s = 0;
+for (let i = 1; i &lt;= 5; i += 2) {
+  s += i;
+}
+console.log(s);</code></pre>
+  <details><summary>Show output and why</summary><p><code>9</code>. <code>i += 2</code> jumps by 2, so i is 1, 3, 5, then 7 (stop, since 7 &lt;= 5 is false). s = 1 + 3 + 5 = 9. Watch the change part of the loop: not every loop moves by 1.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">let n = 7;
+if (n &gt; 5) {
+  console.log("big");
+} else {
+  console.log("small");
+}
+if (n &gt; 10) {
+  console.log("huge");
+}</code></pre>
+  <details><summary>Show output and why</summary><p>Only <code>big</code>. The first if/else is a fork: exactly one of "big" or "small" prints. The second if is a separate question: 7 &gt; 10 is false, and it has no else, so nothing prints.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">let count = 0;
+for (let i = 10; i &gt; 0; i -= 3) {
+  count++;
+}
+console.log(count);</code></pre>
+  <details><summary>Show output and why</summary><p><code>4</code>. i takes the values 10, 7, 4, 1 (four rounds), then becomes -2 and <code>-2 &gt; 0</code> is false. Counting rounds by listing the values of i is much safer than trying to calculate it in your head.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">let x = 10, steps = 0;
+while (x &gt; 1) {
+  x = Math.floor(x / 2);
+  steps++;
+}
+console.log(x, steps);</code></pre>
+  <details><summary>Show output and why</summary><p><code>1 3</code>. x goes 10 → 5 → 2 → 1, one step each time. When x is 1, <code>1 &gt; 1</code> is false and the loop stops. Halving until you reach 1 takes very few steps even for big numbers: this idea comes back later as binary search.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">let out = "";
+for (let i = 1; i &lt;= 3; i++) {
+  for (let j = 1; j &lt;= i; j++) {
+    out += "*";
+  }
+  out += "|";
+}
+console.log(out);</code></pre>
+  <details><summary>Show output and why</summary><p><code>*|**|***|</code>. A loop inside a loop: for each value of i, the inner loop runs i times. Round i = 1 adds one star, i = 2 adds two, i = 3 adds three, and each round ends with a bar. Trace it with two columns, i and j. This is the base of every "pattern printing" problem in logic page 3.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">const nums = [2, 5, 1, 8];
+let best = nums[0];
+for (let i = 1; i &lt; nums.length; i++) {
+  if (nums[i] &lt; best) best = nums[i];
+}
+console.log(best);</code></pre>
+  <details><summary>Show output and why</summary><p><code>1</code>. This looks like the "largest" code, but the comparison is <code>&lt;</code>, so it keeps the <b>smallest</b>. best: 2, 2 (5 is not smaller), 1, 1. Reading the code (what it does) instead of recognising its shape (what you expect) is exactly the skill these drills train.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">let a = 7, b = 3;
+console.log(Math.floor(a / b), a % b);</code></pre>
+  <details><summary>Show output and why</summary><p><code>2 1</code>. 7 divided by 3 is 2 with 1 left over (7 = 2 × 3 + 1). <code>Math.floor(a / b)</code> gives the whole-number part, <code>%</code> gives what is left over. In C++, <code>7 / 3</code> on two <code>int</code>s already gives 2.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-cpp">int a = 7, b = 2;
+cout &lt;&lt; a / b &lt;&lt; " " &lt;&lt; (double)a / b;</code></pre>
+  <details><summary>Show output and why</summary><p><code>3 3.5</code>. In C++, dividing two <code>int</code>s throws away the fraction: 7 / 2 is 3. Converting one side to <code>double</code> first makes it a decimal division: 3.5. JavaScript has no separate integer type, so <code>7 / 2</code> is 3.5 there.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">let total = 0;
+for (let i = 1; i &lt;= 3; i++) {
+  total = 0;
+  total += i;
+}
+console.log(total);</code></pre>
+  <details><summary>Show output and why</summary><p><code>3</code>, not 6. <code>total = 0</code> is <b>inside</b> the loop, so the box is emptied at the start of every round. Only the last round's i survives. A trace table shows this instantly: the total column goes 1, 2, 3 instead of 1, 3, 6. "Reset inside the loop" is one of the most common beginner bugs.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">const arr = [4, 6, 8];
+let sum = 0;
+for (let i = 0; i &lt;= arr.length; i++) {
+  sum += arr[i];
+}
+console.log(sum);</code></pre>
+  <details><summary>Show output and why</summary><p><code>NaN</code> (Not a Number). The check is <code>&lt;=</code>, so the loop also runs with i = 3. <code>arr[3]</code> does not exist, so JavaScript gives <code>undefined</code>, and <code>18 + undefined</code> is NaN. In C++, reading past the end is undefined behaviour (it may print garbage or crash). This is called an <b>off-by-one</b> error: valid indexes are 0 to length − 1, so use <code>&lt;</code>.</p></details>
+</div>
+
+<div class="predict">
+  <pre><code class="lang-js">let x = 3;
+if (x &gt; 1) x = x * 2;
+if (x &gt; 5) x = x + 100;
+console.log(x);</code></pre>
+  <details><summary>Show output and why</summary><p><code>106</code>. The first if changes x to 6. The second if checks the <b>new</b> x: 6 &gt; 5 is true, so x becomes 106. Two separate ifs run one after another, and the second sees the changes made by the first. If you wanted only one of them to run, you would need <code>else if</code>.</p></details>
+</div>
+
+<div class="key"><p>Every wrong prediction is a gift: it shows you a rule about how code runs that your head had slightly wrong. Write that rule in your notebook ("<code>&lt;=</code> length reads past the end", "two ifs both run").</p></div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Each line uses the value in the box at that moment.</li>
+  <li>Copying a number into another variable makes an independent copy.</li>
+  <li><code>for (i = 0; i &lt; n; i++)</code> runs n times, for i = 0 to n − 1.</li>
+  <li>List the values of the loop counter to count rounds; do not guess.</li>
+  <li>Two separate ifs both get checked; if/else if picks at most one.</li>
+  <li>C++ int / int drops the fraction. Index past the end: NaN in JS, undefined behaviour in C++.</li>
+  <li>A reset inside the loop erases the running total every round.</li>
+</ul></div>
+
+<h2>Ten warm-up problems</h2>
+
+<p>These are deliberately very easy. That is not an insult; it is the training plan. You are not testing whether you can solve them. You are practising the <b>process</b> on problems small enough that the process is all you have to think about. Use all 6 steps on each one, on paper, even when the answer feels obvious.</p>
+
+<ol class="steps">
+  <li><b>Read and understand</b> the statement. Say the input and output out loud.</li>
+  <li><b>Work the two shown examples by hand,</b> plus one weird case you invent.</li>
+  <li><b>Write plain-English steps and pseudocode</b> on paper.</li>
+  <li><b>Code it</b> in the editor (JavaScript or C++, pick one and stay with it for now) and press Run tests.</li>
+  <li><b>Only then</b> open the solution and compare its plain-English steps, pseudocode and dry run with yours.</li>
+</ol>
+
+<div class="tip"><p>The editor generates the empty function for you. In C++ you write only the inside of the class method; <code>#include</code> lines and <code>using namespace std;</code> are already there. In JavaScript, <code>console.log</code> output appears under the test results, which is handy while learning.</p></div>
+
+<div class="problem" data-id="logic-sum-of-two-numbers" data-level="easy" data-pattern="Input → one step → output"
+     data-sig="int sumOfTwo(int a, int b)">
+<h3>1. Sum of Two Numbers</h3>
+<p>Write a function that takes two whole numbers <code>a</code> and <code>b</code> and returns their sum. The numbers can be negative or zero. Both are between −10<sup>6</sup> and 10<sup>6</sup>, so the sum fits in a C++ <code>int</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [3, 4], "out": 7, "why": "3 + 4 = 7."},
+ {"in": [-5, 2], "out": -3},
+ {"in": [0, 0], "out": 0},
+ {"in": [100, 250], "out": 350},
+ {"in": [-8, -9], "out": -17},
+ {"in": [1000000, 1000000], "out": 2000000},
+ {"in": [-1000000, 1000000], "out": 0}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function sumOfTwo(a, b) {
+  const sum = a + b;
+  return sum;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int sumOfTwo(int a, int b) {
+        int sum = a + b;
+        return sum;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The function already receives both numbers. What one operation turns them into the answer?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Store <code>a + b</code> in a variable and <code>return</code> it. The return is what the tests check; printing is not enough.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Every program has the same shape: input, some steps, output. Here there is exactly one step. This problem exists to practise the shape and the difference between <b>returning</b> a value (giving it back to whoever called the function) and <b>printing</b> it (showing it on screen).</p>
+  <h4>Brute force first</h4><p>There is nothing slower to compare with. The only "wrong way" beginners try is <code>console.log(a + b)</code> without <code>return</code>: the tests receive <code>undefined</code> and fail.</p>
+  <h4>Steps in plain English</h4><ol class="steps"><li>Take the two numbers.</li><li>Add them.</li><li>Give the result back.</li></ol>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">sum = a + b
+return sum</code></pre>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: a = 3, b = 4" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function sumOfTwo(a, b) {","  const sum = a + b;","  return sum;","}"],"steps":[{"line":1,"vars":{"a":3,"b":4},"note":"The function receives two boxes, a = 3 and b = 4."},{"line":2,"vars":{"sum":7},"note":"Add them: 3 + 4 = 7. Naming the result makes it easy to check."},{"line":3,"vars":{"sum":7},"note":"Return 7. That is the whole program: input, one step, output."}]}
+</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(1): one addition, whatever the numbers are. Space O(1): one extra box. (O(1) means "a fixed amount of work that does not grow".)</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Negatives and zero work with plain <code>+</code>; no special handling.</li>
+    <li>In C++, two numbers near 2 × 10<sup>9</sup> would overflow <code>int</code> (go past its maximum of about 2.1 × 10<sup>9</sup>). Here the limits keep us safe; otherwise use <code>long long</code>.</li>
+    <li>Follow-up: "Sum a whole list of numbers." Now there is a repeating step: that is problem 6's idea with a list.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-is-even" data-level="easy" data-pattern="Remainder test with %"
+     data-sig="bool isEven(int n)">
+<h3>2. Is Even</h3>
+<p>Given a whole number <code>n</code>, return <code>true</code> if it is even (divisible by 2 with nothing left over) and <code>false</code> if it is odd. <code>n</code> can be negative or zero; zero is even.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [4], "out": true, "why": "4 = 2 × 2, nothing left over."},
+ {"in": [7], "out": false, "why": "7 = 3 × 2 + 1, so 1 is left over."},
+ {"in": [0], "out": true},
+ {"in": [-4], "out": true},
+ {"in": [-3], "out": false},
+ {"in": [1], "out": false},
+ {"in": [1000000], "out": true},
+ {"in": [-2147483648], "out": true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function isEven(n) {
+  const remainder = n % 2;
+  return remainder === 0;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool isEven(int n) {
+        int remainder = n % 2;
+        return remainder == 0;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Which operator gives you what is left over after dividing? What is left over when an even number is divided by 2?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Check whether <code>n % 2</code> equals 0. Avoid checking whether it equals 1: try <code>-3 % 2</code> to see why.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>"Even" means 2 divides it exactly. The remainder operator <code>%</code> tells you what is left after dividing, so even means <code>n % 2</code> is 0. Comparing something and returning the true/false result directly is a habit worth building: <code>return remainder === 0;</code> instead of an if with two returns.</p>
+  <h4>Brute force first</h4><p>A beginner idea: keep subtracting 2 until you reach 0 (even) or 1 (odd). It works for positive numbers but takes n/2 steps and never ends for negatives if you are not careful. <code>%</code> does it in one step.</p>
+  <h4>Steps in plain English</h4><ol class="steps"><li>Divide n by 2 and look only at the remainder.</li><li>If the remainder is zero, n is even; otherwise it is odd.</li></ol>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">remainder = n % 2
+return (remainder == 0)</code></pre>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 7, then n = -4" data-speed="1700">
+<script type="application/json">
+{"lang":"js","code":["function isEven(n) {","  const remainder = n % 2;","  return remainder === 0;","}"],"steps":[{"line":1,"vars":{"n":7,"remainder":null},"note":"First call: n = 7."},{"line":2,"vars":{"remainder":1},"note":"7 % 2 = 1. The remainder after dividing by 2 is not zero."},{"line":3,"vars":{"remainder === 0":"false"},"note":"Remainder is not 0: odd. Return false."},{"line":1,"vars":{"n":-4,"remainder":null},"note":"Second call: n = -4, a negative number."},{"line":2,"vars":{"remainder":0},"note":"-4 % 2 = 0. The remainder after dividing by 2 is zero."},{"line":3,"vars":{"remainder === 0":"true"},"note":"Remainder 0 means 2 divides n exactly: even. Return true. Note we never checked \"=== 1\", which would break for negatives."}]}
+</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(1), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Negative odd numbers: in both JavaScript and C++, <code>-3 % 2</code> is <code>-1</code>, not 1. So <code>n % 2 === 1</code> wrongly calls -3 "not odd". Testing for 0 avoids the problem.</li>
+    <li>Zero: <code>0 % 2</code> is 0, so 0 is even. Correct.</li>
+    <li>Follow-up: "Is n divisible by 3? By k?" Same idea: <code>n % k === 0</code>.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-max-of-three" data-level="easy" data-pattern="Best so far"
+     data-sig="int maxOfThree(int a, int b, int c)">
+<h3>3. Max of Three</h3>
+<p>Given three whole numbers <code>a</code>, <code>b</code> and <code>c</code>, return the largest. Any of them can be negative, and some or all may be equal. Do not use <code>Math.max</code> or <code>max</code>: write the comparisons yourself.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [4, 9, 2], "out": 9, "why": "9 is bigger than both 4 and 2."},
+ {"in": [-1, -5, -3], "out": -1, "why": "-1 is the closest to zero, so it is the largest."},
+ {"in": [1, 2, 3], "out": 3},
+ {"in": [3, 2, 1], "out": 3},
+ {"in": [5, 5, 5], "out": 5},
+ {"in": [0, -2, 0], "out": 0},
+ {"in": [7, 7, 2], "out": 7},
+ {"in": [-10, 20, 20], "out": 20}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function maxOfThree(a, b, c) {
+  let best = a;
+  if (b > best) best = b;
+  if (c > best) best = c;
+  return best;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int maxOfThree(int a, int b, int c) {
+        int best = a;
+        if (b > best) best = b;
+        if (c > best) best = c;
+        return best;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>How did you find the largest number in a list earlier on this page? Three numbers is a list of length 3.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Start with <code>best = a</code>. Compare b with best, then c with best, replacing best when you see something bigger.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>This is the "largest number" problem from the 6-step section, with the loop unrolled (written out) for three values. Keeping one "best so far" box and challenging it with each new value scales to any number of values.</p>
+  <h4>Brute force first</h4><p>The tempting way is to compare everything with everything: <code>if (a &gt;= b &amp;&amp; a &gt;= c) return a; else if (b &gt;= a &amp;&amp; b &gt;= c) return b; else return c;</code>. It works, but it is easy to get a <code>&gt;</code> vs <code>&gt;=</code> wrong (try 7, 7, 2 with <code>&gt;</code>), and it explodes with four or five values. The best-so-far version has one comparison per value.</p>
+  <h4>Steps in plain English</h4><ol class="steps"><li>Hold a as the biggest so far.</li><li>If b is bigger than what I hold, hold b instead.</li><li>If c is bigger than what I hold, hold c instead.</li><li>Return what I hold.</li></ol>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">best = a
+if b &gt; best: best = b
+if c &gt; best: best = c
+return best</code></pre>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: a = 4, b = 9, c = 2" data-speed="1700">
+<script type="application/json">
+{"lang":"js","code":["function maxOfThree(a, b, c) {","  let best = a;","  if (b > best) best = b;","  if (c > best) best = c;","  return best;","}"],"steps":[{"line":1,"arrays":{"a, b, c":[4,9,2]},"vars":{"a":4,"b":9,"c":2},"note":"Three numbers: 4, 9, 2."},{"line":2,"ok":{"a, b, c":[0]},"vars":{"best":4},"note":"Assume the first one is the biggest until proven wrong."},{"line":3,"hi":{"a, b, c":[1]},"ok":{"a, b, c":[1]},"vars":{"b > best":"true","best":9},"note":"9 > 4 is true, so best becomes 9."},{"line":4,"hi":{"a, b, c":[2]},"ok":{"a, b, c":[1]},"vars":{"b > best":null,"c > best":"false","best":9},"note":"2 > 9 is false, so best stays 9."},{"line":5,"ok":{"a, b, c":[1]},"vars":{"best":9},"note":"Return 9. Same \"best so far\" idea as the largest-number problem, unrolled for three values."}]}
+</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(1): exactly two comparisons. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>All equal: no comparison is true, best stays a, which is correct.</li>
+    <li>All negative: best starts at a real value, not 0, so negatives work.</li>
+    <li>Follow-up: "Return the middle value of the three." Try it with the thinking tools: the middle is the one that is neither the max nor the min, or <code>a + b + c - max - min</code>.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-absolute-value" data-level="easy" data-pattern="One condition (fork)"
+     data-sig="int absoluteValue(int n)">
+<h3>4. Absolute Value</h3>
+<p>Return the absolute value of a whole number <code>n</code>: its distance from zero, which is never negative. So 7 stays 7, and −7 becomes 7. Do not use <code>Math.abs</code> or <code>abs</code>. <code>n</code> is between −2,147,483,647 and 2,147,483,647.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [-7], "out": 7, "why": "-7 is 7 steps from zero."},
+ {"in": [5], "out": 5},
+ {"in": [0], "out": 0},
+ {"in": [-1], "out": 1},
+ {"in": [1], "out": 1},
+ {"in": [2147483647], "out": 2147483647},
+ {"in": [-2147483647], "out": 2147483647},
+ {"in": [-100], "out": 100}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function absoluteValue(n) {
+  if (n < 0) {
+    return -n;
+  }
+  return n;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int absoluteValue(int n) {
+        if (n < 0) {
+            return -n;
+        }
+        return n;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>There are two kinds of input: numbers that already are their own distance from zero, and numbers that are not. What separates them?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>If <code>n &lt; 0</code>, flip its sign with <code>-n</code>. Otherwise return n as it is.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>A fork with two paths. Negative numbers need their sign flipped; everything else is already correct. Drawing a number line (thinking tool 6) makes it obvious: −7 and 7 are the same distance from 0, on opposite sides.</p>
+  <h4>Brute force first</h4><p>Some beginners try <code>n * n</code> and then a square root, or count steps up to zero in a loop. Both are slower and the square root adds decimals. One comparison is enough.</p>
+  <h4>Steps in plain English</h4><ol class="steps"><li>Is the number below zero?</li><li>If yes, give back the number with its sign flipped.</li><li>If no, give it back unchanged.</li></ol>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">if n &lt; 0:
+    return -n
+return n</code></pre>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = -7, then n = 5" data-speed="1700">
+<script type="application/json">
+{"lang":"js","code":["function absoluteValue(n) {","  if (n < 0) {","    return -n;","  }","  return n;","}"],"steps":[{"line":1,"vars":{"n":-7,"n < 0":null},"note":"First call: n = -7."},{"line":2,"vars":{"n < 0":"true"},"note":"-7 &lt; 0 is true: the number is on the left of zero on the number line."},{"line":3,"vars":{},"note":"Return -n = -(-7) = 7. Flipping the sign moves it to the right side of zero."},{"line":1,"vars":{"n":5,"n < 0":null},"note":"Second call: n = 5."},{"line":2,"vars":{"n < 0":"false"},"note":"5 &lt; 0 is false: the number is already zero or positive."},{"line":5,"vars":{},"note":"Skip the if body. Return 5 unchanged."}]}
+</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(1), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Zero: <code>0 &lt; 0</code> is false, return 0. Correct.</li>
+    <li>C++ trap: the smallest <code>int</code>, −2,147,483,648, has no positive partner in <code>int</code> (the maximum is 2,147,483,647), so <code>-n</code> overflows. That is why the statement stops at −2,147,483,647. With the full range you would return <code>long long</code>.</li>
+    <li>Follow-up: "Return the distance between two numbers a and b." That is the absolute value of <code>a - b</code>.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-celsius-to-fahrenheit" data-level="easy" data-pattern="Formula with decimals"
+     data-sig="double celsiusToFahrenheit(double c)" data-compare="float">
+<h3>5. Celsius to Fahrenheit</h3>
+<p>Convert a temperature <code>c</code> in degrees Celsius to degrees Fahrenheit using F = C × 9 / 5 + 32. The input can be a decimal and can be negative. Your answer is accepted if it is within a tiny tolerance (about 0.00001) of the exact value, because decimal numbers in computers are not always exact.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [0], "out": 32, "why": "Water freezes at 0 °C, which is 32 °F."},
+ {"in": [100], "out": 212, "why": "Water boils at 100 °C, which is 212 °F."},
+ {"in": [37], "out": 98.6},
+ {"in": [-40], "out": -40},
+ {"in": [36.6], "out": 97.88},
+ {"in": [-273.15], "out": -459.67},
+ {"in": [25.5], "out": 77.9},
+ {"in": [-17.5], "out": 0.5}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function celsiusToFahrenheit(c) {
+  const f = c * 9 / 5 + 32;
+  return f;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    double celsiusToFahrenheit(double c) {
+        double f = c * 9 / 5 + 32;
+        return f;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>The formula is given. The only job is to write it so the computer does the operations in the right order with decimals.</p></details>
+<details class="hint"><summary>Hint 2</summary><p>In C++, start the expression with the <code>double</code> value: <code>c * 9 / 5 + 32</code>. Writing <code>9 / 5 * c</code> gives the wrong answer. Why? Trace <code>9 / 5</code> with two <code>int</code>s.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>A direct formula. The lesson is about <b>types</b>: decimal numbers (called floating-point numbers, <code>double</code> in C++) and the order of operations. Multiplication and division run left to right before addition.</p>
+  <h4>Brute force first</h4><p>Nothing to brute force. The common wrong version in C++ is <code>9 / 5 * c + 32</code>: <code>9 / 5</code> is computed first with two <code>int</code>s and gives 1 (the fraction is thrown away), so the result becomes <code>c + 32</code>. In JavaScript both orders work, because there is no integer division.</p>
+  <h4>Steps in plain English</h4><ol class="steps"><li>Multiply the Celsius value by 9.</li><li>Divide by 5.</li><li>Add 32.</li><li>Return the result.</li></ol>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">f = c * 9 / 5 + 32
+return f</code></pre>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: c = 37" data-speed="1700">
+<script type="application/json">
+{"lang":"js","code":["function celsiusToFahrenheit(c) {","  const f = c * 9 / 5 + 32;","  return f;","}"],"steps":[{"line":1,"vars":{"c":37},"note":"Body temperature, 37 °C."},{"line":2,"vars":{"c * 9":333},"note":"Work left to right: 37 × 9 = 333."},{"line":2,"vars":{"c * 9 / 5":66.6},"note":"333 / 5 = 66.6. Division gives a decimal here, which is what we want."},{"line":2,"vars":{"f":98.6},"note":"66.6 + 32 = 98.6."},{"line":3,"vars":{"f":98.6},"note":"Return 98.6. Check by hand: 37 °C is a normal body temperature, about 98.6 °F. It matches."}]}
+</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(1), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>−40 is the same in both scales: −40 × 9 / 5 + 32 = −72 + 32 = −40. A nice self-check.</li>
+    <li>Why the tolerance: <code>0.1 + 0.2</code> is <code>0.30000000000000004</code> in both languages, because decimals are stored in binary. Never compare decimals with <code>===</code>; check that the difference is tiny.</li>
+    <li>Follow-up: "Convert Fahrenheit back to Celsius." Work backwards (thinking tool 4): undo +32 first, then undo × 9 / 5: C = (F − 32) × 5 / 9.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-sum-1-to-n" data-level="easy" data-pattern="Running total in a loop"
+     data-sig="long long sumToN(int n)">
+<h3>6. Sum 1 to N</h3>
+<p>Given a whole number <code>n</code> (0 ≤ n ≤ 100,000), return 1 + 2 + 3 + … + n. For n = 0 the sum is 0. The answer can reach about 5 × 10<sup>9</sup>, which does not fit in a C++ <code>int</code>, so the return type is <code>long long</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [5], "out": 15, "why": "1 + 2 + 3 + 4 + 5 = 15."},
+ {"in": [1], "out": 1},
+ {"in": [0], "out": 0},
+ {"in": [3], "out": 6},
+ {"in": [10], "out": 55},
+ {"in": [100], "out": 5050},
+ {"in": [100000], "out": 5000050000}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function sumToN(n) {
+  let total = 0;
+  for (let i = 1; i <= n; i++) {
+    total += i;
+  }
+  return total;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    long long sumToN(int n) {
+        long long total = 0;
+        for (int i = 1; i <= n; i++) {
+            total += i;
+        }
+        return total;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Do it by hand for n = 4. What do you keep in your head between additions, and what is the one step you repeat?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Keep a <code>total</code> starting at 0. Loop i from 1 to n (including n) and add i each time. In C++, make total a <code>long long</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>The <b>running total</b> (also called an accumulator): a box that starts at 0 and absorbs one value per loop round. You will use it in hundreds of problems: sums, counts, products, building strings.</p>
+  <h4>Brute force first</h4><p>The loop <b>is</b> the straightforward solution: n additions, O(n). There is also a famous shortcut: pair the first and last numbers (1 + n), the second and second-last (2 + (n − 1)), and so on. Every pair sums to n + 1 and there are n / 2 pairs, so the sum is n × (n + 1) / 2, one step, O(1). Learn the loop first; it works for any rule, while the formula only works for this one.</p>
+  <h4>Steps in plain English</h4><ol class="steps"><li>Start a total at 0.</li><li>For each number from 1 up to n, add it to the total.</li><li>Return the total.</li></ol>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">total = 0
+for i from 1 to n (including n):
+    total = total + i
+return total</code></pre>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 5" data-speed="1500">
+<script type="application/json">
+{"lang":"js","code":["function sumToN(n) {","  let total = 0;","  for (let i = 1; i <= n; i++) {","    total += i;","  }","  return total;","}"],"steps":[{"line":1,"vars":{"n":5},"note":"Add 1 + 2 + 3 + 4 + 5."},{"line":2,"vars":{"total":0},"note":"The running total starts at 0."},{"line":3,"vars":{"i":1,"i <= n":"true"},"note":"i = 1 is within 1..5, so run the body."},{"line":4,"vars":{"total":1},"note":"total = 0 + 1 = 1."},{"line":3,"vars":{"i":2,"i <= n":"true"},"note":"i = 2 is within 1..5, so run the body."},{"line":4,"vars":{"total":3},"note":"total = 1 + 2 = 3."},{"line":3,"vars":{"i":3,"i <= n":"true"},"note":"i = 3 is within 1..5, so run the body."},{"line":4,"vars":{"total":6},"note":"total = 3 + 3 = 6."},{"line":3,"vars":{"i":4,"i <= n":"true"},"note":"i = 4 is within 1..5, so run the body."},{"line":4,"vars":{"total":10},"note":"total = 6 + 4 = 10."},{"line":3,"vars":{"i":5,"i <= n":"true"},"note":"i = 5 is within 1..5, so run the body."},{"line":4,"vars":{"total":15},"note":"total = 10 + 5 = 15."},{"line":3,"vars":{"i":6,"i <= n":"false"},"note":"i = 6 is past n, so the loop ends."},{"line":6,"vars":{"i <= n":null},"note":"Return 15. The formula n × (n + 1) / 2 = 5 × 6 / 2 = 15 agrees."}]}
+</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): the loop runs n times. Space O(1): two boxes, i and total. The formula version is O(1) time.</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n = 0: the check <code>1 &lt;= 0</code> fails immediately, the loop never runs, return 0.</li>
+    <li>Overflow in C++: with an <code>int</code> total, n = 100,000 gives 5,000,050,000, past the <code>int</code> maximum of 2,147,483,647. The result would be wrong. <code>long long</code> holds up to about 9.2 × 10<sup>18</sup>. In the formula version, compute <code>(long long)n * (n + 1) / 2</code> so the multiplication itself does not overflow.</li>
+    <li>Off-by-one: <code>i &lt; n</code> instead of <code>i &lt;= n</code> forgets n itself (gives 10 instead of 15 for n = 5).</li>
+    <li>Follow-up: "Sum only the even numbers from 1 to n." Add an if inside the loop, or loop with <code>i += 2</code> starting at 2.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-count-down" data-level="easy" data-pattern="Loop that builds a list"
+     data-sig="vector&lt;int&gt; countDown(int n)">
+<h3>7. Count Down</h3>
+<p>Given a whole number <code>n</code> (0 ≤ n ≤ 1,000), return a list of the numbers from n down to 1, in that order. For n = 0 return an empty list.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [4], "out": [4,3,2,1], "why": "Start at 4 and go down by one until 1."},
+ {"in": [1], "out": [1]},
+ {"in": [0], "out": []},
+ {"in": [2], "out": [2,1]},
+ {"in": [5], "out": [5,4,3,2,1]},
+ {"in": [10], "out": [10,9,8,7,6,5,4,3,2,1]}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function countDown(n) {
+  const result = [];
+  for (let i = n; i >= 1; i--) {
+    result.push(i);
+  }
+  return result;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    vector<int> countDown(int n) {
+        vector<int> result;
+        for (int i = n; i >= 1; i--) {
+            result.push_back(i);
+        }
+        return result;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>A loop does not have to count up. Where should i start, when should it stop, and how should it change?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Start with an empty list. <code>for (i = n; i &gt;= 1; i--)</code>, and add i to the end of the list each round (<code>push</code> in JS, <code>push_back</code> in C++).</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>Two ideas together: a loop that counts <b>down</b>, and building a result list one item per round. The three parts of the loop (start, check, change) are all different from the usual "0 up to n", which makes this good practice for reading loops carefully.</p>
+  <h4>Brute force first</h4><p>Another valid way: count up from 1 to n into a list, then reverse it. Same O(n), but two passes. Counting down directly is simpler.</p>
+  <h4>Steps in plain English</h4><ol class="steps"><li>Start with an empty list.</li><li>Start at n. While the number is at least 1: put it at the end of the list, then go down by one.</li><li>Return the list.</li></ol>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">result = empty list
+for i from n down to 1:
+    append i to result
+return result</code></pre>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 4" data-speed="1500">
+<script type="application/json">
+{"lang":"js","code":["function countDown(n) {","  const result = [];","  for (let i = n; i >= 1; i--) {","    result.push(i);","  }","  return result;","}"],"steps":[{"line":1,"vars":{"n":4},"note":"We want [4, 3, 2, 1]."},{"line":2,"arrays":{"result":[]},"vars":{},"note":"An empty list to collect the numbers."},{"line":3,"vars":{"i":4,"i >= 1":"true"},"note":"i = 4 is still at least 1. Keep going."},{"line":4,"arrays":{"result":[4]},"ok":{"result":[0]},"vars":{},"note":"Add 4 to the end of the list. i-- then moves one step down."},{"line":3,"vars":{"i":3,"i >= 1":"true"},"note":"i = 3 is still at least 1. Keep going."},{"line":4,"arrays":{"result":[4,3]},"ok":{"result":[1]},"vars":{},"note":"Add 3 to the end of the list. i-- then moves one step down."},{"line":3,"vars":{"i":2,"i >= 1":"true"},"note":"i = 2 is still at least 1. Keep going."},{"line":4,"arrays":{"result":[4,3,2]},"ok":{"result":[2]},"vars":{},"note":"Add 2 to the end of the list. i-- then moves one step down."},{"line":3,"vars":{"i":1,"i >= 1":"true"},"note":"i = 1 is still at least 1. Keep going."},{"line":4,"arrays":{"result":[4,3,2,1]},"ok":{"result":[3]},"vars":{},"note":"Add 1 to the end of the list. i-- then moves one step down."},{"line":3,"vars":{"i":0,"i >= 1":"false"},"note":"i = 0 is below 1. Stop: 0 is not part of the answer."},{"line":6,"vars":{"i >= 1":null},"note":"Return [4, 3, 2, 1]."}]}
+</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(n): n rounds, each adds one item. Space O(n) for the returned list (it must hold n numbers).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>n = 0: the check <code>0 &gt;= 1</code> fails at once, return the empty list.</li>
+    <li>Using <code>i &gt; 1</code> forgets the 1. Using <code>i &gt;= 0</code> adds an extra 0. Test n = 1 to catch both.</li>
+    <li>Writing <code>i++</code> by habit instead of <code>i--</code> makes i grow forever: an infinite loop. The JS editor stops it after 5 seconds.</li>
+    <li>Follow-up: "Count down by 3s from n." Change the step: <code>i -= 3</code>.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-last-digit" data-level="easy" data-pattern="Digit trick: n % 10"
+     data-sig="int lastDigit(int n)">
+<h3>8. Last Digit</h3>
+<p>Given a whole number <code>n</code>, return its last digit (the ones digit) as a number from 0 to 9. For negative numbers, return the digit without the minus sign: the last digit of −47 is 7.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [1234], "out": 4, "why": "1234 ends in 4."},
+ {"in": [-47], "out": 7, "why": "Ignore the sign: -47 ends in 7."},
+ {"in": [0], "out": 0},
+ {"in": [7], "out": 7},
+ {"in": [10], "out": 0},
+ {"in": [-5], "out": 5},
+ {"in": [2147483647], "out": 7},
+ {"in": [-2147483648], "out": 8}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function lastDigit(n) {
+  const d = n % 10;
+  if (d < 0) return -d;
+  return d;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    int lastDigit(int n) {
+        int d = n % 10;
+        if (d < 0) return -d;
+        return d;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>When you divide a number by 10, what is the remainder? Try it on 1234 by hand.</p></details>
+<details class="hint"><summary>Hint 2</summary><p><code>n % 10</code> gives the last digit, but for negative n it is negative too (−47 % 10 is −7). Flip the sign in that case.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>In base 10, dividing by 10 shifts every digit one place right, and the last digit falls out as the remainder. So <code>n % 10</code> is the last digit. This single trick powers every digit problem on logic page 2: sum of digits, reverse a number, palindrome numbers, Armstrong numbers.</p>
+  <h4>Brute force first</h4><p>Convert to a string and take the last character: <code>String(n).at(-1)</code>. It works for positives, but gives "7" as text (not a number), and for −47 you must still think about the sign. The arithmetic way is faster and teaches the trick.</p>
+  <h4>Steps in plain English</h4><ol class="steps"><li>Take the remainder of n divided by 10.</li><li>If it came out negative (because n was negative), drop the minus sign.</li><li>Return it.</li></ol>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">d = n % 10
+if d &lt; 0: d = -d
+return d</code></pre>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: n = 1234, then n = -47" data-speed="1700">
+<script type="application/json">
+{"lang":"js","code":["function lastDigit(n) {","  const d = n % 10;","  if (d < 0) return -d;","  return d;","}"],"steps":[{"line":1,"vars":{"n":1234,"d":null,"d < 0":null},"note":"First call: n = 1234."},{"line":2,"vars":{"d":4},"note":"1234 % 10 = 4. Dividing by 10 leaves the last digit as the remainder."},{"line":3,"vars":{"d < 0":"false"},"note":"d = 4 is not negative, so skip to line 4."},{"line":4,"vars":{},"note":"Return 4."},{"line":1,"vars":{"n":-47,"d":null,"d < 0":null},"note":"Second call: n = -47."},{"line":2,"vars":{"d":-7},"note":"-47 % 10 = -7. Dividing by 10 leaves the last digit as the remainder, but with the sign of n."},{"line":3,"vars":{"d < 0":"true"},"note":"d = -7 is negative because JavaScript and C++ keep the sign of n. Return -d = 7."}]}
+</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(1), space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Negative n: JavaScript and C++ both keep the sign of the left side in <code>%</code>, so <code>-47 % 10</code> is <code>-7</code>. Python would give 3, a classic surprise when switching languages.</li>
+    <li>The smallest C++ <code>int</code>, −2,147,483,648: <code>% 10</code> is −8, and <code>-(-8)</code> is 8, so no overflow. (Calling <code>abs(n)</code> first would overflow.)</li>
+    <li>Follow-up: "Return the first digit." Keep chopping (<code>n = n / 10</code> in C++) while n is 10 or more; what remains is the first digit.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-is-leap-year" data-level="easy" data-pattern="Ordered conditions with exceptions"
+     data-sig="bool isLeapYear(int year)">
+<h3>9. Is Leap Year</h3>
+<p>Given a year (1 to 9999), return <code>true</code> if it is a leap year in the Gregorian calendar, else <code>false</code>. The rules: a year divisible by 4 is a leap year, <b>except</b> years divisible by 100, which are not, <b>except</b> years divisible by 400, which are. So 2024 and 2000 are leap years; 1900 and 2023 are not.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [2024], "out": true, "why": "Divisible by 4 and not a century year."},
+ {"in": [1900], "out": false, "why": "Divisible by 100 but not by 400."},
+ {"in": [2000], "out": true},
+ {"in": [2023], "out": false},
+ {"in": [2100], "out": false},
+ {"in": [2400], "out": true},
+ {"in": [1996], "out": true},
+ {"in": [1], "out": false},
+ {"in": [4], "out": true}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function isLeapYear(year) {
+  if (year % 400 === 0) return true;
+  if (year % 100 === 0) return false;
+  if (year % 4 === 0) return true;
+  return false;
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    bool isLeapYear(int year) {
+        if (year % 400 == 0) return true;
+        if (year % 100 == 0) return false;
+        if (year % 4 == 0) return true;
+        return false;
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Make a small table by hand: 2024, 1900, 2000, 2023. For each, which rule decides the answer? Which rule is the most specific?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Check the most specific rule first: divisible by 400 → true. Then divisible by 100 → false. Then divisible by 4 → true. Otherwise false.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>When rules have exceptions, check the <b>most specific</b> rule first. "Divisible by 400" is the rarest case and always wins, so test it first. Then "divisible by 100" (the exception). Then the general "divisible by 4". Each <code>return</code> ends the function, so later checks only run if earlier ones did not decide.</p>
+  <h4>Brute force first</h4><p>Checking in the order the rules are usually said ("divisible by 4 → true") returns too early: 1900 is divisible by 4 and would wrongly be a leap year. The single-expression version is also correct but harder to read at first: <code>(year % 4 === 0 &amp;&amp; year % 100 !== 0) || year % 400 === 0</code>.</p>
+  <h4>Steps in plain English</h4><ol class="steps"><li>If the year divides by 400, it is a leap year.</li><li>Otherwise, if it divides by 100, it is not.</li><li>Otherwise, if it divides by 4, it is.</li><li>Otherwise, it is not.</li></ol>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">if year % 400 == 0: return true
+if year % 100 == 0: return false
+if year % 4 == 0:   return true
+return false</code></pre>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: 2024, 1900, 2000, 2023" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function isLeapYear(year) {","  if (year % 400 === 0) return true;","  if (year % 100 === 0) return false;","  if (year % 4 === 0) return true;","  return false;","}"],"steps":[{"line":1,"vars":{"year":2024,"year % 400":null,"year % 100":null,"year % 4":null},"note":"Check year 2024."},{"line":2,"vars":{"year % 400":24},"note":"Not divisible by 400, so this rule does not decide. Go on."},{"line":3,"vars":{"year % 100":24},"note":"Not a century year. Go on."},{"line":4,"vars":{"year % 4":0},"note":"Divisible by 4: a leap year. Return true."},{"line":1,"vars":{"year":1900,"year % 400":null,"year % 100":null,"year % 4":null},"note":"Check year 1900."},{"line":2,"vars":{"year % 400":300},"note":"Not divisible by 400, so this rule does not decide. Go on."},{"line":3,"vars":{"year % 100":0},"note":"Divisible by 100 (but not 400): a century year that is NOT a leap year. Return false."},{"line":1,"vars":{"year":2000,"year % 400":null,"year % 100":null,"year % 4":null},"note":"Check year 2000."},{"line":2,"vars":{"year % 400":0},"note":"Divisible by 400: always a leap year. Return true."},{"line":1,"vars":{"year":2023,"year % 400":null,"year % 100":null,"year % 4":null},"note":"Check year 2023."},{"line":2,"vars":{"year % 400":23},"note":"Not divisible by 400, so this rule does not decide. Go on."},{"line":3,"vars":{"year % 100":23},"note":"Not a century year. Go on."},{"line":4,"vars":{"year % 4":3},"note":"Not divisible by 4."},{"line":5,"vars":{},"note":"No rule made it a leap year. Return false."}]}
+</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(1): at most three checks. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Test one year from each rule: 2000 (rule 1), 1900 (rule 2), 2024 (rule 3), 2023 (none). That is the "boundaries" edge case in action.</li>
+    <li>Follow-up: "Return the number of days in a given month and year." February is 29 days when <code>isLeapYear</code> is true: you reuse this function as a sub-problem.</li>
+  </ul>
+</details>
+</div>
+
+<div class="problem" data-id="logic-grade-from-marks" data-level="easy" data-pattern="else-if ladder"
+     data-sig="string gradeFromMarks(int marks)">
+<h3>10. Grade from Marks</h3>
+<p>Given exam marks from 0 to 100, return the grade as a one-letter string: 90 to 100 is <code>"A"</code>, 80 to 89 is <code>"B"</code>, 70 to 79 is <code>"C"</code>, 60 to 69 is <code>"D"</code>, and below 60 is <code>"F"</code>.</p>
+<script type="application/json" data-kind="tests">[
+ {"in": [75], "out": "C", "why": "75 is in the 70 to 79 band."},
+ {"in": [95], "out": "A"},
+ {"in": [90], "out": "A"},
+ {"in": [89], "out": "B"},
+ {"in": [80], "out": "B"},
+ {"in": [70], "out": "C"},
+ {"in": [60], "out": "D"},
+ {"in": [59], "out": "F"},
+ {"in": [0], "out": "F"},
+ {"in": [100], "out": "A"}
+]</script>
+<script type="text/plain" data-kind="sol-js">
+function gradeFromMarks(marks) {
+  if (marks >= 90) return "A";
+  if (marks >= 80) return "B";
+  if (marks >= 70) return "C";
+  if (marks >= 60) return "D";
+  return "F";
+}
+</script>
+<script type="text/plain" data-kind="sol-cpp">
+class Solution {
+public:
+    string gradeFromMarks(int marks) {
+        if (marks >= 90) return "A";
+        if (marks >= 80) return "B";
+        if (marks >= 70) return "C";
+        if (marks >= 60) return "D";
+        return "F";
+    }
+};
+</script>
+<details class="hint"><summary>Hint 1</summary><p>Draw a number line from 0 to 100 and mark the cut points 60, 70, 80, 90. Which band should you check first so that each check only needs one comparison?</p></details>
+<details class="hint"><summary>Hint 2</summary><p>Check from the top down: <code>marks &gt;= 90</code> first. If that fails, you already know marks is below 90, so the next check only needs <code>marks &gt;= 80</code>.</p></details>
+<details class="sol"><summary>Solution: algorithm, dry run and code</summary>
+  <h4>Intuition</h4><p>An <b>else-if ladder</b>: a chain of checks where the first true one wins. Ordering the checks from the top band down means each check carries the knowledge of all the failed checks above it. "Not 90 or more" plus "80 or more" already means "80 to 89", so you never write both ends of a range.</p>
+  <h4>Brute force first</h4><p>Writing both ends of each band: <code>if (marks &gt;= 80 &amp;&amp; marks &lt;= 89)</code>. It works, but it doubles the comparisons and invites gaps and overlaps (is 89.5 covered? is 90 in two bands?). The ladder has no gaps by design.</p>
+  <h4>Steps in plain English</h4><ol class="steps"><li>If marks are 90 or more, the grade is A.</li><li>Otherwise if 80 or more, B.</li><li>Otherwise if 70 or more, C.</li><li>Otherwise if 60 or more, D.</li><li>Otherwise F.</li></ol>
+  <h4>Pseudocode</h4>
+<pre><code class="lang-text">if marks &gt;= 90: return "A"
+if marks &gt;= 80: return "B"
+if marks &gt;= 70: return "C"
+if marks &gt;= 60: return "D"
+return "F"</code></pre>
+  <h4>Dry run</h4>
+  <div class="trace" data-title="Dry run: marks = 75, then marks = 55" data-speed="1600">
+<script type="application/json">
+{"lang":"js","code":["function gradeFromMarks(marks) {","  if (marks >= 90) return \"A\";","  if (marks >= 80) return \"B\";","  if (marks >= 70) return \"C\";","  if (marks >= 60) return \"D\";","  return \"F\";","}"],"steps":[{"line":1,"vars":{"marks":75,"check":null},"note":"marks = 75."},{"line":2,"vars":{"check":"75 >= 90 is false"},"note":"False, so the grade is lower than \"A\". Try the next band."},{"line":3,"vars":{"check":"75 >= 80 is false"},"note":"False, so the grade is lower than \"B\". Try the next band."},{"line":4,"vars":{"check":"75 >= 70 is true"},"note":"True. All higher bands were already ruled out, so the grade is \"C\". Return it."},{"line":1,"vars":{"marks":55,"check":null},"note":"marks = 55."},{"line":2,"vars":{"check":"55 >= 90 is false"},"note":"False, so the grade is lower than \"A\". Try the next band."},{"line":3,"vars":{"check":"55 >= 80 is false"},"note":"False, so the grade is lower than \"B\". Try the next band."},{"line":4,"vars":{"check":"55 >= 70 is false"},"note":"False, so the grade is lower than \"C\". Try the next band."},{"line":5,"vars":{"check":"55 >= 60 is false"},"note":"False, so the grade is lower than \"D\". Try the next band."},{"line":6,"vars":{"check":null},"note":"Every band said no, so return \"F\"."}]}
+</script>
+  </div>
+  <div class="sol-code-here"></div>
+  <h4>Complexity</h4><p>Time O(1): at most four comparisons. Space O(1).</p>
+  <h4>Edge cases and follow-ups</h4><ul>
+    <li>Exact cut points (90, 80, 70, 60) are the most likely bugs: <code>&gt;</code> instead of <code>&gt;=</code> puts 90 in B. The tests include every cut point for that reason.</li>
+    <li>Wrong order: checking <code>marks &gt;= 60</code> first returns "D" for 95, because the first true check wins.</li>
+    <li>Follow-up: "Return F with a message for marks outside 0 to 100." Add a guard check at the very top: <code>if (marks &lt; 0 || marks &gt; 100)</code>.</li>
+  </ul>
+</details>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Return the answer; printing is not returning.</li>
+  <li>Even: <code>n % 2 === 0</code> (never test <code>=== 1</code>, negatives give -1).</li>
+  <li>Max: "best so far", start from a real value. Absolute value: one fork on <code>n &lt; 0</code>.</li>
+  <li>C++: put the <code>double</code> first in a formula; <code>9 / 5</code> on ints is 1. Compare decimals with a tolerance.</li>
+  <li>Running total: start at 0, add each round; use <code>long long</code> when sums pass 2.1 × 10<sup>9</sup>.</li>
+  <li>Loops can count down: start n, check <code>i &gt;= 1</code>, change <code>i--</code>.</li>
+  <li>Last digit: <code>n % 10</code>, fix the sign for negatives.</li>
+  <li>Rules with exceptions: most specific first. Bands: else-if ladder from the top.</li>
+</ul></div>
+
+<h2>The 30-day "rebuild your brain" plan</h2>
+
+<p>This plan takes 45 to 60 minutes a day. It moves through the four logic pages, then into the first two pages of the DSA Practice Lab. Every day has the same shape, so you never waste time deciding what to do.</p>
+
+<div class="flow" data-title="One daily session (45 to 60 minutes)">
+  <div class="step">Warm-up, 5 min<p>Trace one small piece of code by hand (a drill from this page or the current page) and predict its output.</p></div>
+  <div class="step">Re-type, 10 min<p>Re-solve yesterday's hardest problem from a blank page, no peeking. This is the rep that makes things stick.</p></div>
+  <div class="step">New problems, 30 to 40 min<p>1 to 3 new problems with the 6-step method, paper first, using the stuck ladder and the 20-minute rule.</p></div>
+  <div class="step">Log, 5 min<p>One line per problem in a notebook: date, problem, solved alone / with hint / with solution, and the one idea that unlocked it.</p></div>
+</div>
+
+<table>
+  <tr><th>Day</th><th>Page</th><th>What to do</th></tr>
+  <tr><td>1</td><td>This page</td><td>Read "Why it feels hard now" and "The rules". Turn off editor AI. Set up a notebook and a timer. Do warm-ups 1 and 2 with all 6 steps on paper.</td></tr>
+  <tr><td>2</td><td>This page</td><td>Read "The 6-step method" and "How a computer thinks". Fill all four trace tables on paper before watching the animations. Warm-ups 3 and 4.</td></tr>
+  <tr><td>3</td><td>This page</td><td>Read "Thinking tools". Do all 14 predict drills on paper. Warm-ups 5, 6 and 7.</td></tr>
+  <tr><td>4</td><td>This page</td><td>Warm-ups 8, 9 and 10. Then re-solve any warm-up you needed a hint for, from a blank editor.</td></tr>
+  <tr><td>5</td><td><a href="02-conditions-loops.html">Logic 02: Conditions, Loops &amp; Number Logic</a></td><td>Read the conditions and loops sections and trace every example by hand. Solve <b>FizzBuzz</b>, <b>Sum of Even Numbers up to N</b> and <b>Multiplication Table</b>.</td></tr>
+  <tr><td>6</td><td>Logic 02</td><td>Read the accumulator and flag sections. Solve <b>Factorial</b> and <b>Power without pow</b>. Use the "find the repeating step" tool on both.</td></tr>
+  <tr><td>7</td><td>Logic 02 + <b>self-check 1</b></td><td>Read the digit-extraction section (<code>n % 10</code> and dividing by 10). Solve <b>Count Digits</b>. Then do the weekly self-check below on warm-ups 6, 8 and 9 (blank page, timer).</td></tr>
+  <tr><td>8</td><td>Logic 02</td><td>Digit day: <b>Sum of Digits</b>, <b>Reverse a Number</b> and <b>Palindrome Number</b>. Write the digit table (n, n % 10, result) on paper for each.</td></tr>
+  <tr><td>9</td><td>Logic 02</td><td><b>Armstrong Number</b>, <b>Digital Root</b>, <b>Is Prime</b> and <b>All Divisors</b>. Use "use a smaller input" on each before coding.</td></tr>
+  <tr><td>10</td><td>Logic 02</td><td><b>Perfect Number</b>, <b>Count Primes up to N</b>, <b>GCD and LCM</b> and <b>Nth Fibonacci</b>. Read the "common loop bugs" table first.</td></tr>
+  <tr><td>11</td><td>Logic 02</td><td><b>Collatz Steps</b>, <b>Binary to Decimal</b> and <b>Decimal to Binary</b>. Then re-solve every logic 02 problem you marked "with hint" or "with solution".</td></tr>
+  <tr><td>12</td><td><a href="03-patterns-arrays.html">Logic 03: Pattern Printing &amp; Array Logic</a></td><td>Read the pattern method (draw it for n = 4, make the spaces/stars table, find the formula). Solve <b>Right Triangle of Stars</b>, <b>Inverted Right Triangle</b> and <b>Number Triangle</b>.</td></tr>
+  <tr><td>13</td><td>Logic 03</td><td><b>Star Pyramid</b>, <b>Inverted Pyramid</b> and <b>Diamond</b>. Draw each on squared paper and fill the row table before writing any loop.</td></tr>
+  <tr><td>14</td><td>Logic 03 + <b>self-check 2</b></td><td><b>Hollow Square</b> and <b>Floyd's Triangle</b>. Then the weekly self-check on three logic 02 problems you have not touched for 5 days.</td></tr>
+  <tr><td>15</td><td>Logic 03</td><td>Read the seven array moves. Solve <b>Pascal's Triangle</b>, <b>Largest Element</b>, <b>Second Largest Element</b> and <b>Sum and Average</b>.</td></tr>
+  <tr><td>16</td><td>Logic 03</td><td><b>Linear Search</b>, <b>Count Occurrences of x</b>, <b>Check if an Array Is Sorted</b> and <b>Reverse an Array In Place</b>. Draw boxes for every array.</td></tr>
+  <tr><td>17</td><td>Logic 03</td><td><b>Left Rotate by One</b>, <b>Left Rotate by K</b>, <b>Remove Duplicates from a Sorted Array</b> and <b>Move Negatives to the End</b>.</td></tr>
+  <tr><td>18</td><td>Logic 03</td><td><b>Frequency of Each Element</b>, <b>Merge Two Sorted Arrays</b>, <b>Missing Number from 1 to N</b> and <b>Leaders in an Array</b>. Then re-solve every marked logic 03 problem.</td></tr>
+  <tr><td>19</td><td><a href="04-strings-2d-simulation.html">Logic 04: Strings, 2D Grids &amp; Simulation</a></td><td>Read "strings are arrays of characters". Solve <b>Reverse a String</b>, <b>Count Vowels and Consonants</b>, <b>Is Palindrome String</b> and <b>Toggle Case</b>, each by hand on a written word first.</td></tr>
+  <tr><td>20</td><td>Logic 04</td><td><b>Remove Spaces</b>, <b>Count Words</b>, <b>Capitalize Each Word</b> and <b>Longest Word</b>.</td></tr>
+  <tr><td>21</td><td>Logic 04 + <b>self-check 3</b></td><td><b>Count Each Character</b> and <b>Most Frequent Character</b> (use "count it"). Then the weekly self-check on three logic 03 problems.</td></tr>
+  <tr><td>22</td><td>Logic 04</td><td><b>Check Anagram</b>, <b>First Non-Repeating Character</b>, <b>String Compression</b> and <b>Caesar Cipher</b>.</td></tr>
+  <tr><td>23</td><td>Logic 04</td><td>Read the 2D grid section: draw the grid, label rows and columns, trace (row, col) pairs. Solve <b>Matrix Sum of Each Row</b>, <b>Transpose Matrix</b>, <b>Diagonal Sums</b> and <b>Count Neighbours of a Cell that are 1</b>.</td></tr>
+  <tr><td>24</td><td>Logic 04</td><td>Simulation day: follow the rules exactly as written, with a state table. <b>Tic-Tac-Toe Winner</b>, <b>Robot Return to Origin</b>, <b>Final Position after Moves</b>, <b>Game of Life: One Step</b> and <b>Calculate Bill with Discounts</b>. Then try the 5 untimed self-test problems at the end of logic 04.</td></tr>
+  <tr><td>25</td><td><a href="../practice/00-start-here.html">Practice 00: Start Here</a></td><td>Read "How to use this lab" and the solve loop. Notice it is the 6-step method plus pattern recognition. Warm-up problems 1 and 2.</td></tr>
+  <tr><td>26</td><td>Practice 00</td><td>Warm-up problems 3 and 4. Skim the pattern map; do not try to memorise it yet.</td></tr>
+  <tr><td>27</td><td><a href="../practice/01-arrays-hashing-prefix.html">Practice 01: Arrays, Hashing &amp; Prefix Sums</a></td><td>Read the recognition and template sections. First easy problem, with the full 6 steps on paper.</td></tr>
+  <tr><td>28</td><td>Practice 01 + <b>self-check 4</b></td><td>Second easy problem. Then the final self-check: three random problems from logic 02 to 04, blank page, timer.</td></tr>
+  <tr><td>29</td><td>Practice 01</td><td>Next 2 easy problems. Expect them to feel hard: that is the new struggle box, and you now know what to do with it.</td></tr>
+  <tr><td>30</td><td>Look back</td><td>Re-solve warm-ups 1 to 10 from this page against the clock. Compare with day 1 in your log. Then continue with practice 01 and the 12-week schedule on practice 00.</td></tr>
+</table>
+
+<div class="note"><p>Missed a day? Do not try to "catch up" with a double session. Just continue from where you stopped. The plan is a sequence, not a deadline. Two missed days in a row: start the next session with a review of the last day you did.</p></div>
+
+<h3>The weekly self-check</h3>
+<p>Once a week (days 7, 14, 21, 28) spend 20 to 30 minutes on this. It replaces guessing ("am I getting better?") with evidence.</p>
+<ol class="steps">
+  <li><b>Pick three problems you solved 5 or more days ago,</b> preferably ones that needed a hint.</li>
+  <li><b>Solve each from a blank page</b> with a timer, no hints, using the 6 steps.</li>
+  <li><b>Score each:</b> 2 = solved alone, 1 = solved but slow or with one bug you found by tracing, 0 = could not solve.</li>
+  <li><b>Answer three questions in your log:</b> Did I start writing on paper within 3 minutes? Could I explain my steps out loud? Did I find my own bug with a trace table?</li>
+  <li><b>Act on it:</b> any 0 goes back into the next week's re-type slot. Two 0s in one check means slow down: repeat the review day of that page before moving on.</li>
+</ol>
+
+<div class="key"><p>The re-type slot is the most important 10 minutes of the day. Solving something new feels like progress, but re-solving yesterday's problem from memory is what turns a lucky solve into a skill you own.</p></div>
+
+<div class="trap"><p>The trap: skipping review days because "I already did those problems". If you cannot re-solve them from a blank page today, you did not learn them; you saw them. Review days are where most of the growth hides.</p></div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>45 to 60 minutes a day: trace warm-up, re-type yesterday's problem, new problems, log.</li>
+  <li>Days 1 to 4 this page, 5 to 11 logic 02, 12 to 18 logic 03, 19 to 24 logic 04, 25 to 30 practice 00 and 01.</li>
+  <li>Self-check on days 7, 14, 21, 28: three old problems, blank page, score 2/1/0.</li>
+  <li>Any 0 goes back into the re-type slot. Two 0s: repeat the review day.</li>
+  <li>Missed a day: continue, do not double up.</li>
+</ul></div>
+
+<h2>How to tell you are improving</h2>
+
+<p>Progress in thinking is hard to see from the inside, because each day feels similar to the one before. These signs are what change, usually in this order. Check your log against them every week.</p>
+
+<div class="cards">
+  <div class="card"><h4>The blank-page fog shortens</h4><p>Day 1: several minutes of "I don't know where to start". Week 3: you start writing examples within a minute, because you know step 2 is always next.</p></div>
+  <div class="card"><h4>You catch bugs before running</h4><p>You notice "wait, this starts at 0, negatives will break" while writing, not after a failed test.</p></div>
+  <div class="card"><h4>Loops write themselves</h4><p>Start, check, change come out right the first time for common loops, and you think about the body instead.</p></div>
+  <div class="card"><h4>Being stuck feels different</h4><p>Stuck stops feeling like a wall and starts feeling like a question: "which rung am I on?" You stay with it longer, calmly.</p></div>
+  <div class="card"><h4>Fewer hints, later hints</h4><p>Your log shows "with hint" turning into "alone", and when you do need hint 1, you need it at minute 25 instead of minute 20.</p></div>
+  <div class="card"><h4>You can explain it</h4><p>You can say your solution out loud in 30 seconds, including why it handles the weird case. This is the strongest sign, and exactly what interviews test.</p></div>
+</div>
+
+<div class="note"><p>Bad days are normal and are not a sign of going backwards. Tiredness, stress and poor sleep all slow thinking. Judge your progress by the weekly self-check, not by how one session felt.</p></div>
+
+<div class="say"><p>If anyone asks (or you ask yourself) how you are preparing: "I'm rebuilding problem-solving from basics. Every day I solve a few small problems on paper first, trace my code by hand, and re-solve yesterday's problem from memory. My weekly self-checks show I'm solving more problems alone each week." That is a strong, honest answer, including in an interview.</p></div>
+
+<div class="quiz">
+  <p>Which of these is the most reliable sign that your logic skill is really improving?</p>
+  <ul><li>You read more solutions per day than before</li><li>A session felt easy today</li><li data-correct>Your weekly self-check scores go up on problems you solved days ago, from a blank page</li><li>You finished a page faster than planned</li></ul>
+  <p class="why">Solving an old problem from a blank page after several days is evidence that the skill is stored, not just borrowed from a recent reading. How a session feels and how fast you read are poor measures.</p>
+</div>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Signs, in order: shorter fog, bugs caught while writing, loops on autopilot, calmer when stuck, fewer and later hints, 30-second explanations.</li>
+  <li>Bad days happen; judge by the weekly self-check, not by feelings.</li>
+  <li>The log is your evidence: solved alone / with hint / with solution, and the unlocking idea.</li>
+</ul></div>
+
+<h2>One-page revision sheet</h2>
+
+<div class="revise"><h4>Revise in 60 seconds</h4><ul>
+  <li>Logic is a trained skill. Skill = try, struggle, feedback, fix, repeated. AI shortcuts skip the rep.</li>
+  <li>Rules: no AI in practice, 20 minutes before hints, paper first, say it out loud, struggle is the workout.</li>
+  <li>Stuck ladder: re-read, 3 examples by hand, tiny case, brute force in words, hint 1, hint 2, solution then rebuild from memory today and tomorrow.</li>
+  <li>6 steps: understand, examples by hand, plain English, pseudocode, code, dry run and test.</li>
+  <li>Variables are boxes, loops repeat one small step, conditions are forks. Trace tables: one column per variable, line by line.</li>
+  <li>Thinking tools: sub-problems, repeating step, watch your hand, work backwards, smaller input, draw, count, edge cases.</li>
+  <li>Edge cases every time: empty, one item, all the same, negative, very large, exact boundaries.</li>
+  <li>Daily: trace warm-up, re-type yesterday, 1 to 3 new problems, log. Weekly: self-check on old problems.</li>
+</ul></div>
+
+<table>
+  <tr><th>Situation</th><th>What to do</th></tr>
+  <tr><td>Blank page, no idea</td><td>Step 2: three examples by hand. Then watch what your hand did.</td></tr>
+  <tr><td>Know the idea, cannot write code</td><td>Write plain-English steps, then pseudocode. Code is translation.</td></tr>
+  <tr><td>Code fails a test</td><td>Trace table on the failing input. Find the first row that differs from what you expected.</td></tr>
+  <tr><td>Stuck for 20 minutes</td><td>Hint 1, close it, 5 to 10 more minutes on paper.</td></tr>
+  <tr><td>Read the solution</td><td>Close it, rebuild from memory now, re-type tomorrow.</td></tr>
+  <tr><td>Do not know where to start a loop</td><td>Find the repeating step; decide start, check and change by listing the counter's values.</td></tr>
+</table>
+
+<table>
+  <tr><th>Warm-up problem</th><th>Key idea in one line</th><th>Time</th><th>Space</th></tr>
+  <tr><td>Sum of Two Numbers</td><td>Input, one step, return (not print)</td><td>O(1)</td><td>O(1)</td></tr>
+  <tr><td>Is Even</td><td><code>n % 2 === 0</code>; never test <code>=== 1</code></td><td>O(1)</td><td>O(1)</td></tr>
+  <tr><td>Max of Three</td><td>Best so far, starting from a real value</td><td>O(1)</td><td>O(1)</td></tr>
+  <tr><td>Absolute Value</td><td>Fork on <code>n &lt; 0</code>, flip the sign</td><td>O(1)</td><td>O(1)</td></tr>
+  <tr><td>Celsius to Fahrenheit</td><td><code>c * 9 / 5 + 32</code>, decimal first; compare decimals with a tolerance</td><td>O(1)</td><td>O(1)</td></tr>
+  <tr><td>Sum 1 to N</td><td>Running total; <code>long long</code>; formula n(n + 1)/2</td><td>O(n)</td><td>O(1)</td></tr>
+  <tr><td>Count Down</td><td>Loop from n with <code>i &gt;= 1</code>, <code>i--</code>, push each</td><td>O(n)</td><td>O(n)</td></tr>
+  <tr><td>Last Digit</td><td><code>n % 10</code>, drop the minus sign</td><td>O(1)</td><td>O(1)</td></tr>
+  <tr><td>Is Leap Year</td><td>Most specific rule first: 400, then 100, then 4</td><td>O(1)</td><td>O(1)</td></tr>
+  <tr><td>Grade from Marks</td><td>else-if ladder from the top band down</td><td>O(1)</td><td>O(1)</td></tr>
+</table>
+
+<p>Next: <a href="02-conditions-loops.html">Conditions, Loops &amp; Number Logic</a>. You are not behind. You are starting.</p>
+
+</main>
+<script src="../assets/nav.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>
